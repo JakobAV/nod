@@ -339,6 +339,7 @@ export interface Schedule {
   nextRun: string | null;
   lastRun: ScheduleRun | null;
   activeRun: {
+    runId: string;
     turnId: string;
     status: 'queued' | 'running' | 'waiting';
     questionMessageId: string | null;

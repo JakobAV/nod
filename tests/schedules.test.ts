@@ -535,7 +535,12 @@ test(
           assert.deepEqual(await saved(schedule.id), {
             ...schedule,
             lastRun: run,
-            activeRun: { turnId: run!.turnId, status: 'queued', questionMessageId: null },
+            activeRun: {
+              runId: run!.id,
+              turnId: run!.turnId,
+              status: 'queued',
+              questionMessageId: null,
+            },
           });
           assert.equal((await jobFor(schedule.id)).id, job.id);
           assert.equal((await runNow(schedule)).statusCode, 409);
@@ -1532,6 +1537,7 @@ test(
             return (await runs(schedule.id)).map((run) => run.turnId);
           };
           const [first] = await fire();
+          const runId = (await runs(schedule.id))[0]!.id;
           await question(first!, 'Checking the synthetic account report.');
           const firstQuestion = await question(first!, 'May I use the synthetic saved login?');
           assert.deepEqual(await fire(), [first]);
@@ -1544,6 +1550,7 @@ test(
             if (status === 'running') assert.deepEqual(await fire(), [first]);
             assert.equal((await runNow(schedule)).statusCode, 409);
             assert.deepEqual(await active(), {
+              runId,
               turnId: first,
               status,
               questionMessageId: status === 'waiting' ? firstQuestion : null,
@@ -1562,6 +1569,7 @@ test(
               [resumed, status],
             );
             assert.deepEqual(await active(), {
+              runId,
               turnId: resumed,
               status,
               questionMessageId: status === 'waiting' ? resumedQuestion : null,
@@ -1588,6 +1596,7 @@ test(
           assert.equal((await active())?.questionMessageId, resumedQuestion);
           await db.pool.query('UPDATE messages SET hidden_at=now() WHERE id=$1', [resumedQuestion]);
           assert.deepEqual(await active(), {
+            runId,
             turnId: resumed,
             status: 'waiting',
             questionMessageId: null,
@@ -2994,7 +3003,12 @@ test('waiting scheduled runs open their pending question without starting anothe
       schedule = {
         ...schedule,
         lastRun: queued,
-        activeRun: { turnId: queued.turnId, status: 'queued', questionMessageId: null },
+        activeRun: {
+          runId: queued.id,
+          turnId: queued.turnId,
+          status: 'queued',
+          questionMessageId: null,
+        },
       };
       history = { runs: [queued, completed], nextCursor: null };
       return Response.json({ turnId: queued.turnId, activeRun: schedule.activeRun });
@@ -3036,7 +3050,12 @@ test('waiting scheduled runs open their pending question without starting anothe
   schedule = {
     ...schedule,
     lastRun: waiting,
-    activeRun: { turnId: waiting.turnId, status: 'waiting', questionMessageId: questionId },
+    activeRun: {
+      runId: waiting.id,
+      turnId: waiting.turnId,
+      status: 'waiting',
+      questionMessageId: questionId,
+    },
   };
   history = { runs: [waiting, completed], nextCursor: null };
   await act(async () => {
@@ -3063,7 +3082,12 @@ test('waiting scheduled runs open their pending question without starting anothe
   const resumedQuestionId = randomUUID();
   schedule = {
     ...schedule,
-    activeRun: { turnId: randomUUID(), status: 'waiting', questionMessageId: resumedQuestionId },
+    activeRun: {
+      runId: waiting.id,
+      turnId: randomUUID(),
+      status: 'waiting',
+      questionMessageId: resumedQuestionId,
+    },
   };
   await act(async () => pageDataCache.refresh('/api/schedules', true));
   const resumedInput = dom.window.document.querySelector<HTMLButtonElement>(
@@ -3076,7 +3100,7 @@ test('waiting scheduled runs open their pending question without starting anothe
   for (const status of ['queued', 'running', 'waiting'] as const) {
     schedule = {
       ...schedule,
-      activeRun: { turnId: schedule.activeRun!.turnId, status, questionMessageId: null },
+      activeRun: { ...schedule.activeRun!, status, questionMessageId: null },
     };
     await act(async () => pageDataCache.refresh('/api/schedules', true));
     const button = dom.window.document.querySelector<HTMLButtonElement>(
@@ -3135,7 +3159,12 @@ test('waiting scheduled runs open their pending question without starting anothe
   assert.deepEqual(mutations, expectedMutations);
   schedule = {
     ...schedule,
-    activeRun: { turnId: randomUUID(), status: 'running', questionMessageId: null },
+    activeRun: {
+      runId: randomUUID(),
+      turnId: randomUUID(),
+      status: 'running',
+      questionMessageId: null,
+    },
   };
   await act(async () => pageDataCache.refresh('/api/schedules', true));
 
@@ -3152,7 +3181,12 @@ test('waiting scheduled runs open their pending question without starting anothe
   const nextTurnId = randomUUID();
   schedule = {
     ...schedule,
-    activeRun: { turnId: nextTurnId, status: 'queued', questionMessageId: null },
+    activeRun: {
+      runId: randomUUID(),
+      turnId: nextTurnId,
+      status: 'queued',
+      questionMessageId: null,
+    },
   };
   await act(async () => pageDataCache.refresh('/api/schedules', true));
   await act(async () => stopButton.click());
@@ -3215,7 +3249,12 @@ test('waiting scheduled runs open their pending question without starting anothe
     ...oneTime,
     enabled: false,
     nextRun: null,
-    activeRun: { turnId: randomUUID(), status: 'running', questionMessageId: null },
+    activeRun: {
+      runId: randomUUID(),
+      turnId: randomUUID(),
+      status: 'running',
+      questionMessageId: null,
+    },
   };
   await act(async () => pageDataCache.refresh('/api/schedules', true));
   const inactive = dom.window.document.querySelector<HTMLDetailsElement>(

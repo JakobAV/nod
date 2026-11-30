@@ -223,6 +223,11 @@ export interface RuntimeContext {
   delta(text: string, streamId?: string, done?: boolean): void;
   publish(path: string, name?: string): Promise<Artifact>;
   readAudio?(audio: AgentAudio, signal: AbortSignal): Promise<Uint8Array>;
+  readAttachment?(
+    file: { id: string; mimeType: string },
+    maxBytes: number,
+    signal: AbortSignal,
+  ): Promise<Uint8Array>;
   readWorkspaceFile?(path: string, maxBytes: number): Promise<Uint8Array>;
   publishScreenshot?(bytes: Uint8Array, name?: string): Promise<Artifact>;
   publishBrowserFile?(file: {
@@ -419,7 +424,9 @@ export interface ModelFailure {
     | 'unknown'
     | 'tools_unsupported'
     | 'quota_exhausted'
-    | 'context_too_large';
+    | 'context_too_large'
+    | 'output_limit'
+    | 'invalid_tool_calls';
   status?: number;
 }
 export class ModelRequestError extends Error {
@@ -428,3 +435,8 @@ export class ModelRequestError extends Error {
 export class ContextLimitError extends ModelRequestError {}
 export class OutputLimitError extends Error {}
 export class ToolFailureError extends Error {}
+export class InvalidToolCallsError extends ToolFailureError {}
+export function modelOutputFailure(error: unknown): ModelFailure['kind'] | undefined {
+  if (error instanceof OutputLimitError) return 'output_limit';
+  if (error instanceof InvalidToolCallsError) return 'invalid_tool_calls';
+}

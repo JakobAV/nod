@@ -16,12 +16,14 @@ import {
   appConfirmation,
   ContextLimitError,
   ModelRequestError,
+  InvalidToolCallsError,
   OutputLimitError,
   ToolFailureError,
 } from '../src/ports/agent.ts';
 import type {
   Agent,
   AgentEvent,
+  AgentImage,
   AgentToolResult,
   AgentSessionOptions,
   AgentTool,
@@ -439,6 +441,53 @@ test('native visual replies need no filler and deduplicate only identical conten
       ...(!background ? [{ text: 'An additional verified result.' }] : []),
     ]);
   }
+});
+
+test('a card still invalid after one correction is dropped so its text reaches the owner', async () => {
+  const delivered: Array<{ text: string; presentation?: Presentation }> = [];
+  const invalid = { type: 'items', title: 'Synthetic options', items: [] };
+  const result = await fixture(
+    async (tools, emit, options) => {
+      const first = await call(tools, 'send_message', {
+        text: 'The synthetic comparison is ready.',
+        presentation: invalid,
+      }).catch((error: unknown) => error);
+      assert.ok(first instanceof Error);
+      assert.match(first.message, /Invalid send_message arguments at \/presentation/);
+      assert.equal(options.shouldStop([{ name: 'send_message', error: first.message }]), false);
+      await assert.rejects(
+        call(tools, 'send_message', {
+          text: 'Choose one synthetic option.',
+          presentation: { ...invalid, pick: { question: 'Which?' } },
+        }),
+        /Invalid send_message arguments at \/presentation/,
+      );
+      await assert.rejects(
+        call(tools, 'send_message', { text: ' ', presentation: invalid }),
+        /Invalid send_message arguments at \/presentation/,
+      );
+      const sent = await call(tools, 'send_message', {
+        text: 'The synthetic comparison is ready.',
+        presentation: invalid,
+        intent: 'final',
+      });
+      const receipt = JSON.parse(sent.content.find((part) => part.type === 'text')!.text);
+      assert.equal(receipt.delivered, true);
+      assert.equal(typeof receipt.note, 'string');
+      await assert.rejects(
+        call(tools, 'send_message', { text: 'A second synthetic answer.' }),
+        /final answer is already delivered/,
+      );
+      emit({ type: 'final', text: 'A trailing synthetic answer.' });
+    },
+    {
+      reply: async (text, _id, _replyTo, presentation) => {
+        delivered.push({ text, ...(presentation ? { presentation } : {}) });
+      },
+    },
+  );
+  assert.equal(result.result.status, 'succeeded');
+  assert.deepEqual(delivered, [{ text: 'The synthetic comparison is ready.' }]);
 });
 
 test('final replies finish after persistence, retain staged files and speech, and leave later messages queued', async () => {
@@ -1943,6 +1992,56 @@ test('text chat uses an untrusted image description, keeps owner text and counts
       .currentInstruction,
     '',
   );
+});
+
+test('an attached image reaches the model from Nod storage when the workspace cannot read it', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-image-storage-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const id = randomUUID();
+  const bytes = Buffer.from('synthetic stored pixels');
+  const requested: Array<{ id: string; mimeType: string; maxBytes: number }> = [];
+  const seen: Array<AgentImage[] | undefined> = [];
+  await fixture(
+    async () => {},
+    {
+      workspacePath: directory,
+      prompt: 'Describe the photo',
+      attachments: [
+        { id, input: true, path: join(directory, `${id}-photo.png`), mimeType: 'image/png' },
+      ],
+      readAttachment: async (file, maxBytes) => {
+        requested.push({ ...file, maxBytes });
+        return bytes;
+      },
+    },
+    {
+      workspace: fakeWorkspace({
+        readArtifact: async () => {
+          throw new Error('Nod’s private computer is unavailable. Synthetic setup failure.');
+        },
+      }),
+      agent: {
+        open: async (options) => ({
+          resumed: false,
+          abort() {},
+          dispose() {},
+          prompt: async (_text, images) => {
+            seen.push(images);
+            options.onEvent({ type: 'final', text: 'A synthetic photo.' });
+          },
+        }),
+        dispose() {},
+      },
+    },
+  );
+  assert.deepEqual(
+    requested.map(({ id: file, mimeType }) => ({ file, mimeType })),
+    [{ file: id, mimeType: 'image/png' }],
+  );
+  assert.ok(requested[0]!.maxBytes > 0);
+  assert.deepEqual(seen, [
+    [{ type: 'image', data: bytes.toString('base64'), mimeType: 'image/png' }],
+  ]);
 });
 
 test('past the spending check-in a turn stops working but can ask, and one that keeps working pauses', async () => {
@@ -3821,7 +3920,9 @@ test('repeated input, sign-in and action review failures stop while source text 
         }
       }),
       (error: unknown) =>
-        error instanceof ToolFailureError && /failed five times/.test(error.message),
+        error instanceof ToolFailureError &&
+        /failed five times/.test(error.message) &&
+        error instanceof InvalidToolCallsError === reason.startsWith('Invalid '),
     );
     assert.equal(calls, 5);
   }

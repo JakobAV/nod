@@ -59,6 +59,7 @@ import {
   appConfirmation,
   ContextLimitError,
   ModelRequestError,
+  modelOutputFailure,
   OutputLimitError,
   ToolFailureError,
   type ModelFailure,
@@ -272,7 +273,7 @@ export interface ThreadDependencies {
     threadId: string,
     input:
       | { kind: 'interrupted'; work?: string; outsideAction: boolean }
-      | { kind: 'failed'; error: string; work?: string },
+      | { kind: 'failed'; error: string; next?: string; work?: string },
     signal?: AbortSignal,
     turnId?: string,
   ) => Promise<string>;
@@ -1780,7 +1781,7 @@ async function failTurn(
         turn.thread_id,
         error === interrupted
           ? { kind: 'interrupted', outsideAction: turn.outside_action, ...(work ? { work } : {}) }
-          : { kind: 'failed', error, ...(work ? { work } : {}) },
+          : { kind: 'failed', error, ...(next ? { next } : {}), ...(work ? { work } : {}) },
         undefined,
         turnId,
       ).catch(() => undefined);
@@ -2268,6 +2269,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   let limited = false;
   let failure: 'model' | 'offline' | 'unknown' = 'unknown';
   let modelFailure: ModelFailure = { kind: 'unknown' };
+  let modelOutput = false;
   if (work)
     dependencies.analytics?.({
       event: 'turn_started',
@@ -2616,19 +2618,53 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           upload.name,
           await artifacts.readArtifact(upload.id),
           signal,
-        );
-        stagedFiles.set(upload.id, name);
+        ).catch((error: unknown) => {
+          if (signal.aborted || dependencies.workspaceAvailable?.() !== false) throw error;
+          logFailure('attachment_staging_skipped', error, { threadId, turnId });
+        });
+        if (name) stagedFiles.set(upload.id, name);
         const source = items.find((item) => item.id === upload.id)?.source;
         staged.push({
           id: upload.id,
           input: inputAttachments.some((file) => file.id === upload.id),
-          path: join(workspacePath, name),
+          path: join(workspacePath, name ?? `${upload.id}-${basename(upload.name)}`),
           mimeType: upload.mime_type,
-          workspaceFile: `/workspace/${threadId}/${name}`,
+          ...(name ? { workspaceFile: `/workspace/${threadId}/${name}` } : {}),
           ...(source ? { source } : {}),
         });
       }
       return staged;
+    };
+    const readAttachment = async (
+      file: { id: string; mimeType: string },
+      maxBytes: number,
+      requestSignal: AbortSignal,
+      kind = 'image/',
+    ) => {
+      const operation = AbortSignal.any([signal, requestSignal]);
+      operation.throwIfAborted();
+      await ensureCurrent();
+      const stored = (
+        await pool.query(
+          `SELECT a.mime_type,a.size FROM artifacts a WHERE a.id=$1 AND a.owner_id=$2 AND a.deleting_at IS NULL
+           AND EXISTS (SELECT 1 FROM messages m WHERE m.owner_id=$2 AND m.thread_id=$3
+             AND m.attachments @> jsonb_build_array(jsonb_build_object('id',a.id::text)))`,
+          [file.id, ownerId, threadId],
+        )
+      ).rows[0];
+      if (
+        !stored ||
+        stored.mime_type !== file.mimeType ||
+        !stored.mime_type.startsWith(kind) ||
+        stored.size > maxBytes
+      )
+        throw new Error(
+          kind === 'audio/' ? 'This recording is unavailable.' : 'This attachment is unavailable.',
+        );
+      const bytes = await artifacts.readArtifact(file.id);
+      operation.throwIfAborted();
+      await ensureCurrent();
+      return bytes;
     };
     const attachments = await stageUploads(loaded.uploads, loaded.inputAttachments);
     const describe = ({
@@ -2759,30 +2795,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       workspacePath,
       signal,
       attachments,
-      readAudio: async (audio, requestSignal) => {
-        const operation = AbortSignal.any([signal, requestSignal]);
-        operation.throwIfAborted();
-        await ensureCurrent();
-        const file = (
-          await pool.query(
-            `SELECT a.mime_type,a.size FROM artifacts a WHERE a.id=$1 AND a.owner_id=$2 AND a.deleting_at IS NULL
-           AND EXISTS (SELECT 1 FROM messages m WHERE m.owner_id=$2 AND m.thread_id=$3
-             AND m.attachments @> jsonb_build_array(jsonb_build_object('id',a.id::text)))`,
-            [audio.id, ownerId, threadId],
-          )
-        ).rows[0];
-        if (
-          !file ||
-          file.mime_type !== audio.mimeType ||
-          !file.mime_type.startsWith('audio/') ||
-          file.size > 25 * 1024 * 1024
-        )
-          throw new Error('This recording is unavailable.');
-        const bytes = await artifacts.readArtifact(audio.id);
-        operation.throwIfAborted();
-        await ensureCurrent();
-        return bytes;
-      },
+      readAttachment,
+      readAudio: (audio, requestSignal) =>
+        readAttachment(audio, 25 * 1024 * 1024, requestSignal, 'audio/'),
       emit,
       reply: async (text, streamId, replyToMessageId, presentation, handoff) => {
         const pending = shared.slice();
@@ -3211,11 +3226,17 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status } : {}),
         };
       }
+      const output = modelOutputFailure(error);
+      if (output) {
+        modelOutput = true;
+        modelFailure = { kind: output };
+      }
       const host = failure === 'unknown' ? hostFailure(error) : undefined;
       const text = offline
         ? `${offline.reason} (${offline.code}).`
         : (host?.text ?? failureText(error));
-      const alternative = failure === 'model' ? dependencies.modelAlternative?.() : undefined;
+      const alternative =
+        failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
       logFailure('turn_failed', error, {
         threadId,
@@ -3318,8 +3339,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           ...(waitingReason ? { waiting_reason: waitingReason } : {}),
           ...(outcome === 'failed'
             ? {
-                failure_reason: limited ? ('spending_limit' as const) : failure,
-                ...(failure === 'model'
+                failure_reason: limited
+                  ? ('spending_limit' as const)
+                  : modelOutput
+                    ? ('model' as const)
+                    : failure,
+                ...(failure === 'model' || modelOutput
                   ? {
                       failure_class: modelFailure.kind,
                       ...(modelFailure.status ? { provider_status: modelFailure.status } : {}),

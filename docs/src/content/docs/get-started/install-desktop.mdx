@@ -9,7 +9,7 @@ import { Steps, TabItem, Tabs } from '@astrojs/starlight/components';
 
 The desktop app is the quickest way to run Nod. You don't need Node.js, Docker or developer tools.
 
-Already have a [Nod server](/deploy/self-host/)? Choose **Connect to a server** on first launch and enter its address and access token. To connect or switch servers after setup, follow the [desktop connection steps](/deploy/self-host/#connect-the-desktop-app) for your operating system.
+Already have a [Nod server](/deploy/self-host/)? Choose **Connect to a server** on first launch and enter its address and access token. To connect or switch servers after setup, follow the [desktop connection steps](/deploy/self-host/#connect-the-desktop-app) for your operating system. To set one up, see [Run Nod on a cloud VM](/deploy/cloud-vm/).
 
 For a local assistant, have a [supported model service](/connect/models/) ready with its required credentials, a ChatGPT plan that supports sign-in, or a [local model](/connect/local-models/) server such as Ollama. Paid providers bill you for use. A local model costs nothing per request. A remote assistant uses the models configured on its server.
 
@@ -41,7 +41,7 @@ You need macOS 14 or later, on Apple silicon or Intel. For a local assistant, th
 
 3. The first time, macOS asks whether to open an app downloaded from the internet. Select **Open**.
 
-4. At Welcome, choose **Connect to a server** to use an existing assistant, or **Get started** to start a local one. Local setup offers an optional email connection, a few optional questions about you, a model if none works yet, a choice about conversation traces, which also says basic usage data is shared by default for new owners and can be turned off in **Settings → Privacy & data**, and an optional email address for updates about Nod and other n8n products, with its own consent checkbox. Discord and forum links are also in **Settings → General**. Other apps can be connected later from the first chat or **Apps**. Nod tries to turn on **Open at login** when local setup finishes. If the operating system blocks this setting, setup still finishes. After the first chat introduction, choose **Enable notifications** if you want Nod to alert you while you’re away. macOS may ask for permission. If macOS asks for your keychain password, approve it so Nod can protect your saved keys.
+4. At Welcome, choose **Connect to a server** to use an existing assistant, or **Get started** to start a local one. Local setup offers an optional email connection, a few optional questions about you, a model if none works yet, a choice about notifications, a choice about conversation traces, which also says basic usage data is shared by default for new owners and can be turned off in **Settings → Privacy & data**, and an optional email address for updates about Nod and other n8n products, with its own consent checkbox. Discord and forum links are also in **Settings → General**. Other apps can be connected later from the first chat or **Apps**. Nod tries to turn on **Open at login** when local setup finishes. If the operating system blocks this setting, setup still finishes. If you turn on notifications during setup, macOS may ask for permission. If macOS asks for your keychain password, approve it so Nod can protect your saved keys.
 
 5. For local setup, Nod downloads its runtime to this computer and shows progress. Keep your internet connection on. When setup is ready, Nod opens your chat with your saved connections. See [Your first conversation](/get-started/first-conversation/).
 
@@ -82,7 +82,7 @@ The desktop app does not support Windows on Arm. You can open a [self-hosted Nod
 
 2. Run `nod-Setup-x64.exe`. Windows shows n8n GmbH as the publisher, though SmartScreen can still warn about a new release. Choose the app's install folder, then select **Install**. Use an empty folder or the current Nod folder. The installer installs Nod for your Windows account, adds it to the Start menu, and opens it. An existing installation starts with its current folder selected. Automatic updates keep that folder.
 
-3. At Welcome, choose **Connect to a server** to use an existing assistant, or **Get started** to start a local one. Local setup offers an optional email connection, a few optional questions about you, a model if none works yet, a choice about conversation traces, which also says basic usage data is shared by default for new owners and can be turned off in **Settings → Privacy & data**, and an optional email address for updates about Nod and other n8n products, with its own consent checkbox. Discord and forum links are also in **Settings → General**. Other apps can be connected later from the first chat or **Apps**. Nod tries to turn on **Open at login** when local setup finishes. If the operating system blocks this setting, setup still finishes. After the first chat introduction, choose **Enable notifications** if you want Nod to alert you while you’re away. Windows notification settings control delivery. You can change these preferences later in Settings.
+3. At Welcome, choose **Connect to a server** to use an existing assistant, or **Get started** to start a local one. Local setup offers an optional email connection, a few optional questions about you, a model if none works yet, a choice about notifications, a choice about conversation traces, which also says basic usage data is shared by default for new owners and can be turned off in **Settings → Privacy & data**, and an optional email address for updates about Nod and other n8n products, with its own consent checkbox. Discord and forum links are also in **Settings → General**. Other apps can be connected later from the first chat or **Apps**. Nod tries to turn on **Open at login** when local setup finishes. If the operating system blocks this setting, setup still finishes. Windows notification settings control delivery. You can change these preferences later in Settings.
 
 4. If WSL is missing, Nod starts installing it after setup. Approve the administrator request and restart Windows when it's convenient; chat keeps working until then, and your saved connections and settings are kept.
 
@@ -112,9 +112,18 @@ Use a normal PowerShell window, not **Run as administrator**. It finds the lates
 
 The Linux x64 app is a Flatpak preview. It needs a 64-bit Intel or AMD computer, Flatpak, and a desktop secret store. A local assistant also needs hardware virtualization and access to `/dev/kvm`. GNOME Keyring and KWallet are supported secret stores. Nod refuses to save keys without secure storage.
 
+:::note[Desktops without a secret store]
+Outside a KDE session the Flatpak starts Nod with `--password-store=gnome-libsecret`, so Nod needs a Secret Service provider such as GNOME Keyring. A standalone window manager session usually starts none. Install `gnome-keyring`, start it with your session, and unlock the login keyring at login. List your user bus to see whether a provider is there:
+
+```sh title="Terminal"
+busctl --user list | grep org.freedesktop.secrets
+```
+
+:::
+
 <Steps>
 
-1. Install Flatpak with your Linux distribution's package manager. Add Flathub for the desktop runtime:
+1. Install Flatpak by following the [setup instructions for your distribution](https://flathub.org/setup), then add Flathub for the desktop runtime:
 
    ```sh title="Terminal"
    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -131,7 +140,7 @@ The Linux x64 app is a Flatpak preview. It needs a 64-bit Intel or AMD computer,
 
 4. Open **Nod** from your application menu, or run `flatpak run io.n8n.Nod`. Choose **Get started** for a local assistant or **Connect to a server** for an existing one. For a local assistant, Nod downloads its private computer runtime now, the same way as on a Mac or Windows. Flatpak can also download its desktop runtime during installation.
 
-5. Keep your secret store unlocked during setup. After setup, choose **Enable notifications** if you want alerts. **Open at login** uses your desktop's autostart folder. See [Your first conversation](/get-started/first-conversation/).
+5. Keep your secret store unlocked during setup. Choose **Turn on notifications** during setup if you want alerts. **Open at login** uses your desktop's autostart folder. See [Your first conversation](/get-started/first-conversation/).
 
 </Steps>
 
@@ -141,7 +150,7 @@ Linux setup copies and verifies the guest image before it starts the private com
 
 ## Keep Nod running
 
-A local assistant is on or off, not open or closed. Closing the window, or pressing `Cmd+Q` on a Mac, closes the app and leaves Nod on in the menu bar on a Mac, or the tray on Windows and Linux. On a Mac, the Dock icon goes away until you open a window again. The first time you close the app, a notification says where Nod is, if notifications are on. Linux tray support depends on your desktop.
+A local assistant is on or off, not open or closed. Closing the window, or pressing `Cmd+Q` on a Mac, closes the app and leaves Nod on in the menu bar on a Mac, or the tray on Windows and Linux. On a Mac, the Dock icon goes away until you open a window again. The first time you close the app, a notification says where Nod is, if notifications are on. On Linux the tray icon appears only where the desktop or panel provides StatusNotifier support, such as a KDE or Cinnamon panel, GNOME with the AppIndicator extension, or a Waybar or Quickshell setup with a tray.
 
 The menu bar or tray shows whether Nod is on, working or needs attention, and when the next scheduled task runs. Choose **Open Nod** to bring the window back.
 

@@ -364,7 +364,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
 
   async function activeRun(client: Pick<Pool, 'query'>, scheduleId: string) {
     const { rows } = await client.query<NonNullable<Schedule['activeRun']>>(
-      `SELECT u.id AS "turnId",u.status,
+      `SELECT r.id AS "runId",u.id AS "turnId",u.status,
           (SELECT m.id FROM messages m WHERE u.status='waiting'
             AND m.owner_id=u.owner_id AND m.thread_id=u.thread_id AND m.turn_id=u.id
             AND m.role='assistant' AND m.text<>'' AND m.hidden_at IS NULL AND ${activeThreadSql('m')}

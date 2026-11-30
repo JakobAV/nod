@@ -25,7 +25,7 @@ Web and desktop chat limit text message attempts to 120 per minute and audio mes
 
 Use the formatting toolbar to add underline, links, and other formatting to typed or pasted text. To link a selection within one paragraph, paste a single URL beginning with `https://` or `http://`. Code stays literal, including text that looks like a link or a code fence.
 
-- **Attach files.** Select **Attach files**, press Command+U on Mac or Ctrl+U on Windows and Linux while writing a message, paste an image or drop files anywhere in the conversation. Each file stays inside the composer while it uploads. Select it to open the same file viewer used for sent attachments, or retry or remove a failed upload. Each file can be 90 MB or smaller. Nod gets a copy in its [workspace](/use/workspace/). It sees PNG, JPEG and WebP images directly, up to 3.75 MB each and 16 MB per message, unless the model you chose can't read images.
+- **Attach files.** Select **Attach files**, press Command+U on Mac or Ctrl+U on Windows and Linux while writing a message, paste an image or drop files anywhere in the conversation. Each file stays inside the composer while it uploads. Select it to open the same file viewer used for sent attachments, or retry or remove a failed upload. Each file can be 90 MB or smaller. Nod gets a copy in its [workspace](/use/workspace/). It sees PNG, JPEG and WebP images directly, up to 3.75 MB each and 16 MB per message, unless the model you chose can't read images. While Nod's private computer isn't working, for example before WSL is set up on Windows, Nod still answers and sees your images; other files reach the workspace only once the private computer works, and Nod says so if it needs them.
 - **Reply to a message.** Hover over a message and select **Reply**. On touch screens or in a narrow chat, hold or right-click the bubble to open **Reply**, **React** and **Copy**. You can also focus a message and press Shift+F10. Replies show a formatted excerpt in the composer and sent reply. Select it to jump to the original message, then select **Return to previous position** to go back. To see the time inside the bottom-right corner of a bubble, hover over the message, focus one of its controls, or tap its text.
 
 Your unfinished draft stays on this device for your account and conversation. After a reload, Nod restores its text, reply target, and available uploaded files. It checks saved files before you can send them. If a check fails, select **Retry** or remove the file. An interrupted upload needs the original file again. Private entry values and recognized verification replies are excluded. A file that exceeds the limit is rejected individually; other valid files stay attached. Removing an uploaded draft file offers **Undo**.
@@ -76,7 +76,7 @@ When a visual makes an answer easier to understand, nod can include lists, sched
 
 A list shows one row per email, task, order or place, with a quiet dot and a short word for its state. Select a row to open its details or its link. A short shortlist of products or stays can show as tiles, and rows for products, stays and venues can carry a picture from the page they came from. When every row has a location, the list starts with a map with numbered pins. Nod's server fetches the map tiles from OpenStreetMap and the pictures from the listed pages once, when the answer arrives, and keeps them with the message. It reuses a map tile it fetched in the last week instead of asking OpenStreetMap again. Your browser does not contact those sites. A schedule shows days in time order and marks overlaps. A comparison puts two to four options side by side, with its recommendation on top. A draft card shows an email or message Nod prepared, with its recipients, its subject when it has one, its body and an action to send it or ask for changes. When a list has two to six rows, on any comparison, or when nod asks you to pick one, select an option on the card to send it as your answer; you can still type your own. Anything it sends still asks for your approval first.
 
-Each visual appears as a single preview. Hover over it or focus it with the keyboard to reveal its expand control, which stays visible on touch screens. Select that control to inspect it in the file panel. Nod delivers each result with its matching card and keeps the text for context, caveats and sources. A self-contained card can be the whole answer. Nod adds text for useful context or caveats instead of announcing the card or repeating its contents. Supplied sources and freshness details remain available inside the card. Nod can capture a page it visits and include the screenshot with its answer; select the image to inspect it in the file panel.
+Each visual appears as a single preview. Hover over it or focus it with the keyboard to reveal its expand control, which stays visible on touch screens. Select that control to inspect it in the file panel. Nod delivers each result with its matching card and keeps the text for context, caveats and sources. A self-contained card can be the whole answer. If a card that only shows information is still malformed after Nod corrects it once, and the message has text, Nod sends the text without the card rather than fail the message; a card that asks you to choose must be correct before it's sent. Nod adds text for useful context or caveats instead of announcing the card or repeating its contents. Supplied sources and freshness details remain available inside the card. Nod can capture a page it visits and include the screenshot with its answer; select the image to inspect it in the file panel.
 
 When the file panel has more than one file, select the filename at the top to switch files. You can also use the previous and next buttons.
 
@@ -171,7 +171,7 @@ Nod keeps quick answers, simple lookups such as flight searches, status question
 
 ## Notifications
 
-Choose **Enable notifications** after the first introduction, or turn them on in **Settings → Notifications**. **Not now** dismisses the offer. Nod only asks your browser for permission after you choose to enable notifications. If you block the request, allow notifications in the browser’s site settings before trying again.
+Choose **Turn on notifications** during setup, or turn them on later in **Settings → Notifications**. **Not now** leaves them off. Nod only asks your browser for permission after you choose to turn notifications on. If you block the request, allow notifications in the browser’s site settings before trying again.
 
 If your browser resets or blocks permission, the switch turns off. Once your browser allows requests again, turn on **Notifications** in **Settings → Notifications** to ask for permission. The switch stays off until permission is granted. Dismissing the request leaves it off; you can try again with the same switch. When enabled, **Send test notification** lets you check delivery.
 
@@ -257,17 +257,17 @@ Nod sometimes reacts to your messages too, such as ✅ when you say yes to somet
 
 Links to Nod screens open in the current window. A link to **Settings > Models** opens that Settings tab. Close Settings to return to the screen and control you used before. Browser Back and Forward also work.
 
-| To see or change                          | Open                                      |
-| ----------------------------------------- | ----------------------------------------- |
-| Your conversation                         | **Chat** in the sidebar                   |
-| Scheduled work                            | **Scheduled** in the sidebar              |
-| App connections                           | **Apps** in the sidebar                   |
-| Telegram and WhatsApp                     | **Channels** in the sidebar               |
-| Spending and activity                     | **Usage** in the sidebar                  |
-| Saved logins, cards, and browser sessions | **Vault** in the sidebar                  |
-| General preferences                       | **Settings** at the bottom of the sidebar |
-| Model connections and selection           | **Settings > Models**                     |
-| Saved notes and skills                    | **Settings > Memory**                     |
+| To see or change                | Open                                      |
+| ------------------------------- | ----------------------------------------- |
+| Your conversation               | **Chat** in the sidebar                   |
+| Scheduled work                  | **Scheduled** in the sidebar              |
+| App connections                 | **Apps** in the sidebar                   |
+| Telegram and WhatsApp           | **Channels** in the sidebar               |
+| Spending and activity           | **Usage** in the sidebar                  |
+| Saved logins and cards          | **Vault** in the sidebar                  |
+| General preferences             | **Settings** at the bottom of the sidebar |
+| Model connections and selection | **Settings > Models**                     |
+| Saved notes and skills          | **Settings > Memory**                     |
 
 In Telegram and WhatsApp, a screen link opens a public page. Select **Open in Nod** on the computer where Nod is installed. On a phone, use the location on that page to continue in Nod on your computer. The link contains only the screen name. It cannot change settings or approve an action.
 
@@ -287,7 +287,7 @@ After first-time setup, a short invitation points to **Report bug**. Dismiss it 
 
 When something in Nod itself fails, or you tell Nod that something in Nod isn't working, Nod drafts a bug report once with a short summary of what happened. In the app, the draft appears in chat as a card with the summary, **Include diagnostic report**, **Review** and **Send report**. One click on **Send report** sends it to the same recipient as the dialog. Nod skips this for errors from outside services, such as a missing connection, credits, an app outage or a website's own error, and in background checks.
 
-A request, task or schedule run that stops on an unexpected error outside the model connection ends with the same card. Its short summary names the error's code or type when it has one, such as `EADDRINUSE`. The full error goes in the diagnostic report, not the summary. When the computer runs out of disk space, Nod says so and asks you to free up space, without a card. When Nod loses the connection to a service it runs on your computer, it says so and asks you to restart Nod. A model connection failure links to **Settings > Models** instead. A reply the model cut off at its output limit offers no bug report either: say continue to pick up where it stopped, or choose a model with a larger output limit in **Settings > Models**.
+A request, task or schedule run that stops on an unexpected error outside the model connection ends with the same card. Its short summary names the error's code or type when it has one, such as `EADDRINUSE`. The full error goes in the diagnostic report, not the summary. When the computer runs out of disk space, Nod says so and asks you to free up space, without a card. When Nod loses the connection to a service it runs on your computer, it says so and asks you to restart Nod. A model connection failure links to **Settings > Models** instead. A reply the model cut off at its output limit offers no bug report either: say continue to pick up where it stopped, or choose a model with a larger output limit in **Settings > Models**. When calls to one tool fail five times without a success and the last was a call Nod can't accept, such as one with invalid arguments, Nod stops and says why, also without a bug report. In both cases, when another model connection is set up, Nod names it so you can switch.
 
 In Telegram and WhatsApp, the draft arrives as text. Reply "send" to share the summary, without a diagnostic report, since you can't review one there. To add the report, send the same draft from its card in Nod on your computer. Nod sends it only when your reply clearly asks for that, and otherwise asks you to confirm first. Nothing is sent until you click **Send report** or reply to send it.
 

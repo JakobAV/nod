@@ -249,6 +249,8 @@ export const analyticsEvent = z.discriminatedUnion('event', [
               'tools_unsupported',
               'quota_exhausted',
               'context_too_large',
+              'output_limit',
+              'invalid_tool_calls',
             ])
             .optional(),
           provider_status: z.number().int().min(100).max(599).optional(),

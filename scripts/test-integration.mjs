@@ -81,7 +81,9 @@ if (process.argv.includes('--run')) {
     });
   }
   try {
-    await command('pnpm', ['run', 'build']);
+    if (process.platform === 'win32')
+      await command(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'pnpm run build']);
+    else await command('pnpm', ['run', 'build']);
     await command('docker', [
       'build',
       '--file',

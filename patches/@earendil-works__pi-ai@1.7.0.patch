@@ -1,5 +1,5 @@
 diff --git a/dist/utils/overflow.js b/dist/utils/overflow.js
-index a106f863ccb322b58090f1c4ba82d62b0b2723f2..ac8fb374d7d17dd63e6239eca8d58b5289e08bed 100644
+index 9b7e262c77adb763db5b6c24a65b72c7b3b4653e..69e98350d7b44d39c07404c75abed2617788f1bb 100644
 --- a/dist/utils/overflow.js
 +++ b/dist/utils/overflow.js
 @@ -76,6 +76,10 @@ const CEREBRAS_BODYLESS_OVERFLOW_PATTERN = /^4(?:00|13)\s*(?:status code)?\s*\(n
