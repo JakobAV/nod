@@ -29,6 +29,10 @@ const browserErrors = {
     'The submit control stayed disabled. Nod did not activate it. Check the result before another attempt.',
   browser_card_site:
     'The approved card field could not accept the value, so nothing more was entered. Check the result before another attempt.',
+  browser_card_total:
+    'An amount on the checkout page changed after the payment was approved, so Nod did not submit it. Card details were entered on the page. Check the page and the total before a new approval.',
+  browser_card_unread:
+    'Nod could not read the checkout page text to check its amounts, so it stopped without submitting a payment. Card details may already be on the page. Check the page before another attempt.',
   browser_card_changed:
     'The checkout page changed. The operation may have reached the site. Check the result before another attempt.',
   browser_target_changed:

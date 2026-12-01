@@ -105,6 +105,7 @@ export function createPiMemoryCurator(options: {
       return {
         ...(await createPiModelRuntime(access, { automatic })),
         effort: access.effort,
+        hasTextCompanion: Boolean(access.textModel),
         subscription: access.method === 'subscription',
       };
     const runtime =
@@ -129,6 +130,7 @@ export function createPiMemoryCurator(options: {
       runtime,
       model,
       effort: options.lightest ? lightestEffort(getSupportedThinkingLevels(model)) : undefined,
+      hasTextCompanion: false,
       subscription: false,
       requestFacts: undefined,
     };
@@ -174,13 +176,14 @@ export function createPiMemoryCurator(options: {
         loaded = undefined;
         throw error;
       });
-      const { runtime, model, effort, subscription, requestFacts } = await loaded;
+      const { runtime, model, effort, hasTextCompanion, subscription, requestFacts } = await loaded;
       const sessionId = ['opencode', 'opencode-go'].includes(model.provider)
         ? crypto.randomUUID()
         : undefined;
       let attempt = 0;
-      const complete = async () => {
+      const complete = async (overrideEffort?: typeof effort) => {
         attempt++;
+        const activeEffort = overrideEffort ?? effort;
         const context: Context = {
           systemPrompt: instructions,
           messages: [
@@ -260,7 +263,7 @@ export function createPiMemoryCurator(options: {
             maxTokens: bounded ? 512 : task === 'ideas' ? 2048 : 8192,
             ...(sessionId ? { sessionId } : {}),
             ...(bounded ? { maxRetries: 0, timeoutMs: 10_000 } : {}),
-            reasoning: effort === 'off' ? undefined : effort,
+            reasoning: activeEffort === 'off' ? undefined : activeEffort,
           });
         } finally {
           const metrics = piUsageMetrics(reply?.usage);
@@ -319,15 +322,25 @@ export function createPiMemoryCurator(options: {
         capturePiModelCall(options.traces, call, { source: 'curator', task });
         return reply;
       };
-      const reply = await retryAssistantCall(
-        complete,
-        {
-          enabled: options.retry !== false && task !== 'vision' && task !== 'ideas' && !bounded,
-          maxRetries: 2,
-          baseDelayMs: 250,
-        },
-        signal,
-      );
+      const retryOptions = {
+        enabled: options.retry !== false && task !== 'vision' && task !== 'ideas' && !bounded,
+        maxRetries: 2,
+        baseDelayMs: 250,
+      };
+      let reply = await retryAssistantCall(() => complete(), retryOptions, signal);
+      let retriedAfterLength = false;
+      if (
+        reply.stopReason === 'length' &&
+        task === 'review' &&
+        !hasTextCompanion &&
+        !signal?.aborted
+      ) {
+        const lighter = lightestEffort(getSupportedThinkingLevels(model));
+        if (lighter !== effort) {
+          retriedAfterLength = true;
+          reply = await retryAssistantCall(() => complete(lighter), retryOptions, signal);
+        }
+      }
       if (
         reply.stopReason === 'error' ||
         reply.stopReason === 'aborted' ||
@@ -343,12 +356,15 @@ export function createPiMemoryCurator(options: {
                 : task === 'check'
                   ? 'The selected model is unavailable.'
                   : 'The memory model is unavailable.';
+        const retryNote = retriedAfterLength
+          ? ' Retried at lightest reasoning effort after stopping at the token limit.'
+          : '';
         const detail =
           reply.stopReason === 'error' && reply.errorMessage
-            ? ` The provider said: ${reply.errorMessage.trim().slice(0, 300)}`
+            ? `${retryNote} The provider said: ${reply.errorMessage.trim().slice(0, 300)}`
             : reply.stopReason === 'length'
-              ? ' The reply stopped at the token limit.'
-              : '';
+              ? `${retryNote} The reply stopped at the token limit.`
+              : retryNote;
         const status = [...(reply.errorMessage ?? '').matchAll(/\(HTTP (\d{3})\)/g)].at(-1)?.[1];
         throw Object.assign(
           new Error(`${label} Task: ${task}. Model: ${model.provider}/${model.id}.${detail}`),

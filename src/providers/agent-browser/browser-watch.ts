@@ -180,13 +180,23 @@ export async function watchBrowser(options: {
     socket.close();
     throw error;
   }
+  const tabs = (root: string) => [...pages.keys()].filter((page) => rootOf(page) === root);
   return {
     open: () => socket.readyState === WebSocket.OPEN,
     close: () => {
       closing = true;
       socket.close();
     },
-    tabs: (root: string) => [...pages.keys()].filter((page) => rootOf(page) === root),
+    tabs,
+    openTabs: async (root: string) => {
+      const open = new Set(
+        z
+          .object({ targetInfos: z.array(target) })
+          .parse(await send('Target.getTargets', {}))
+          .targetInfos.map((info) => info.targetId),
+      );
+      return tabs(root).filter((tab) => open.has(tab));
+    },
     closeTab: (page: string) => send('Target.closeTarget', { targetId: page }),
     newWindow: async () =>
       String((await send('Target.createTarget', { url: 'about:blank', newWindow: true })).targetId),

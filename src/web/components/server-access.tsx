@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { apiResponse, responseError } from '../lib/api';
+import { shorten } from '../../shared/text.ts';
 import { NodGlyph } from './motion';
 import { Button, Field, Input, Notice } from './ui';
 
@@ -23,7 +24,7 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
         setError(
           response.status === 401
             ? 'Check your token and try again.'
-            : `Could not connect (HTTP ${response.status}): ${message.length > 200 ? `${message.slice(0, 199)}…` : message}`,
+            : `Could not connect (HTTP ${response.status}): ${shorten(message, 200)}`,
         );
         return;
       }

@@ -355,7 +355,16 @@ export function createSession(options: {
       return true;
     }
     if (pending.kind === 'secret') {
-      if (pending.request?.kind === 'payment' && !approves('pay', pending.request)) {
+      const shown =
+        pending.request?.kind === 'payment'
+          ? (
+              await pool.query(
+                `SELECT origin, amount_minor::text AS "amountMinor", currency, destinations FROM vault_payments WHERE id::text=$1 AND status='pending'`,
+                [pending.request.id],
+              )
+            ).rows[0]
+          : undefined;
+      if (pending.request?.kind === 'payment' && !approves('pay', pending.request, shown)) {
         interactions.push({ kind: 'approval', action: 'pay', text: pending.text, reply: 'No', at });
         userMessages.push({ at, text: 'No' });
         answeredRequests.add(pending.request.id);

@@ -541,7 +541,8 @@ jobs:
       - run: |
           pnpm install --frozen-lockfile
           pnpm --dir desktop install --frozen-lockfile
-          choco install nsis --yes --no-progress
+      - name: Install NSIS
+        run: ./.github/scripts/setup-windows-nsis.ps1
       - name: Download verified Windows Electron
         env:
           GH_TOKEN: ${{ github.token }}
@@ -593,7 +594,8 @@ jobs:
       - run: |
           pnpm install --frozen-lockfile
           pnpm --dir desktop install --frozen-lockfile
-          choco install nsis --yes --no-progress
+      - name: Install NSIS
+        run: ./.github/scripts/setup-windows-nsis.ps1
       - name: Download verified Windows Electron
         env:
           GH_TOKEN: ${{ github.token }}

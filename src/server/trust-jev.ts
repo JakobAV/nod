@@ -632,7 +632,7 @@ export async function checkJevTrust(
     ? {
         run: true,
         because: read ? 'read' : quote,
-        ...(!read ? { source: source?.source, terms: [] } : {}),
+        ...(!read ? { source: source?.source } : {}),
       }
     : { run: false, ...(source?.rule ? { rule: true } : {}) };
 }

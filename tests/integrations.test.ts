@@ -6888,8 +6888,18 @@ test(
     );
     for (const [key, value] of Object.entries(globals))
       Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-    dom.window.open = () =>
-      ({ closed: false, close() {}, location: { href: '' } }) as unknown as Window;
+    const windows: Array<{ closed: boolean; location: { href: string } }> = [];
+    dom.window.open = () => {
+      const popup = {
+        closed: false,
+        close() {
+          popup.closed = true;
+        },
+        location: { href: '' },
+      };
+      windows.push(popup);
+      return popup as unknown as Window;
+    };
     const { act, createElement } = await import('react');
     const { createRoot } = await import('react-dom/client');
     const { useAppSignIn } = await import('../src/web/hooks/use-app-sign-in.ts');
@@ -6984,6 +6994,9 @@ test(
               assert.equal(signIn.completed, undefined);
               return;
             }
+            assert.equal(windows.at(-1)!.closed, false);
+            assert.equal(windows.at(-1)!.location.href, signIn.signInUrl);
+            assert.equal(signIn.signInOpened, true);
             const callback = new URL(f.callbacks.at(-1)!);
             callback.searchParams.set('account', [...f.accounts.keys()].at(-1)!);
             const completion = f.app.inject({ url: callback.pathname + callback.search });
@@ -7274,7 +7287,8 @@ test(
   'native app sign-ins survive browser key metadata and preserve owned callback completion',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
   async (t) => {
-    const f = await appsFixture(t);
+    const captured: import('../src/server/analytics.ts').AnalyticsEvent[] = [];
+    const f = await appsFixture(t, {}, { analytics: (event) => captured.push(event) });
     const root = await mkdtemp(join(tmpdir(), 'nod-native-sign-in-'));
     const browser = createIntegrationBrowser();
     t.after(async () => {
@@ -7282,6 +7296,7 @@ test(
       await rm(root, { recursive: true, force: true });
     });
     const starts = new Map<string, { challenge: string; toolkit: string }>();
+    const failed = new Set<string>();
     let completions = 0;
     const proxy = createComposioProxy({
       dataRoot: root,
@@ -7307,7 +7322,10 @@ test(
           });
         }
         if (path === '/v2/connect/status')
-          return Response.json({ pairingConfirmed: starts.has(body.ticket) });
+          return Response.json({
+            pairingConfirmed: starts.has(body.ticket),
+            ...(failed.has(body.ticket) ? { failed: true } : {}),
+          });
         assert.equal(path, '/v2/connect/complete');
         const started = starts.get(body.transactionId)!;
         assert.ok(started);
@@ -7449,6 +7467,25 @@ test(
           await finishing;
         }
         assert.deepEqual(await status(attempt), { completed: [attempt.hash], apps: [] });
+      },
+    );
+    await t.test(
+      'a sign-in that failed at the provider ends at the next status check',
+      async () => {
+        const attempt = await begin('github');
+        assert.equal((await start(attempt, key)).startStatus, 200);
+        captured.length = 0;
+        failed.add(new URL(attempt.callback, 'http://localhost').searchParams.get('state')!);
+        assert.equal((await status(attempt)).apps[0]?.available, false);
+        assert.deepEqual(
+          captured.flatMap((entry) =>
+            entry.event === 'connection_changed'
+              ? [[entry.properties.status, entry.properties.failure_reason]]
+              : [],
+          ),
+          [['failed', 'cancelled']],
+        );
+        assert.equal(await outcome(attempt), 'expired');
       },
     );
     await t.test('invalid keys expire their attempt and a fresh retry succeeds', async () => {
@@ -8466,7 +8503,18 @@ test(
     const admission = createWorkAdmission();
     admission.pause();
     let paused = false;
-    const f = await appsFixture(t, {}, { admission, paused: async () => paused });
+    let pauseChecks = 0;
+    const f = await appsFixture(
+      t,
+      {},
+      {
+        admission,
+        paused: async () => {
+          pauseChecks++;
+          return paused;
+        },
+      },
+    );
     const selected = await f.connect('gmail');
     const metadata = {
       subject: 'Question about the upcoming planning review '.repeat(10),
@@ -8484,7 +8532,11 @@ test(
       hasMore: false,
       messages: cursor ? [message('112233445566'), message('223344556677')] : [],
     });
+    const beforePoll = pauseChecks;
     await f.service.pollInboxes();
+    assert.equal(pauseChecks, beforePoll + 1);
+    await f.service.pollInboxes();
+    assert.equal(pauseChecks, beforePoll + 1);
     const send = (id: string) =>
       f.app.inject({
         method: 'POST',

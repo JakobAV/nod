@@ -17,6 +17,8 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { choiceAnswerText, splitQuestion } from '../../shared/answer-choices';
 import type { Activity, Message } from '../../shared/contracts';
+import { describeModelFailure } from '../../shared/model-quota';
+import { ModelFailureCard } from './model-failure';
 import { LiveLine } from './live-line';
 import { reactionEmoji } from '../../shared/emoji';
 import {
@@ -25,6 +27,7 @@ import {
   presentationPick,
   presentationSchema,
   presentationText,
+  scheduleRunText,
 } from '../../shared/presentation';
 import { Button, Checkbox, Loading, Notice } from './ui';
 import { ActionMenuItem, ActionMenuSurface, actionMenuTabTarget } from './action-menu';
@@ -365,6 +368,7 @@ export function MessageBubble({
   onReply,
   onRetry,
   onAnswer,
+  onDismiss,
   answersDisabled,
   onApprove,
   onStopTask,
@@ -394,6 +398,7 @@ export function MessageBubble({
   onReply?(quote?: string): void;
   onRetry?(): void;
   onAnswer?: AnswerChoicesProps['onAnswer'];
+  onDismiss?(): Promise<boolean>;
   answersDisabled?: boolean;
   onApprove?(approved: boolean, label: string): Promise<boolean | 'unavailable'>;
   onStopTask?(): Promise<void>;
@@ -517,116 +522,121 @@ export function MessageBubble({
         )
       : [];
   const pickedChoices = picked.map((index) => pickChoices[index]!);
-  const cardPick: CardPick | null = pickChoices.length
-    ? {
-        chosen: answered.length ? answered : picked,
-        written,
-        multiple,
-        sent:
-          answered.length > 0 ||
-          openAnswered ||
-          Boolean(pickQuestion?.choiceAnswer) ||
-          pickQuestion?.interaction?.status === 'selected' ||
-          pickQuestion?.interaction?.status === 'fulfilled',
-        closed:
-          gone ||
-          interactionClosed ||
-          (!openChoices.length &&
-            !pickQuestion!.answerChoicesPending &&
-            !pickQuestion!.choiceAnswer &&
-            !sending),
-        disabled: openChoices.length
-          ? answersDisabled === true || sending || openAnswered
-          : gone ||
-            interactionClosed ||
-            !pickQuestion!.answerChoicesPending ||
-            !onAnswer ||
-            answersDisabled === true ||
-            sending,
-        choose(index) {
-          if (sending || openAnswered) return;
-          setPicked((current) =>
-            !multiple
-              ? [index]
-              : current.includes(index)
-                ? current.filter((value) => value !== index)
-                : [...current, index].sort((a, b) => a - b),
-          );
-          if (!multiple) setWritten('');
-          setError('');
-        },
-        write(next) {
-          if (sending || openAnswered) return;
-          setWritten(next);
-          if (!multiple && next.trim()) setPicked([]);
-          setError('');
-        },
-        send(fallback) {
-          if (sending || openAnswered || gone) return;
-          const note = (written.trim() || fallback?.trim() || '').trim();
-          const chosen = multiple || !note ? pickedChoices : [];
-          if (!note && !chosen.length) return;
-          const text = [choiceAnswerText(chosen), note].filter(Boolean).join('\n');
-          const choiceIds = chosen.map((choice) => choice.id);
-          const outcome = openChoices.length
-            ? onChoose?.(text)
-            : onAnswer?.(
-                text,
-                !choiceIds.length
-                  ? { custom: true }
-                  : note
-                    ? { choiceIds, custom: true }
-                    : { choiceIds },
-              );
-          if (!outcome) return;
-          setSending(true);
-          setError('');
-          void outcome.then(
-            (result) => {
-              setSending(false);
-              if (result === true) {
-                setWritten('');
-                if (!chosen.length) setPicked([]);
-              } else if (result === 'unavailable') {
-                setGone(true);
-              } else if (result === false) {
-                setError('Your choice could not be sent. Try again.');
-              }
-            },
-            (cause) => {
-              setSending(false);
-              setError(errorMessage(cause));
-            },
-          );
-        },
-        skip() {
-          if (sending || openAnswered || gone) return;
-          const outcome = openChoices.length
-            ? onChoose?.('Skip')
-            : onAnswer?.('Skip', { custom: true });
-          if (!outcome) return;
-          setSending(true);
-          setError('');
-          void outcome.then(
-            (result) => {
-              setSending(false);
-              if (result === true) {
-                setWritten('');
-                setPicked([]);
-              } else if (result === 'unavailable') {
-                setGone(true);
-              } else if (result === false) {
-                setError('Your choice could not be sent. Try again.');
-              }
-            },
-            (cause) => {
-              setSending(false);
-              setError(errorMessage(cause));
-            },
-          );
-        },
-      }
-    : null;
+  const cardPickClosed =
+    gone ||
+    interactionClosed ||
+    (!openChoices.length &&
+      Boolean(pickQuestion) &&
+      !pickQuestion!.answerChoicesPending &&
+      !pickQuestion!.choiceAnswer &&
+      !sending);
+  const cardPickSent =
+    answered.length > 0 ||
+    openAnswered ||
+    Boolean(pickQuestion?.choiceAnswer) ||
+    pickQuestion?.interaction?.status === 'selected' ||
+    pickQuestion?.interaction?.status === 'fulfilled';
+  const cardPick: CardPick | null =
+    pickChoices.length && (!cardPickClosed || cardPickSent)
+      ? {
+          chosen: answered.length ? answered : picked,
+          written,
+          multiple,
+          sent: cardPickSent,
+          disabled: openChoices.length
+            ? answersDisabled === true || sending || openAnswered
+            : gone ||
+              interactionClosed ||
+              !pickQuestion!.answerChoicesPending ||
+              !onAnswer ||
+              answersDisabled === true ||
+              sending,
+          choose(index) {
+            if (sending || openAnswered) return;
+            setPicked((current) =>
+              !multiple
+                ? [index]
+                : current.includes(index)
+                  ? current.filter((value) => value !== index)
+                  : [...current, index].sort((a, b) => a - b),
+            );
+            if (!multiple) setWritten('');
+            setError('');
+          },
+          write(next) {
+            if (sending || openAnswered) return;
+            setWritten(next);
+            if (!multiple && next.trim()) setPicked([]);
+            setError('');
+          },
+          send(fallback) {
+            if (sending || openAnswered || gone) return;
+            const note = (written.trim() || fallback?.trim() || '').trim();
+            const chosen = multiple || !note ? pickedChoices : [];
+            if (!note && !chosen.length) return;
+            const text = [choiceAnswerText(chosen), note].filter(Boolean).join('\n');
+            const choiceIds = chosen.map((choice) => choice.id);
+            const outcome = openChoices.length
+              ? onChoose?.(text)
+              : onAnswer?.(
+                  text,
+                  !choiceIds.length
+                    ? { custom: true }
+                    : note
+                      ? { choiceIds, custom: true }
+                      : { choiceIds },
+                );
+            if (!outcome) return;
+            setSending(true);
+            setError('');
+            void outcome.then(
+              (result) => {
+                setSending(false);
+                if (result === true) {
+                  setWritten('');
+                  if (!chosen.length) setPicked([]);
+                } else if (result === 'unavailable') {
+                  setGone(true);
+                  setError('This choice is no longer available.');
+                } else if (result === false) {
+                  setError('Your choice could not be sent. Try again.');
+                }
+              },
+              (cause) => {
+                setSending(false);
+                setError(errorMessage(cause));
+              },
+            );
+          },
+          skip() {
+            if (sending || openAnswered || gone) return;
+            if (!onDismiss) {
+              setGone(true);
+              setWritten('');
+              setPicked([]);
+              return;
+            }
+            setSending(true);
+            setError('');
+            void onDismiss().then(
+              (ok) => {
+                setSending(false);
+                if (ok) {
+                  setGone(true);
+                  setWritten('');
+                  setPicked([]);
+                } else {
+                  setError('Could not dismiss this prompt. Try again.');
+                }
+              },
+              (cause) => {
+                setSending(false);
+                setError(errorMessage(cause));
+              },
+            );
+          },
+        }
+      : null;
   const [copied, setCopied] = useState(false);
   const [quote, setQuote] = useState('');
   const [quotePoint, setQuotePoint] = useState({ left: 0, top: 0 });
@@ -921,6 +931,10 @@ export function MessageBubble({
     onReply?.(quote || undefined);
     setQuote('');
   }
+  const modelFailure =
+    !run && message.role === 'assistant' && message.streamId?.startsWith('model-failure:')
+      ? describeModelFailure(message.text)
+      : undefined;
   return (
     <article
       ref={articleElement}
@@ -934,7 +948,16 @@ export function MessageBubble({
       <div className="message-content">
         {work && <WorkLabel work={work} />}
         {run && <ScheduleRunTrack run={run} />}
-        <div className="message-row" hidden={run?.outcome === 'failed' || !hasBubbleContent}>
+        {modelFailure && <ModelFailureCard failure={modelFailure} />}
+        <div
+          className="message-row"
+          hidden={
+            run?.outcome === 'failed' ||
+            (run && message.text === scheduleRunText(run)) ||
+            Boolean(modelFailure) ||
+            !hasBubbleContent
+          }
+        >
           <div className={`message-bubble${!streaming && shownReaction ? ' has-reaction' : ''}`}>
             <div
               className="message-body"
@@ -1020,6 +1043,7 @@ export function MessageBubble({
                   title={cardTitle}
                   disabled={answersDisabled}
                   onAnswer={onAnswer!}
+                  onDismiss={onDismiss}
                 />
               ) : card === 'answered' ? (
                 <ChoiceAnswer

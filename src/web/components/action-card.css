@@ -234,19 +234,23 @@
 .choice-card-row {
   box-sizing: border-box;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   width: 100%;
   min-height: 48px;
-  padding: 8px 14px;
+  padding: 11px 14px;
   border: 0;
   border-top: 1px solid var(--border);
   color: var(--foreground);
   background: var(--surface);
   font: inherit;
   font-size: 15px;
-  line-height: 20px;
+  line-height: 21px;
   text-align: left;
+}
+.choice-card-input {
+  align-items: center;
+  padding-block: 8px;
 }
 .choice-card-row:first-child {
   border-top: 0;

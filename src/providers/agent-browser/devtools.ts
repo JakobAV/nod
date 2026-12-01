@@ -242,10 +242,37 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
     return result?.value;
   };
 
+  const documents = async () =>
+    JSON.stringify(
+      await Promise.all(
+        [...sessions].map(async (session) =>
+          (await tree(session).catch(() => [])).map((frame) => frame.loaderId),
+        ),
+      ),
+    );
+
   async function everyFrame(
     expression: string,
     shadows?: 'document' | 'focus',
     strict = Boolean(shadows),
+  ) {
+    const before = await documents();
+    const first = await inspectFrames(expression, shadows, strict).then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error }),
+    );
+    if ((await documents()) === before) {
+      if ('error' in first) throw first.error;
+      return first.value;
+    }
+    worlds.clear();
+    return inspectFrames(expression, shadows, strict);
+  }
+
+  async function inspectFrames(
+    expression: string,
+    shadows: 'document' | 'focus' | undefined,
+    strict: boolean,
   ) {
     const results: Array<FocusedField & { value: unknown }> = [];
     for (const session of [...sessions]) {

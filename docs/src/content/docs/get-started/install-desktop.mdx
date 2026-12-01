@@ -82,9 +82,11 @@ The desktop app does not support Windows on Arm. You can open a [self-hosted Nod
 
 2. Run `nod-Setup-x64.exe`. Windows shows n8n GmbH as the publisher, though SmartScreen can still warn about a new release. Choose the app's install folder, then select **Install**. Use an empty folder or the current Nod folder. The installer installs Nod for your Windows account, adds it to the Start menu, and opens it. An existing installation starts with its current folder selected. Automatic updates keep that folder.
 
+   If the installer finds that Windows Subsystem for Linux (WSL) isn't set up on your PC, it offers to install it, because Nod's browser and workspace run in it. Select **Yes** and approve the administrator request. When Nod is installed, select **Yes** to restart now. Nod opens after the restart. Select **No** to restart later, and Nod opens right away. Chat works before the restart.
+
 3. At Welcome, choose **Connect to a server** to use an existing assistant, or **Get started** to start a local one. Local setup offers an optional email connection, a few optional questions about you, a model if none works yet, a choice about notifications, a choice about conversation traces, which also says basic usage data is shared by default for new owners and can be turned off in **Settings → Privacy & data**, and an optional email address for updates about Nod and other n8n products, with its own consent checkbox. Discord and forum links are also in **Settings → General**. Other apps can be connected later from the first chat or **Apps**. Nod tries to turn on **Open at login** when local setup finishes. If the operating system blocks this setting, setup still finishes. Windows notification settings control delivery. You can change these preferences later in Settings.
 
-4. If WSL is missing, Nod starts installing it after setup. Approve the administrator request and restart Windows when it's convenient; chat keeps working until then, and your saved connections and settings are kept.
+4. If WSL is still missing, for example because you skipped it in the installer, Nod starts installing it once after setup. Approve the administrator request and restart Windows when it's convenient; chat keeps working until then, and your saved connections and settings are kept.
 
 5. Keep your internet connection on. When setup is ready, Nod opens your chat with your saved connections. See [Your first conversation](/get-started/first-conversation/).
 
@@ -101,7 +103,7 @@ Choose **Turn Off Nod** in the tray, then run this command in Windows PowerShell
 irm https://raw.githubusercontent.com/n8n-io/nod/main/deployment/n8n/install.ps1 | iex
 ```
 
-Use a normal PowerShell window, not **Run as administrator**. It finds the latest published GitHub release, verifies the installer and runtime file, installs Nod, and opens it. An existing installation keeps its current path. Your existing data stays in place. You don't need a GitHub account.
+Use a normal PowerShell window, not **Run as administrator**. It finds the latest published GitHub release, verifies the installer and runtime file, installs Nod, and opens it. If WSL is missing, Windows asks for administrator approval to install it. When that install finishes, the script tells you to restart your PC. An existing installation keeps its current path. Your existing data stays in place. You don't need a GitHub account.
 
 </details>
 

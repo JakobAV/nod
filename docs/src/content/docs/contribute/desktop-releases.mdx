@@ -229,7 +229,7 @@ Nod releases are tagged `nod-v*`. Releases built from this code download metadat
 
 There's no daily release. Only a merged release pull request, which changes `desktop/release.json`, starts **Build desktop release**; other merges to `main` don't run it. The [capability evals](/contribute/evals/) don't gate publication.
 
-Pull requests and normal merges to `main` run source checks and isolated native update fixtures on Windows and both Mac architectures when desktop files change. These fixtures check secure storage, installer failures and saved-profile preservation without publishing a release.
+Merges to `main` run the native update fixtures on both Mac architectures and the Windows setup checks when their desktop inputs change. The Windows update fixture runs each night and on manual CI runs. Pull requests and the merge queue skip all of them. These fixtures check secure storage, installer failures and saved-profile preservation without publishing a release. To run them on your branch, see [Test on Windows runners](/windows/runners/#run-ci-on-your-branch).
 
 Each night, and when you start **CI** by hand on a branch, a Windows runner also checks a real first setup, update and next start. It turns on real-time virus scanning, installs the latest published release, opens it and waits for the private computer and background service, trying again up to twice if that release fails to start. It then installs the current build over it, opens Nod again and checks a later start too. The job reuses the published Windows runtime that matches the source, or the latest published one. **Build desktop release** runs the same check on the installer it built.
 

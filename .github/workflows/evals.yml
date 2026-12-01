@@ -324,14 +324,14 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Download shard artifacts
         if: needs.plan.outputs.run == 'true'
-        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: eval-shard-*
           path: .local/capability-evals
           merge-multiple: true
       - name: Download the nightly baseline
         if: needs.plan.outputs.run == 'true' && needs.plan.outputs.baseline_run != ''
-        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: capability-evals
           path: .local/capability-evals

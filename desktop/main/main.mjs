@@ -500,49 +500,181 @@ const lifecycle = createDesktopLifecycle({
     sendComputerState();
     preloadPendingUpdate();
     if (engineReady && computerState.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+    remindWslOnce();
+    reportWslReady();
   },
 });
 
 let wslInstall;
 let wslInstalled = false;
+let wslReadyReport;
+const bootedAt = Date.now() - secondsSinceBootAtLaunch * 1000;
+const wslTriggers = ['automatic', 'manual', 'installer', 'reminder'];
+const wslInstallMarker = () => join(profileRoot, 'wsl-install.json');
+
+async function readWslInstall() {
+  const handoff = join(app.getPath('userData'), 'wsl-installer.json');
+  const installed = await stat(handoff).catch(() => undefined);
+  if (installed) {
+    const at = installed.mtime.toISOString();
+    await writeFile(
+      wslInstallMarker(),
+      JSON.stringify({ requestedAt: at, installedAt: at, trigger: 'installer' }),
+      { mode: 0o600 },
+    );
+    await rm(handoff, { force: true });
+  }
+  return JSON.parse(await readFile(wslInstallMarker(), 'utf8'));
+}
+
+function showWslRestart() {
+  const message =
+    'Restart your PC to finish installing WSL. Nod’s browser and workspace start after that.';
+  if (engineReady)
+    update({ runtime: { ...status.runtime, phase: 'error', message, needsWsl: false } });
+  else update({ phase: 'error', message, error: message, needsWsl: false });
+}
 
 async function installWslOnce() {
   if (process.platform !== 'win32' || remoteConnection || quitting) return;
   if (!welcomePassed && !onboardingCompleted) return;
-  if (wslInstalled) {
-    update({
-      runtime: {
-        ...status.runtime,
-        message:
-          'Restart your PC to finish installing WSL. Nod’s browser and workspace start after that.',
-        needsWsl: false,
-      },
-    });
-    return;
-  }
+  if (wslInstalled) return showWslRestart();
   if (wslInstall) return;
-  const marker = join(profileRoot, 'wsl-install.json');
   wslInstall = (async () => {
-    if (
-      await access(marker).then(
-        () => true,
-        () => false,
-      )
-    )
-      return;
-    await writeFile(marker, JSON.stringify({ requestedAt: new Date().toISOString() }), {
-      mode: 0o600,
-    });
-    const { installWsl } = await import(
-      pathToFileURL(join(engineRoot, 'desktop/runtime/windows.mjs')).href
-    );
-    await lifecycle.install(async (options) => {
-      await installWsl(options);
+    const marker = await readWslInstall().catch(() => undefined);
+    if (marker && !marker.readyAt && Date.parse(marker.installedAt) > bootedAt) {
       wslInstalled = true;
-    });
+      return showWslRestart();
+    }
+    if (marker) return;
+    await installWslWith('automatic');
   })().catch(
     (error) => void writeDiagnostic(`WSL install failed. ${error.message}`).catch(() => {}),
   );
+}
+
+async function installWslWith(trigger, options) {
+  const { installWsl } = await import(
+    pathToFileURL(join(engineRoot, 'desktop/runtime/windows.mjs')).href
+  );
+  await lifecycle.install(async (installOptions) => {
+    const requestedAt = new Date().toISOString();
+    const mark = (fields) =>
+      writeFile(wslInstallMarker(), JSON.stringify({ requestedAt, trigger, ...fields }), {
+        mode: 0o600,
+      });
+    await mark().catch((error) => {
+      if (trigger === 'automatic') throw error;
+    });
+    captureWslInstall({ status: 'started', trigger });
+    try {
+      await installWsl(installOptions);
+    } catch (error) {
+      captureWslInstall(
+        error.exitCode === 1223
+          ? { status: 'not_started', trigger }
+          : {
+              status: 'failed',
+              trigger,
+              ...(Number.isInteger(error.exitCode) && { failure_exit_code: error.exitCode }),
+            },
+      );
+      throw error;
+    }
+    wslInstalled = true;
+    await mark({ installedAt: new Date().toISOString() }).catch(() => {});
+    captureWslInstall({ status: 'installed', trigger });
+  }, options);
+}
+
+let wslReminder;
+
+function remindWslOnce() {
+  if (
+    process.platform !== 'win32' ||
+    remoteConnection ||
+    quitting ||
+    wslReminder ||
+    wslInstalled ||
+    !engineReady ||
+    !onboardingCompleted ||
+    !status.runtime?.needsWsl ||
+    computerState?.error?.code !== 'NOD_WSL_REQUIRED'
+  )
+    return;
+  const window = [...engineWindows].find((item) => !item.isDestroyed() && item.isVisible());
+  if (!window) return;
+  wslReminder = (async () => {
+    const marker = await readWslInstall().catch(() => undefined);
+    if (!marker || marker.trigger || marker.readyAt || marker.remindedAt) return;
+    await writeFile(
+      wslInstallMarker(),
+      JSON.stringify({ ...marker, remindedAt: new Date().toISOString() }),
+      { mode: 0o600 },
+    );
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'question',
+      message: 'Finish setting up Nod’s browser and workspace',
+      detail:
+        'They need Windows Subsystem for Linux (WSL), which isn’t working on this PC yet. Windows asks for administrator approval, and you restart your PC afterwards. Chat keeps working until then.',
+      buttons: ['Install WSL', 'Not now'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (response === 1) return captureWslInstall({ status: 'declined', trigger: 'reminder' });
+    for (let waited = 0; lifecycle.busy && waited < 120; waited++)
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    await installWslWith('reminder', { warmup: false });
+    showWslRestart();
+  })().catch(
+    (error) => void writeDiagnostic(`WSL install failed. ${error.message}`).catch(() => {}),
+  );
+}
+
+function reportWslReady() {
+  if (
+    process.platform !== 'win32' ||
+    remoteConnection ||
+    !engineReady ||
+    !computerState ||
+    computerState.error ||
+    wslReadyReport
+  )
+    return;
+  wslReadyReport = (async () => {
+    const marker = await readWslInstall();
+    if (marker.readyAt || !wslTriggers.includes(marker.trigger)) return;
+    await writeFile(
+      wslInstallMarker(),
+      JSON.stringify({ ...marker, readyAt: new Date().toISOString() }),
+      { mode: 0o600 },
+    );
+    captureWslInstall({ status: 'ready', trigger: marker.trigger });
+  })().catch(() => {});
+}
+
+function captureWslInstall(properties) {
+  if (quitting) return;
+  const openedAt = Date.now();
+  void (async () => {
+    const analytics = await analyticsConfiguration();
+    if (!analytics.enabled || !analytics.distinctId || testInstall) return;
+    await captureNativeAnalytics({
+      event: 'wsl_install_changed',
+      distinctId: analytics.distinctId,
+      openedAt,
+      uuid: randomUUID(),
+      properties,
+      verifyConsent: async () => {
+        if (quitting) return false;
+        const response = await engineRequest('/api/session');
+        if (!response.ok) return false;
+        const session = await response.json();
+        return session.settings?.usageData === true && session.analytics?.enabled === true;
+      },
+    });
+  })().catch(() => {});
 }
 
 function sendComputerState() {
@@ -2451,6 +2583,8 @@ async function finishEnginePreparation() {
   engineReady = true;
   sendComputerState();
   if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+  remindWslOnce();
+  reportWslReady();
   update({
     phase: 'ready',
     stage: 'ready',
@@ -3841,6 +3975,7 @@ else {
         const present = pendingRenderers.get(window);
         pendingRenderers.delete(window);
         present?.();
+        if (engineWindows.has(window)) remindWslOnce();
       });
       ipcMain.handle('nod:status', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
@@ -4103,17 +4238,12 @@ else {
           cancelId: 1,
           noLink: true,
         });
-        if (response === 1) return status;
-        const { installWsl } = await import(
-          pathToFileURL(join(engineRoot, 'desktop/runtime/windows.mjs')).href
-        );
-        await lifecycle.install(installWsl, { warmup: false });
-        const restart = 'Restart your PC, then open Nod again.';
-        if (engineReady)
-          update({
-            runtime: { ...status.runtime, phase: 'error', message: restart, needsWsl: false },
-          });
-        else update({ phase: 'error', message: restart, error: restart, needsWsl: false });
+        if (response === 1) {
+          captureWslInstall({ status: 'declined', trigger: 'manual' });
+          return status;
+        }
+        await installWslWith('manual', { warmup: false });
+        showWslRestart();
         return status;
       });
       ipcMain.handle('nod:runtime:choose-folder', (event) => {

@@ -2494,6 +2494,8 @@ test('browser checks retain successful named checkbox choices only on their page
     ['@old', [{ role: 'checkbox', name: 'Include old records' }]],
     ['@failed', [{ role: 'checkbox', name: 'Failed option' }]],
     ['@blocked', [{ role: 'checkbox', name: 'Blocked option' }]],
+    ['@qty', [{ role: 'combobox', name: 'Quantity' }]],
+    ['@shipping', [{ role: 'radio', name: 'Standard shipping' }]],
     [
       '@ambiguous',
       [
@@ -2506,6 +2508,8 @@ test('browser checks retain successful named checkbox choices only on their page
     async (tools) => {
       await call(tools, 'browser', { action: 'open', url });
       await call(tools, 'browser', { action: 'fill', selector: '@query', text: 'Synthetic query' });
+      await call(tools, 'browser', { action: 'select', selector: '@qty', text: '7' });
+      await call(tools, 'browser', { action: 'check', selector: '@shipping' });
       await call(tools, 'browser', { action: 'check', selector: '@skip' });
       await call(tools, 'browser', { action: 'uncheck', selector: '@old' });
       await assert.rejects(call(tools, 'browser', { action: 'check', selector: '@failed' }));
@@ -2528,26 +2532,30 @@ test('browser checks retain successful named checkbox choices only on their page
           origin: new URL(url).origin,
           url,
           controls: controls.get(step?.selector ?? ''),
+          ...(step?.selector === '@blocked'
+            ? { submits: { method: 'POST', to: 'https://example.com/submit' } }
+            : {}),
         }),
         act: async (_id, step) => {
           assert.equal('choice' in step, false);
           assert.equal('binding' in step, false);
           assert.notEqual(step.selector, '@blocked');
           if (step.selector === '@failed') throw new Error('Synthetic browser failure');
-          if (['check', 'uncheck', 'click'].includes(step.action))
+          if (['check', 'uncheck', 'select', 'click'].includes(step.action))
             assert.equal(step.expectUrl, url);
           return { url, text: 'Synthetic form' };
         },
       }),
     },
   );
-  assert.deepEqual(seen.find(({ selector }) => selector === '@skip')?.typed, ['Synthetic query']);
-  assert.deepEqual(seen.find(({ selector }) => selector === '@old')?.typed, [
-    'Synthetic query',
-    'Checked: Skip delivery',
-  ]);
+  assert.deepEqual(
+    seen.map(({ selector }) => selector),
+    ['@blocked', '@ambiguous', '@save', '@other-save'],
+  );
   assert.deepEqual(seen.find(({ selector }) => selector === '@save')?.typed, [
     'Synthetic query',
+    '7',
+    'Checked: Standard shipping',
     'Checked: Skip delivery',
     'Unchecked: Include old records',
   ]);
@@ -2675,6 +2683,22 @@ test('browser_run executes multi-step scripts with isolation, Trust checks, diff
         }),
         /Code generation from strings disallowed/,
       );
+      const filteredSnapshot = text(
+        await call(tools, 'browser_run', {
+          code: `
+            const snap = await page.snapshot();
+            return snap.text.split('\\n').filter((line) => line.includes('Line A'));
+          `,
+        }),
+      );
+      assert.match(filteredSnapshot, /Line A/);
+      assert.doesNotMatch(filteredSnapshot, /Line C/);
+      await call(tools, 'browser_run', {
+        code: `
+          await page.click('#switch-toggle');
+          return 'toggled';
+        `,
+      });
       const cyclicLog = text(
         await call(tools, 'browser_run', {
           code: `
@@ -2736,10 +2760,13 @@ test('browser_run executes multi-step scripts with isolation, Trust checks, diff
     },
     {
       computer: fakeComputer({
-        currentPage: async () => ({
+        currentPage: async (_id, step) => ({
           origin: 'https://example.com',
           url,
-          controls: [{ role: 'button', name: 'Go' }],
+          controls:
+            step?.selector === '#switch-toggle'
+              ? [{ role: 'switch', name: 'Marketing' }]
+              : [{ role: 'button', name: 'Go' }],
         }),
         act: async (_id, step, signal) => {
           acted.push({

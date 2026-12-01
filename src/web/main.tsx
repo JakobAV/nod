@@ -14,6 +14,7 @@ import './components/tabs.css';
 import './components/message-actions.css';
 import './components/action-card.css';
 import './components/schedule-run.css';
+import './components/model-failure.css';
 import './components/telegram-chat-link.css';
 import './components/private-entry.css';
 import './components/app-discovery-dialog.css';

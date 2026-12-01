@@ -10,9 +10,6 @@ const hash = (source) => createHash('sha256').update(source).digest('hex');
 export async function patchSigningDiscovery(
   directory = dirname(dirname(fileURLToPath(import.meta.resolve('@electron/osx-sign')))),
 ) {
-  const metadata = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
-  if (metadata.name !== '@electron/osx-sign' || metadata.version !== '2.7.1')
-    throw new Error('The signing discovery patch requires @electron/osx-sign 2.7.1.');
   const target = join(directory, 'dist/util.js');
   const source = await readFile(target, 'utf8');
   const digest = hash(source);

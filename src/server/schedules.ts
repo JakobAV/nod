@@ -7,6 +7,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { Job, PgBoss } from 'pg-boss';
 import { z } from 'zod';
 import type {
+  PhoneOffer,
   Schedule,
   ScheduleObservation,
   ScheduleRun,
@@ -21,6 +22,8 @@ import {
   type ModelSelection,
   type WorkUsage,
 } from '../shared/models.ts';
+import { scheduleLateAfterMs } from '../shared/presentation.ts';
+import { shorten } from '../shared/text.ts';
 import { activeThreadSql } from './history.ts';
 import { waitingTurnSql } from './turn-chain.ts';
 import type { WorkConsumers } from './work-admission.ts';
@@ -37,7 +40,6 @@ import {
 } from './owner-instructions.ts';
 
 const queue = 'scheduled-task';
-const lateAfterMs = 10 * 60_000;
 const skippedCountLimit = 100;
 const runTurn = `JOIN LATERAL (
   SELECT u.* FROM turns u WHERE u.owner_id=r.owner_id AND (u.id=r.turn_id OR u.session_id=r.turn_id)
@@ -124,6 +126,10 @@ export interface ScheduleDependencies {
   validateModel?(choice: ModelSelection): ModelSelection;
   sessionUsage?(sessionIds: string[]): Promise<Record<string, WorkUsage & { unpriced: boolean }>>;
   workPricing?(own: ModelSelection | null): WorkPrice | undefined;
+  phoneOffer?: {
+    offer(): Promise<PhoneOffer | undefined>;
+    saved(client: PoolClient, turnId: string): Promise<void>;
+  };
 }
 
 type WorkPrice = {
@@ -188,8 +194,7 @@ function invalid(message: string) {
 }
 
 function preview(text: string) {
-  const value = Array.from(text.replace(/\s+/g, ' ').trim());
-  return value.length > 160 ? `${value.slice(0, 159).join('').trimEnd()}…` : value.join('');
+  return shorten(text.replace(/\s+/g, ' ').trim(), 160);
 }
 
 function scheduleAnalytics(row: ScheduleRow) {
@@ -298,7 +303,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
 
   function missedFires(schedule: ScheduleRow, due: Date, started: Date) {
     const fires: Date[] = [];
-    if (schedule.kind === 'recurring' && started.getTime() - due.getTime() > lateAfterMs)
+    if (schedule.kind === 'recurring' && started.getTime() - due.getTime() > scheduleLateAfterMs)
       for (
         let next = nextOccurrence(schedule, due)!;
         next <= started && fires.length < skippedCountLimit;
@@ -309,7 +314,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
   }
 
   function lateNote(schedule: ScheduleRow, due: Date, started: Date, skipped: number) {
-    if (started.getTime() - due.getTime() <= lateAfterMs) return '';
+    if (started.getTime() - due.getTime() <= scheduleLateAfterMs) return '';
     const format = new Intl.DateTimeFormat('en-GB', {
       timeZone: schedule.timeZone,
       weekday: 'short',
@@ -574,7 +579,17 @@ export function createSchedules(dependencies: ScheduleDependencies) {
         );
       }
       if (busy) return true;
-      if (row.kind === 'recurring' && dependencies.modelPaused?.(row.model)) {
+      if (
+        row.kind === 'recurring' &&
+        dependencies.modelPaused?.(row.model) &&
+        (
+          await client.query<{ modelFailed: boolean }>(
+            `SELECT model_failed AS "modelFailed" FROM schedule_runs WHERE owner_id=$1 AND schedule_id=$2
+             ORDER BY created_at DESC,id DESC LIMIT 1`,
+            [ownerId, row.id],
+          )
+        ).rows[0]?.modelFailed
+      ) {
         await client.query(
           `UPDATE schedules SET skipped=(CASE WHEN jsonb_array_length(skipped)>=$4 THEN skipped-0 ELSE skipped END)
              ||jsonb_build_array(jsonb_build_object('at',$3::text,'reason','paused'))
@@ -653,7 +668,8 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       ALTER TABLE schedules ADD COLUMN IF NOT EXISTS skipped jsonb NOT NULL DEFAULT '[]'::jsonb;
       ALTER TABLE schedules DROP COLUMN IF EXISTS delivery_channel, DROP COLUMN IF EXISTS channel_source_id;
       ALTER TABLE schedule_runs ADD COLUMN IF NOT EXISTS skipped jsonb NOT NULL DEFAULT '[]'::jsonb,
-        ADD COLUMN IF NOT EXISTS notice_shown boolean NOT NULL DEFAULT true;
+        ADD COLUMN IF NOT EXISTS notice_shown boolean NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS model_failed boolean NOT NULL DEFAULT false;
       ALTER TABLE schedule_runs ALTER COLUMN notice_shown SET DEFAULT false;
       ALTER TABLE schedule_runs ADD COLUMN IF NOT EXISTS baseline_observation jsonb,
         ADD COLUMN IF NOT EXISTS observation jsonb, ADD COLUMN IF NOT EXISTS observed_at timestamptz;
@@ -1194,6 +1210,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           ],
         )
       ).rows[0]!;
+      if (provenance?.turnId) await dependencies.phoneOffer?.saved(client, provenance.turnId);
       return { row: await enqueue(client, saved, nextOccurrence(saved)), existing: false };
     }, shared);
     const { row, existing } = created;
@@ -1387,7 +1404,11 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           })?.toISOString() ?? null,
       };
     });
-    app.post('/api/schedules', (request) => create(request.body));
+    app.post('/api/schedules', async (request) => {
+      const schedule = await create(request.body);
+      const phoneOffer = await dependencies.phoneOffer?.offer();
+      return phoneOffer ? { ...schedule, phoneOffer } : schedule;
+    });
     app.patch<{ Params: { id: string } }>('/api/schedules/:id', (request) => {
       const { expectedRevision, ...body } = updateSchema
         .extend({ expectedRevision: z.number().int().nonnegative().optional() })

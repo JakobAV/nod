@@ -1,6 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 Name "Nod"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\nod"
@@ -37,9 +38,47 @@ Function .onInit
 FunctionEnd
 
 Function .onInstSuccess
+  IfRebootFlag 0 launch
+    IfSilent 0 restart_question
+      SetErrorLevel 3010
+      Goto installed
+    restart_question:
+    MessageBox MB_YESNO|MB_ICONQUESTION "Nod is installed. Restart your PC now to finish installing WSL?$\r$\n$\r$\nNod's browser and workspace start after the restart. Until then, you can already chat with Nod." IDNO launch
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\RunOnce" "Nod" '"$INSTDIR\nod.exe"'
+    Reboot
+  launch:
   IfSilent installed
   Exec '"$INSTDIR\nod.exe"'
   installed:
+FunctionEnd
+
+Function .onRebootFailed
+  Exec '"$INSTDIR\nod.exe"'
+FunctionEnd
+
+Function InstallWsl
+  IfSilent 0 wsl_check
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/WSL" $1
+    IfErrors wsl_done
+  wsl_check:
+  nsExec::Exec `"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$p=Start-Process -FilePath (Join-Path $$env:SYSTEMROOT 'System32\wsl.exe') -ArgumentList '--status' -WindowStyle Hidden -PassThru; $$null=$$p.Handle; if (-not $$p.WaitForExit(15000)) { exit 0 }; exit $$p.ExitCode"`
+  Pop $0
+  StrCmp $0 "error" wsl_done
+  StrCmp $0 "0" wsl_done
+  MessageBox MB_YESNO|MB_ICONQUESTION "Nod runs its private browser and workspace in Windows Subsystem for Linux (WSL), which isn't on this PC yet.$\r$\n$\r$\nInstall it now? Windows asks for administrator approval, and you restart your PC afterwards." /SD IDYES IDNO wsl_done
+  DetailPrint "Installing Windows Subsystem for Linux..."
+  nsExec::Exec `"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$ErrorActionPreference='Stop'; try { $$p=Start-Process -FilePath (Join-Path $$env:SYSTEMROOT 'System32\wsl.exe') -ArgumentList '--install','--no-distribution','--web-download' -Verb RunAs -Wait -PassThru } catch { exit 1223 }; exit $$p.ExitCode"`
+  Pop $0
+  StrCmp $0 "0" 0 wsl_done
+  SetRebootFlag true
+  CreateDirectory "$APPDATA\nod"
+  FileOpen $1 "$APPDATA\nod\wsl-installer.json" w
+  FileWrite $1 '{"trigger":"installer"}'
+  FileClose $1
+  wsl_done:
+  ClearErrors
 FunctionEnd
 
 Function CheckInstallDirectory
@@ -147,6 +186,7 @@ Section "nod"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "NoRepair" 1
+  Call InstallWsl
 SectionEnd
 
 Section "Uninstall"

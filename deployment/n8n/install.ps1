@@ -49,12 +49,12 @@
     }
   }
   $assets = "$releases/download/$tag/"
-  $arguments = '/S'
+  $arguments = '/S /WSL'
   $existing = (Get-ItemProperty -Path 'HKCU:\Software\nod' -ErrorAction SilentlyContinue).InstallDir
   $target = Join-Path $env:LOCALAPPDATA 'Programs\nod'
   if ($existing) {
     $target = $existing
-    $arguments = "/S /D=$existing"
+    $arguments = "/S /WSL /D=$existing"
   }
   $installedPackage = Join-Path $target 'resources\app\package.json'
   if (Test-Path -LiteralPath $installedPackage -PathType Leaf) {
@@ -84,9 +84,10 @@
     if ($signature.Status -ne 'Valid' -or -not $certificate -or $certificate.GetNameInfo('SimpleName', $false) -ne 'n8n GmbH' -or @($certificate.EnhancedKeyUsageList.ObjectId) -notcontains '1.3.6.1.4.1.311.97.516399124.569093350.771684794.174905458' -or -not $signature.TimeStamperCertificate) {
       throw 'The Nod installer signature is invalid.'
     }
-    Write-Host "Installing Nod $version..."
+    Write-Host "Installing Nod $version. If Windows Subsystem for Linux (WSL) is missing, Windows asks for administrator approval to install it for Nod's browser and workspace."
     $process = Start-Process -FilePath (Join-Path $directory $files.installer) -ArgumentList $arguments -Wait -PassThru
-    if ($process.ExitCode -ne 0) { throw 'The Nod installer did not finish.' }
+    if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) { throw 'The Nod installer did not finish.' }
+    $restart = $process.ExitCode -eq 3010
     $installed = (Get-ItemProperty -Path 'HKCU:\Software\nod' -ErrorAction SilentlyContinue).InstallDir
     if (-not $installed -or [IO.Path]::GetFullPath($installed) -ne [IO.Path]::GetFullPath($target)) {
       throw 'The Nod installation destination could not be verified.'
@@ -99,6 +100,7 @@
   } finally {
     Remove-Item -LiteralPath $directory -Recurse -Force -ErrorAction SilentlyContinue
   }
+  if ($restart) { Write-Host "Restart your PC to finish installing WSL. Nod's browser and workspace start after the restart; you can chat with Nod before that." }
   Write-Host "Nod $version is installed. Opening Nod..."
   try {
     Start-Process -FilePath $application -WorkingDirectory $installed

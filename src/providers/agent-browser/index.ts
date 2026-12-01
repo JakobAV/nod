@@ -63,6 +63,7 @@ interface BrowserState {
   pageSize?: [number, number];
   privateDocument?: string;
   sealedDocument?: string;
+  checkoutAmounts?: { document: string; amounts: Map<string, number> };
   uploads: Set<string>;
   root?: string;
   browser?: string;
@@ -707,17 +708,37 @@ export function createAgentBrowserComputer(options: {
     await saveState(state);
   }
 
+  const readOnlyActions = new Set([
+    'url',
+    'snapshot',
+    'screenshot',
+    'tab_list',
+    'cdp_url',
+    'isenabled',
+    'getattribute',
+    'boundingbox',
+  ]);
+
+  function isReadOnlyAction(request: Record<string, unknown>) {
+    const action = String(request.action);
+    return readOnlyActions.has(action) || (action === 'dialog' && request.response === 'status');
+  }
+
   async function drainInterruptedCommand<T>(
     state: BrowserState,
-    action: string,
+    request: Record<string, unknown>,
     operation: () => Promise<T>,
+    readOnly = false,
   ): Promise<T> {
+    const action = String(request.action);
     try {
       return await operation();
     } catch (error) {
       if (
         action === 'close' ||
         action === 'tab_close' ||
+        readOnly ||
+        isReadOnlyAction(request) ||
         error instanceof DaemonCommandError ||
         error instanceof BrowserActionError
       )
@@ -730,15 +751,30 @@ export function createAgentBrowserComputer(options: {
   async function command(
     state: BrowserState,
     request: Record<string, unknown>,
-    options: { signal?: AbortSignal; maxBytes?: number; timeoutMs?: number } = {},
+    options: {
+      signal?: AbortSignal;
+      maxBytes?: number;
+      timeoutMs?: number;
+      readOnly?: boolean;
+    } = {},
   ): Promise<Record<string, unknown>> {
     options.signal?.throwIfAborted();
     const action = String(request.action);
     if (state.socket && !['tab_switch', 'tab_close', 'close'].includes(action))
       await followTabs(state, options.signal);
     if (state.socket) {
-      const result = await drainInterruptedCommand(state, action, () =>
-        requestDaemon(state.socket!, request, options.signal, options.timeoutMs, options.maxBytes),
+      const result = await drainInterruptedCommand(
+        state,
+        request,
+        () =>
+          requestDaemon(
+            state.socket!,
+            request,
+            options.signal,
+            options.timeoutMs,
+            options.maxBytes,
+          ),
+        options.readOnly,
       );
       if (action === 'close') {
         const started = Date.now();
@@ -777,7 +813,7 @@ export function createAgentBrowserComputer(options: {
     };
     const window = action === 'close' ? undefined : await openWindow(state);
     try {
-      const result = await drainInterruptedCommand(state, action, () =>
+      const result = await drainInterruptedCommand(state, request, () =>
         run(
           executable,
           [...attach, ...(action === 'close' ? ['close'] : ['open', String(request.url)])],
@@ -803,7 +839,7 @@ export function createAgentBrowserComputer(options: {
               ? new DaemonCommandError()
               : undefined;
       if (action === 'navigate') {
-        await drainInterruptedCommand(state, 'connect', () =>
+        await drainInterruptedCommand(state, { action: 'connect' }, () =>
           daemonSocket(state, options.signal),
         ).catch((error: unknown) => {
           if (!failed) throw error;
@@ -843,8 +879,9 @@ export function createAgentBrowserComputer(options: {
     state: BrowserState,
     script: string,
     signal?: AbortSignal,
+    options: { readOnly?: boolean } = {},
   ): Promise<unknown> {
-    return (await command(state, { action: 'evaluate', script }, { signal })).result;
+    return (await command(state, { action: 'evaluate', script }, { signal, ...options })).result;
   }
 
   async function observationCommand(
@@ -1036,7 +1073,7 @@ export function createAgentBrowserComputer(options: {
   ) {
     const [width, height] = z
       .tuple([z.number().positive(), z.number().positive()])
-      .parse(await evaluate(state, '[innerWidth, innerHeight]', signal));
+      .parse(await evaluate(state, '[innerWidth, innerHeight]', signal, { readOnly: true }));
     const move = (point: { x: number; y: number }) =>
       command(
         state,
@@ -1071,7 +1108,8 @@ export function createAgentBrowserComputer(options: {
 
   async function alive(state: BrowserState) {
     if (!state.socket || state.browser !== owner.cdpUrl) return false;
-    if (state.root && owner.watch?.open() && !owner.watch.tabs(state.root).length) return false;
+    if (state.root && owner.watch?.open() && !(await owner.watch.openTabs(state.root)).length)
+      return false;
     return requestDaemon(
       state.socket,
       { action: 'dialog', response: 'status' },
@@ -1148,7 +1186,7 @@ export function createAgentBrowserComputer(options: {
           state.saved.locale = browserLocale(input.locale);
         }
         try {
-          if (!state.socket && viewport)
+          if (!state.socket)
             await command(state, { action: 'navigate', url: 'about:blank' }, { signal });
           await command(state, { action: 'navigate', url: url.href }, { signal });
           state.saved.navigationFailed = false;
@@ -1505,7 +1543,7 @@ export function createAgentBrowserComputer(options: {
         }
       }
       if (!url && !target) {
-        const type = await evaluate(state, 'document.contentType', signal);
+        const type = await evaluate(state, 'document.contentType', signal, { readOnly: true });
         if (type === 'application/pdf') url = current;
         else {
           await downloadChannel();
@@ -1583,6 +1621,7 @@ export function createAgentBrowserComputer(options: {
     operation: (devtools: Awaited<ReturnType<typeof openDevtools>>, document: string) => Promise<T>,
     submitOrigins: string[] | undefined,
     signal?: AbortSignal,
+    beforeSubmit?: (devtools: Awaited<ReturnType<typeof openDevtools>>) => Promise<void>,
   ): Promise<T> {
     if (state.injecting) throw new BrowserLockedError();
     const assertOpen = () => {
@@ -1653,6 +1692,7 @@ export function createAgentBrowserComputer(options: {
                 },
                 { signal },
               );
+              await beforeSubmit?.(devtools);
               assertOpen();
               await command(state, { action: 'click', selector: control }, { signal });
             }
@@ -1779,6 +1819,24 @@ export function createAgentBrowserComputer(options: {
     return document;
   }
 
+  const currency = String.raw`(?:\p{Sc}|\b(?:${Intl.supportedValuesOf('currency').join('|')})\b)`;
+  const digits = String.raw`\d(?:[\d.,'\s\u00a0\u202f]*\d)?`;
+  const moneyAmounts = new RegExp(
+    String.raw`[-−]?${currency}[\s\u00a0\u202f]?${digits}|[-−]?${digits}[\s\u00a0\u202f]?${currency}`,
+    'gu',
+  );
+
+  async function pageAmounts(devtools: Awaited<ReturnType<typeof openDevtools>>) {
+    const read = await devtools.readOnly('document.body ? document.body.innerText : ""');
+    if (typeof read?.value !== 'string') throw new BrowserActionError('browser_card_unread');
+    const amounts = new Map<string, number>();
+    for (const [token] of read.value.matchAll(moneyAmounts)) {
+      const amount = token.replace(/[\s\u00a0\u202f]/g, '');
+      amounts.set(amount, (amounts.get(amount) ?? 0) + 1);
+    }
+    return amounts;
+  }
+
   async function cardDestinations(
     id: string,
     fields: CardFields,
@@ -1800,8 +1858,10 @@ export function createAgentBrowserComputer(options: {
               await focusField(state, devtools, typeof field === 'string' ? field : field.selector)
             ).origin;
         await devtools.blur();
+        const amounts = await pageAmounts(devtools);
         if ((await devtools.document()) !== document)
           throw new BrowserActionError('browser_card_changed');
+        state.checkoutAmounts = { document, amounts };
         return { document, destinations };
       } finally {
         devtools.close();
@@ -1890,6 +1950,13 @@ export function createAgentBrowserComputer(options: {
     for (const step of steps)
       if (!input.destinations[step.field])
         throw new Error('The approved card destinations are missing.');
+    const sameAmounts = async (devtools: Awaited<ReturnType<typeof openDevtools>>) => {
+      const approved = state.checkoutAmounts;
+      if (approved?.document !== input.document) throw new BrowserActionError('browser_card_total');
+      for (const [amount, count] of await pageAmounts(devtools))
+        if (count > (approved.amounts.get(amount) ?? 0))
+          throw new BrowserActionError('browser_card_total');
+    };
     await privateEntry(
       state,
       input.submitSelector,
@@ -1919,9 +1986,12 @@ export function createAgentBrowserComputer(options: {
           )
             throw new BrowserActionError('browser_card_site');
         }
+        await devtools.blur();
+        await sameAmounts(devtools);
       },
       steps.map((step) => input.destinations[step.field]!),
       signal,
+      sameAmounts,
     );
   }
 
@@ -2209,7 +2279,7 @@ export function createAgentBrowserComputer(options: {
       if (input.type === 'mouse') {
         const [width, height] = (state.pageSize ??= z
           .tuple([z.number().positive(), z.number().positive()])
-          .parse(await evaluate(state, '[innerWidth, innerHeight]', signal)));
+          .parse(await evaluate(state, '[innerWidth, innerHeight]', signal, { readOnly: true })));
         await requestDaemon(
           socket,
           { action: 'mousemove', x: Math.round(input.x * width), y: Math.round(input.y * height) },
@@ -2246,6 +2316,7 @@ export function createAgentBrowserComputer(options: {
             state,
             "(() => { const field = document.activeElement; if (!(field instanceof HTMLInputElement)) return null; if (field.type === 'password') return [location.origin, field.value, [...document.querySelectorAll('input[type=\"password\"]')].indexOf(field)]; return ['email', 'text', 'tel'].includes(field.type) ? [location.origin, field.value, null] : null; })()",
             signal,
+            { readOnly: true },
           ).catch(() => null),
         );
       if (!read?.[1]) return;
@@ -2326,6 +2397,7 @@ export function createAgentBrowserComputer(options: {
           checked = Date.now();
           origin = pageOrigin(await currentUrl(state, signal).catch(() => undefined));
         }
+        if (!open) break;
         if (!state.injecting && !(await privateDocumentOpen(state, signal)))
           yield { image: Buffer.from(frame.data, 'base64'), ...(origin ? { origin } : {}) };
         if (socket.readyState === WebSocket.OPEN)

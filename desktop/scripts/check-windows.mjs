@@ -249,6 +249,29 @@ if (process.env.WORKSPACE_CONTAINER) {
     try {
       database = await openDatabase({ dataRoot: profile, resourcesPath: engine });
       assert.equal(database.pendingMove, false);
+      assert.equal(
+        (
+          await run(
+            system('WindowsPowerShell/v1.0/powershell.exe'),
+            [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              "$ErrorActionPreference = 'Stop'; $process = Get-Process -Id $env:NOD_DATABASE_PROCESS; $own = (Split-Path (Split-Path $process.Path)) + '\\'; $process.Modules.FileName | Where-Object { -not $_.StartsWith($own, 'OrdinalIgnoreCase') -and [IO.File]::GetAccessControl($_).GetOwner([Security.Principal.NTAccount]).Value -ne 'NT SERVICE\\TrustedInstaller' }",
+            ],
+            {
+              env: {
+                ...process.env,
+                NOD_DATABASE_PROCESS: (
+                  await readFile(join(profile, 'database/data/postmaster.pid'), 'utf8')
+                ).split(/\r?\n/)[0],
+              },
+            },
+          )
+        ).trim(),
+        '',
+        'PostgreSQL loaded files that come with neither Nod nor Windows.',
+      );
       await run(
         system('WindowsPowerShell/v1.0/powershell.exe'),
         [

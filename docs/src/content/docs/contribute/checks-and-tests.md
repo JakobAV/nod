@@ -60,6 +60,7 @@ Secret scanning skips its generic keyword check in tests and fixtures. Known key
 | If you change                           | Also run                                                                                                                                      |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `desktop/`                              | `pnpm run desktop:test`                                                                                                                       |
+| Windows desktop code or the installer   | CI started by hand on your branch. See [Test on Windows runners](/windows/runners/#run-ci-on-your-branch).                                    |
 | `deployment/self-host/`                 | The server and standalone bundle checks in [Self-host bundle](https://github.com/n8n-io/nod/blob/main/.github/workflows/self-host-bundle.yml) |
 | `evals/`                                | `pnpm --dir evals run check` and `pnpm --dir evals test`                                                                                      |
 | Docs site pages, configuration, or code | `pnpm --dir docs build`                                                                                                                       |
@@ -84,7 +85,7 @@ CI also runs Gitleaks on all fetched Git refs and the checkout. It downloads the
 
 Windows CI downloads Electron through the authenticated GitHub API. The download, cached archives, native fixtures and release build use the checksums shipped with the pinned Electron package. The download token is scoped to its preparation step and is not passed to the test apps.
 
-Windows CI downloads NSIS 3.13 from its publisher and checks the pinned SHA-256 before installation. Both Windows jobs use this compiler. They do not need the Chocolatey package feed.
+Windows CI and release builds download NSIS 3.13 from its publisher and check the pinned SHA-256 before installation. Every Windows job uses this compiler, so none of them needs the Chocolatey package feed.
 
 Native Mac update fixtures also use the checksums shipped with the pinned Electron package. They verify the archive without a separate checksum download.
 

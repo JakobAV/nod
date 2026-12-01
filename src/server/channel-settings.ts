@@ -208,9 +208,10 @@ async function databaseStore(pool: Pool, owner: string) {
   return {
     async read() {
       return (
-        await pool.query<ChannelSettingsRow>('SELECT * FROM channel_settings WHERE owner_id=$1', [
-          owner,
-        ])
+        await pool.query<ChannelSettingsRow>(
+          'SELECT * FROM channel_settings WHERE owner_id=$1 ORDER BY provider',
+          [owner],
+        )
       ).rows;
     },
     async save(row: ChannelSettingsRow, beforeCommit?: () => Promise<void>) {

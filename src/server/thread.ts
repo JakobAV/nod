@@ -6,6 +6,7 @@ import {
   presentationImages,
   presentationSchema,
   presentationText,
+  scheduleRunText,
   type Presentation,
   type ScheduleRunPresentation,
   withPictures,
@@ -21,7 +22,7 @@ import {
 } from '../shared/answer-choices.ts';
 import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
-import { modelFailureReason, modelQuotaFailure } from '../shared/model-quota.ts';
+import { modelFailureAdvice, modelFailureReason } from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
@@ -1116,8 +1117,20 @@ export async function submitUserMessage(
   return result;
 }
 
-async function withdraw(client: PoolClient, turnIds: string[], wholeRequest: boolean) {
+async function withdraw(
+  client: PoolClient,
+  turnIds: string[],
+  wholeRequest: boolean,
+  requireOwnerWords = true,
+) {
   if (!turnIds.length) return;
+  if (!requireOwnerWords && !wholeRequest) {
+    await client.query('UPDATE turns SET withdrawn=true WHERE owner_id=$2 AND id=ANY($1::uuid[])', [
+      turnIds,
+      ownerId,
+    ]);
+    return;
+  }
   await client.query(
     `WITH RECURSIVE line(id,parent,session_id,start) AS (
        SELECT id,parent_turn_id,session_id,id FROM turns WHERE owner_id=$2 AND id=ANY($1::uuid[])
@@ -1134,7 +1147,12 @@ async function withdraw(client: PoolClient, turnIds: string[], wholeRequest: boo
 export async function cancelTurns(
   client: PoolClient,
   threadId: string,
-  scope: { sessionId?: string; background?: boolean; withdrawRequest?: boolean } = {},
+  scope: {
+    sessionId?: string;
+    background?: boolean;
+    withdrawRequest?: boolean;
+    withdrawWholeRequest?: boolean;
+  } = {},
   analytics?: CaptureAnalytics,
   actor: 'owner' | 'agent' = 'owner',
 ) {
@@ -1161,7 +1179,8 @@ export async function cancelTurns(
     await withdraw(
       client,
       candidates.rows.flatMap(({ id, live }) => (live && stopped.has(id) ? [id] : [])),
-      true,
+      scope.withdrawWholeRequest !== false,
+      scope.withdrawWholeRequest !== false,
     );
   }
   const taskIds = (
@@ -1552,33 +1571,6 @@ async function finishTurn(
 
 const interrupted = 'Interrupted.';
 
-function modelRecoveryAdvice(text: string) {
-  const quota = modelQuotaFailure(text);
-  if (quota?.kind === 'credits_depleted')
-    return 'This account has no prepayment credits. Add credits with the provider or choose another connection.';
-  if (quota?.kind === 'zero_quota')
-    return 'This account has no quota for this model. Check its access or choose another model.';
-  const oversized = text.match(
-    /\brequest too large\b.{0,250}?\btokens per minute\s*\(TPM\):\s*Limit\s+(\d{1,9}),\s*Requested\s+(\d{1,9})/is,
-  );
-  if (oversized && Number(oversized[1]) > 0 && Number(oversized[2]) > Number(oversized[1]))
-    return 'Shorten the conversation or choose a model with a higher tokens-per-minute limit.';
-  if (quota?.kind !== 'daily_quota') return '';
-  const seconds = (quota.retryAfterMs ?? 0) / 1000;
-  if (!seconds) return 'Check this connection’s daily limit or choose another model.';
-  const amount =
-    seconds < 60
-      ? seconds
-      : seconds < 3600
-        ? Math.ceil(seconds / 60)
-        : seconds < 172800
-          ? Math.ceil(seconds / 3600)
-          : Math.ceil(seconds / 86400);
-  const unit =
-    seconds < 60 ? 'second' : seconds < 3600 ? 'minute' : seconds < 172800 ? 'hour' : 'day';
-  return `The provider's retry delay is about ${amount} ${unit}${amount === 1 ? '' : 's'}. Check its daily limit or choose another model.`;
-}
-
 const offlineCause =
   /\(transport cause: (ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ENETDOWN)\)\s*\[request phase: [^\]]*\]$/;
 const offlineHint = `Scheduled tasks run only while this computer is awake and online. To keep them running while it sleeps, [run Nod on a server](https://nod.n8n.io/docs/deploy/self-host/).`;
@@ -1599,21 +1591,24 @@ function offlineFailure(error: unknown, provider: string | undefined) {
   };
 }
 
-let scheduleRunNotices = false;
+let scheduleRunsReady = false;
+
+async function scheduleRuns(client: PoolClient) {
+  return (scheduleRunsReady ||= Boolean(
+    (
+      await client.query(
+        "SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('schedule_runs') AND attname='model_failed'",
+      )
+    ).rowCount,
+  ));
+}
 
 async function scheduleRunNotice(
   client: PoolClient,
   turnId: string,
   run: Pick<ScheduleRunPresentation, 'outcome' | 'reason' | 'code' | 'link'>,
 ) {
-  scheduleRunNotices ||= Boolean(
-    (
-      await client.query(
-        "SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('schedule_runs') AND attname='notice_shown'",
-      )
-    ).rowCount,
-  );
-  if (!scheduleRunNotices) return;
+  if (!(await scheduleRuns(client))) return;
   const row = (
     await client.query<{
       scheduleId: string;
@@ -1656,7 +1651,7 @@ async function scheduleRunNotice(
 function failureText(error: unknown) {
   let text = error instanceof Error ? error.message || error.name : String(error);
   if (error instanceof ModelRequestError) text = modelFailureReason(text);
-  const advice = error instanceof ModelRequestError ? modelRecoveryAdvice(text) : '';
+  const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
   if (!advice || safe.length + advice.length >= 2_000) return safe || 'Unknown error.';
   return `${safe} ${advice}`;
@@ -1833,21 +1828,26 @@ async function failTurn(
         [],
         streamId,
         undefined,
-        modelFailure && cause
+        cause
           ? await scheduleRunNotice(client, turnId, { outcome: 'failed', ...cause })
           : undefined,
+      );
+    if (modelFailure && (await scheduleRuns(client)))
+      await client.query(
+        `UPDATE schedule_runs r SET model_failed=true FROM turns u
+         WHERE u.id=$1 AND u.owner_id=$2 AND r.owner_id=u.owner_id AND r.turn_id=u.session_id`,
+        [turnId, ownerId],
       );
   }, pool);
   return true;
 }
 
 function failAtLimit(turnId: string, monthlyUsd?: number) {
-  return failTurn(
-    turnId,
-    undefined,
-    monthlyUsd === undefined ? spendingLimitReached : spendingLimitText(monthlyUsd),
-    { next: 'Raise or remove it in [Usage](/usage), or tell me here.' },
-  );
+  const reason = monthlyUsd === undefined ? spendingLimitReached : spendingLimitText(monthlyUsd);
+  return failTurn(turnId, undefined, reason, {
+    next: 'Raise or remove it in [Usage](/usage), or tell me here.',
+    cause: { reason, link: 'usage' },
+  });
 }
 
 export async function startThreadWorkers(dependencies: ThreadDependencies) {
@@ -3118,7 +3118,19 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     await current(async (client) => {
       if (result.status === 'succeeded') {
         await cardInteractions.fulfillSession(client, turn.session_id);
-        return finishTurn(client, turnId, 'succeeded');
+        if (!(await finishTurn(client, turnId, 'succeeded'))) return;
+        const notice = await scheduleRunNotice(client, turnId, { outcome: 'ran' });
+        if (notice?.type === 'schedule-run')
+          await insertAssistantMessage(
+            client,
+            ref,
+            scheduleRunText(notice),
+            [],
+            undefined,
+            undefined,
+            notice,
+          );
+        return;
       }
       const waiting = await finishTurn(client, turnId, 'waiting', {
         waitingReason:

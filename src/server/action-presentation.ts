@@ -1,6 +1,7 @@
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { shorten } from '../shared/text.ts';
 
 const apps: Record<string, string> = {
   GMAIL: 'Gmail',
@@ -473,7 +474,7 @@ const host = (origin: unknown) => {
   }
 };
 
-const quoted = (text: string) => `“${text.length > 80 ? `${text.slice(0, 79)}…` : text}”`;
+const quoted = (text: string) => `“${shorten(text, 80)}”`;
 
 const dollarsOrNone = (value: unknown, label: string) =>
   value === null ? `no ${label}` : `${label} $${String(value)}`;

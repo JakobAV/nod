@@ -918,8 +918,45 @@ button.message-work:is(:hover, :focus-visible) {
   width: 100%;
   max-width: 720px;
 }
-.task-cards + .task-cards {
-  margin-top: -4px;
+.task-cards-offer {
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+}
+.task-cards-offer .task-card {
+  min-height: 0;
+}
+.sender-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: -3px 0;
+  padding: 3px 8px 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 500;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.sender-app:is(:hover, :focus-visible):not(:disabled) {
+  border-color: var(--link);
+  color: var(--link);
+}
+.sender-app:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.task-follow-up > .connect-row-actions {
+  margin-top: 8px;
+}
+.sender-offer-issue {
+  margin: 8px 0 0;
+  color: var(--error);
+  font-size: 13px;
+  line-height: 18px;
 }
 .task-card-rise {
   --rise-from: translateY(14px) scale(0.97);

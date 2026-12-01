@@ -49,6 +49,7 @@ import {
   systemPrompt,
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { shorten } from '../shared/text.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
 import { connectedTools, mcpNamespaces, nodTools, normalizePresentationInput } from './tools.ts';
 import type { ReplyDelivery, Turn } from './turn.ts';
@@ -190,8 +191,7 @@ export function webTarget(name: string, params: unknown, redact: (text: string) 
       .replace(/["“”]/g, '')
       .replace(/\s+/g, ' ')
       .trim();
-    if (!text) return {};
-    return { detail: text.length > 40 ? `${text.slice(0, 39).trimEnd()}…` : text };
+    return text ? { detail: shorten(text, 40) } : {};
   }
   if (name !== 'fetch_content') return {};
   const url = first(input.url, input.urls);
@@ -1210,10 +1210,7 @@ export function createAgentRuntime(dependencies: {
               : JSON.stringify(output);
           const compact = text.trim();
           if (!compact) return;
-          const limit = 1_500;
-          childFindings.push(
-            `${name}: ${compact.length > limit ? `${compact.slice(0, limit)}…` : compact}`,
-          );
+          childFindings.push(`${name}: ${shorten(compact, 1_500)}`);
           if (childFindings.length > maxChildSteps) childFindings.shift();
         };
         const collectedAnswer = () =>

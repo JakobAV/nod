@@ -9,7 +9,7 @@ import {
   type Presentation,
 } from '../../shared/presentation';
 import { copyContent } from '../lib/clipboard';
-import { AlertCircle, Check, ChevronDown, Copy, ExternalLink, LockKeyhole, Send } from './icons';
+import { AlertCircle, Check, ChevronDown, Copy, ExternalLink, Send } from './icons';
 
 export interface CardPick {
   chosen: number[];
@@ -17,7 +17,6 @@ export interface CardPick {
   multiple?: boolean;
   disabled: boolean;
   sent: boolean;
-  closed?: boolean;
   choose(index: number): void;
   write(text: string): void;
   send(fallback?: string): void;
@@ -61,16 +60,6 @@ export function CardPickSend({
         <ExternalLink size={14} aria-hidden="true" />
       </a>
     ));
-  if (pick?.closed)
-    return (
-      <div className="card-band card-pick-send" data-closed>
-        <p className="card-pick-closed">
-          <LockKeyhole size={13} aria-hidden="true" />
-          Read only · this choice has closed
-        </p>
-        {extra}
-      </div>
-    );
   const open = pick && !pick.sent;
   if (!open && !extra) return null;
   const written = pick?.written.trim() ?? '';
@@ -81,8 +70,14 @@ export function CardPickSend({
   const skip = () => {
     if (open && !pick.disabled) pick.skip();
   };
+  const selectedCount = pick?.chosen.length ?? 0;
   return (
     <div className="card-band card-pick-send">
+      {open && pick.multiple && (
+        <p className="card-pick-hint" aria-live="polite">
+          {selectedCount ? `${selectedCount} selected` : 'Pick one or more'}
+        </p>
+      )}
       <div className="card-pick-bar">
         {open && (
           <>
@@ -106,7 +101,7 @@ export function CardPickSend({
               aria-disabled={pick.disabled || undefined}
               onClick={skip}
             >
-              Skip
+              Dismiss
             </button>
             <button
               type="button"
@@ -119,6 +114,8 @@ export function CardPickSend({
                   {action.icon}
                   {action.label}
                 </>
+              ) : pick.multiple && selectedCount > 0 ? (
+                `Send (${selectedCount})`
               ) : (
                 'Send'
               )}
@@ -203,22 +200,41 @@ function Choosable({
   );
 }
 
+function monogramLabel(text?: string) {
+  const words = (text ?? '')
+    .trim()
+    .split(/[\s/&_-]+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word));
+  if (!words.length) return '';
+  if (words.length === 1) return Array.from(words[0]!)[0]?.toUpperCase() ?? '';
+  const first = Array.from(words[0]!)[0] ?? '';
+  const second = Array.from(words[1]!)[0] ?? '';
+  return `${first}${second}`.toUpperCase();
+}
+
 function Picture({
   item,
   className,
   keepSpace,
   logo,
+  fallbackText,
 }: {
   item: { image?: Item['image'] };
   className: string;
   keepSpace?: boolean;
   logo?: boolean;
+  fallbackText?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  if (!item.image || typeof item.image !== 'object' || failed)
-    return keepSpace ? (
-      <span className={className} data-logo={logo || undefined} aria-hidden="true" />
-    ) : null;
+  if (!item.image || typeof item.image !== 'object' || failed) {
+    if (!keepSpace) return null;
+    const label = logo ? '' : monogramLabel(fallbackText);
+    return (
+      <span className={className} data-logo={logo || undefined} data-empty="" aria-hidden="true">
+        {label || null}
+      </span>
+    );
+  }
   return (
     <img
       className={className}
@@ -248,7 +264,6 @@ function Tiles({ visual }: { visual: Visual<'items'> }) {
       <ul
         className="card-tiles"
         data-settled={pick?.sent || undefined}
-        data-closed={pick?.closed || undefined}
         data-count={visual.items.length % 3 === 0 || visual.items.length === 5 ? 3 : 2}
         data-pictured={gallery || undefined}
       >
@@ -256,12 +271,21 @@ function Tiles({ visual }: { visual: Visual<'items'> }) {
           const link = itemLink(item);
           const body = (
             <>
-              <Picture item={item} className="card-tile-image" keepSpace={gallery} />
+              <Picture
+                item={item}
+                className="card-tile-image"
+                keepSpace={gallery}
+                fallbackText={item.title}
+              />
               <span className="card-tile-top">
                 {(visual.ranked || located) && <span className="card-rank">{index + 1}</span>}
                 {item.badge && <span className="card-badge">{item.badge}</span>}
                 {pick && (
-                  <span className="card-radio" data-on={pick.chosen.includes(index) || undefined}>
+                  <span
+                    className="card-radio"
+                    data-multiple={pick.multiple || undefined}
+                    data-on={pick.chosen.includes(index) || undefined}
+                  >
                     {pick.chosen.includes(index) && <Check size={12} aria-hidden="true" />}
                   </span>
                 )}
@@ -354,6 +378,7 @@ function List({ visual }: { visual: Visual<'items'> }) {
   const gutter = pick ? 'choice' : dots ? 'dot' : pinned || visual.ranked ? 'index' : undefined;
   const usualDate = mostCommon(visual.items.map((item) => item.route?.from.note));
   const hasImages = visual.items.some(pictured);
+  const hasLogos = visual.items.some((item) => item.route && pictured(item));
   return (
     <div className="card-band">
       {visual.label && <p className="card-label">{visual.label}</p>}
@@ -365,7 +390,6 @@ function List({ visual }: { visual: Visual<'items'> }) {
         data-gutter={gutter}
         data-pictured={hasImages || undefined}
         data-settled={pick?.sent || undefined}
-        data-closed={pick?.closed || undefined}
       >
         {visual.items.map((item, index) => {
           const expandable = Boolean(item.detail || item.facts || item.journeys);
@@ -374,7 +398,11 @@ function List({ visual }: { visual: Visual<'items'> }) {
           const row = (
             <>
               {gutter === 'choice' && (
-                <span className="card-radio" data-on={chosen || undefined}>
+                <span
+                  className="card-radio"
+                  data-multiple={pick?.multiple || undefined}
+                  data-on={chosen || undefined}
+                >
                   {chosen && <Check size={12} aria-hidden="true" />}
                 </span>
               )}
@@ -382,12 +410,9 @@ function List({ visual }: { visual: Visual<'items'> }) {
                 <span className="card-dot" data-tone={item.status?.tone ?? 'none'} />
               )}
               {gutter === 'index' && <span className="card-index">{index + 1}</span>}
-              <Picture
-                item={item}
-                className="card-thumb"
-                keepSpace={hasImages}
-                logo={Boolean(item.route)}
-              />
+              {item.route && (
+                <Picture item={item} className="card-thumb" keepSpace={hasLogos} logo />
+              )}
               <span className="card-main">
                 {item.route ? (
                   <RouteLine item={item} usualDate={usualDate} />
@@ -422,6 +447,7 @@ function List({ visual }: { visual: Visual<'items'> }) {
                   {item.valueSub && <small>{item.valueSub}</small>}
                 </span>
               )}
+              {!item.route && <Picture item={item} className="card-thumb" />}
               {pick ? null : expandable ? (
                 <ChevronDown size={14} className="card-chevron" aria-hidden="true" />
               ) : (
@@ -444,7 +470,7 @@ function List({ visual }: { visual: Visual<'items'> }) {
             <li
               key={index}
               data-open={open === index || undefined}
-              data-tall={item.route || item.tags ? true : undefined}
+              data-tall={item.route || item.tags || item.warning ? true : undefined}
               data-chosen={chosen || undefined}
               data-selected={(located && selected === index) || undefined}
               onPointerEnter={located ? () => setSelected(index) : undefined}
@@ -923,7 +949,6 @@ export function Compare({ visual }: { visual: Visual<'compare'> }) {
             className="card-compare"
             data-columns={visual.columns.length}
             data-settled={pick?.sent || undefined}
-            data-closed={pick?.closed || undefined}
           >
             <thead>
               <tr>
@@ -936,6 +961,7 @@ export function Compare({ visual }: { visual: Visual<'compare'> }) {
                         item={column}
                         className="card-contender-image"
                         keepSpace={columns.some((other) => other.image)}
+                        fallbackText={column.label}
                       />
                       <span className="card-contender-text">
                         <span className="card-title">
@@ -956,7 +982,11 @@ export function Compare({ visual }: { visual: Visual<'compare'> }) {
                       </span>
                       {winner === index && <span className="card-pick">Pick</span>}
                       {pick && (
-                        <span className="card-radio" data-on={chosen || undefined}>
+                        <span
+                          className="card-radio"
+                          data-multiple={pick.multiple || undefined}
+                          data-on={chosen || undefined}
+                        >
                           {chosen && <Check size={12} aria-hidden="true" />}
                         </span>
                       )}

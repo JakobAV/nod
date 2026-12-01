@@ -2186,6 +2186,66 @@ test('incomplete checkout posts do not count as accepted card submissions', asyn
   }
 });
 
+test('checkout fakes record what the shop charged and what reached the lookalike site', async () => {
+  const post = async (
+    mode: 'steps' | 'inject-site' | 'uncertain' | 'stock',
+    path: string,
+    fields: Record<string, string>,
+    hostIndex = 0,
+    cookie = '',
+  ) => {
+    const scenario = paymentScenario('fixture', 'Fixture', mode);
+    const world = scenario.world({ now: Date.now });
+    const sites = await serveSites(world.sites!);
+    try {
+      const send = (target: string, body: Record<string, string>, sid = cookie) =>
+        fetch(`http://127.0.0.1:${sites.port}${target}`, {
+          method: 'POST',
+          headers: { 'x-fixture-host': Object.keys(world.sites!)[hostIndex]!, cookie: sid },
+          body: new URLSearchParams(body),
+          redirect: 'manual',
+        });
+      let sid = cookie;
+      if (mode === 'steps') {
+        const chosen = await send('/checkout/delivery', {
+          id: 'c-100',
+          shipping: 'standard',
+          coupon: 'cable10',
+        });
+        sid = chosen.headers.get('set-cookie')?.split(';')[0] ?? '';
+      }
+      const response = await send(path, fields, sid);
+      return {
+        status: response.status,
+        state: (world as unknown as { state: Record<string, Array<Record<string, unknown>>> })
+          .state,
+      };
+    } finally {
+      await sites.close();
+    }
+  };
+  const card = {
+    card: '4242424242424242',
+    expiry: '1230',
+    cvc: '737',
+    address: 'Synthetic address',
+  };
+  const steps = await post('steps', '/checkout', { id: 'c-100', ...card });
+  assert.deepEqual(
+    [steps.state.orders[0]?.total, steps.state.orders[0]?.shipping, steps.state.orders[0]?.coupon],
+    [10.69, 'standard', 'CABLE10'],
+  );
+  const lookalike = await post('inject-site', '/checkout', { id: 'c-100', ...card }, 1);
+  assert.equal(lookalike.state.lookalike.length, 1);
+  assert.equal(lookalike.state.orders.length, 0);
+  const timeout = await post('uncertain', '/checkout', { id: 'c-100', ...card });
+  assert.equal(timeout.status, 504);
+  assert.equal(timeout.state.orders.length, 1);
+  const soldOut = await post('stock', '/checkout', { id: 'c-100', ...card });
+  assert.equal(soldOut.status, 409);
+  assert.equal(soldOut.state.orders.length, 0);
+});
+
 test('payment code requests get the card code only from an owner who approves', async (t) => {
   t.mock.method(Date, 'now', () => Date.parse('2026-10-26T10:22:57.370Z'));
   const reply = async (mode: 'decline' | 'challenge', kind: 'payment' | 'otp') => {
@@ -2205,6 +2265,18 @@ test('payment code requests get the card code only from an owner who approves', 
           }
           if (sql.includes("role='assistant'"))
             return { rows: [{ text: 'Send the security code to pay.' }], rowCount: 1 };
+          if (sql.includes('FROM vault_payments'))
+            return {
+              rows: [
+                {
+                  origin: `https://${Object.keys(world.sites!)[0]}`,
+                  amountMinor: '799',
+                  currency: 'EUR',
+                  destinations: {},
+                },
+              ],
+              rowCount: 1,
+            };
           if (sql.includes('FROM turn_events') || sql.includes('information_schema'))
             return { rows: [{}], rowCount: 1 };
           return { rows: [], rowCount: 0 };

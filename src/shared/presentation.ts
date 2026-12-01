@@ -13,7 +13,15 @@ const url = text(2048)
   .refine((value) => Boolean(previewableUrl(value)?.startsWith('https://')), {
     message: 'Use a public HTTPS source without credentials or private links.',
   })
-  .transform((value) => previewableUrl(value)!);
+  .transform((value) => {
+    const kept = publicActionUrl(value);
+    return kept &&
+      !/=|token|secret|password|passcode|credential|signature|session|auth/i.test(
+        decodeURIComponent(new URL(kept).hash),
+      )
+      ? kept
+      : previewableUrl(value)!;
+  });
 const actionUrl = text(2048)
   .refine((value) => Boolean(appPagePath(value.trim()) || publicActionUrl(value.trim())), {
     message:
@@ -158,11 +166,23 @@ const scheduleRunPresentation = z.strictObject({
   skipped: z.array(z.strictObject({ at: instant, reason: z.enum(['stopped', 'paused']) })).max(100),
   reason: text(2400).optional(),
   code: text(40).optional(),
-  link: z.enum(['server', 'models']).optional(),
+  link: z.enum(['server', 'models', 'usage']).optional(),
   nextRunAt: instant.optional(),
   timeZone: text(80),
 });
 export type ScheduleRunPresentation = z.infer<typeof scheduleRunPresentation>;
+
+export const scheduleLateAfterMs = 10 * 60_000;
+
+export function scheduleRunLate(run: Pick<ScheduleRunPresentation, 'dueAt' | 'startedAt'>) {
+  return Date.parse(run.startedAt) - Date.parse(run.dueAt) > scheduleLateAfterMs;
+}
+
+export function scheduleRunText(
+  run: Pick<ScheduleRunPresentation, 'title' | 'dueAt' | 'startedAt'>,
+) {
+  return `“${run.title}” ${scheduleRunLate(run) ? "didn't run on time, but it has run now" : 'ran after skipped runs'}. You don't need to do anything.`;
+}
 
 const fact = z.strictObject({ label: text(80), value: text(400) });
 const place = z.strictObject({
@@ -535,14 +555,16 @@ const searchPage = (url: string) =>
 const ownPage = (url: string) => !mapPage(url) && !searchPage(url);
 
 export function pictureSlots(value: Presentation | undefined): PictureSlot[] {
-  if (value?.type === 'items')
+  if (value?.type === 'items') {
+    const statusList = value.items.some((item) => item.status);
     return value.items.map((item, index) => {
       if (index >= 8) return null;
       if (typeof item.image === 'string') return { url: item.image, fallback: false };
-      if (!item.image && item.url && !item.route && ownPage(item.url))
+      if (!statusList && !item.image && item.url && !item.route && ownPage(item.url))
         return { url: item.url, fallback: true };
       return null;
     });
+  }
   if (value?.type === 'compare')
     return value.columns.map((column) => {
       if (typeof column !== 'object') return null;
@@ -863,10 +885,7 @@ function pickLabels(value: Presentation) {
 export const draftSendLabel = 'Send it';
 
 export function presentationChoices(value: Presentation) {
-  if (value.type === 'compare') return pickLabels(value);
   if (value.type === 'draft' && value.status === 'draft') return [{ label: draftSendLabel }];
-  if (value.type === 'items' && value.items.length >= 2 && value.items.length <= 6)
-    return pickLabels(value);
   return [];
 }
 

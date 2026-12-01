@@ -114,6 +114,7 @@ export default defineConfig({
         section('Connect', 'connect'),
         section('How Nod works', 'how-it-works'),
         section('Deploy and operate', 'deploy'),
+        section('Windows development', 'windows'),
         section('Contribute', 'contribute'),
       ],
       plugins: [

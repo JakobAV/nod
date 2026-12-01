@@ -241,6 +241,7 @@ export type DevtoolsModel = {
   frameOf: Record<string, string>;
   values: Map<string, string>;
   evaluate?(expression: string): unknown;
+  text?: string | (() => string);
   masked?: boolean;
   failMasks?: boolean;
   steal?: { after: number; field: string };
@@ -369,6 +370,15 @@ export async function fakeDevtools(model: DevtoolsModel) {
           executionContextId: model.frames.findIndex(
             (frame) => frame.id === message.params.frameId,
           ),
+        });
+      if (
+        message.method === 'Runtime.evaluate' &&
+        message.params.throwOnSideEffect &&
+        model.text !== undefined &&
+        String(message.params.expression).includes('innerText')
+      )
+        return reply({
+          result: { value: typeof model.text === 'function' ? model.text() : model.text },
         });
       if (message.method === 'Runtime.evaluate' && message.params.throwOnSideEffect)
         return reply({ exceptionDetails: { text: 'Side-effect checks need a real browser.' } });

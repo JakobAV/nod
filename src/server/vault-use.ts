@@ -34,6 +34,7 @@ export class VaultUseError extends Error {
     message: string,
     readonly statusCode: number,
     readonly notEntered = false,
+    readonly detail?: string,
   ) {
     super(message);
   }
@@ -118,16 +119,21 @@ export async function createVaultUses(
         );
       if (signal.aborted) throw stoppedBeforeEntry();
       const id = use.id ?? randomUUID();
-      const uncertain = (cause?: unknown) =>
-        new VaultUseError(
+      const uncertain = (cause?: unknown) => {
+        const detail =
+          cause instanceof BrowserActionError ? browserErrorMessage(cause.code) : undefined;
+        return new VaultUseError(
           [
             'The private operation did not finish. It may have reached the website. Check its result before another attempt.',
-            cause instanceof BrowserActionError ? browserErrorMessage(cause.code) : undefined,
+            detail,
           ]
             .filter(Boolean)
             .join(' '),
           502,
+          false,
+          detail,
         );
+      };
       const report = (stage: 'claim' | 'entry' | 'completion', error: unknown) =>
         logFailure('vault_private_operation_interrupted', uncertain(), {
           stage,

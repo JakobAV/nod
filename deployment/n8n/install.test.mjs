@@ -471,7 +471,7 @@ function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [swi
   if (-not $Wait -or -not $PassThru) { throw 'Installer must finish before launch' }
   $runtime = Join-Path (Split-Path $FilePath) 'nod-Runtime-win32-x64.tar.gz'
   Add-Content $env:NOD_LOG "install $ArgumentList runtime=$([IO.File]::Exists($runtime))"
-  if ($fixture.exitCode -eq 0) {
+  if ($fixture.exitCode -in 0, 3010) {
     $script:installed = $true
     $package = Join-Path $fixture.target 'resources/app'
     New-Item -ItemType Directory -Path $package -Force | Out-Null
@@ -524,12 +524,17 @@ test(
       { legacyUpdateSource: true },
       { ps7Redirect: true },
       { arrayRedirect: true },
+      { exitCode: 3010 },
     ].flatMap((options) => powershellCommands.map((powershell) => ({ ...options, powershell })))) {
       const installed = await windowsInstall(options);
       assert.equal(installed.result.status, 0, installed.output);
       assert.deepEqual(
         installed.calls.filter((call) => call.startsWith('install')),
-        [`install /S${options.existing ? ` /D=${installed.target}` : ''} runtime=True`],
+        [`install /S /WSL${options.existing ? ` /D=${installed.target}` : ''} runtime=True`],
+      );
+      assert.equal(
+        /Restart your PC to finish installing WSL/.test(installed.output),
+        options.exitCode === 3010,
       );
       assert.deepEqual(
         installed.calls.filter((call) => call.startsWith('launch')),

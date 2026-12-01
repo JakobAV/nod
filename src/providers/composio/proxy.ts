@@ -434,7 +434,7 @@ export function createComposioProxy(options: {
       )
         throw new Error('The integration connection link is invalid.');
       return z
-        .object({ pairingConfirmed: z.boolean() })
+        .object({ pairingConfirmed: z.boolean(), failed: z.literal(true).optional() })
         .strict()
         .parse(await rpc('/v2/connect/status', { ticket }, { signal, timeout: 5_000 }));
     },

@@ -40,3 +40,7 @@ the libiconv and gettext libraries in the `lib` folder with your own builds. The
 https://ftp.gnu.org/gnu/libiconv/ and https://ftp.gnu.org/gnu/gettext/. To get the exact source of
 the versions Nod ships, open an issue at https://github.com/n8n-io/nod/issues for at least three
 years after Nod stops shipping them.
+
+The Windows app also places the Microsoft Visual C++ runtime libraries next to the PostgreSQL
+programs. Microsoft licenses them for redistribution under the Microsoft Software License Terms
+for Visual Studio.

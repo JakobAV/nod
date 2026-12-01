@@ -13,6 +13,7 @@ import type { TurnRef } from './thread.ts';
 import { turnOrigin } from './approvals.ts';
 import { turnChainSql } from './turn-chain.ts';
 import { credentialOrigin, VaultError } from './vault.ts';
+import { shorten } from '../shared/text.ts';
 
 type Row = {
   id: string;
@@ -86,7 +87,7 @@ export async function createVaultAccess(
       .trim();
     return {
       ids: row.ids,
-      task: task.length > 120 ? `${task.slice(0, 119)}…` : task,
+      task: shorten(task, 120),
     };
   }
 

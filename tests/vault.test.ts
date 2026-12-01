@@ -15,6 +15,7 @@ import { pageDataCache } from '../src/web/lib/page-data-cache.ts';
 import Fastify, { type FastifyInstance } from 'fastify';
 import pg, { DatabaseError } from 'pg';
 import { BrowserActionError, type CredentialInput } from '../src/ports/computer.ts';
+import { browserErrorMessage } from '../src/shared/browser-errors.ts';
 import { registerLocalAccess } from '../src/server/access.ts';
 import { normalizedEmail } from '../src/server/email-address.ts';
 import {
@@ -1296,7 +1297,7 @@ test(
             return card;
           },
           fill: async (input, signal) => {
-            if (failFill) throw new Error('Synthetic stale field.');
+            if (failFill) throw new BrowserActionError('browser_card_total');
             await duringFill(signal);
             signal?.throwIfAborted();
             fills.push(input);
@@ -1427,9 +1428,15 @@ test(
       assert.deepEqual(secureEntries.slice(-2), ['superseded', 'requested']);
       assert.equal((await payments.submitCode(turn.turnId, '737', older)).status, 'unavailable');
       failFill = true;
+      const resumedBeforeFailure = resumed.length;
       assert.equal(await reply('737'), 'unavailable');
       failFill = false;
       assert.equal((await latest()).status, 'uncertain');
+      assert.ok(
+        resumed
+          .slice(resumedBeforeFailure)
+          .some((prompt) => prompt.includes(browserErrorMessage('browser_card_total')!)),
+      );
       assert.equal(fills.length, 1);
 
       elsewhere = 'https://pay.fixture.test';

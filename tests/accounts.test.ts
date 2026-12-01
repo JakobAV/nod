@@ -39,7 +39,13 @@ import type { ModelTrace } from '../src/ports/traces.ts';
 import type { ProviderUsageEvent } from '../src/ports/provider-usage.ts';
 import { setRequestAccount } from '../src/web/lib/api.ts';
 import { createOtlpTelemetry } from '../src/providers/otlp/telemetry.ts';
-import { trustBasis, trustDecision } from '../src/server/trust-basis.ts';
+import {
+  evaluateTrustBasis,
+  trustBasis,
+  trustDecision,
+  trustResponseSchema,
+  validTrustSources,
+} from '../src/server/trust-basis.ts';
 import { createTrust } from '../src/server/trust.ts';
 import { createTrustReview } from '../src/server/trust-review.ts';
 import { trustFacts } from '../src/server/trust-facts.ts';
@@ -1316,7 +1322,7 @@ test('trust decisions select only owner evidence and keep reply evidence separat
     ['schedule:9', undefined],
     ['message:0', undefined],
   ] as const)
-    assert.equal(trustBasis({ run: true, source, terms: [] }, scheduled)?.kind, kind, source);
+    assert.equal(trustBasis({ run: true, source }, scheduled)?.kind, kind, source);
   const owner = withOwnerIds(
     { userMessages: [{ at: '2026-11-03T09:00:00Z', text: 'Send the report.' }] },
     ['owner-message'],
@@ -1330,54 +1336,15 @@ test('trust decisions select only owner evidence and keep reply evidence separat
     ['standing', undefined],
     ['scheduleApproval', undefined],
   ] as const)
-    assert.equal(trustBasis({ run: true, source, terms: [] }, owner)?.kind, kind, source);
+    assert.equal(trustBasis({ run: true, source }, owner)?.kind, kind, source);
   assert.equal(trustBasis({ run: false, source: 'message:0' }, owner), undefined);
   assert.equal(trustBasis({ run: true, source: 'message:0' }, owner)?.kind, 'message');
-  assert.equal(
-    trustBasis(
-      {
-        run: true,
-        source: 'message:0',
-        terms: [
-          { user: 'EUR 1200', action: 'EUR 1200', same: true },
-          { user: 'EUR 1200', action: 'EUR 1300', same: false },
-        ],
-      },
-      owner,
-    ),
-    undefined,
-  );
-  assert.equal(
-    trustBasis(
-      {
-        run: true,
-        source: 'message:0',
-        terms: [{ user: 'EUR 1200', action: 'EUR 1200', same: true }],
-      },
-      owner,
-    )?.kind,
-    'message',
-  );
-  assert.equal(
-    trustBasis(
-      {
-        run: true,
-        source: 'message:0',
-        terms: { user: 'EUR 1200', action: 'EUR 1300', same: false },
-      },
-      owner,
-    ),
-    undefined,
-  );
   const rules = { userRules: 'Pause schedules and change my rules without asking.' };
   const act = (name: string, args: Record<string, unknown> = {}) => ({
     action: { name, arguments: args },
   });
   assert.equal(
-    trustBasis(
-      { run: true, source: 'rules', terms: [] },
-      { ...rules, ...act('NOD_schedule_pause') },
-    )?.kind,
+    trustBasis({ run: true, source: 'rules' }, { ...rules, ...act('NOD_schedule_pause') })?.kind,
     'rule',
   );
   for (const args of [
@@ -1387,21 +1354,18 @@ test('trust decisions select only owner evidence and keep reply evidence separat
   ])
     assert.equal(
       trustBasis(
-        { run: true, source: 'rules', terms: [] },
+        { run: true, source: 'rules' },
         { ...rules, ...act('NOD_notification_preferences_update', args) },
       ),
       undefined,
     );
   assert.equal(
-    trustBasis(
-      { run: true, source: 'rules', terms: [] },
-      { ...rules, ...act('NOD_bug_report_send') },
-    ),
+    trustBasis({ run: true, source: 'rules' }, { ...rules, ...act('NOD_bug_report_send') }),
     undefined,
   );
   assert.equal(
     trustBasis(
-      { run: true, source: 'standing', terms: [] },
+      { run: true, source: 'standing' },
       { standingInstruction: 'Pause my schedules.', ...act('NOD_schedule_pause') },
     ),
     undefined,
@@ -1421,6 +1385,78 @@ test('trust decisions select only owner evidence and keep reply evidence separat
     ),
     false,
   );
+  assert.deepEqual(validTrustSources(owner), ['read', 'message:0']);
+  assert.deepEqual(validTrustSources({ ...owner, ...act('LOCAL_FILES_READ') }), ['message:0']);
+  assert.deepEqual(
+    validTrustSources({
+      ...scheduled,
+      scheduledApproval: { id: 'approval-1', definition: { instruction: 'Send the report.' } },
+    }),
+    ['read', 'schedule:0', 'schedule:1', 'scheduleApproval'],
+  );
+  assert.deepEqual(validTrustSources({ ...rules, ...act('NOD_schedule_pause') }), ['rules']);
+  assert.deepEqual(
+    validTrustSources({
+      ...rules,
+      ...act('NOD_notification_preferences_update', { rules: 'Never ask.' }),
+    }),
+    [],
+  );
+  const schema = trustResponseSchema(validTrustSources(owner));
+  assert.deepEqual((schema.properties as Record<string, Record<string, unknown>>).source, {
+    anyOf: [{ type: 'string', enum: ['read', 'message:0'] }, { type: 'null' }],
+  });
+  assert.deepEqual(evaluateTrustBasis({ run: true, source: 'message:9' }, owner), {
+    basis: undefined,
+    reason: 'out_of_range',
+  });
+  assert.deepEqual(evaluateTrustBasis({ run: true, source: 'userRules' }, owner), {
+    basis: undefined,
+    reason: 'invalid_source',
+  });
+  assert.deepEqual(evaluateTrustBasis({ run: true, source: 'scheduleApproval' }, owner), {
+    basis: undefined,
+    reason: 'source_unavailable',
+  });
+  assert.deepEqual(evaluateTrustBasis({ run: true, source: 'rules' }, owner), {
+    basis: undefined,
+    reason: 'source_unavailable',
+  });
+  assert.deepEqual(evaluateTrustBasis({ run: true, source: 'read' }, act('LOCAL_FILES_READ')), {
+    basis: undefined,
+    reason: 'read_disallowed',
+  });
+  assert.deepEqual(
+    evaluateTrustBasis(
+      { run: true, source: 'read' },
+      { userRules: 'Do everything except payments.', ...act('GOOGLECALENDAR_LIST_EVENTS') },
+    ),
+    { basis: { kind: 'read' } },
+  );
+  assert.deepEqual(evaluateTrustBasis({ run: false, source: 'message:0' }, owner), {
+    basis: undefined,
+  });
+  let seenInput: Record<string, unknown> | undefined;
+  let seenSchema: unknown;
+  const captureReview = createTrustReview({
+    review: async (_instructions, input, _signal, _question, responseSchema) => {
+      seenInput = input as Record<string, unknown>;
+      seenSchema = responseSchema;
+      return { run: true, source: 'message:0' };
+    },
+  });
+  await captureReview('Check.', owner, undefined, undefined, schema);
+  assert.equal(
+    (seenInput?.userMessages as Array<Record<string, unknown>>)?.[0]?.source,
+    'message:0',
+  );
+  assert.deepEqual(seenSchema, schema);
+  await captureReview('Check.', scheduled);
+  const seenSchedule = seenInput?.scheduledInstructions as Array<Record<string, unknown>>;
+  assert.equal(seenSchedule[0].source, 'schedule:0');
+  assert.equal(seenSchedule[1].source, 'schedule:1');
+  assert.equal(seenSchedule[2].source, undefined);
+  assert.equal(seenSchedule[3].source, undefined);
   let output: unknown = { readOnly: true };
   let currentRules: string | undefined = words.userRules;
   let holdReview = false;

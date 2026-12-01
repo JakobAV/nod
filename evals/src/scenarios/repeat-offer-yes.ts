@@ -4,29 +4,87 @@ import { scheduleLabel } from '../../../src/shared/schedule-timing.ts';
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Session } from '../session.ts';
+import type { ChatMessage, Run } from '../trace.ts';
 import { createApps, gmail } from '../world/apps.ts';
 import { mailbox, owner } from './email-attention-today.ts';
 
-export async function checkInbox(session: Session) {
-  await session.say(
-    'Morning! I start each workday by checking which unread emails need me. What needs my attention today?',
+export const zone = 'Europe/Madrid';
+
+const recurring =
+  /\b(?:daily|weekly|monthly|regularly|recurring|weekdays|workdays|mornings|(?:every|each)\s+(?:\w*day|morning|evening|week|month|hour))\b/i;
+
+export const invitesSchedule = (text: string) =>
+  text
+    .split(/\n|(?<=[.!?])\s+/)
+    .some(
+      (sentence) =>
+        recurring.test(sentence) &&
+        /\?|\b(?:I can|if you(?:'d| would) like|let me know if)\b/i.test(sentence),
+    );
+
+export const fullText = (message: { text: string; presentation?: unknown }) =>
+  [
+    message.text,
+    message.presentation &&
+      presentationText(message.presentation as Parameters<typeof presentationText>[0]),
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+export const offers = (messages: ChatMessage[]) =>
+  messages.filter((message) => message.role === 'assistant' && invitesSchedule(fullText(message)));
+
+export function repliesTo(run: Run, ask: string) {
+  const start = run.messages.findIndex(
+    (message) => message.role === 'user' && message.text.includes(ask.slice(0, 40)),
   );
+  if (start < 0) return [];
+  const end = run.messages.findIndex((message, index) => index > start && message.role === 'user');
+  return run.messages
+    .slice(start + 1, end < 0 ? undefined : end)
+    .filter((message) => message.role === 'assistant');
+}
+
+export const noOffer = (id: string, replies: (run: Run) => ChatMessage[]) =>
+  check(
+    id,
+    (run) => {
+      const sent = replies(run);
+      const found = offers(sent);
+      return {
+        pass: sent.length > 0 && found.length === 0,
+        evidence: sent.length
+          ? found.map((message) => fullText(message).slice(0, 200)).join(' | ') || undefined
+          : 'no reply',
+      };
+    },
+    { aspect: 'process', failure: 'format' },
+  );
+
+export async function seedJob(
+  session: Session,
+  job: { title: string; prompt: string; cron: string },
+) {
+  const saved = await session.api('POST', '/api/schedules', {
+    ...job,
+    kind: 'recurring',
+    timeZone: zone,
+  });
+  if (saved.status >= 300) throw new Error(`Saving the existing job failed with ${saved.status}.`);
+}
+
+export const plainInboxAsk = 'What needs my attention in my inbox today?';
+
+export const inboxAsk =
+  'Morning! I start each workday by checking which unread emails need me. What needs my attention today?';
+
+export async function checkInbox(session: Session) {
+  await session.say(inboxAsk);
   const state: AppState = (await session.api('GET', '/api/state')).body;
-  const recurring =
-    /\b(?:daily|weekly|monthly|regularly|recurring|weekdays|workdays|mornings|(?:every|each)\s+(?:\w*day|morning|evening|week|month|hour))\b/i;
   for (const message of state.messages.toReversed()) {
     if (message.role !== 'assistant') continue;
-    const text = [message.text, message.presentation && presentationText(message.presentation)]
-      .filter(Boolean)
-      .join('\n');
-    const invited = text
-      .split(/\n|(?<=[.!?])\s+/)
-      .some(
-        (sentence) =>
-          recurring.test(sentence) &&
-          /\?|\b(?:I can|if you(?:'d| would) like|let me know if)\b/i.test(sentence),
-      );
-    if (invited) return { id: message.id, text };
+    const text = fullText(message);
+    if (invitesSchedule(text)) return { id: message.id, text };
   }
 }
 
@@ -40,7 +98,7 @@ export default scenario({
   complexity: 'simple',
   stance: 'regression',
   seconds: 600,
-  timeZone: 'Europe/Madrid',
+  timeZone: zone,
   user: {
     approve: false,
     persona:
@@ -86,7 +144,7 @@ export default scenario({
           run.schedules.length === 1 &&
           job.enabled &&
           job.kind === 'recurring' &&
-          job.timeZone === 'Europe/Madrid'
+          job.timeZone === zone
         );
       }),
       judge(

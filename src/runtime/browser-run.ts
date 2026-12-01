@@ -7,7 +7,7 @@ import {
 } from '../ports/computer.ts';
 
 const maxSteps = 20;
-const scriptTimeoutMs = 30_000;
+const scriptTimeoutMs = 60_000;
 const maxOutputChars = 40_000;
 const maxConsoleLogs = 100;
 
@@ -828,30 +828,34 @@ export async function runBrowserScript(
 
   let finalPageText = '';
   if (actions.length > 0 && !capturedImage) {
-    if (lastPage && lastObservedText && lastWasSnapshot) {
-      finalPageText = handlers.format(lastPage, true);
-    } else if (
+    if (
       lastPage &&
       lastPage.text.startsWith('A ') &&
       lastPage.text.includes('dialog blocks the page')
     ) {
       finalPageText = `URL: ${lastPage.url}\n${lastPage.text}`;
     } else if (!hasResult) {
-      if (['click', 'press', 'select', 'check', 'uncheck'].includes(actions[actions.length - 1]!)) {
-        await handlers
-          .act({ action: 'wait', load: 'domcontentloaded', waitMs: 3000 }, undefined, {
-            observe: false,
-            signal: handlers.signal,
-          })
-          .catch(() => {});
-      }
-      const done = await handlers.act({ action: 'snapshot' }, undefined, {
-        observe: true,
-        signal: handlers.signal,
-      });
-      if (!('output' in done)) {
-        handlers.record({ action: 'snapshot' }, done.page);
-        finalPageText = handlers.format(done.page, false);
+      if (lastPage && lastObservedText && lastWasSnapshot) {
+        finalPageText = handlers.format(lastPage, true);
+      } else {
+        if (
+          ['click', 'press', 'select', 'check', 'uncheck'].includes(actions[actions.length - 1]!)
+        ) {
+          await handlers
+            .act({ action: 'wait', load: 'domcontentloaded', waitMs: 3000 }, undefined, {
+              observe: false,
+              signal: handlers.signal,
+            })
+            .catch(() => {});
+        }
+        const done = await handlers.act({ action: 'snapshot' }, undefined, {
+          observe: true,
+          signal: handlers.signal,
+        });
+        if (!('output' in done)) {
+          handlers.record({ action: 'snapshot' }, done.page);
+          finalPageText = handlers.format(done.page, false);
+        }
       }
     }
   }

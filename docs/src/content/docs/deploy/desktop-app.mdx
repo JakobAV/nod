@@ -125,7 +125,7 @@ The workspace and browser have separate networks, no access to your home folder,
 
 ## Your database
 
-The app includes PostgreSQL 17 for Mac, Windows and Linux. Nod creates the database in the profile's `database` folder on first launch, which takes about a second. It listens only on `127.0.0.1`, on a port Nod picks at each launch, and needs a password that stays in the profile folder. Nod starts it before the server and stops it when you turn Nod off. If Nod quit unexpectedly, the next launch stops the old database process first.
+The app includes PostgreSQL 17 for Mac, Windows and Linux. The Windows app also includes the Microsoft Visual C++ runtime that PostgreSQL needs, so nothing has to be installed first. Nod creates the database in the profile's `database` folder on first launch, which takes about a second. It listens only on `127.0.0.1`, on a port Nod picks at each launch, and needs a password that stays in the profile folder. Nod starts it before the server and stops it when you turn Nod off. If Nod quit unexpectedly, the next launch stops the old database process first.
 
 If a profile's data is still inside the private computer, Nod moves it once. It starts the private computer, copies every table into the new database in one transaction, and checks that each table has the same number of rows. Only then does Nod use the new database. Before copying, Nod checks for free disk space of about twice the data's size plus 256 MB. If the copy fails, nothing changes; select **Try again** or open Nod again to retry. The old database stays on the private computer's disk.
 
@@ -277,12 +277,12 @@ If a manual update check fails, choose **Try again** or **Not now** and keep usi
 
 The Windows app has a few extra needs.
 
-| Need    | Detail                                                                                                                                                                 |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| System  | Windows 11 x64 with hardware virtualization                                                                                                                            |
-| WSL     | WSL 2 for the workspace and browser. When it's missing, Nod installs it once after setup; approve the administrator request and restart the PC. Chat works without it. |
-| Disk    | At least 20 GB free                                                                                                                                                    |
-| Signing | Signed by n8n GmbH. SmartScreen can still warn about a new release.                                                                                                    |
+| Need    | Detail                                                                                                                                                                   |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| System  | Windows 11 x64 with hardware virtualization                                                                                                                              |
+| WSL     | WSL 2 for the workspace and browser. If missing, the installer offers it, then Nod tries once after setup; approve the admin request and restart. Chat works without it. |
+| Disk    | At least 20 GB free                                                                                                                                                      |
+| Signing | Signed by n8n GmbH. SmartScreen can still warn about a new release.                                                                                                      |
 
 Inside Nod's distribution, drive mounts and Windows process access are turned off. Closing the window keeps Nod in the tray. **Turn Off Nod** stops only its own distribution.
 
@@ -330,7 +330,7 @@ The packaged engine includes only the packages in `dependencies` and what they d
 | Replay onboarding                   | `pnpm --dir desktop start --onboarding`                                                  |
 | Use a fresh, throwaway profile      | `NOD_DESKTOP_USER_DATA=/tmp/nod-onboarding-review pnpm --dir desktop start --onboarding` |
 
-The first unpackaged start downloads the PostgreSQL build for your computer into `postgres/` at the repository root, checks its SHA-256 and reuses it afterwards. Packaged builds include it.
+The first unpackaged start downloads the PostgreSQL build for your computer into `postgres/` at the repository root, checks its SHA-256 and reuses it afterwards. Packaged builds include it. On Windows, an unpackaged start needs the Microsoft Visual C++ Redistributable installed on your computer.
 
 `NOD_DESKTOP_USER_DATA` works in development and in the deliberately marked [isolated test build](/contribute/desktop-releases/#test-a-local-mac-build). Normal packaged apps always use their own profile.
 
@@ -347,7 +347,9 @@ For OAuth callbacks, use your development service's public HTTPS origin instead.
 <details>
 <summary>Build for Windows</summary>
 
-Run `pnpm run desktop:windows:prepare` on a Linux x64 Docker builder. Then, on Windows x64 with Go 1.26.8 and NSIS, install the root and desktop dependencies from their lockfiles and run `pnpm run build` and `pnpm run desktop:windows:build`.
+Run `pnpm run desktop:windows:prepare` on a Linux x64 Docker builder. Then, on Windows x64 with Go 1.26.8, NSIS and the C++ tools of Visual Studio or its Build Tools, install the root and desktop dependencies from their lockfiles and run `pnpm run build` and `pnpm run desktop:windows:build`.
+
+To build and test on GitHub's Windows runners instead, see [Test on Windows runners](/windows/runners/).
 
 </details>
 

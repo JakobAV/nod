@@ -296,6 +296,31 @@ export async function turnOrigin(turnId: string) {
   }
 }
 
+export function confirmationChangedEvent(
+  status: 'asked' | 'approved' | 'declined' | 'executed' | 'expired' | 'uncertain',
+  action: string,
+  source: string,
+) {
+  if (!['user', 'schedule', 'event', 'resume', 'task'].includes(source)) return null;
+  return {
+    event: 'confirmation_changed' as const,
+    properties: {
+      status,
+      action_kind:
+        action === 'NOD_browser'
+          ? ('browser' as const)
+          : action === 'NOD_vault_allow'
+            ? ('sign_in' as const)
+            : action.startsWith('NOD_memory_')
+              ? ('memory' as const)
+              : action.startsWith('NOD_')
+                ? ('settings' as const)
+                : ('app' as const),
+      source: source as TurnSource,
+    },
+  };
+}
+
 export async function createApprovals(
   execute: (
     action: string,
@@ -335,24 +360,8 @@ export async function createApprovals(
     action: string,
     source: string,
   ) => {
-    if (!['user', 'schedule', 'event', 'resume', 'task'].includes(source)) return;
-    analytics?.({
-      event: 'confirmation_changed',
-      properties: {
-        status,
-        action_kind:
-          action === 'NOD_browser'
-            ? 'browser'
-            : action === 'NOD_vault_allow'
-              ? 'sign_in'
-              : action.startsWith('NOD_memory_')
-                ? 'memory'
-                : action.startsWith('NOD_')
-                  ? 'settings'
-                  : 'app',
-        source: source as TurnSource,
-      },
-    });
+    const event = confirmationChangedEvent(status, action, source);
+    if (event) analytics?.(event);
   };
   await pool.query(`${locksTable};
     UPDATE approvals SET status='uncertain' WHERE status='executing';

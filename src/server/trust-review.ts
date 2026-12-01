@@ -23,7 +23,7 @@ export function createTrustReview(options: {
   review: ModelReview;
   decisions?: DecisionModel;
 }): ModelReview {
-  return async (instructions, input, signal, question) => {
+  return async (instructions, input, signal, question, responseSchema) => {
     signal?.throwIfAborted();
     const llmQuestion =
       question && question.name !== 'readOnly'
@@ -37,7 +37,35 @@ export function createTrustReview(options: {
       ? await options.decisions.select(signal)
       : options.decisions;
     signal?.throwIfAborted();
-    if (!decisions) return options.review(instructions, input, signal, llmQuestion);
+    if (!decisions) {
+      if (!question) {
+        const words = input as TrustWords;
+        if (words.userMessages || words.scheduledInstructions) {
+          input = {
+            ...input,
+            ...(words.userMessages
+              ? {
+                  userMessages: words.userMessages.map((message, index) =>
+                    message.canAuthorize !== false && message.text.trim()
+                      ? { source: `message:${index}`, ...message }
+                      : message,
+                  ),
+                }
+              : {}),
+            ...(words.scheduledInstructions
+              ? {
+                  scheduledInstructions: words.scheduledInstructions.map((message, index) =>
+                    message.canAuthorize !== false && message.text.trim()
+                      ? { source: `schedule:${index}`, ...message }
+                      : message,
+                  ),
+                }
+              : {}),
+          };
+        }
+      }
+      return options.review(instructions, input, signal, llmQuestion, responseSchema);
+    }
     if (decisions.configured === false) return undefined;
     const said = (input as TrustWords).userMessages;
     if (!question && said?.some((message) => message.replyTo !== undefined)) {

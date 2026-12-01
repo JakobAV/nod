@@ -315,6 +315,8 @@ export function createLedger({
     ALTER TABLE model_usage ADD COLUMN IF NOT EXISTS browser_id text;
     ALTER TABLE model_usage ADD COLUMN IF NOT EXISTS details jsonb NOT NULL DEFAULT '{}';
     CREATE INDEX IF NOT EXISTS model_usage_owner_time ON model_usage(owner_id,created_at);
+    CREATE INDEX IF NOT EXISTS model_usage_preparation_scope ON model_usage(owner_id,(details->>'preparationId'),created_at)
+      WHERE details->>'preparationId' IS NOT NULL OR details->>'preparation'='true';
     CREATE INDEX IF NOT EXISTS model_usage_turn ON model_usage(turn_id);
     CREATE INDEX IF NOT EXISTS model_usage_session_time ON model_usage(session_id,created_at);
     CREATE TABLE IF NOT EXISTS app_actions (
@@ -422,7 +424,7 @@ export function createLedger({
 
   async function preparationLimit(database: Pick<PoolClient, 'query'> = pool) {
     const { rows } = await database.query(
-      `WITH budget AS (SELECT COALESCE((SELECT preparation_usd FROM spending_limits WHERE owner_id=$1),${defaultPreparationUsd})::text::numeric AS maximum, ${monthStart} AS month,
+      `WITH budget AS MATERIALIZED (SELECT COALESCE((SELECT preparation_usd FROM spending_limits WHERE owner_id=$1),${defaultPreparationUsd})::text::numeric AS maximum, ${monthStart} AS month,
         COALESCE((SELECT sum(COALESCE(cost_usd::text::numeric,(details->>'estimateUsd')::numeric,0)) FROM model_usage
           WHERE owner_id=$1 AND created_at>=${monthStart} AND details->>'preparation'='true'),0) AS spent,
         COALESCE((SELECT sum(GREATEST(0,r.maximum_usd-COALESCE((SELECT sum(COALESCE(m.cost_usd::text::numeric,(m.details->>'estimateUsd')::numeric,0))
@@ -463,7 +465,7 @@ export function createLedger({
         [ownerId],
       );
       const { rows } = await client.query(
-        `WITH budget AS (SELECT COALESCE((SELECT preparation_usd FROM spending_limits WHERE owner_id=$1),${defaultPreparationUsd})::text::numeric AS maximum,
+        `WITH budget AS MATERIALIZED (SELECT COALESCE((SELECT preparation_usd FROM spending_limits WHERE owner_id=$1),${defaultPreparationUsd})::text::numeric AS maximum,
           ${monthStart} AS month,
           COALESCE((SELECT proactive_paused FROM preferences WHERE owner_id=$1),true) AS paused,
           (COALESCE((SELECT sum(COALESCE(m.cost_usd::text::numeric,(m.details->>'estimateUsd')::numeric,0)) FROM model_usage m

@@ -1,7 +1,10 @@
 {
-  "version": "0.10.3",
-  "previousTag": "nod-v0.10.2",
-  "source": "144cde2bd99a124f12e5121f43ac05331dd6769a",
-  "highlights": "## Fixed in this release\n\n- **Chat on Windows:** fixes a database issue in 0.10.1 and 0.10.2 that could stop chat messages on Windows with an unexpected error. Nod updates itself; afterwards, send your message again.",
-  "video": null
+  "version": "0.10.5",
+  "previousTag": "nod-v0.10.4",
+  "source": "f3188d4badd4c735789b26a669485935f675e40f",
+  "highlights": "This update gets Nod's browser and workspace working on more Windows PCs, and helps new users find a good next step.\n\n## 🪟 Browser and workspace on more Windows PCs\n\nNod's browser and workspace run in Windows Subsystem for Linux (WSL). If your PC doesn't have it, the Windows installer now offers to install it, then asks whether to restart now or later. Nod opens after the restart, and chat works before it.\n\nSet up Nod earlier and still see \"Nod's browser and workspace aren't available\"? Nod asks you once, the next time you open it. Select **Install WSL**, approve the administrator request, and restart your PC.\n\n## 👋 A next step when you're new\n\nIf you're new and go quiet after Nod's first answer, Nod suggests one thing it can do next, based on an app it read, like your inbox. Select it or reply yes to start. It only does this once.\n\n## Fixed in this release\n\n- **Connecting apps in the web app:** the sign-in window for apps like Gmail and Outlook no longer closes as soon as it opens.",
+  "video": {
+    "url": "https://github.com/user-attachments/assets/85adb814-1646-40bc-9c43-5872ee7afacc",
+    "releaseSha256": "0e83d9032d64644e7c7eae1e24f18a7ee9abbf2e073981c66fb13ad2a7a9f2f8"
+  }
 }

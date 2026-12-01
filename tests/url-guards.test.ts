@@ -714,6 +714,13 @@ test('chat presentations reject unsafe URLs, executable shapes and inconsistent 
   }));
   assert.ok(presentationSchema.safeParse(diagram).success);
   assert.ok(presentationSchema.safeParse(seats).success);
+  const linked = (url: string) =>
+    presentationSchema.parse({ ...diagram, sources: [{ label: 'Email', url }] }).sources[0]!.url;
+  assert.equal(
+    linked('https://mail.google.com/mail/u/0/#all/19a3f0c27be4d115'),
+    'https://mail.google.com/mail/u/0/#all/19a3f0c27be4d115',
+  );
+  assert.equal(linked(`https://example.com/page#${'a'.repeat(64)}`), 'https://example.com/page');
   const apps = { ...common, type: 'apps', services: ['slack', 'google_drive'] };
   assert.ok(presentationSchema.safeParse(apps).success);
   assert.ok(presentationSchema.safeParse({ ...apps, services: [`a${'b'.repeat(79)}`] }).success);
@@ -839,6 +846,9 @@ test('chat presentations reject unsafe URLs, executable shapes and inconsistent 
     'token=synthetic-secret',
     'id_token=synthetic-secret',
     'code=synthetic-secret',
+    'code%3Dsynthetic-secret',
+    'token/synthetic-secret',
+    'password:synthetic-secret',
   ]) {
     const normalized = presentationSchema.parse({
       ...diagram,

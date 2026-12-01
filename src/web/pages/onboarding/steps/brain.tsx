@@ -14,6 +14,7 @@ import {
   LoaderCircle,
 } from '../../../components/icons';
 import type { ModelConnection, ModelProvider, ModelsResponse } from '../../../../shared/models';
+import { describeModelFailure } from '../../../../shared/model-quota';
 import { modelKeyError } from '../../../../shared/model-keys';
 import {
   modelProviderInfo,
@@ -558,15 +559,25 @@ function Connected({ c, onReconnect }: { c: Connect; onReconnect: () => void }) 
               : 'Use another account'}
         </Button>
       )}
-      <Problem>
-        {c.models.error || (issue && 'This model could not complete its last request.')}
-      </Problem>
-      {issue && !c.models.error && (
-        <details className="setup-progress-details" data-analytics-private>
-          <summary>Details</summary>
-          <pre>{issue.reason}</pre>
-        </details>
-      )}
+      {(() => {
+        const failure = issue ? describeModelFailure(issue.reason) : undefined;
+        return (
+          <>
+            <Problem>
+              {c.models.error ||
+                (failure
+                  ? `${failure.title}. ${failure.guidance}`
+                  : issue && 'This model could not complete its last request.')}
+            </Problem>
+            {issue && !c.models.error && (
+              <details className="setup-progress-details" data-analytics-private>
+                <summary>Provider details</summary>
+                <pre>{failure ? failure.details : issue.reason}</pre>
+              </details>
+            )}
+          </>
+        );
+      })()}
       <button type="button" className="ob-link ob-brain-another" onClick={c.addAnother}>
         Use a different provider
       </button>

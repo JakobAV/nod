@@ -22,7 +22,9 @@ import type {
   ModelWorkspace,
   WorkUsage,
 } from '../../shared/models';
+import { describeModelFailure } from '../../shared/model-quota';
 import { modelKeyError } from '../../shared/model-keys';
+import { ModelFailureInline } from './model-failure';
 import { appPages } from '../../shared/app-links';
 import {
   modelProviderInfo,
@@ -731,11 +733,19 @@ export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean
                                   ? ' · Models not loaded'
                                   : ''}
                           </span>
-                          {connection.issue?.reason && (
-                            <span className="model-connection-meta reconnect">
-                              {connection.issue.reason}
-                            </span>
-                          )}
+                          {connection.issue?.reason &&
+                            (() => {
+                              const failure = describeModelFailure(connection.issue.reason);
+                              return failure ? (
+                                <div className="model-connection-meta reconnect">
+                                  <ModelFailureInline failure={failure} />
+                                </div>
+                              ) : (
+                                <span className="model-connection-meta reconnect">
+                                  {connection.issue.reason}
+                                </span>
+                              );
+                            })()}
                           {data.selection?.connectionId === connection.id && (
                             <span className="model-connection-meta model-connection-selected">
                               Current model:{' '}
