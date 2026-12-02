@@ -31,6 +31,7 @@ import { snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 import { logFailure } from './failure-log.ts';
 import { ianaTimeZone } from './preferences.ts';
 import { lockKey } from './locks.ts';
+import { awakeMs } from './awake.ts';
 import {
   mergeOwnerInstructions,
   ownerEdit,
@@ -41,6 +42,7 @@ import {
 
 const queue = 'scheduled-task';
 const skippedCountLimit = 100;
+const settleAfterWakeMs = 90_000;
 const runTurn = `JOIN LATERAL (
   SELECT u.* FROM turns u WHERE u.owner_id=r.owner_id AND (u.id=r.turn_id OR u.session_id=r.turn_id)
     AND (u.id=r.turn_id OR NOT (u.status='succeeded' AND u.started_at IS NULL
@@ -115,6 +117,7 @@ export interface ScheduleDependencies {
   clearBrowser?(id: string): Promise<void>;
   retireScheduleConfirmations?(client: PoolClient, id: string, waitForSend: boolean): Promise<void>;
   now?: () => Date;
+  awakeMs?: () => number;
   sessionCosts?(sessionIds: string[]): Promise<Record<string, number | null>>;
   watchable?(connectionIds: string[], client?: PoolClient): Promise<boolean>;
   watchState?(connectionIds: string[]): Promise<string | null>;
@@ -237,6 +240,7 @@ function runValue(row: RunRow): ScheduleRun {
 export function createSchedules(dependencies: ScheduleDependencies) {
   const { pool, ownerId, scheduler, enqueueTurn, refresh } = dependencies;
   const now = dependencies.now ?? (() => new Date());
+  const awake = dependencies.awakeMs ?? awakeMs;
   let workerStarted = false;
 
   const transaction = <T>(operation: (client: PoolClient) => Promise<T>, shared?: PoolClient) =>
@@ -332,7 +336,12 @@ export function createSchedules(dependencies: ScheduleDependencies) {
     return `\nThis run was due at ${format.format(due)} and started at ${format.format(started)}.${gap}`;
   }
 
-  async function enqueue(client: PoolClient, schedule: ScheduleRow, due: Date | null) {
+  async function enqueue(
+    client: PoolClient,
+    schedule: ScheduleRow,
+    due: Date | null,
+    startAfter = due,
+  ) {
     let jobId: string | null = null;
     if (due) {
       jobId = await scheduler.send(
@@ -343,7 +352,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           scheduledFor: due.toISOString(),
         },
         {
-          startAfter: due,
+          startAfter: startAfter ?? due,
           retryLimit: 5,
           retryDelay: 15,
           retryBackoff: true,
@@ -529,8 +538,31 @@ export function createSchedules(dependencies: ScheduleDependencies) {
     if (cancelled.ids.length) refresh();
   }
 
+  function current(row: ScheduleRow, job: Job<ScheduleJob>) {
+    return (
+      row.enabled &&
+      row.jobId === job.id &&
+      row.revision === job.data.revision &&
+      row.nextRun?.toISOString() === job.data.scheduledFor
+    );
+  }
+
   async function dispatch(job: Job<ScheduleJob>) {
     job.signal.throwIfAborted();
+    const settle = settleAfterWakeMs - awake();
+    if (settle > 0) {
+      await transaction(async (client) => {
+        const row = (
+          await client.query<ScheduleRow>(
+            `SELECT ${columns} FROM schedules WHERE id=$1 AND owner_id=$2 FOR UPDATE`,
+            [job.data.scheduleId, ownerId],
+          )
+        ).rows[0];
+        if (!row || !current(row, job)) return;
+        await enqueue(client, row, row.nextRun, new Date(now().getTime() + settle));
+      });
+      return;
+    }
     const watched = (
       await pool.query<Pick<ScheduleRow, 'watch' | 'kind'>>(
         'SELECT watch,kind FROM schedules WHERE id=$1 AND owner_id=$2 AND enabled AND job_id=$3 AND revision=$4 AND next_run_at=$5',
@@ -551,13 +583,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           [job.data.scheduleId, ownerId],
         )
       ).rows[0];
-      if (
-        !row?.enabled ||
-        row.jobId !== job.id ||
-        row.revision !== job.data.revision ||
-        row.nextRun?.toISOString() !== job.data.scheduledFor
-      )
-        return false;
+      if (!row || !current(row, job)) return false;
       job.signal.throwIfAborted();
       const busy = await activeRun(client, row.id);
       if (row.kind === 'once' && busy) {

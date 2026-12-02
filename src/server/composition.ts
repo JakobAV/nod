@@ -304,6 +304,11 @@ export function modelEnvironment(
     throw new Error(
       'OPENAI_COMPATIBLE_BASE_URL must be a plain http or https address, such as http://localhost:11434/v1.',
     );
+  const bifrost = env.BIFROST_BASE_URL && endpointAddress(env.BIFROST_BASE_URL);
+  if (env.BIFROST_BASE_URL && !bifrost)
+    throw new Error(
+      'BIFROST_BASE_URL must be a plain http or https address, such as http://localhost:8080.',
+    );
   return {
     provider,
     model: env.LLM_MODEL || undefined,
@@ -341,6 +346,13 @@ export function modelEnvironment(
           type: 'endpoint',
           url: endpoint,
           ...(env.OPENAI_COMPATIBLE_API_KEY && { key: env.OPENAI_COMPATIBLE_API_KEY }),
+        },
+      }),
+      ...(bifrost && {
+        bifrost: {
+          type: 'endpoint',
+          url: bifrost,
+          ...(env.BIFROST_API_KEY && { key: env.BIFROST_API_KEY }),
         },
       }),
     },

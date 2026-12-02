@@ -14025,6 +14025,55 @@ test('compatible servers offer the effort levels they publish for each model', a
   );
 });
 
+test('Bifrost models take prices from the Bifrost price sheet for their own provider', async () => {
+  const price = (provider: string, input: number) => ({
+    provider,
+    input_cost_per_token: input,
+    output_cost_per_token: input * 5,
+    cache_read_input_token_cost: input / 10,
+    supports_vision: true,
+  });
+  let sheet: unknown = {
+    'claude-fable-5': price('anthropic', 1e-5),
+    'openrouter/anthropic/claude-fable-5': price('openrouter', 2e-5),
+    'gpt-4o': price('openai', 3e-6),
+  };
+  const fetch = async (input: string | URL | Request) => {
+    const url = new URL(new Request(input).url);
+    if (url.href === 'https://getbifrost.ai/datasheet') return Response.json(sheet);
+    assert.equal(url.pathname, '/v1/models');
+    return Response.json({
+      data: [
+        'anthropic/claude-fable-5',
+        'openrouter/anthropic/claude-fable-5',
+        'azure/gpt-4o',
+        'ollama/llama3',
+      ].map((id) => ({ id, context_window: 200000 })),
+    });
+  };
+  const catalog = () =>
+    createPiModelBackend({ fetch: fetch as typeof globalThis.fetch }).catalog(
+      'bifrost',
+      'api_key',
+      { type: 'endpoint', url: 'http://127.0.0.1:1/v1', key: 'sk-bf-synthetic' },
+    );
+  const costs = async () =>
+    Object.fromEntries(
+      (await catalog()).map((entry) => [
+        entry.choice.id,
+        [(entry.spec as { cost: { input: number } }).cost.input, entry.choice.images],
+      ]),
+    );
+  assert.deepEqual(await costs(), {
+    'anthropic/claude-fable-5': [10, true],
+    'openrouter/anthropic/claude-fable-5': [20, true],
+    'azure/gpt-4o': [0, false],
+    'ollama/llama3': [0, false],
+  });
+  sheet = '<html>';
+  assert.deepEqual(Object.values(await costs()), Array(4).fill([0, false]));
+});
+
 test('new and saved Ollama models keep the effort value the server reads', async (t) => {
   const original = globalThis.fetch;
   t.after(() => (globalThis.fetch = original));

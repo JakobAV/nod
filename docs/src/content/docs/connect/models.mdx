@@ -31,6 +31,7 @@ Select **Add connection** (or **Add** when you already have a connection), then 
 | Azure OpenAI                       | Endpoint, deployment, model, and API key                  | The deployment's model                   |
 | Cloudflare Workers AI / AI Gateway | Token, account ID, and gateway ID for AI Gateway          | GLM 5.3 / GPT-6.1 Sol                    |
 | Other named providers              | Service-specific API key                                  | A capable model from that connection     |
+| Bifrost                            | Gateway address and optional key                          | A model offered by the gateway           |
 | OpenAI-compatible                  | Server address and optional key                           | A model offered by the server            |
 
 Other providers include Ant Ling, Baseten, Cerebras, DeepSeek, Fireworks AI, Groq, Hugging Face, Kimi Coding China, Meta, MiniMax, Mistral, Moonshot AI, NVIDIA, OpenCode Zen and Go, Qwen Token Plan, Radius, Together AI, Vercel AI Gateway, xAI, Xiaomi MiMo and token plans, and Z.AI. The picker includes their supported regional variants.
@@ -229,6 +230,19 @@ Nod uses Azure's v1 API at that endpoint and sends the key only there. The endpo
 Each deployment is one connection with one model. Add another connection for each deployment you want to use. The model you choose sets the context size and the prices Nod counts toward your [spending](/use/spending/). Microsoft Entra ID sign-in isn't supported.
 
 </TabItem>
+<TabItem label="Bifrost">
+
+<Steps>
+
+1. Choose **Bifrost** from the provider list.
+2. Enter the gateway's **Server address**, such as `http://localhost:8080`. Add an **API key** only if the gateway needs a virtual key.
+3. Select **Connect**.
+
+</Steps>
+
+Nod lists the gateway's models and gets their prices from [Bifrost's public price list](https://getbifrost.ai/datasheet). This request doesn't include your key or address. A model ID such as `anthropic/claude-fable-5` gets the price of `claude-fable-5` from Anthropic. A model that isn't in the list shows **No price**, the same as an [OpenAI-compatible server](/connect/local-models/#what-changes-with-these-connections). Nod doesn't read prices you set on your own gateway. Select **Reload models** to update the prices.
+
+</TabItem>
 <TabItem label="OpenAI-compatible">
 
 <Steps>
@@ -248,7 +262,7 @@ Use this for Ollama, LM Studio, vLLM, llama.cpp and hosted services with an Open
 
 All the models from your connections appear in one searchable list, grouped by connection. Choosing a model also chooses the connection that pays for it.
 
-OpenRouter and Hostinger AI Router models show input and output token prices beside each model name, in USD per million tokens. Prices can wrap to the next line on small screens. The list identifies free tokens and prices that vary by model. These are the rates from the last model list update. Actual charges can vary with routing, caching, context length, and extra services. See [OpenRouter's model pricing](https://openrouter.ai/docs/guides/overview/models#pricing-object) or Hostinger's rates in [hPanel's AI Router page](https://hpanel.hostinger.com/ai-router/).
+OpenRouter, Hostinger AI Router and Bifrost models show input and output token prices beside each model name, in USD per million tokens. Prices can wrap to the next line on small screens. The list identifies free tokens and prices that vary by model. A Bifrost model with a zero price shows **No price** instead. These are the rates from the last model list update. Actual charges can vary with routing, caching, context length, and extra services. See [OpenRouter's model pricing](https://openrouter.ai/docs/guides/overview/models#pricing-object) or Hostinger's rates in [hPanel's AI Router page](https://hpanel.hostinger.com/ai-router/).
 
 You can connect several accounts of one service, such as two ChatGPT accounts or a personal and a work API key. A ChatGPT connection shows the account's email. A key connection, including one an OpenRouter sign-in created, shows only the last four characters of a key longer than four characters. Shorter keys stay hidden. The model never sees this display value. Signing in again with an account you already connected, or adding the same key or server address to the same service again, updates that connection instead of adding another.
 
@@ -383,7 +397,7 @@ Open **Settings → Voice & audio**. Open **Voice** to compare samples, or choos
 
 In a source install or self-hosted server, you can add connections in `.env`. They show **Server settings** in **Models**. Update their values in `.env`, then [apply the configuration change](/deploy/configuration/#how-settings-work).
 
-Removing an API key removes its server-managed connection. For an OpenAI-compatible server, remove `OPENAI_COMPATIBLE_BASE_URL` instead. Connections saved through the app stay intact. If you removed the selected connection, choose another model in **Models**.
+Removing an API key removes its server-managed connection. For an OpenAI-compatible server or Bifrost, remove `OPENAI_COMPATIBLE_BASE_URL` or `BIFROST_BASE_URL` instead. Connections saved through the app stay intact. If you removed the selected connection, choose another model in **Models**.
 
 Every service below supports environment setup. You can add several provider keys at once. Set `LLM_PROVIDER` to the provider ID for your initial model choice. Leave `LLM_MODEL` empty for the [provider's default](#supported-connections), or set an exact model ID from its list. A model you choose in the app takes priority. ChatGPT subscriptions still need browser sign-in in **Models**.
 
@@ -439,6 +453,7 @@ Additional settings:
 | Amazon Bedrock    | `AWS_REGION`, such as `us-east-1`. Set `LLM_MODEL` to select a model or inference profile when several are available.                                           |
 | Azure OpenAI      | `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_MODEL`, the model ID your deployment runs. Set `AZURE_OPENAI_DEPLOYMENT` if the deployment has a different name.      |
 | Cloudflare        | `CLOUDFLARE_ACCOUNT_ID`, the 32-character hexadecimal account ID. AI Gateway also requires `CLOUDFLARE_GATEWAY_ID`.                                             |
+| Bifrost           | `BIFROST_BASE_URL` and optional `BIFROST_API_KEY`. Use `LLM_PROVIDER=bifrost` for the initial choice.                                                           |
 | OpenAI-compatible | `OPENAI_COMPATIBLE_BASE_URL` and optional `OPENAI_COMPATIBLE_API_KEY`. Use `LLM_PROVIDER=compatible` for the initial choice.                                    |
 
 Set the cloud provider's required fields before starting Nod. A Cloudflare gateway ID has one to 64 lowercase letters, digits, or hyphens, starting with a letter or digit. Both Cloudflare connections use the same account ID from `.env`; connections saved in **Models** can use separate accounts and gateways.
@@ -470,7 +485,7 @@ flowchart LR
 - Nod encrypts saved keys and sign-ins with the Vault key. macOS uses Keychain, the Windows app uses Windows DPAPI, and the Linux Flatpak uses Secret Service. Linux source installs use a private file. The self-hosting stack generates `NOD_VAULT_KEY` in its private `.env`. See [Vault configuration](/deploy/configuration/#vault).
 - Nod checks credential storage before starting a connection. If storage is unavailable, check the Vault configuration, permissions and database connection, then try again.
 - Keys from `.env` stay in server memory and aren't copied into the database.
-- Each key goes only to its own service: Amazon Bedrock in the Region you entered, Google Vertex AI, the Azure OpenAI endpoint you entered, or the OpenAI-compatible server address you entered.
+- Each key goes only to its own service: Amazon Bedrock in the Region you entered, Google Vertex AI, the Azure OpenAI endpoint you entered, or the Bifrost or OpenAI-compatible server address you entered.
 - Your browser doesn't store the key, and Nod removes it from provider errors.
 - Requests to model, speech and decision services identify the app as `nod`. OpenRouter and Vercel AI Gateway show Nod's usage under that name.
 

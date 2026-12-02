@@ -2,6 +2,36 @@
 
 Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](https://github.com/n8n-io/nod/releases).
 
+## 0.10.6 - 2026-12-01
+
+### Fixes
+
+- **whatsapp:** Connect with WhatsApp's current web version. [#1744](https://github.com/n8n-io/nod/pull/1744) (4f06c87)
+- **browser:** Judge closed tabs by the browser and re-mask a page that navigated mid-pass. [#1736](https://github.com/n8n-io/nod/pull/1736) (651f0bb)
+- **tests:** Remove four causes of flaky CI failures. [#1734](https://github.com/n8n-io/nod/pull/1734) (546c500)
+- Override raw-body to 4.0.0. [#1673](https://github.com/n8n-io/nod/pull/1673) (e81c3ce)
+
+<details>
+<summary>Maintenance (5 changes)</summary>
+
+- **deps-dev:** Bump @electron/osx-sign from 2.7.1 to 2.7.2 in /desktop. [#1687](https://github.com/n8n-io/nod/pull/1687) (4ee28af)
+- **deps-dev:** Bump electron from 44.9.3 to 45.5.0 in /desktop. [#1688](https://github.com/n8n-io/nod/pull/1688) (217bb68)
+- **deps:** Bump the docs group across 1 directory with 2 updates. [#1686](https://github.com/n8n-io/nod/pull/1686) (e5bc012)
+- **deps:** Bump actions/download-artifact from 4.1.8 to 8.0.2. [#1685](https://github.com/n8n-io/nod/pull/1685) (56c02b3)
+- **deps:** Bump the actions group with 2 updates. [#1684](https://github.com/n8n-io/nod/pull/1684) (7a04c2c)
+
+</details>
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.10.5...4f06c87443c26becb6c451b1d4825c1a8426a062)
+
+<details>
+<summary>Build details</summary>
+
+Source: `4f06c87443c26becb6c451b1d4825c1a8426a062`
+Previous release: `nod-v0.10.5`
+
+</details>
+
 ## 0.10.5 - 2026-11-30
 
 ### Features

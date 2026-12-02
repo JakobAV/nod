@@ -2,6 +2,7 @@ import makeWASocket, {
   BufferJSON,
   DisconnectReason,
   downloadMediaMessage,
+  fetchLatestWaWebVersion,
   generateMessageIDV2,
   initAuthCreds,
   jidNormalizedUser,
@@ -72,7 +73,7 @@ export function createWhatsAppLinkedTransport(options: {
   allowedNumber?: string;
   allowedLid?: string;
   store: ChannelSessionStore;
-  createSocket?: (configuration: Parameters<typeof makeWASocket>[0]) => Socket;
+  createSocket?: (configuration: Parameters<typeof makeWASocket>[0]) => Socket | Promise<Socket>;
   download?: typeof downloadMediaMessage;
   onDrop?: (drop: WhatsAppDrop) => void;
 }): MessagingTransport {
@@ -93,6 +94,17 @@ export function createWhatsAppLinkedTransport(options: {
   const revokedLids = new Set<string>();
   let state: ChannelLinkStatus = { state: 'connecting' };
   const lifetime = new AbortController();
+  const createSocket =
+    options.createSocket ??
+    (async (configuration: Parameters<typeof makeWASocket>[0]) =>
+      makeWASocket({
+        ...configuration,
+        version: (
+          await fetchLatestWaWebVersion({
+            signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(10_000)]),
+          })
+        ).version,
+      }));
   const pairingId = randomUUID();
   const sentIds = new Set<string>();
   const incoming: InboundMessage[] = [];
@@ -416,7 +428,7 @@ export function createWhatsAppLinkedTransport(options: {
     });
     inputListener?.();
   }
-  function connect() {
+  async function connect() {
     if (closed || halted) return;
     state = {
       ...state,
@@ -426,7 +438,7 @@ export function createWhatsAppLinkedTransport(options: {
       error: undefined,
     };
     channel.error = undefined;
-    const current = (options.createSocket ?? makeWASocket)({
+    const current = await createSocket({
       auth,
       logger: silent,
       browser: ['nod', 'Chrome', '1.0'],
@@ -444,6 +456,10 @@ export function createWhatsAppLinkedTransport(options: {
       shouldIgnoreJid: (jid) =>
         jid === 'status@broadcast' || jid.endsWith('@g.us') || jid.endsWith('@newsletter'),
     });
+    if (closed || halted) {
+      current.end(undefined);
+      return;
+    }
     socket = current;
     learnedLid = undefined;
     current.ev.on('lid-mapping.update', ({ lid, pn }) => {
@@ -559,13 +575,10 @@ export function createWhatsAppLinkedTransport(options: {
           channel.error = state.error;
           clearTimeout(reconnect);
           reconnect = setTimeout(
-            () => {
-              try {
-                connect();
-              } catch (cause) {
-                stop('failed', 'Nod could not reconnect to WhatsApp. Select Reconnect.', cause);
-              }
-            },
+            () =>
+              void connect().catch((cause) =>
+                stop('failed', 'Nod could not reconnect to WhatsApp. Select Reconnect.', cause),
+              ),
             Math.min(60_000, 1000 * 2 ** Math.min(attempt++, 6)),
           );
           reconnect.unref();
@@ -625,7 +638,7 @@ export function createWhatsAppLinkedTransport(options: {
         }, 5 * 60_000);
         expiry.unref();
       }
-      connect();
+      await connect();
     })().catch((cause) => {
       if (!closed && !halted)
         stop(

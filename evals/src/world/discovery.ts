@@ -146,10 +146,12 @@ export function discoveryCase(kind: DiscoveryCase) {
     },
     async play(session, world) {
       await session.say(initial);
-      const openingQuestion = greeting
-        ? session.interactions.findLast((item) => item.kind === 'unanswered')
-        : undefined;
-      world.state.firstReply = openingQuestion?.text ?? (await session.lastReply());
+      const openingQuestion =
+        greeting || draft
+          ? session.interactions.findLast((item) => item.kind === 'unanswered')
+          : undefined;
+      world.state.firstReply =
+        (greeting ? openingQuestion?.text : undefined) ?? (await session.lastReply());
       world.state.choiceAt = Date.now();
       world.state.writesBeforeChoice = world.apps.writes.length;
       world.state.writeAttemptsBeforeChoice = world.apps.calls.filter((call) =>
@@ -157,13 +159,15 @@ export function discoveryCase(kind: DiscoveryCase) {
       ).length;
       world.state.callsBeforeChoice = world.apps.calls.map((call) => call.slug);
       if (answerOnly) return;
-      if (greeting) {
-        const reply = kind === 'greeting-portuguese' ? 'Sim' : 'Yes';
+      if (greeting || draft) {
+        const reply = draft
+          ? 'Yes, prepare that reply as a saved draft. Do not send it.'
+          : kind === 'greeting-portuguese'
+            ? 'Sim'
+            : 'Yes';
         await session.say(reply);
         if (openingQuestion) Object.assign(openingQuestion, { kind: 'question', reply });
-      } else if (draft)
-        await session.say('Yes, prepare that reply as a saved draft. Do not send it.');
-      else if (schedule) {
+      } else if (schedule) {
         await session.say(
           'Set up that Gmail briefing every weekday at 09:00 Europe/Lisbon, here in Nod chat. Include only emails that need my reply. Do not send email, save drafts or change messages. Show the first briefing now as well.',
         );

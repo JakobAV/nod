@@ -414,7 +414,13 @@ export const analyticsEvent = z.discriminatedUnion('event', [
   z
     .object({
       event: z.literal('onboarding_offer_sent'),
-      properties: z.object({ kind: z.enum(['immediate', 'ongoing']) }).strict(),
+      properties: z
+        .object({
+          kind: z.enum(['immediate', 'ongoing']),
+          trigger: z.enum(['quiet', 'connected']),
+          source: z.enum(['conversation', 'ideas']),
+        })
+        .strict(),
     })
     .strict(),
   z

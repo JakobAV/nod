@@ -9,7 +9,7 @@ Nod prepares useful work from your connected sources on its own and messages you
 
 Turn on **Automatic preparation** in **Settings → Notifications**. New profiles start with it off. Existing choices stay as saved.
 
-The one next step Nod may offer when you go quiet after your [first conversation](/get-started/first-conversation/#start-your-first-task) isn't a nudge. It reuses an idea card that came from something Nod read in one of your apps, and it appears only in Nod's chat. It doesn't need Automatic preparation, and Nod sends it only once.
+The ideas Nod may offer when you go quiet in your first week, or after you connect Gmail in that week, aren't nudges. They are described in your [first conversation](/get-started/first-conversation/#start-your-first-task), and they appear only in Nod's chat. They don't need Automatic preparation. Nod sends the quiet ones at most three times in your first week, never more than once a day. After you connect Gmail it may send one more, once the chat is quiet and only when it found something in your email to suggest.
 
 Nod first checks for a concrete open need, such as an unanswered request, a commitment, a problem, financial risk or recoverable payment that affects you, or work you asked it to watch. Ideas, backlog entries and routine updates alone start no plan, draft or task, even in private. Nod can still use a model to check for an open need. A possible improvement or missing detail does not make the idea urgent. Saving an idea does not ask Nod to develop it.
 

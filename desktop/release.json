@@ -1,10 +1,10 @@
 {
-  "version": "0.10.5",
-  "previousTag": "nod-v0.10.4",
-  "source": "f3188d4badd4c735789b26a669485935f675e40f",
-  "highlights": "This update gets Nod's browser and workspace working on more Windows PCs, and helps new users find a good next step.\n\n## 🪟 Browser and workspace on more Windows PCs\n\nNod's browser and workspace run in Windows Subsystem for Linux (WSL). If your PC doesn't have it, the Windows installer now offers to install it, then asks whether to restart now or later. Nod opens after the restart, and chat works before it.\n\nSet up Nod earlier and still see \"Nod's browser and workspace aren't available\"? Nod asks you once, the next time you open it. Select **Install WSL**, approve the administrator request, and restart your PC.\n\n## 👋 A next step when you're new\n\nIf you're new and go quiet after Nod's first answer, Nod suggests one thing it can do next, based on an app it read, like your inbox. Select it or reply yes to start. It only does this once.\n\n## Fixed in this release\n\n- **Connecting apps in the web app:** the sign-in window for apps like Gmail and Outlook no longer closes as soon as it opens.",
+  "version": "0.10.6",
+  "previousTag": "nod-v0.10.5",
+  "source": "4f06c87443c26becb6c451b1d4825c1a8426a062",
+  "highlights": "This update gets WhatsApp working with Nod again.\n\n## Fixed in this release\n\n- **WhatsApp connects again:** since 1 December, WhatsApp turned away Nod's connection, so setup showed no QR code and linked phones kept trying to reconnect. Nod now connects with the version WhatsApp currently accepts, and the QR code shows again. A phone you linked earlier tries to reconnect by itself after the update. If WhatsApp still shows as disconnected, open **Channels** and select **Reconnect** on WhatsApp.",
   "video": {
-    "url": "https://github.com/user-attachments/assets/85adb814-1646-40bc-9c43-5872ee7afacc",
-    "releaseSha256": "0e83d9032d64644e7c7eae1e24f18a7ee9abbf2e073981c66fb13ad2a7a9f2f8"
+    "url": "https://github.com/user-attachments/assets/a6d99e04-bb4b-43ad-9afe-134a0ff8dffd",
+    "releaseSha256": "dc6ab354d7888e1963a07534265b43219b67c1a1ffca2481ff4e8ec1a6908659"
   }
 }

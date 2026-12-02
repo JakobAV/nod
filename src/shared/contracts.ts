@@ -267,6 +267,7 @@ export interface AppState {
 }
 export interface PhoneOffer {
   turnId?: string;
+  messageId?: string;
   channels: ChannelProvider[];
 }
 export interface MessageHistoryPage {

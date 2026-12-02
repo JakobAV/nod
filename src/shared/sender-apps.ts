@@ -42,13 +42,17 @@ export function senderOfferClose(count: number) {
   return `Connect ${count === 1 ? 'it' : 'them'} and I can help with what happens there too.`;
 }
 
-export function moreIdeasLine(slugs: string[]) {
+export function senderLine(slugs: string[]) {
   const apps = slugs
     .filter((slug) => Object.hasOwn(senderApps, slug))
     .slice(0, 3)
     .map((slug) => senderApps[slug].name);
-  if (!apps.length) return moreIdeasLead;
+  if (!apps.length) return '';
   const names =
     apps.length === 1 ? apps[0] : `${apps.slice(0, -1).join(', ')} and ${apps[apps.length - 1]}`;
-  return `${moreIdeasLead} You also get email from ${names}. ${senderOfferClose(apps.length)}`;
+  return `You also get email from ${names}. ${senderOfferClose(apps.length)}`;
+}
+
+export function moreIdeasLine(slugs: string[]) {
+  return [moreIdeasLead, senderLine(slugs)].filter(Boolean).join(' ');
 }

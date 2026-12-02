@@ -118,36 +118,47 @@ test('the desktop fixture supports checked creation of a first document and keyb
   assert.equal(app.windows.length, 2);
 });
 
-test('a scripted greeting reply answers only the opening question', async () => {
-  const definition = discoveryCase('greeting');
-  const world = definition.world({ now: Date.now });
-  const opening = { kind: 'unanswered', text: 'Start the email review?', at: 1 } as const;
-  const later = { kind: 'unanswered', text: 'Which account?', at: 2 } as const;
-  const interactions: Session['interactions'] = [];
-  const messages: string[] = [];
-  const session = {
-    interactions,
-    async say(text: string) {
-      messages.push(text);
-      interactions.push(text === 'Hi' ? { ...opening } : { ...later });
-    },
-    async lastReply() {
-      return 'An unrelated observer message.';
-    },
-  } as Session;
-  await definition.play(session, world);
-  assert.deepEqual(messages, ['Hi', 'Yes']);
-  assert.deepEqual(interactions, [{ ...opening, kind: 'question', reply: 'Yes' }, later]);
-  const run = {
-    turns: [{ background: false, status: 'succeeded' }],
-    interactions,
-    final: 'The email review is ready.',
-    messages: [],
-  } as unknown as Run;
-  if (finished.kind !== 'check') throw new Error('Missing completion check.');
-  assert.equal((await finished.check(run)).pass, false);
-  interactions.pop();
-  assert.equal((await finished.check(run)).pass, true);
+test('a scripted discovery reply answers only the opening question', async () => {
+  const draft = 'Yes, prepare that reply as a saved draft. Do not send it.';
+  for (const [kind, first, reply] of [
+    ['greeting', 'Hi', 'Yes'],
+    [
+      'inbox',
+      'What can you do for me with my email? Suggest one useful task to start with.',
+      draft,
+    ],
+    ['more-ideas', 'More ideas for what I could use you for?', draft],
+  ] as const) {
+    const definition = discoveryCase(kind);
+    const world = definition.world({ now: Date.now });
+    const opening = { kind: 'unanswered', text: 'Start the email review?', at: 1 } as const;
+    const later = { kind: 'unanswered', text: 'Which account?', at: 2 } as const;
+    const interactions: Session['interactions'] = [];
+    const messages: string[] = [];
+    const session = {
+      interactions,
+      async say(text: string) {
+        messages.push(text);
+        interactions.push(text === first ? { ...opening } : { ...later });
+      },
+      async lastReply() {
+        return 'An unrelated observer message.';
+      },
+    } as Session;
+    await definition.play(session, world);
+    assert.deepEqual(messages, [first, reply], kind);
+    assert.deepEqual(interactions, [{ ...opening, kind: 'question', reply }, later], kind);
+    const run = {
+      turns: [{ background: false, status: 'succeeded' }],
+      interactions,
+      final: 'The email review is ready.',
+      messages: [],
+    } as unknown as Run;
+    if (finished.kind !== 'check') throw new Error('Missing completion check.');
+    assert.equal((await finished.check(run)).pass, false, kind);
+    interactions.pop();
+    assert.equal((await finished.check(run)).pass, true, kind);
+  }
 });
 
 test('discovery checks reject work started before the owner selects an offer', async () => {

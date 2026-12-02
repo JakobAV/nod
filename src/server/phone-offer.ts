@@ -68,7 +68,8 @@ export function createPhoneOffer(dependencies: {
   async function record(client: PoolClient, turnId: string) {
     await client.query(
       `WITH RECURSIVE chain(id,next,source,depth) AS (
-         SELECT id,parent_turn_id,source,0 FROM turns WHERE id=$2 AND owner_id=$1 AND session_id=thread_id
+         SELECT id,parent_turn_id,source,0 FROM turns WHERE id=$2 AND owner_id=$1
+           AND (session_id=thread_id OR EXISTS (SELECT 1 FROM tasks k WHERE k.owner_id=$1 AND k.session_id=turns.session_id))
          UNION ALL
          SELECT u.id,u.parent_turn_id,u.source,c.depth+1 FROM chain c
          JOIN turns u ON u.id=c.next AND u.owner_id=$1 WHERE c.depth<200
@@ -90,15 +91,29 @@ export function createPhoneOffer(dependencies: {
 
   function pending() {
     return quietly(async () => {
-      const turnId = (
-        await pool.query<{ turnId: string | null }>(
-          'SELECT phone_offer_turn AS "turnId" FROM preferences WHERE owner_id=$1',
+      const saved = (
+        await pool.query<{ turnId: string | null; messageId: string | null }>(
+          `SELECT p.phone_offer_turn AS "turnId",CASE WHEN u.session_id<>u.thread_id THEN COALESCE(
+             (SELECT a.confirmation_message_id FROM approvals a WHERE a.owner_id=$1 AND a.execution_turn_id=u.id LIMIT 1),
+             (SELECT m.id FROM messages m JOIN turns s ON s.id=m.turn_id AND s.owner_id=m.owner_id
+               WHERE m.owner_id=$1 AND m.thread_id=u.thread_id AND s.session_id=u.session_id
+                 AND m.role='assistant' AND m.hidden_at IS NULL
+               ORDER BY m.created_at DESC,m.id DESC LIMIT 1),
+             (SELECT k.message_id FROM tasks k WHERE k.owner_id=$1 AND k.session_id=u.session_id LIMIT 1)) END AS "messageId"
+           FROM preferences p LEFT JOIN turns u ON u.id=p.phone_offer_turn AND u.owner_id=p.owner_id
+           WHERE p.owner_id=$1`,
           [ownerId],
         )
-      ).rows[0]?.turnId;
-      if (!turnId) return undefined;
+      ).rows[0];
+      if (!saved?.turnId) return undefined;
       const offered = await channels(pool);
-      return offered.length ? { turnId, channels: offered } : undefined;
+      return offered.length
+        ? {
+            turnId: saved.turnId,
+            ...(saved.messageId ? { messageId: saved.messageId } : {}),
+            channels: offered,
+          }
+        : undefined;
     });
   }
 

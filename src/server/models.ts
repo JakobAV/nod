@@ -98,7 +98,7 @@ function modelPricing(model: ModelDefinition): ModelChoice['pricing'] {
   if (model.spec.provider === 'compatible') return undefined;
   if (model.choice.id === 'openrouter/auto') return 'variable';
   const cost = modelRates.safeParse(model.spec.cost).data;
-  if (!cost) return undefined;
+  if (!cost || (model.spec.provider === 'bifrost' && !cost.output)) return undefined;
   const { tiers, ...rates } = cost;
   if ([rates, ...(tiers ?? [])].some((rate) => Object.values(rate).some((value) => value < 0)))
     return 'variable';
@@ -1539,20 +1539,24 @@ export function createModelService(options: {
         return save(provider, 'api_key', value, await catalog(provider, 'api_key', value));
       });
     },
-    async addEndpoint(address: string, key?: string) {
+    async addEndpoint(
+      address: string,
+      key?: string,
+      provider: 'compatible' | 'bifrost' = 'compatible',
+    ) {
       const url = endpointAddress(address);
       if (!url)
         throw new ConnectionError('Enter a server address such as http://localhost:11434/v1.');
       const value: ModelCredential = { type: 'endpoint', url, ...(key ? { key } : {}) };
       remember(value);
-      return tracked('compatible', 'api_key', async () => {
+      return tracked(provider, 'api_key', async () => {
         await checkStorage();
-        const definitions = await catalog('compatible', 'api_key', value);
+        const definitions = await catalog(provider, 'api_key', value);
         if (!definitions.length)
           throw new ConnectionError(
             'This server has no models Nod can use. Nod needs models with tool support.',
           );
-        return save('compatible', 'api_key', value, definitions);
+        return save(provider, 'api_key', value, definitions);
       });
     },
     async select(input: ModelSelection, actor: SettingActor = 'owner', client?: PoolClient) {
@@ -1761,10 +1765,11 @@ export function createModelService(options: {
             .object({
               url: z.string().trim().min(1).max(2000),
               key: z.string().trim().max(32000).optional(),
+              provider: z.enum(['compatible', 'bifrost']).optional(),
             })
             .strict()
             .parse(request.body);
-          await service.addEndpoint(input.url, input.key || undefined);
+          await service.addEndpoint(input.url, input.key || undefined, input.provider);
           return service.view();
         });
         routes.put('/api/models/selection', async (request) => {

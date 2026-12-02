@@ -58,6 +58,7 @@ test(
     const watched = new Map<string, string>();
     let watchPolls = 0;
     let modelPaused = false;
+    let awake = Number.POSITIVE_INFINITY;
     const clearedBrowsers: string[] = [];
     let phoneChannels = [{ provider: 'telegram', status: 'configured', ownerLinked: true }];
     let phoneStatusFails = false;
@@ -77,6 +78,7 @@ test(
       ownerId: 'local-development',
       scheduler: thread.boss,
       now: () => clock,
+      awakeMs: () => awake,
       watchable: async (ids) => ids.every((id) => watched.has(id)),
       watchState: async (ids) => {
         watchPolls++;
@@ -677,6 +679,37 @@ test(
         await request('DELETE', `/api/schedules/${schedule.id}`);
         clock = before;
       });
+
+      await t.test(
+        'a due schedule waits until the computer has stayed awake and keeps its due time',
+        async () => {
+          const before = clock;
+          const schedule = await create({
+            kind: 'once',
+            runAt: new Date(clock.getTime() + 60_000).toISOString(),
+          });
+          const job = await jobFor(schedule.id);
+          clock = new Date(schedule.runAt!);
+          awake = 30_000;
+          await deliver([job]).finally(() => {
+            awake = Number.POSITIVE_INFINITY;
+          });
+          assert.equal((await runs(schedule.id)).length, 0);
+          assert.equal((await saved(schedule.id)).enabled, true);
+          const held = await jobFor(schedule.id);
+          assert.notEqual(held.id, job.id);
+          assert.equal(held.data.scheduledFor, schedule.runAt);
+          assert.equal(new Date(held.startAfter).getTime(), clock.getTime() + 60_000);
+          clock = new Date(clock.getTime() + 60_000);
+          await deliver([held]);
+          const [run] = await runs(schedule.id);
+          assert.equal(run!.scheduledFor, schedule.runAt);
+          assert.equal((await saved(schedule.id)).enabled, false);
+          await db.pool.query("UPDATE turns SET status='succeeded' WHERE id=$1", [run!.turnId]);
+          await request('DELETE', `/api/schedules/${schedule.id}`);
+          clock = before;
+        },
+      );
 
       await t.test(
         'a due one-time schedule waits for a manual run and keeps its due time',
@@ -2196,6 +2229,32 @@ test(
             await save(quiet, `Quiet reminder ${created.length}`);
             assert.equal(await offered(), null);
           }
+          const taskId = randomUUID();
+          const working = await thread.enqueueTurn('Synthetic task work.', {
+            source: 'resume',
+            parentTurnId: origin.turnId,
+            background: true,
+            sessionId: taskId,
+          });
+          const asked = randomUUID();
+          await db.pool.query(
+            `WITH task AS (INSERT INTO tasks(id,owner_id,turn_id,session_id,title,done_when,now_text)
+               VALUES($1,$2,$3,$1,'Synthetic task','Synthetic result','Working')),
+             question AS (INSERT INTO messages(id,owner_id,role,text,thread_id)
+               SELECT $4,$2,'assistant','Synthetic approval',thread_id FROM turns WHERE id=$3)
+             INSERT INTO approvals(id,owner_id,thread_id,turn_id,execution_turn_id,action,args,status,confirmation_message_id)
+             SELECT $5,$2,thread_id,$3,$3,'NOD_schedule_create','{}','done',$4 FROM turns WHERE id=$3`,
+            [taskId, ownerId, working, asked, randomUUID()],
+          );
+          await save(working, 'Task reminder');
+          assert.deepEqual(await phoneOffer.pending(), {
+            turnId: working,
+            messageId: asked,
+            channels: providers,
+          });
+          await answer('telegram');
+          await db.pool.query('DELETE FROM approvals WHERE execution_turn_id=$1', [working]);
+          await db.pool.query('DELETE FROM tasks WHERE id=$1', [taskId]);
           assert.deepEqual(await form('Form reminder'), { channels: providers });
           phoneChannels = [unlinked[0]!, { ...linked[0]!, provider: 'whatsapp' }];
           await save(origin.turnId, 'Connected reminder');
@@ -3587,3 +3646,21 @@ test(
     assert.deepEqual(await shown(), expected.slice(1));
   },
 );
+
+test('a pause in the engine resets how long it has been awake', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.parse('2035-10-26T12:00:00Z') });
+  const { awakeMs } = (await import(
+    `../src/server/awake.ts?${randomUUID()}`
+  )) as typeof import('../src/server/awake.ts');
+  const pass = (ticks: number) => {
+    for (let tick = 0; tick < ticks; tick++) t.mock.timers.tick(5_000);
+  };
+  pass(4);
+  assert.equal(awakeMs(), Number.POSITIVE_INFINITY);
+  t.mock.timers.setTime(Date.now() + 60_000);
+  assert.equal(awakeMs(), 0);
+  pass(1);
+  assert.equal(awakeMs(), 0);
+  pass(6);
+  assert.equal(awakeMs(), 30_000);
+});

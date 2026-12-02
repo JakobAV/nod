@@ -435,6 +435,8 @@ test(
     const discarded: string[] = [];
     const planInputs: Array<{ owner: string; input: object }> = [];
     let planAnswer: (owner: string) => unknown = () => null;
+    let followAnswer: unknown = { offer: null };
+    const followInputs: object[] = [];
     let planGate: Promise<void> | undefined;
     const suggestionApps = new Map<string, Connection[]>();
     const onboardingFor = (
@@ -452,6 +454,10 @@ test(
             return configured();
           },
           curate: async ({ task, input }) => {
+            if (task === 'ideas') {
+              followInputs.push(structuredClone(input));
+              return followAnswer;
+            }
             assert.equal(task, 'plan');
             planInputs.push({ owner, input: structuredClone(input) });
             await planGate;
@@ -7325,6 +7331,8 @@ test(
             analytics: captureAnalytics,
           });
           const title = 'Draft replies to the Juniper workshop thread';
+          const other = 'Summarize the Juniper channel every Friday';
+          const reply = 'Reply in the Juniper channel';
           const cards = (tasks: Array<Record<string, string>>) => ({
             intro: 'Choose a first task.',
             tasks: tasks.map((task): Record<string, string> => ({ id: randomUUID(), ...task })),
@@ -7343,6 +7351,7 @@ test(
               origin: 'learned',
             },
             { kind: 'ongoing', title, source: 'slack', origin: 'learned' },
+            { kind: 'ongoing', title: other, source: 'slack', origin: 'learned' },
             {
               kind: 'ongoing',
               title: 'Brief me on new email every morning',
@@ -7363,7 +7372,7 @@ test(
           const offerMessages = async () =>
             (
               await db.pool.query(
-                "SELECT text,suggestions,turn_id FROM messages WHERE owner_id=$1 AND thread_id=$2 AND suggestions->>'offer'='true'",
+                "SELECT text,suggestions,turn_id FROM messages WHERE owner_id=$1 AND thread_id=$2 AND suggestions->>'offer'='true' ORDER BY created_at,id",
                 [ownerId, (await thread.activeThread()).id],
               )
             ).rows;
@@ -7414,19 +7423,14 @@ test(
             ]);
           suggestionApps.set(ownerId, [slack, gmail]);
           try {
-            for (const mode of [
-              'wrote_again',
-              'started_card',
-              'cleared',
-              'nothing_prepared',
-              'unread_source',
-              'disconnected',
-              'telegram',
-            ]) {
+            for (const [mode, expected] of [
+              ['wrote_again', [title, reply]],
+              ['started_card', [other, reply]],
+              ['nothing_prepared', ['Brief me on my day every morning']],
+            ] as const) {
               const first = await fresh(
                 mode === 'nothing_prepared' ? generic : learned,
-                mode === 'started_card' ? title : mode === 'cleared' ? '/clear' : undefined,
-                mode === 'unread_source' ? ['gmail'] : undefined,
+                mode === 'started_card' ? title : undefined,
               );
               await quietFor(first.turnId);
               if (mode === 'wrote_again') {
@@ -7434,10 +7438,39 @@ test(
                 await waitFor(settled(again.turnId));
                 await quietFor(again.turnId);
               }
+              await offers.offer();
+              const sent = await offerMessages();
+              assert.deepEqual(
+                sent.map((message) =>
+                  message.suggestions.tasks.map((task: { title: string }) => task.title),
+                ),
+                [expected],
+                mode,
+              );
+              assert.equal(/Slack/.test(sent[0].text), mode !== 'nothing_prepared', mode);
+            }
+            for (const mode of [
+              'cleared',
+              'unread_source',
+              'disconnected',
+              'telegram',
+              'question',
+            ]) {
+              const first = await fresh(
+                learned,
+                mode === 'cleared' ? '/clear' : undefined,
+                mode === 'unread_source' ? ['gmail'] : undefined,
+              );
+              await quietFor(first.turnId);
               if (mode === 'telegram')
                 await db.pool.query("UPDATE turns SET channel='telegram' WHERE id=$1", [
                   first.turnId,
                 ]);
+              if (mode === 'question')
+                await db.pool.query(
+                  `INSERT INTO messages(id,owner_id,role,text,thread_id,answer_choices) VALUES($1,$2,'assistant','Synthetic question',$3,'{"multiple":false,"options":[]}')`,
+                  [randomUUID(), ownerId, first.threadId],
+                );
               suggestionApps.set(ownerId, mode === 'disconnected' ? [gmail] : [slack, gmail]);
               await offers.offer();
               assert.deepEqual(await offerMessages(), [], mode);
@@ -7447,10 +7480,17 @@ test(
             const eventsBefore = analyticsEvents.length;
             await offers.offer();
             assert.deepEqual(await offerMessages(), []);
-            await quietFor(first.turnId, '25 hours');
+            await quietFor(first.turnId);
+            await db.pool.query(
+              "UPDATE onboarding_suggestions SET posted_at=now()-interval '8 days' WHERE owner_id=$1",
+              [ownerId],
+            );
             await offers.offer();
             assert.deepEqual(await offerMessages(), []);
-            await quietFor(first.turnId);
+            await db.pool.query(
+              'UPDATE onboarding_suggestions SET posted_at=now() WHERE owner_id=$1',
+              [ownerId],
+            );
             quiet = true;
             await offers.offer();
             quiet = false;
@@ -7497,7 +7537,7 @@ test(
             assert.equal(offered[0].suggestions.offer, true);
             assert.deepEqual(
               offered[0].suggestions.tasks.map((task: { title: string }) => task.title),
-              [title],
+              [title, reply],
             );
             assert.match(offered[0].text, /Slack/);
             assert.equal(
@@ -7518,7 +7558,7 @@ test(
             assert.equal(offerEvents()[0]!.properties.kind, 'ongoing');
             assert.doesNotMatch(JSON.stringify(offerEvents()), /Juniper|slack/i);
 
-            const accepted = await thread.submitUserMessage(title);
+            const accepted = await thread.submitUserMessage('1');
             await waitFor(settled(accepted.turnId));
             assert.equal(
               await assertStartedByOwner(db.pool, ownerId, accepted, 'Not started by the owner.'),
@@ -7534,6 +7574,19 @@ test(
                 ['onboarding_offer_answered', true],
               ],
             );
+            await quietFor(accepted.turnId);
+            await db.pool.query(
+              "UPDATE onboarding_suggestions SET offered_at=now()-interval '2 days' WHERE owner_id=$1",
+              [ownerId],
+            );
+            await offers.offer();
+            await offers.offer();
+            assert.deepEqual(
+              (await offerMessages()).map((message) =>
+                message.suggestions.tasks.map((task: { title: string }) => task.title),
+              ),
+              [[title, reply], [other]],
+            );
 
             const second = await fresh({
               ...learned,
@@ -7545,7 +7598,7 @@ test(
               (await offerMessages()).map((message) =>
                 message.suggestions.tasks.map((task: { title: string }) => task.title),
               ),
-              [['Reply in the Juniper channel']],
+              [[other, reply]],
             );
             const typed = await thread.submitUserMessage('Yes');
             await waitFor(settled(typed.turnId));
@@ -7564,10 +7617,213 @@ test(
               [
                 ['onboarding_offer_sent', 'ongoing'],
                 ['onboarding_offer_answered', true],
-                ['onboarding_offer_sent', 'immediate'],
+                ['onboarding_offer_sent', 'ongoing'],
+                ['onboarding_offer_sent', 'ongoing'],
                 ['onboarding_offer_answered', false],
               ],
             );
+
+            const linear = {
+              connectionId: randomUUID(),
+              slug: 'linear',
+              name: 'Linear',
+              status: 'connected',
+            } as Connection;
+            const inbox = { ...gmail, connectionId: randomUUID() } as Connection;
+            const reads: string[] = [];
+            const account = (app: Connection) => ({
+              connectionId: app.connectionId!,
+              binding: app.connectionId!,
+              slug: app.slug,
+              name: app.name,
+            });
+            const late = createOnboardingSuggestions({
+              ownerId,
+              timeZone: async () => 'UTC',
+              answers: async () => [],
+              telegram: async () => false,
+              connectable: async () => ['notion'],
+              mailCheck: async (emails) => emails.map(() => false),
+              analytics: captureAnalytics,
+              curator: {
+                id: 'fixture',
+                configured: true,
+                curate: async ({ input }) =>
+                  'tools' in input
+                    ? {
+                        reads: [
+                          {
+                            tool: (input.tools as Array<{ name: string }>)[0]!.name,
+                            args: { limit: 2 },
+                          },
+                        ],
+                      }
+                    : {
+                        intro: 'Choose a task.',
+                        tasks: [
+                          {
+                            kind: 'now',
+                            title: 'Triage the Juniper backlog',
+                            pitch: 'triage your Juniper backlog.',
+                            source: 'gmail',
+                          },
+                          {
+                            kind: 'ongoing',
+                            title: 'Review new Juniper issues every Monday',
+                            pitch: 'review your new Juniper issues every Monday',
+                            source: 'gmail',
+                          },
+                          {
+                            kind: 'ongoing',
+                            title: 'Brief me on Juniper mail every morning',
+                            pitch: 'brief you on Juniper mail every morning',
+                            source: 'gmail',
+                            daily: true,
+                          },
+                        ],
+                      },
+              },
+              discovery: {
+                accounts: async () => (suggestionApps.get(ownerId) ?? []).map(account),
+                search: async () => ({
+                  tools: {
+                    LINEAR_ISSUES: {
+                      description: 'Read recent issues',
+                      inputSchema: {
+                        type: 'object',
+                        properties: { limit: { type: 'integer', minimum: 1, maximum: 10 } },
+                        required: ['limit'],
+                        additionalProperties: false,
+                      },
+                    },
+                  },
+                }),
+                read: async (app) => {
+                  reads.push(app.slug);
+                  return [{ from: 'no-reply@notion.so', subject: 'Synthetic Juniper page' }];
+                },
+                current: async (accounts) =>
+                  accounts.every((entry) =>
+                    (suggestionApps.get(ownerId) ?? []).some(
+                      (app) => app.connectionId === entry.connectionId,
+                    ),
+                  ),
+              },
+            });
+            const quietOwner = await fresh(learned);
+            await quietFor(quietOwner.turnId);
+            await late.offer();
+            assert.equal((await offerMessages()).length, 1);
+            suggestionApps.set(ownerId, [slack, gmail, linear, inbox]);
+            await late.offer();
+            assert.equal((await offerMessages()).length, 1);
+            assert.deepEqual(reads, ['gmail']);
+            await db.pool.query(
+              "UPDATE onboarding_suggestions SET suggestions=jsonb_set(suggestions,'{freshAt}',to_jsonb(now()-interval '3 minutes')) WHERE owner_id=$1",
+              [ownerId],
+            );
+            const lateBefore = analyticsEvents.length;
+            const lastQuiet = () =>
+              db.pool
+                .query('SELECT offered_at FROM onboarding_suggestions WHERE owner_id=$1', [ownerId])
+                .then((result) => result.rows[0].offered_at.getTime());
+            const quietAt = await lastQuiet();
+            await late.offer();
+            await late.offer();
+            assert.equal(await lastQuiet(), quietAt);
+            const joined = await offerMessages();
+            assert.deepEqual(
+              joined.map((message) =>
+                message.suggestions.tasks.map((task: { title: string }) => task.title),
+              ),
+              [
+                [title, reply],
+                [
+                  'Brief me on Juniper mail every morning',
+                  'Triage the Juniper backlog',
+                  'Review new Juniper issues every Monday',
+                ],
+              ],
+            );
+            assert.match(
+              joined[1].text,
+              /Gmail[\s\S]*Brief you on Juniper mail every morning[\s\S]*Triage your Juniper backlog/,
+            );
+            assert.deepEqual(joined[1].suggestions.apps, ['notion']);
+            assert.deepEqual(reads, ['gmail']);
+            assert.deepEqual(
+              analyticsEvents
+                .slice(lateBefore)
+                .filter(({ event }) => event === 'onboarding_offer_sent')
+                .map(({ properties }) => properties.trigger),
+              ['connected'],
+            );
+
+            const capped = await fresh(learned);
+            await quietFor(capped.turnId);
+            const earlier = Array.from({ length: 3 }, () => randomUUID());
+            for (const id of earlier)
+              await db.pool.query(
+                "INSERT INTO messages(id,owner_id,role,text,thread_id,suggestions,created_at) VALUES($1,$2,'assistant','Offer',$3,$4,now()-interval '1 hour')",
+                [
+                  id,
+                  ownerId,
+                  capped.threadId,
+                  JSON.stringify({ intro: 'Offer', tasks: [], offer: true }),
+                ],
+              );
+            await offers.offer();
+            assert.equal((await offerMessages()).length, 3);
+            await db.pool.query(
+              `UPDATE messages SET suggestions=suggestions||'{"connected":true}' WHERE id=$1`,
+              [earlier[0]],
+            );
+            await offers.offer();
+            assert.equal((await offerMessages()).length, 4);
+
+            const linked = await fresh(learned);
+            await quietFor(linked.turnId);
+            followAnswer = {
+              offer: 'See https://synthetic.example for the Juniper notes. Want me to open it?',
+              title: 'Open the Juniper notes',
+              kind: 'now',
+            };
+            await offers.offer();
+            assert.deepEqual(
+              (await offerMessages()).map((message) =>
+                message.suggestions.tasks.map((task: { title: string }) => task.title),
+              ),
+              [[title, reply]],
+            );
+            const continued = await fresh(learned, 'Compare synthetic Juniper quotes');
+            await quietFor(continued.turnId);
+            const next = 'I compared the Juniper quotes. Want me to check for new ones every week?';
+            followAnswer = {
+              offer: next,
+              title: 'Check for new Juniper quotes every week',
+              kind: 'ongoing',
+            };
+            const asked = followInputs.length;
+            const followBefore = analyticsEvents.length;
+            await offers.offer();
+            await offers.offer();
+            const follow = await offerMessages();
+            assert.equal(follow.length, 1);
+            assert.equal(follow[0].text, next);
+            assert.equal(follow[0].turn_id, null);
+            assert.equal(followInputs.length, asked + 1);
+            assert.ok(
+              JSON.stringify(followInputs.at(-1)).includes('Compare synthetic Juniper quotes'),
+            );
+            const followEvents = analyticsEvents
+              .slice(followBefore)
+              .filter(({ event }) => event === 'onboarding_offer_sent');
+            assert.deepEqual(
+              followEvents.map(({ properties }) => [properties.kind, properties.source]),
+              [['ongoing', 'conversation']],
+            );
+            assert.doesNotMatch(JSON.stringify(followEvents), /Juniper/);
+            followAnswer = { offer: null };
           } finally {
             suggestionApps.delete(ownerId);
             await waitFor(settledThread);

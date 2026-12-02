@@ -1578,7 +1578,7 @@ const offlineHint = `Scheduled tasks run only while this computer is awake and o
 function offlineFailure(error: unknown, provider: string | undefined) {
   if (
     !(error instanceof ModelRequestError) ||
-    ['compatible', 'azure', 'amazon-bedrock'].includes(String(provider))
+    ['compatible', 'bifrost', 'azure', 'amazon-bedrock'].includes(String(provider))
   )
     return;
   const code = offlineCause.exec(error.message)?.[1];

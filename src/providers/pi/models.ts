@@ -43,6 +43,7 @@ import {
   modelProviderNames,
   type ModelProvider,
   type ModelMethod,
+  usesServerAddress,
 } from '../../shared/models.ts';
 import { signInPage } from '../../shared/sign-in-page.ts';
 import type { PiModelCall, ModelRequestFacts } from './traces.ts';
@@ -76,7 +77,10 @@ function supportedModel(model: Model<Api>): Model<Api> {
     return { ...model, compat: { ...model.compat, supportsStrictMode: false } };
   if (model.provider === 'openrouter' && model.id === 'openrouter/free')
     return { ...model, thinkingLevelMap: { ...model.thinkingLevelMap, off: null } };
-  if (model.provider === 'compatible' && model.thinkingLevelMap?.high === 'true')
+  if (
+    (model.provider === 'compatible' || model.provider === 'bifrost') &&
+    model.thinkingLevelMap?.high === 'true'
+  )
     return { ...model, thinkingLevelMap: { ...model.thinkingLevelMap, high: 'high' } };
   return model;
 }
@@ -92,6 +96,24 @@ const routers = {
   hostinger: { baseUrl: 'https://router.hostinger.com/v1', perMillion: 10_000, compat: {} },
 } as const;
 const issuer = 'https://auth.openai.com';
+const bifrostPrices = 'https://getbifrost.ai/datasheet';
+const bifrostPriceBytes = 20_000_000;
+const bifrostPriceSchema = z.object({
+  provider: z.string().nullish(),
+  input_cost_per_token: z.number().nonnegative(),
+  output_cost_per_token: z.number().nonnegative(),
+  cache_read_input_token_cost: z.number().nonnegative().nullish(),
+  cache_creation_input_token_cost: z.number().nonnegative().nullish(),
+  supports_vision: z.boolean().nullish(),
+});
+
+function bifrostPrice(sheet: Record<string, unknown>, id: string) {
+  const exact = bifrostPriceSchema.safeParse(sheet[id]).data;
+  if (exact) return exact;
+  const slash = id.indexOf('/');
+  const bare = bifrostPriceSchema.safeParse(sheet[id.slice(slash + 1)]).data;
+  return slash > 0 && bare?.provider === id.slice(0, slash) ? bare : undefined;
+}
 
 const registration = 'dynamic_agent_client';
 const planScope = 'chatgpt.tokens.use.direct';
@@ -277,12 +299,23 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       spec: JSON.parse(JSON.stringify(model)),
     };
   }
-  async function endpointCatalog(credential?: ModelCredential) {
+  async function endpointCatalog(provider: 'compatible' | 'bifrost', credential?: ModelCredential) {
     if (credential?.type !== 'endpoint') throw new Error('Add the server address in Models.');
     const headers: Record<string, string> = credential.key
       ? { Authorization: `Bearer ${credential.key}` }
       : {};
     const secrets = [credential.url, credential.key ?? ''];
+    const pendingPrices: Promise<Record<string, unknown>> =
+      provider === 'bifrost'
+        ? request(bifrostPrices, { redirect: 'error', signal: AbortSignal.timeout(30000) })
+            .then(async (response) => {
+              const text = response.ok ? await response.text() : '';
+              return text.length > bifrostPriceBytes
+                ? {}
+                : z.record(z.string(), z.unknown()).parse(JSON.parse(text));
+            })
+            .catch(() => ({}))
+        : Promise.resolve({});
     const failures: ModelCatalogFailure[] = [];
     let found: { url: string; data: unknown[] } | undefined;
     for (const url of credential.url.endsWith('/v1')
@@ -339,10 +372,10 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       })
         .then((response) => (response.ok ? response.json() : undefined))
         .catch(() => undefined);
-    const [version, studio] = await Promise.all([
-      serverJson('/api/version'),
-      serverJson('/api/v1/models'),
-    ]);
+    const [version, studio] =
+      provider === 'compatible'
+        ? await Promise.all([serverJson('/api/version'), serverJson('/api/v1/models')])
+        : [];
     const ollama = z.object({ version: z.string() }).safeParse(version).success;
     const running = ollama ? await serverJson('/api/ps') : undefined;
     const loadedModels = entries(
@@ -357,6 +390,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       z.object({ models: z.array(z.unknown()) }).safeParse(studio).data?.models ?? [],
       lmStudioModelSchema,
     );
+    const prices = await pendingPrices;
     const models: ModelDefinition[] = [];
     for (let index = 0; index < listed.length; index += 3) {
       const batch = await Promise.all(
@@ -398,12 +432,13 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
                   .filter((model) => model.name === entry.id || model.model === entry.id)
                   .map((model) => model.context_length)),
           );
+          const price = bifrostPrice(prices, entry.id);
           return [
             definition({
               id: entry.id,
               name: entry.id,
               api: 'openai-completions',
-              provider: 'compatible',
+              provider,
               baseUrl: found.url,
               compat: {
                 supportsStore: false,
@@ -412,10 +447,15 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
               },
               reasoning: !!thinkingLevelMap,
               thinkingLevelMap,
-              input: known?.images ? ['text', 'image'] : ['text'],
+              input: known?.images || price?.supports_vision ? ['text', 'image'] : ['text'],
               contextWindow,
               maxTokens: Math.min(32_768, Math.floor(contextWindow / 2)),
-              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+              cost: {
+                input: (price?.input_cost_per_token ?? 0) * 1_000_000,
+                output: (price?.output_cost_per_token ?? 0) * 1_000_000,
+                cacheRead: (price?.cache_read_input_token_cost ?? 0) * 1_000_000,
+                cacheWrite: (price?.cache_creation_input_token_cost ?? 0) * 1_000_000,
+              },
             } as Model<Api>),
           ];
         }),
@@ -795,7 +835,8 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       }
       if (!modelProviders.includes(provider))
         throw new Error('This model provider is unavailable.');
-      if (provider === 'compatible') return endpointCatalog(credential);
+      if (provider === 'compatible' || provider === 'bifrost')
+        return endpointCatalog(provider, credential);
       let local = assistantModels(
         provider === 'ant-ling' ? [antLingModel] : (await runtime()).getModels(provider),
       );
@@ -1259,17 +1300,16 @@ export async function createPiModelRuntime(
     let silenceTimer: ReturnType<typeof setTimeout> | undefined;
     const heard = () => clearTimeout(silenceTimer);
     const guardedFetch =
-      access.provider === 'compatible' ||
+      usesServerAddress(access.provider) ||
       access.provider === 'radius' ||
       access.provider === 'cloudflare-workers-ai' ||
       access.provider === 'cloudflare-ai-gateway' ||
       (access.provider === 'openai' && !subscription) ||
       Boolean(usage);
     const sent = audio?.context ?? context;
-    const replay =
-      access.provider === 'compatible'
-        ? { ...sent, messages: portableToolCallIds(sent.messages, target.id) }
-        : sent;
+    const replay = usesServerAddress(access.provider)
+      ? { ...sent, messages: portableToolCallIds(sent.messages, target.id) }
+      : sent;
     const output = Math.min(options?.maxTokens ?? target.maxTokens, target.maxTokens);
     const upstream = stream(target, replay, {
       ...options,

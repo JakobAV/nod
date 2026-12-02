@@ -35,6 +35,7 @@ const providers = [
   'google-vertex',
   'azure',
   'compatible',
+  'bifrost',
   'other',
 ];
 const methods = ['managed_app', 'browser', 'http', 'mcp', 'cli'];
