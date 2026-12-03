@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { scheduleDefaultKeys } from '../shared/morning-brief.ts';
 import { modelProviders } from '../shared/models.ts';
+import { messageFailures } from '../ports/agent.ts';
 
 export const analyticsVersion = z
   .string()
@@ -230,6 +232,7 @@ export const analyticsEvent = z.discriminatedUnion('event', [
           ]),
           duration_ms: duration,
           queue_duration_ms: duration.optional(),
+          schedule_default: z.enum(scheduleDefaultKeys).optional(),
           result: z
             .enum([
               'reply',
@@ -340,7 +343,8 @@ export const analyticsEvent = z.discriminatedUnion('event', [
           operation: z.enum(['create', 'update', 'delete']),
           schedule_kind: z.enum(['once', 'recurring']).optional(),
           cadence: z.enum(['once', 'hourly', 'daily', 'weekly', 'monthly', 'custom']).optional(),
-          actor: z.enum(['user', 'agent']).optional(),
+          actor: z.enum(['user', 'agent', 'system']).optional(),
+          default_key: z.enum(scheduleDefaultKeys).optional(),
         })
         .strict(),
     })
@@ -482,10 +486,19 @@ export const analyticsEvent = z.discriminatedUnion('event', [
         .object({
           tool: analyticsTool,
           outcome: z.enum(['succeeded', 'failed', 'cancelled']),
+          failure_reason: z.enum(messageFailures).optional(),
           duration_ms: duration,
           subagent: z.boolean(),
         })
-        .strict(),
+        .strict()
+        .refine(
+          ({ tool, outcome, failure_reason }) =>
+            failure_reason === undefined || (tool === 'send_message' && outcome === 'failed'),
+          {
+            message: 'Only a failed send_message has a failure reason.',
+            path: ['failure_reason'],
+          },
+        ),
     })
     .strict(),
   z

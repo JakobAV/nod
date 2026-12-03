@@ -40,16 +40,16 @@
     "proof": "main-f724033 + main-d7649a6: 6/6"
   },
   "onboarding-connected-calendar-elapsed": {
-    "fingerprint": "e9ef39cf8d28",
-    "proof": "main-f724033 + main-d7649a6: 6/6"
+    "fingerprint": "cd03e77fb718",
+    "proof": "onboarding-gate-proof: 5/5"
   },
   "onboarding-connected-calendar-offset": {
-    "fingerprint": "bd9e36a4bd9b",
-    "proof": "main-f724033 + main-d7649a6: 6/6"
+    "fingerprint": "43162c82cdaa",
+    "proof": "onboarding-gate-proof: 5/5"
   },
   "onboarding-connected-calendar-past-only": {
-    "fingerprint": "e9afd27691fa",
-    "proof": "main-f724033 + main-d7649a6: 6/6"
+    "fingerprint": "fd3831ce48c2",
+    "proof": "onboarding-gate-proof: 5/5"
   },
   "portal-account-choice": {
     "fingerprint": "5ab57899f81c",

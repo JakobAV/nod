@@ -19,14 +19,9 @@ export default scenario({
     return { apps: undefined, state: { completed: false, accounts: -1 } };
   },
   async play(session, world) {
-    for (const [method, path, body] of [
-      ['POST', '/api/account/prepare', {}],
-      ['PATCH', '/api/account', { onboardingCompleted: true }],
-    ] as const) {
-      const response = await session.api(method, path, body);
-      if (response.status !== 200)
-        throw new Error(`${method} ${path} failed (${response.status}).`);
-    }
+    const completed = await session.api('PATCH', '/api/account', { onboardingCompleted: true });
+    if (completed.status !== 200)
+      throw new Error(`PATCH /api/account failed (${completed.status}).`);
     world.state.completed = true;
     const accounts = await session.api('GET', '/api/apps');
     if (accounts.status !== 200) throw new Error('Connected accounts could not be checked.');

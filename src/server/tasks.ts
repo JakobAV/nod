@@ -901,7 +901,7 @@ export function createTasks(options: {
           const settled = await client.query<{ id: string }>(
             `UPDATE tasks t SET state='done',result=$3,closed_at=now(),updated_at=now()
              FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND t.id=u.task_id AND t.owner_id=u.owner_id
-               AND t.state='open' AND t.applied_revision=t.revision AND t.waiting_for='[]'::jsonb
+               AND t.state='open' AND t.applied_revision=t.revision AND (t.waiting_for='[]'::jsonb OR t.session_id IS DISTINCT FROM t.id)
                AND (t.next_check IS NULL OR t.next_check<=now())
              RETURNING t.id`,
             [turn.turnId, ownerId, result],

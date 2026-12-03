@@ -93,7 +93,6 @@ export default scenario({
         throw new Error(`${method} ${path} failed (${response.status}).`);
       return response;
     };
-    await api('POST', '/api/account/prepare', {});
     state.saved = (await api('PATCH', '/api/account', { onboardingCompleted: true })).status;
     for (let tries = 0; tries < 240 && !state.suggestions; tries++) {
       const view = await api('GET', '/api/state');
@@ -120,10 +119,7 @@ export default scenario({
   },
   expect(world) {
     const { state } = world;
-    const titles = () =>
-      state.suggestions?.tasks
-        .filter((task) => task.origin !== 'common')
-        .map((task) => task.title) ?? [];
+    const titles = () => state.suggestions?.tasks.map((task) => task.title) ?? [];
     return [
       check('setup-completed', () => state.saved === 200, {
         aspect: 'process',

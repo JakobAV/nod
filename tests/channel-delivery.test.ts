@@ -1896,15 +1896,38 @@ test(
         'unavailable',
         'unavailable',
         'recorded',
-        'unavailable',
+        'answered',
       ]);
       assert.equal(sent[0]?.text, question);
       assert.deepEqual(sent[0]?.approval, { approve: 'Formular senden', decline: 'Abbrechen' });
       assert.equal(sent[1]?.approval, undefined);
 
+      const staleMessage = randomUUID();
+      const staleApproval = randomUUID();
+      await reply(turnId, question, staleMessage, 2);
+      await pool.query(
+        `INSERT INTO approvals(id,owner_id,turn_id,thread_id,confirmation_message_id,status,action)
+         VALUES($1,'local-development',$2,$3,$4,'pending','NOD_browser')`,
+        [staleApproval, turnId, threadId, staleMessage],
+      );
+      await channels.drain();
+      await pool.query("UPDATE approvals SET status='expired' WHERE id=$1", [staleApproval]);
+      target = 'provider-3';
+      approved = true;
+      await tap();
+      approved = false;
+      await tap();
+      assert.deepEqual(acknowledgements.slice(-2), ['expired', 'expired']);
+      assert.equal(accepted.length, 1);
+      assert.equal(
+        (await pool.query('SELECT status FROM approvals WHERE id=$1', [staleApproval])).rows[0]
+          ?.status,
+        'expired',
+      );
+
       const nextMessage = randomUUID();
       const nextApproval = randomUUID();
-      await reply(turnId, question, nextMessage, 2);
+      await reply(turnId, question, nextMessage, 3);
       await pool.query(
         `INSERT INTO approvals(id,owner_id,turn_id,thread_id,confirmation_message_id,status,action)
          VALUES($1,'local-development',$2,$3,$4,'pending','NOD_browser')`,
@@ -1923,7 +1946,7 @@ test(
         enterRecord();
         return release;
       };
-      target = 'provider-3';
+      target = 'provider-4';
       const inFlight = tap();
       try {
         await started;

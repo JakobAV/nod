@@ -15,6 +15,7 @@ import {
   analyticsModel,
   createAnalytics,
   registerAnalyticsRoutes,
+  toolUsed,
   type AnalyticsDelivery,
 } from '../src/server/analytics.ts';
 import { analyticsEvent } from '../src/server/analytics-events.ts';
@@ -242,6 +243,10 @@ const phoneOffer=client.capture('phone_offer_answered',{choice:'telegram',path:'
 check('PO-bounded',phoneOffer?.properties.choice==='telegram'&&phoneOffer.properties.path==='form'&&!JSON.stringify(phoneOffer).includes('PRIVATE_'));
 check('PO-viewed',client.capture('phone_offer_viewed',{path:'chat',turnId:'PRIVATE_TURN_CANARY'})?.properties.path==='chat'&&client.capture('phone_offer_viewed',{path:'PRIVATE_PATH_CANARY'})===null);
 check('PO-unknown',client.capture('phone_offer_answered',{choice:'PRIVATE_CHOICE_CANARY',path:'chat'})===null&&client.capture('phone_offer_answered',{choice:'not_now',path:'PRIVATE_PATH_CANARY'})===null);
+const sleepNotice=client.capture('sleep_notice_answered',{choice:'turn_on',settings:'off',schedule:'PRIVATE_SCHEDULE_CANARY',nextRunAt:'PRIVATE_TIME_CANARY'});
+check('SL-bounded',sleepNotice?.properties.choice==='turn_on'&&sleepNotice.properties.settings==='off'&&!JSON.stringify(sleepNotice).includes('PRIVATE_'));
+check('SL-viewed',client.capture('sleep_notice_viewed',{settings:'unknown',schedule:'PRIVATE_SCHEDULE_CANARY'})?.properties.settings==='unknown'&&client.capture('sleep_notice_viewed',{settings:'PRIVATE_SETTINGS_CANARY'})===null);
+check('SL-unknown',client.capture('sleep_notice_answered',{choice:'PRIVATE_CHOICE_CANARY',settings:'on'})===null&&client.capture('sleep_notice_answered',{choice:'ok',settings:'PRIVATE_SETTINGS_CANARY'})===null);
 for(const [path,route] of [
  ['https://private-host.example.test/payments/private-id?code=PRIVATE_URL_CANARY#PRIVATE_FRAGMENT_CANARY','/payments'],
  ['/prepared/00000000-0000-4000-8000-000000000705?token=PRIVATE_URL_CANARY','/prepared'],
@@ -1179,6 +1184,37 @@ test('connection inventory captures zero and distinct safe app types only after 
   } finally {
     await analytics.shutdown();
   }
+});
+
+test('send_message failures carry a fixed reason and never the error text', () => {
+  const event = toolUsed({
+    type: 'tool_end',
+    id: randomUUID(),
+    name: 'send_message',
+    status: 'failed',
+    error: 'Invalid send_message arguments at /presentation/title: private-error-canary',
+    failure: 'invalid_presentation',
+    finishedAt: new Date().toISOString(),
+    durationMs: 12,
+  });
+  const { properties } = event as { properties: Record<string, unknown> };
+  assert.equal(analyticsEvent.safeParse(event).success, true);
+  assert.equal(properties.failure_reason, 'invalid_presentation');
+  assert.equal(JSON.stringify(event).includes('private-error-canary'), false);
+  assert.equal(
+    analyticsEvent.safeParse({
+      event: 'tool_used',
+      properties: { ...properties, failure_reason: 'private-error-canary' },
+    }).success,
+    false,
+  );
+  assert.equal(
+    analyticsEvent.safeParse({
+      event: 'tool_used',
+      properties: { ...properties, tool: 'browser' },
+    }).success,
+    false,
+  );
 });
 
 test('analytics reject the old provider field instead of accepting two contracts', () => {

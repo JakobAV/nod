@@ -15,7 +15,7 @@ With a [self-hosted server](/deploy/self-host/), channels stay connected while t
 
 If the desktop app runs Nod, quitting it stops Telegram and WhatsApp replies. The computer must stay awake. Reconnect cannot receive messages while Nod is stopped.
 
-Nod replies in the app you wrote from. Schedule results, nudges and other messages Nod starts on its own also go to the chat app you used last, Telegram or WhatsApp, if you've written from one. Everything also shows in the chat in the Nod app.
+Nod replies in the app you wrote from. Schedule results, nudges and other messages Nod starts on its own also go to the chat app you used last, Telegram or WhatsApp, if you've written from one. Pressing **Start** in Telegram, or sending the message that links another phone to WhatsApp, counts as writing from it. Everything also shows in the chat in the Nod app.
 
 Until you connect a channel, Nod offers one when you save a new schedule: **Telegram** or **WhatsApp** opens its setup here, and **Not now** stops the offer for good. See [Get results on your phone](/use/schedules/#get-results-on-your-phone).
 
@@ -68,13 +68,13 @@ This setup works without a public callback URL. If your bot already uses a webho
 
 <Steps>
 
-1. Read the account risk and terms. Select **Show QR code**.
-2. On the phone whose WhatsApp Nod will use, open **Settings → Linked Devices → Link a Device**. Scan the code in Nod. A code expires after one minute. The setup expires after five minutes.
-3. On that phone, open **Message yourself** and write to Nod there.
+1. Read how the link works, accept the account risk and terms, and select **Show QR code**.
+2. On the phone whose WhatsApp Nod will use, open **Linked devices** (iPhone: **Settings → Linked Devices**; Android: the three-dot menu → **Linked devices**). Tap **Link a device** and scan the code in Nod with WhatsApp. A code expires after one minute. The setup expires after five minutes. WhatsApp may ask you to confirm on the phone and scan again; Nod then shows a new code and says **Scan this new code**. The panel turns green when WhatsApp accepts the link.
+3. Scan the next code with your phone camera, not with WhatsApp. It opens **Message yourself**, the chat with your own number. Send Nod a message there. The panel turns green when Nod receives it. You can also open the chat on your computer from the panel.
 
 </Steps>
 
-To keep your own chats apart, link a second number, such as one registered in the WhatsApp Business app. Then select **Write from another phone** in Nod, scan the code with your personal phone, and send the message that opens. The code works for 15 minutes. After that, your personal phone can message the linked number too.
+WhatsApp doesn't notify you about messages in **Message yourself**, so Nod's replies there arrive silently. For notifications, link a second number instead, such as one registered in the WhatsApp Business app. In step 3, the panel shows **Nod's number**. If that isn't your own number, select **Pair your phone**, scan the new code with your personal phone's camera, and send the message that opens. The code works for 15 minutes. The panel turns green when your phone is paired, and Nod then replies from the second number. Later, **Write from another phone** pairs another phone the same way.
 
 Nod ignores groups, status updates, other chats and message history. In **Message yourself**, Nod ignores its own replies. Nod remembers a phone you link with a code by the address WhatsApp uses for it, even when WhatsApp hides the number behind a private ID. Your other chats stay outside the Nod conversation.
 
@@ -147,7 +147,11 @@ For a short reply with one image, video or document, the reply text is its capti
 
 Nod saves the WhatsApp device keys encrypted in its database. The keys stay on the server. They do not enter the model, sandbox, analytics or chat. The QR code is available only in the private setup panel and is not saved in channel settings.
 
-After a restart or network loss, Nod uses the saved link to connect again. Replies that have not started sending wait while WhatsApp is disconnected. A send with an unclear result is not repeated automatically. This prevents duplicate messages; check Nod if a reply does not arrive.
+After a restart or network loss, Nod uses the saved link to connect again. The link stays saved however long WhatsApp can't be reached; only a sign-out from your phone, **Disconnect** or **Start again** removes it. Replies that have not started sending wait while WhatsApp is disconnected. A send with an unclear result is not repeated automatically. This prevents duplicate messages; check Nod if a reply does not arrive. When a phone can't read a message from Nod, or Nod can't read one from you, WhatsApp asks for the same message again; this never creates a second message.
+
+Nod checks WhatsApp's current web version each time it connects. If WhatsApp turns down Nod's version (error 405) three times in a row, Nod stops trying and shows **Connection failed**: update Nod, then select **Reconnect**. If Nod couldn't reach `web.whatsapp.com` to check the version, the message says so; check the internet connection or firewall. The saved link stays.
+
+Nod tells WhatsApp it's idle after each reply and when it connects, so it doesn't keep your account marked as online.
 
 Each connected channel shows when your last message from it reached Nod, or that none has yet. If you write and that line doesn't change, Nod isn't receiving your messages: check that you write from the linked account or chat. Nod can read the same line when you ask whether a chat app works.
 
@@ -162,6 +166,8 @@ The Channels page checks status every five seconds while visible. During Telegra
 ## Answer approval questions
 
 In Telegram, tap one of the two buttons below a new approval question: the action or the refusal, in the question's language. If the question appears without buttons, reply directly to it with yes or no. If it spans more than one message, reply to one of them, including the reply guidance. In WhatsApp, reply directly to the question. See [how approvals work](/trust/approvals/).
+
+The buttons disappear once your answer is recorded. The same happens to answer buttons under a question. If you tap a button after the approval was answered elsewhere, Telegram says so and removes the buttons. If the approval expired, for example because a later scheduled run replaced the one that asked, Telegram says it expired and removes the buttons. The expired approval never runs. If you still want it, ask Nod again.
 
 Approval buttons work automatically in Telegram polling mode. If you set up a Telegram webhook in Nod before buttons were available, open **Channels** and select **Reconnect**. For a webhook you registered yourself, [update the Telegram webhook registration](/deploy/configuration/#telegram-webhooks).
 
@@ -190,7 +196,7 @@ When Nod needs you to sign in to a website or enter a code, because no saved log
 While Nod works on something you asked for in this chat, including a task it started for you, you see **typing…**.
 
 - **Telegram** adds a quoted progress section when a task's first message or chat's opening message arrives as one short text message. Named steps use your conversation language. Without a named step, a running labeled tool appears as **Using Gmail**, **Using Slack**, or **Using local files**. The same fallback applies to other apps, websites, and MCP servers. Known tools without a label, such as code and commands, appear by their kind of work, such as **Running code**. A web search appears as **Searching** and its first query, or **Searching the web** without one, and a page read as **Reading** and its site. These fallbacks, and the note shown while Nod retries a failed model request, are in English. The section updates quietly in place and disappears when work stops. The answer arrives separately. You can keep typing and sending messages, or reply to the first message to correct the task. Long or split messages, attachments, visual cards, files and private sign-in or payment links keep typing status only.
-- **WhatsApp** shows **typing…** while connected. The Meta Cloud API also marks your latest message as read and stops typing after its 24-hour reply window closes. The QR connection has no reply window.
+- **WhatsApp** shows **typing…** while connected, except in **Message yourself**, where WhatsApp doesn't show it. The Meta Cloud API also marks your latest message as read and stops typing after its 24-hour reply window closes. The QR connection has no reply window.
 - **A message you send while Nod works** gets a 👀 reaction in both apps until Nod reads it, so you know it's queued. Nod leaves its own reaction to that message alone.
 
 Typing stays on through slow steps without extra messages. Work Nod starts on its own, such as a reply your notification rule asks for, shows no typing.

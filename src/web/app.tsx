@@ -20,6 +20,7 @@ import { Sidebar } from './components/sidebar';
 import { DesktopToolbar } from './components/desktop-toolbar';
 import { ComputerNotice } from './components/computer-notice';
 import { DesktopUpdateToast } from './components/desktop-update-toast';
+import { SleepNotice, useSleepNotice } from './components/sleep-notice';
 import { SidebarToggle } from './components/sidebar-toggle';
 import { FeedbackDialog } from './components/feedback';
 import { createFeedbackCapture } from './lib/feedback-capture';
@@ -115,6 +116,7 @@ function Workspace({
   );
   const unread = useChatUnread(session.user!.id, state);
   useBrowserNotifications(session.user!.id, state);
+  useSleepNotice(Boolean(state?.sleepNotice));
   useSavedDateFormat();
   useBrowserTimeZone();
   const [collapsed, setCollapsed] = useState(() => readUiPreference('nod.sidebar') !== 'expanded');
@@ -789,6 +791,7 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
       {desktopSettingsAvailable() && !updating && (
         <div className="desktop-toasts">
           {desktopRuntimeAvailable() && <ComputerNotice />}
+          {desktopRuntimeAvailable() && <SleepNotice />}
           <DesktopUpdateToast />
         </div>
       )}

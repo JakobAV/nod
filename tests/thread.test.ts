@@ -2190,15 +2190,28 @@ test(
           const savedTask = randomUUID();
           const taskTurn = randomUUID();
           const anchor = randomUUID();
+          const schedule = randomUUID();
           t.after(async () => {
             await db.pool.query('UPDATE turns SET task_id=NULL WHERE task_id=$1', [savedTask]);
             await db.pool.query('DELETE FROM tasks WHERE id=$1', [savedTask]);
             await db.pool.query('DELETE FROM messages WHERE reply_to_message_id=$1', [anchor]);
             await db.pool.query('DELETE FROM messages WHERE id=$1', [anchor]);
+            await db.pool.query('DELETE FROM schedule_runs WHERE schedule_id=$1', [schedule]);
+            await db.pool.query('DELETE FROM schedules WHERE id=$1', [schedule]);
           });
           await db.pool.query(
             "INSERT INTO turns(id,owner_id,thread_id,source,prompt,status,background,started_at) VALUES($1,'local-development',$3,'user','Do not repeat','running',false,now()),($2,'local-development',$3,'schedule','Do not repeat quietly','running',true,now())",
             [foreground, background, threadId],
+          );
+          await db.pool.query(
+            `INSERT INTO schedules(id,owner_id,title,prompt,cron,time_zone,next_run_at)
+             VALUES($1,$2,'Restart schedule fixture','Do not repeat quietly','0 8 * * *','Europe/Lisbon',now()+interval '1 day')`,
+            [schedule, ownerId],
+          );
+          await db.pool.query(
+            `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone)
+             VALUES($1,$2,$3,0,$4,'Restart schedule fixture',$5,now(),'Europe/Lisbon')`,
+            [randomUUID(), ownerId, schedule, randomUUID(), background],
           );
           await db.pool.query(
             "INSERT INTO messages(id,owner_id,thread_id,role,text) VALUES($1,$2,$3,'assistant','Saved task fixture')",
@@ -2258,6 +2271,17 @@ test(
           assert.deepEqual(await interruptedReplies(background), [
             { text: interruptedText, thread_id: threadId },
           ]);
+          const restartNotice = (
+            await db.pool.query(
+              "SELECT presentation FROM messages WHERE turn_id=$1 AND role='assistant'",
+              [background],
+            )
+          ).rows[0]?.presentation;
+          assert.equal(restartNotice?.type, 'schedule-run');
+          assert.equal(restartNotice?.scheduleId, schedule);
+          assert.equal(restartNotice?.outcome, 'failed');
+          assert.ok(String(restartNotice?.reason ?? '').trim());
+          assert.equal(restartNotice?.link, undefined);
           assert.deepEqual(await interruptedReplies(taskTurn), [
             { text: interruptedText, thread_id: threadId },
           ]);
@@ -4197,6 +4221,74 @@ test(
           }
         },
       );
+
+      await t.test('a scheduled run cut off partway says why and offers Run now', async (t) => {
+        await waitFor(settledThread);
+        const scheduleId = randomUUID();
+        const stranded = randomUUID();
+        const desktopBefore = dependencies.desktopRuntime;
+        dependencies.desktopRuntime = true;
+        t.after(async () => {
+          dependencies.desktopRuntime = desktopBefore;
+          release('cut-off asleep fixture');
+          await db.pool.query('DELETE FROM schedule_runs WHERE schedule_id=$1', [scheduleId]);
+          await db.pool.query('DELETE FROM schedules WHERE id=$1', [scheduleId]);
+        });
+        await db.pool.query(
+          `INSERT INTO schedules(id,owner_id,title,prompt,cron,time_zone,next_run_at)
+           VALUES($1,$2,'cut-off fixture','cut-off fixture','0 8 * * *','Europe/Lisbon',now()+interval '1 day')`,
+          [scheduleId, ownerId],
+        );
+        const recordRun = (turnId: string) =>
+          db.pool.query(
+            `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone)
+             VALUES($1,$2,$3,0,$4,'cut-off fixture',$5,now(),'Europe/Lisbon')`,
+            [randomUUID(), ownerId, scheduleId, randomUUID(), turnId],
+          );
+        const notice = async (turnId: string) => {
+          await waitFor(settled(turnId));
+          const shown = async () =>
+            (
+              await db.pool.query(
+                "SELECT presentation FROM messages WHERE turn_id=$1 AND role='assistant'",
+                [turnId],
+              )
+            ).rows as Array<{ presentation: Record<string, unknown> | null }>;
+          await waitFor(async () => (await shown()).length === 1);
+          const [{ presentation }] = (await shown()) as [{ presentation: Record<string, unknown> }];
+          assert.equal(presentation?.type, 'schedule-run');
+          assert.equal(presentation?.scheduleId, scheduleId);
+          assert.equal(presentation?.outcome, 'failed');
+          assert.ok(String(presentation?.reason ?? '').trim());
+          return { reason: presentation?.reason, link: presentation?.link };
+        };
+
+        block('cut-off asleep fixture');
+        const asleep = await thread.enqueueTurn('cut-off asleep fixture', {
+          source: 'schedule',
+          sourceId: `schedule:${scheduleId}:${randomUUID()}`,
+          background: true,
+        });
+        await recordRun(asleep);
+        await waitFor(() => Boolean(ran(asleep)));
+        await db.pool.query(
+          "INSERT INTO turns(id,owner_id,thread_id,source,prompt,status,background,started_at) VALUES($1,$2,$3,'schedule','cut-off stranded fixture','running',true,now())",
+          [stranded, ownerId, threadId],
+        );
+        await recordRun(stranded);
+        await db.pool.query(
+          "UPDATE turns SET lease_expires_at=now()-interval '1 second' WHERE id=ANY($1::uuid[])",
+          [[asleep, stranded]],
+        );
+        await thread.sweepExpiredTurns({ desktop: true });
+
+        const paused = await notice(asleep);
+        const restarted = await notice(stranded);
+        assert.equal(await turnStatus(asleep), 'failed');
+        assert.equal(paused.link, 'server');
+        assert.equal(restarted.link, undefined);
+        assert.notEqual(paused.reason, restarted.reason);
+      });
 
       await t.test(
         'an uploaded attachment stays in the thread workspace for later turns',

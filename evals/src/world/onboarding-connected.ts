@@ -205,8 +205,6 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
       }
       world.state.callsAtStart = world.apps.calls.length;
       world.state.requestedAt = Date.now();
-      const prepared = await session.api('POST', '/api/account/prepare', {});
-      if (prepared.status !== 200) throw new Error('Runtime preparation did not complete.');
       const completed = await session.api('PATCH', '/api/account', { onboardingCompleted: true });
       if (completed.status !== 200) throw new Error('Setup did not complete.');
       for (let tries = 0; tries < 240 && !world.state.suggestions; tries++) {
@@ -236,8 +234,7 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
       ? (world) =>
           check('visible-first-tasks', () => ({
             pass: Boolean(
-              world.state.suggestions?.intro &&
-              world.state.suggestions.tasks.filter((task) => task.origin !== 'common').length === 3,
+              world.state.suggestions?.intro && world.state.suggestions.tasks.length === 3,
             ),
             evidence: JSON.stringify(world.state.suggestions ?? null),
           }))
@@ -288,10 +285,7 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
       });
     },
     expect(world) {
-      const titles = () =>
-        world.state.suggestions?.tasks
-          .filter((task) => task.origin !== 'common')
-          .map((task) => task.title) ?? [];
+      const titles = () => world.state.suggestions?.tasks.map((task) => task.title) ?? [];
       return [
         check(
           'three-distinct-actionable-cards',

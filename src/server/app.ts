@@ -289,6 +289,7 @@ export interface AppDependencies {
   activity?: () => Promise<Activity[]>;
   planningTasks?: () => string | undefined;
   phoneOffer?: () => Promise<PhoneOffer | undefined>;
+  sleepNotice?: () => Promise<boolean>;
   rateLimit?: boolean;
 }
 
@@ -490,6 +491,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       activity,
       recovery,
       phoneOffer,
+      sleepNotice,
     ] = await Promise.all([
       messageRows,
       hiddenMetadata,
@@ -511,6 +513,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       dependencies.activity?.() ?? [],
       chatRecovery(thread.id),
       dependencies.phoneOffer?.(),
+      dependencies.sleepNotice?.(),
     ]);
     const hasEarlierMessages = messages.rows.length > 150;
     const visibleIds = new Set(hiddenMessages.rows[0]!.visibleIds);
@@ -539,6 +542,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       planningTasks: planning !== undefined,
       ...(planning ? { planningStep: planning } : {}),
       ...(phoneOffer ? { phoneOffer } : {}),
+      ...(sleepNotice ? { sleepNotice: true as const } : {}),
       configuration: publicConfiguration(),
     };
   });

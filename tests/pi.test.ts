@@ -889,6 +889,82 @@ test('an oversized result keeps an inline preview while the workspace is unavail
   assert.match(saved.message, /unavailable/);
 });
 
+test('send_message shows the card schema only to models that need it and leaves card checks to Nod', async (t) => {
+  const { workspace } = await hostSandbox(t);
+  const { toolDefinitions } = await import('../src/runtime/tools.ts');
+  const { writesCardsUnaided } = await import('../src/shared/models.ts');
+  const { validateToolArguments } = await import('@earendil-works/pi-ai');
+  assert.deepEqual(
+    [
+      'gpt-6.2-sol',
+      'openai/gpt-6-sol',
+      'us.anthropic.claude-sonnet-5-5-v1:0',
+      'claude-opus-5-5@20261101',
+      'google/gemini-4.1-argon',
+      'claude-fable-5-2',
+      'gpt-5.6-luna',
+      'gemini-4-flash',
+      'claude-sonnet-4-5',
+      'deepseek-flash',
+    ].map((id) => writesCardsUnaided('openrouter', id)),
+    [true, true, true, true, true, true, false, false, false, false],
+  );
+  assert.equal(writesCardsUnaided('compatible', 'gpt-6.2-sol'), false);
+  const args = { text: 'Synthetic answer.', presentation: { type: 'list', rows: [1] } };
+  for (const [provider, window, id, schema] of [
+    ['compatible', 131_072, 'fixture-card-large', true],
+    ['compatible', 131_072, 'claude-opus-5-5', true],
+    ['openrouter', 131_072, 'anthropic/claude-opus-5-5', false],
+    ['compatible', 8192, 'fixture-card-small', false],
+  ] as const) {
+    const directory = await mkdtemp(join(tmpdir(), 'nod-card-schema-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    let captured: Parameters<typeof createAgentSession>[0];
+    const received: unknown[] = [];
+    const agent = createPiAgent({
+      provider,
+      resolve: async () => smallContextAccess(provider, id, window),
+      sessionRoot: directory,
+      createSession: async (options) => {
+        captured = options;
+        return createAgentSession(options);
+      },
+    });
+    t.after(() => agent.dispose());
+    const session = await agent.open({
+      ...fakeExecution(randomUUID()),
+      systemPrompt: 'Synthetic fixture',
+      workspace,
+      runTool: async (_name, _params, run) => run(),
+      tools: [
+        {
+          name: 'send_message',
+          description: toolDefinitions.send_message.description,
+          parameters: toolDefinitions.send_message.parameters,
+          eager: true,
+          execute: async (params) => {
+            received.push(params);
+            return { content: [] };
+          },
+        },
+      ],
+      shouldStop: () => false,
+      onEvent: () => {},
+    });
+    t.after(() => session.dispose());
+    const send = captured!.customTools!.find((tool) => tool.name === 'send_message')!;
+    const call = (value: unknown) =>
+      ({ type: 'toolCall', id: 'card', name: 'send_message', arguments: value }) as never;
+    const presentation = (send.parameters as { properties: { presentation: { oneOf?: unknown } } })
+      .properties.presentation;
+    assert.equal(Array.isArray(presentation.oneOf), schema);
+    if (schema) assert.throws(() => validateToolArguments(send as never, call(args)));
+    const validated = validateToolArguments(send as never, call(send.prepareArguments!(args)));
+    await send.execute('card', validated, undefined, undefined, undefined as never);
+    assert.deepEqual(received, [args]);
+  }
+});
+
 test('direct image results save over-budget images in the workspace', async (t) => {
   const { workspace, prefix, root } = await hostSandbox(t);
   const directory = await mkdtemp(join(tmpdir(), 'nod-image-output-'));
@@ -4402,7 +4478,8 @@ test('send_message validates structured visuals and delivers each distinct prese
                 version: 1,
                 type: 'draft',
                 title: 'Draft reply',
-                to: ['sam@example.test'],
+                to: ' sam@example.test ',
+                cc: ['', ' kim@example.test '],
                 subject: 'Schedule update',
                 body: 'Synthetic draft body.',
                 status: 'draft',
@@ -4494,6 +4571,8 @@ test('send_message validates structured visuals and delivers each distinct prese
     assert.equal(replies[0][3]?.type, 'draft');
     if (replies[0][3]?.type === 'draft') {
       assert.equal(replies[0][3].status, 'draft');
+      assert.deepEqual(replies[0][3].to, ['sam@example.test']);
+      assert.deepEqual(replies[0][3].cc, ['kim@example.test']);
     }
     assert.equal(replies[1][3]?.type, 'facts');
     if (replies[1][3]?.type === 'facts') {

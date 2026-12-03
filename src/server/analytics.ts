@@ -120,6 +120,7 @@ export function toolUsed(event: Extract<RuntimeObservation, { type: 'tool_end' }
           ? 'web'
           : (analyticsTool.safeParse(event.name).data ?? 'other'),
       outcome: event.status,
+      ...(event.failure ? { failure_reason: event.failure } : {}),
       duration_ms: Number.isFinite(event.durationMs)
         ? Math.max(0, Math.round(event.durationMs))
         : 0,

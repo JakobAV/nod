@@ -1777,7 +1777,7 @@ test(
           ])
         ).rows[0];
         const proposals = [];
-        for (const draft of ['first', 'second']) {
+        for (const draft of ['first', 'second', 'expired']) {
           const turnId = randomUUID();
           const messageId = randomUUID();
           const approvalId = randomUUID();
@@ -1810,7 +1810,7 @@ test(
         }
         await application.channels!.drain();
 
-        const [first, second] = proposals;
+        const [first, second, expired] = proposals;
         const firstProviderId = approvalMessages.get(first.question);
         const secondProviderId = approvalMessages.get(second.question);
         assert.ok(firstProviderId);
@@ -1858,7 +1858,26 @@ test(
             exact_resume: true,
           },
         ]);
-        assert.deepEqual(acknowledgements, ['recorded', 'unavailable', 'recorded', 'unavailable']);
+        assert.deepEqual(acknowledgements, ['recorded', 'answered', 'recorded', 'answered']);
+
+        const expiredProviderId = approvalMessages.get(expired.question)!;
+        await pool.query(
+          "UPDATE turns SET status='cancelled' FROM approvals a WHERE a.id=$1 AND turns.id=a.turn_id",
+          [expired.approvalId],
+        );
+        await tap(expiredProviderId, true);
+        await tap(expiredProviderId, false);
+        assert.deepEqual(acknowledgements.slice(4), ['expired', 'expired']);
+        assert.deepEqual(
+          (
+            await pool.query(
+              `SELECT a.status,EXISTS (SELECT 1 FROM turns r WHERE r.parent_turn_id=a.turn_id AND r.source='resume') AS resumed
+               FROM approvals a WHERE a.id=$1`,
+              [expired.approvalId],
+            )
+          ).rows,
+          [{ status: 'pending', resumed: false }],
+        );
       });
       const disabled = await application.app.inject({
         method: 'DELETE',

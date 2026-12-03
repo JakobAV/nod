@@ -42,6 +42,7 @@ export type RuntimeObservation = (
       status: 'succeeded' | 'failed' | 'cancelled';
       output?: unknown;
       error?: string;
+      failure?: MessageFailure;
       finishedAt: string;
       durationMs: number;
     }
@@ -436,6 +437,21 @@ export class ContextLimitError extends ModelRequestError {}
 export class OutputLimitError extends Error {}
 export class ToolFailureError extends Error {}
 export class InvalidToolCallsError extends ToolFailureError {}
+export const messageFailures = [
+  'invalid_presentation',
+  'invalid_arguments',
+  'empty_message',
+  'pick_with_final',
+  'delivery',
+] as const;
+export type MessageFailure = (typeof messageFailures)[number];
+export class MessageRejectedError extends Error {
+  reason: MessageFailure;
+  constructor(reason: MessageFailure, message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.reason = reason;
+  }
+}
 export function modelOutputFailure(error: unknown): ModelFailure['kind'] | undefined {
   if (error instanceof OutputLimitError) return 'output_limit';
   if (error instanceof InvalidToolCallsError) return 'invalid_tool_calls';

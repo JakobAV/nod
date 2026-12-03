@@ -1,6 +1,279 @@
-.whatsapp-setup-status {
+.whatsapp-setup {
+  gap: 14px;
+}
+
+.whatsapp-setup strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.whatsapp-consent {
+  padding: 14px;
+  border-radius: var(--input-radius);
+  background: var(--muted);
+}
+
+.whatsapp-link-steps {
   display: grid;
-  gap: 16px;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: color 0.3s;
+}
+
+.whatsapp-link-steps > li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.whatsapp-link-steps[data-done] {
+  color: var(--muted-foreground);
+}
+
+.whatsapp-step-marker {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+
+.whatsapp-link-steps[data-done] .whatsapp-step-marker {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.whatsapp-paths {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 2px 0;
+  margin: 4px 0 0;
+  font-size: var(--text-control);
+}
+
+.whatsapp-paths dt {
+  color: var(--muted-foreground);
+}
+
+.whatsapp-paths dd {
+  margin: 0;
+}
+
+.whatsapp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--muted);
+  text-align: center;
+  transition: background-color 0.3s;
+}
+
+.whatsapp-panel[data-done] {
+  background: var(--success-soft);
+}
+
+.whatsapp-panel h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.whatsapp-panel > p:not(.whatsapp-pill) {
+  margin: 0;
+  color: var(--success);
+  font-size: var(--text-control);
+}
+
+.whatsapp-viewfinder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 180px;
+  height: 180px;
+  color: #a8a8a8;
+  transition: color 0.3s;
+}
+
+.whatsapp-viewfinder[data-done] {
+  color: var(--success);
+}
+
+.whatsapp-viewfinder > i {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 3px solid currentColor;
+}
+
+.whatsapp-viewfinder > [data-corner='top-left'] {
+  top: 0;
+  left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 10px;
+}
+
+.whatsapp-viewfinder > [data-corner='top-right'] {
+  top: 0;
+  right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  border-top-right-radius: 10px;
+}
+
+.whatsapp-viewfinder > [data-corner='bottom-left'] {
+  bottom: 0;
+  left: 0;
+  border-top: 0;
+  border-right: 0;
+  border-bottom-left-radius: 10px;
+}
+
+.whatsapp-viewfinder > [data-corner='bottom-right'] {
+  right: 0;
+  bottom: 0;
+  border-top: 0;
+  border-left: 0;
+  border-bottom-right-radius: 10px;
+}
+
+.whatsapp-viewfinder-code {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 144px;
+  height: 144px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #fff;
+  color: #191919;
+}
+
+.whatsapp-qr {
+  width: 100%;
+  height: auto;
+}
+
+.whatsapp-viewfinder-check {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--success);
+  color: #fff;
+  animation: whatsapp-check 0.3s ease-out;
+}
+
+@keyframes whatsapp-check {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.whatsapp-pill {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: var(--text-control);
+}
+
+.whatsapp-panel[data-attention] .whatsapp-viewfinder {
+  color: var(--primary);
+}
+
+.whatsapp-pill[data-attention] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
+}
+
+.whatsapp-panel[data-done] .whatsapp-pill {
+  color: var(--success);
+  font-weight: 500;
+}
+
+.whatsapp-spinner {
+  flex-shrink: 0;
+  animation: spin 1s linear infinite;
+}
+
+.whatsapp-hello-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-control);
+}
+
+.whatsapp-hello-steps > li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+
+.whatsapp-hello-steps span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.channel-wizard-step > .whatsapp-setup-hint,
+.whatsapp-setup-link {
+  justify-self: center;
+  text-align: center;
+}
+
+.whatsapp-setup-hint a,
+.whatsapp-setup-link {
+  color: var(--foreground);
+  font-size: var(--text-control);
+}
+
+.whatsapp-setup-footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.whatsapp-setup-footer > span {
+  flex-grow: 1;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.whatsapp-setup-footer strong {
+  font-weight: 500;
 }
 
 .whatsapp-setup-qr {
@@ -21,18 +294,12 @@
   height: auto;
 }
 
-.channel-wizard-step > .whatsapp-setup-hint {
-  text-align: center;
-}
-
 .whatsapp-connected-identity {
   display: grid;
   gap: 4px;
-  padding: 8px 0 16px;
 }
 
 .whatsapp-connected-identity strong {
-  color: var(--foreground);
   font-size: var(--text-body);
   font-weight: 500;
 }
@@ -40,4 +307,43 @@
 .whatsapp-connected-identity span {
   color: var(--muted-foreground);
   font-size: var(--text-control);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whatsapp-link-steps,
+  .whatsapp-step-marker,
+  .whatsapp-panel,
+  .whatsapp-viewfinder {
+    transition: none;
+  }
+
+  .whatsapp-viewfinder-check,
+  .whatsapp-spinner {
+    animation: none;
+  }
+}
+
+.whatsapp-number {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
+  font-size: var(--text-control);
+}
+
+.whatsapp-number strong {
+  font-weight: 500;
+}
+
+.whatsapp-number button,
+.whatsapp-setup-hint button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
 }

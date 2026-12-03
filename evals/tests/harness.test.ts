@@ -362,7 +362,6 @@ test('eval preparation enables preparation only when the source supports its pre
 
 test('the onboarding eval reports API failures before continuing setup or starting a task', async () => {
   for (const [method, path, status] of [
-    ['POST', '/api/account/prepare', 503],
     ['PATCH', '/api/account', 500],
     ['GET', '/api/state', 500],
   ] as const) {

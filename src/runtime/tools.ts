@@ -23,6 +23,7 @@ import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.t
 import { Value } from '@sinclair/typebox/value';
 import {
   appConfirmation,
+  MessageRejectedError,
   type AgentToolMetadata,
   type BrowserStep,
   type Documentation,
@@ -320,6 +321,17 @@ export const normalizePresentationInput = (value: unknown) => {
       record.action = action;
     }
   }
+  if (record.type === 'draft')
+    for (const key of ['to', 'cc']) {
+      const value = record[key];
+      const list = typeof value === 'string' ? [value] : value;
+      if (!Array.isArray(list)) continue;
+      const kept = list
+        .map((entry) => (typeof entry === 'string' ? entry.trim() : entry))
+        .filter((entry) => entry !== '');
+      if (kept.length) record[key] = kept;
+      else delete record[key];
+    }
   if (typeof record.note === 'string') record.note = clip(record.note.trim(), 220);
   if (typeof record.verdict === 'string') record.verdict = clip(record.verdict.trim(), 240);
   if (Array.isArray(record.items)) {
@@ -387,8 +399,25 @@ const { $schema, ...presentationJsonSchema } = z.toJSONSchema(presentationInputS
   target: 'draft-7',
   io: 'input',
 });
+const { $schema: _flightSchema, ...flightCard } = z.toJSONSchema(
+  flightReferences.extend({ title: z.string() }),
+  { target: 'draft-7', io: 'input' },
+);
+const annotations = new Set(['description', 'minLength']);
+const outline = (schema: unknown, names = false): unknown =>
+  Array.isArray(schema)
+    ? schema.map((item) => outline(item))
+    : schema && typeof schema === 'object'
+      ? Object.fromEntries(
+          Object.entries(schema).flatMap(([key, value]) =>
+            !names && annotations.has(key)
+              ? []
+              : [[key, outline(value, !names && key === 'properties')]],
+          ),
+        )
+      : schema;
 const presentation = Type.Unsafe<Presentation>({
-  ...presentationJsonSchema,
+  ...(outline({ oneOf: [...presentationJsonSchema.oneOf!, flightCard] }) as object),
   [Kind]: 'NodPresentation',
 });
 
@@ -1440,13 +1469,21 @@ export function nodTools(
       const visual =
         p.presentation === undefined
           ? undefined
-          : presentationInputSchema.parse(
-              normalizePresentationInput(await withFlights(p.presentation)),
-            );
-      if (!p.text.trim() && !visual) throw new Error('A text answer or visual is required.');
+          : await withFlights(p.presentation)
+              .then((card) => presentationInputSchema.parse(normalizePresentationInput(card)))
+              .catch((error: unknown) => {
+                throw new MessageRejectedError(
+                  'invalid_presentation',
+                  error instanceof Error ? error.message : String(error),
+                  { cause: error },
+                );
+              });
+      if (!p.text.trim() && !visual)
+        throw new MessageRejectedError('empty_message', 'A text answer or visual is required.');
       const pick = visual && presentationPick(visual);
       if (pick && p.intent === 'final')
-        throw new Error(
+        throw new MessageRejectedError(
+          'pick_with_final',
           'A presentation with pick pauses for the owner to choose and cannot use intent "final". Omit pick to finish, or omit intent "final" if you must wait for a choice.',
         );
       const delivery =

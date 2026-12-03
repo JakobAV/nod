@@ -28,6 +28,7 @@ import type {
   MessagingAttachment,
   MessagingChannel,
   MessagingTransport,
+  TapResult,
 } from '../ports/messaging.ts';
 import { createCardInteractions } from './card-interactions.ts';
 import type { ChatConfirmationInput } from './approvals.ts';
@@ -535,10 +536,10 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
       : channel.status === 'setup_required';
   }
 
-  async function recentOwners(client: Pool | PoolClient, submitted: boolean) {
+  async function recentOwners(client: Pool | PoolClient, handled: boolean) {
     const rows = await client.query<ChannelIdentity & { channel: string; at: Date }>(
       `SELECT provider,account_id,sender_id,channel,max(created_at) AS at FROM channel_inbox
-       WHERE owner_id=$1 AND channel IS NOT NULL ${submitted ? "AND state='submitted'" : ''}
+       WHERE owner_id=$1 AND channel IS NOT NULL ${handled ? "AND state<>'pending'" : ''}
        GROUP BY provider,account_id,sender_id,channel ORDER BY max(created_at) DESC LIMIT 20`,
       [ownerId],
     );
@@ -625,6 +626,22 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
     );
     const approval = rows[0];
     if (approval && channelText(approval.text).text === approval.text.trim()) return approval;
+  }
+
+  async function settledTelegramApproval(database: Pool | PoolClient, messageId: string) {
+    const row = (
+      await database.query<{ status: string; active: boolean }>(
+        `SELECT a.status,u.status IN ('running','waiting') AS active FROM approvals a
+         JOIN turns u ON u.id=a.turn_id AND u.owner_id=a.owner_id
+         WHERE a.confirmation_message_id=$1 AND a.owner_id=$2
+         ORDER BY (a.status='pending' AND u.status IN ('running','waiting')) DESC,a.id LIMIT 1`,
+        [messageId, ownerId],
+      )
+    ).rows[0];
+    if (!row || (row.status === 'pending' && row.active)) return undefined;
+    return row.status === 'pending' || row.status === 'expired'
+      ? ('expired' as const)
+      : ('answered' as const);
   }
 
   async function pendingTelegramInteraction(database: Pool | PoolClient, messageId: string) {
@@ -762,9 +779,9 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
       !options.admission?.closed &&
       permitted(identity);
     const record = options.acceptApproval;
-    let result: Parameters<InboundApproval['acknowledge']>[0] = 'unavailable';
+    let result: TapResult = 'unavailable';
     if (record && active()) {
-      result = await transaction<Parameters<InboundApproval['acknowledge']>[0]>(
+      result = await transaction<TapResult>(
         async (client) => {
           const route = [ownerId, input.accountId, input.senderId, input.threadId];
           const { rows } = await client.query<{ message_id: string; state: 'sent' | 'sending' }>(
@@ -782,8 +799,9 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
           if (target.state === 'sending') return 'retry';
           const current = await options.activeThread?.(client);
           const approval = await pendingTelegramApproval(client, target.message_id);
-          if (!approval || (current && current.id !== approval.thread_id) || !active())
-            return 'unavailable';
+          if (!approval)
+            return (await settledTelegramApproval(client, target.message_id)) ?? 'unavailable';
+          if ((current && current.id !== approval.thread_id) || !active()) return 'unavailable';
           const earlier = await client.query(
             `SELECT 1 FROM channel_inbox WHERE owner_id=$1 AND provider='telegram' AND account_id=$2
            AND sender_id=$3 AND thread_id=$4 AND state='pending' LIMIT 1`,
@@ -1320,7 +1338,7 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
       JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
       JOIN channel_inbox i ON i.channel=u.channel AND i.owner_id=m.owner_id AND i.created_at<=m.created_at
         AND (u.channel_source_id IS NULL OR i.source_id=u.channel_source_id)
-      WHERE m.role='assistant' AND m.owner_id=$1 AND m.hidden_at IS NULL AND i.state='submitted' AND u.channel<>'web'
+      WHERE m.role='assistant' AND m.owner_id=$1 AND m.hidden_at IS NULL AND i.state<>'pending' AND u.channel<>'web'
         AND NOT EXISTS (SELECT 1 FROM channel_outbox q WHERE q.message_id=m.id)
       ORDER BY m.id,(i.turn_id IS NOT DISTINCT FROM m.turn_id) DESC,i.received_at DESC,i.source_id
       ON CONFLICT(message_id) DO NOTHING`,

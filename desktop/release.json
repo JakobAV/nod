@@ -1,10 +1,10 @@
 {
-  "version": "0.10.6",
-  "previousTag": "nod-v0.10.5",
-  "source": "4f06c87443c26becb6c451b1d4825c1a8426a062",
-  "highlights": "This update gets WhatsApp working with Nod again.\n\n## Fixed in this release\n\n- **WhatsApp connects again:** since 1 December, WhatsApp turned away Nod's connection, so setup showed no QR code and linked phones kept trying to reconnect. Nod now connects with the version WhatsApp currently accepts, and the QR code shows again. A phone you linked earlier tries to reconnect by itself after the update. If WhatsApp still shows as disconnected, open **Channels** and select **Reconnect** on WhatsApp.",
+  "version": "0.10.7",
+  "previousTag": "nod-v0.10.6",
+  "source": "7539e1834292a3eed78fd952db2e0104aadc30f2",
+  "highlights": "## 💬 Chat apps that keep working\n\n- **WhatsApp:** Some accounts now ask you to confirm the new linked device on your phone and scan again. Nod handles that step.\n- **WhatsApp links last:** A working link is no longer removed when WhatsApp can't be reached for a few minutes.\n- **Messages follow you:** Schedule results and reminders go to a chat app as soon as you pair it.\n- **Telegram:** Approval buttons disappear once you answer them.\n\n## 😴 Schedules and sleeping computers\n\nA computer that wakes for a moment no longer starts a due run and then drops it. Nod waits until the computer has stayed awake. If a run still stops partway, you see why and can select **Run now**.\n\nNod also reminds you once that schedules need this computer awake, and offers to turn on **Open at login** and **Keep this computer awake when plugged in**.\n\n## Also in this release\n\n- **Bifrost:** Connect a Bifrost gateway in **Settings → Models**.",
   "video": {
-    "url": "https://github.com/user-attachments/assets/a6d99e04-bb4b-43ad-9afe-134a0ff8dffd",
-    "releaseSha256": "dc6ab354d7888e1963a07534265b43219b67c1a1ffca2481ff4e8ec1a6908659"
+    "url": "https://github.com/user-attachments/assets/669e0034-27af-40c1-a27f-4b32c8fee6be",
+    "releaseSha256": "defeb7fbb90b201b1644c4c1fdb8bea673c579b787e61e270a2582ca4cdbbcc7"
   }
 }

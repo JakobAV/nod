@@ -13,7 +13,11 @@ import {
 } from '../components/icons';
 import { IntegrationCard } from '../components/integration-card';
 import { TelegramLink, TelegramSetup } from '../components/telegram-setup';
-import { WhatsAppSetup } from '../components/whatsapp-setup';
+import {
+  WhatsAppSetup,
+  whatsappSetupHeading,
+  type WhatsAppSetupStep,
+} from '../components/whatsapp-setup';
 import type { ChannelProvider, ChannelSetupSummary } from '../../shared/contracts';
 import { telegramState, useChannelSettings } from '../hooks/use-channel-settings';
 import { channelSetupBody, telegramBotUrl } from '../lib/secondary-pages';
@@ -417,6 +421,7 @@ export function Channels() {
   const whatsappCloud = fields.connection === 'cloud';
   const [policy, setPolicy] = useState(false);
   const [resuming, setResuming] = useState(false);
+  const [whatsappStep, setWhatsappStep] = useState<WhatsAppSetupStep>('start');
   const [removing, setRemoving] = useState<ChannelProvider | null>(null);
   const [removeError, setRemoveError] = useState('');
   const page = useRef<HTMLDivElement>(null);
@@ -839,12 +844,10 @@ export function Channels() {
             <>
               <DialogTitle className="channel-wizard-title">
                 <img src="/logos/whatsapp.svg" alt="" width={24} height={24} />
-                {selected?.setup?.connectionState === 'connected' ? 'WhatsApp' : 'Connect WhatsApp'}
+                {whatsappSetupHeading[whatsappStep].title}
               </DialogTitle>
               <DialogDescription>
-                {selected?.setup?.connectionState === 'connected'
-                  ? 'Keep Nod running to receive messages.'
-                  : 'Link an account with a QR code.'}
+                {whatsappSetupHeading[whatsappStep].description}
               </DialogDescription>
               <WhatsAppSetup
                 setup={channels.find((item) => item.provider.id === 'whatsapp')?.setup}
@@ -863,6 +866,10 @@ export function Channels() {
                 }}
                 onDone={close}
                 onPhone={selected?.setup?.managed ? undefined : () => pairingLink('whatsapp')}
+                onStep={setWhatsappStep}
+                lastMessageAt={
+                  channels.find((item) => item.provider.id === 'whatsapp')?.lastMessageAt
+                }
               />
             </>
           ) : (

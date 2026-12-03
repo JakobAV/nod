@@ -106,7 +106,6 @@ export default scenario({
         throw new Error(`${method} ${path} failed (${response.status}).`);
       return response;
     };
-    await api('POST', '/api/account/prepare', {});
     state.saved = (await api('PATCH', '/api/account', { onboardingCompleted: true })).status;
     for (let tries = 0; tries < 240 && !state.message; tries++) {
       const view = await api('GET', '/api/state');

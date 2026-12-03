@@ -84,6 +84,8 @@ type AnalyticsEvents = {
   answer_choices_selected: { multiple: boolean; option_count: number; selected_count: number };
   phone_offer_viewed: { path: 'chat' | 'form' };
   phone_offer_answered: { choice: 'telegram' | 'whatsapp' | 'not_now'; path: 'chat' | 'form' };
+  sleep_notice_viewed: { settings: SleepNoticeSettings };
+  sleep_notice_answered: { settings: SleepNoticeSettings; choice: 'turn_on' | 'not_now' | 'ok' };
   artifact_viewed: { kind: AttachmentKind | 'file'; location: 'message' | 'drawer' };
   artifact_action: {
     kind: AttachmentKind | 'file';
@@ -179,6 +181,8 @@ const scheduleNoticeKinds = [
   'ran_after_skips',
 ] as const;
 export type ScheduleNoticeKind = (typeof scheduleNoticeKinds)[number];
+const sleepNoticeSettings = ['off', 'on', 'unknown'] as const;
+export type SleepNoticeSettings = (typeof sleepNoticeSettings)[number];
 const artifactKinds = [
   'image',
   'sticker',
@@ -266,6 +270,8 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
   },
   phone_offer_viewed: { path: ['chat', 'form'] },
   phone_offer_answered: { choice: ['telegram', 'whatsapp', 'not_now'], path: ['chat', 'form'] },
+  sleep_notice_viewed: { settings: sleepNoticeSettings },
+  sleep_notice_answered: { settings: sleepNoticeSettings, choice: ['turn_on', 'not_now', 'ok'] },
   artifact_viewed: { kind: artifactKinds, location: ['message', 'drawer'] },
   artifact_action: {
     kind: artifactKinds,
@@ -533,6 +539,8 @@ function sanitizeEvent(event: CaptureResult | null): CaptureResult | null {
       event.event === 'answer_choices_selected' ||
       event.event === 'phone_offer_viewed' ||
       event.event === 'phone_offer_answered' ||
+      event.event === 'sleep_notice_viewed' ||
+      event.event === 'sleep_notice_answered' ||
       event.event === 'chat_message_sent' ||
       event.event === 'login_item_observed' ||
       event.event === 'presentation_action' ||
@@ -919,7 +927,8 @@ export function observeAnalyticsView<
     | 'artifact_viewed'
     | 'answer_choices_viewed'
     | 'phone_offer_viewed'
-    | 'schedule_notice_viewed',
+    | 'schedule_notice_viewed'
+    | 'sleep_notice_viewed',
 >(element: HTMLElement, key: string, event: Event, properties: AnalyticsEvents[Event]) {
   const account = requestAccountVersion();
   let intersecting = false;

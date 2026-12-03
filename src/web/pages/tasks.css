@@ -168,10 +168,15 @@
 .schedule-row-actions > :last-child {
   margin-left: auto;
 }
+.schedule-computer-note {
+  margin: -24px 0 16px;
+  color: var(--muted-foreground);
+  font-size: var(--text-body);
+}
 .schedule-ideas {
   display: grid;
   gap: 12px;
-  margin-top: 32px;
+  margin-top: 24px;
 }
 .schedule-ideas > h2 {
   margin: 0;
@@ -183,10 +188,11 @@
   max-width: none;
 }
 .schedule-ideas .task-card {
+  height: 100%;
   min-height: 0;
 }
 .schedule-empty + .schedule-ideas {
-  margin-top: 0;
+  margin-top: 24px;
 }
 @container (max-width: 640px) {
   .schedule-row-main {
@@ -650,37 +656,38 @@ button.task-status[data-status='needs_you']:hover,
 
 .schedule-empty {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  max-width: 440px;
-  margin: clamp(40px, 10vh, 96px) auto;
-  text-align: center;
+  gap: 16px 20px;
+  margin-top: 8px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--dialog-radius);
+  background: var(--surface);
 }
 .schedule-empty-icon {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 4px;
-  border-radius: 20px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
   background: var(--accent-soft);
   color: var(--accent);
 }
+.schedule-empty-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
 .schedule-empty h2 {
-  margin: 0;
-  font-size: 24px;
+  margin: 0 0 4px;
+  font-size: 20px;
   font-weight: 500;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.2px;
 }
 .schedule-empty p {
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--muted-foreground);
   line-height: 1.5;
-}
-.schedule-empty-note {
-  color: var(--muted-foreground);
-  font-size: 12px;
 }
 .task-commands {
   display: grid;
