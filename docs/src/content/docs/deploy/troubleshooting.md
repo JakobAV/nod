@@ -223,6 +223,8 @@ The bot was set up with a webhook elsewhere. Remove that webhook to use local po
 
 For a local desktop assistant, scheduled tasks run only while Nod is on and your computer is awake. Closing the window or pressing `Cmd+Q` keeps Nod on in the menu bar or tray, but **Turn Off Nod** stops it. **Open at login** and **Keep this computer awake when plugged in** are on after setup; keep them on in **Settings → General** if you rely on schedules. Closing a laptop's lid still puts it to sleep. After a restart or power cut, Nod starts only once you sign in to your computer, and a Mac with FileVault turned on never signs in automatically. For a remote assistant, check that the server is running; closing a desktop client does not stop its schedules.
 
+If Nod's own local service stopped responding while the computer slept, Nod checks it after waking and offers a restart; see [What runs on your computer](/deploy/desktop-app/#what-runs-on-your-computer).
+
 A run that starts while the computer has no internet connection, such as right after it wakes, fails with "Nod couldn't reach Anthropic because this computer had no internet connection", naming your model provider, with the code (such as `ENOTFOUND`) beside it. The chat shows when the run was due, which runs were skipped and when Nod tried. OpenAI-compatible, Azure OpenAI and Amazon Bedrock connections keep their usual error, because their address or Region may be wrong, and so do providers that report no network code, such as Google. Nod doesn't run it again on its own; select **Run now** once you're online, or wait for the next run. To keep schedules running while your computer sleeps, [run Nod on a server](/deploy/self-host/).
 
 ### An action shows as uncertain

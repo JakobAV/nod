@@ -260,6 +260,25 @@ export function createArtifactService(options: {
       [options.ownerId, unique],
     );
   }
+  function resolvePublication(threadId: string, path: string, name?: string) {
+    z.uuid().parse(threadId);
+    if (!path || path.length > 4096 || path.includes('\0') || path.includes('\\'))
+      throw new Error('A workspace file path is required.');
+    const base = `/workspace/${threadId}`;
+    const actual = posix.resolve(base, path);
+    if (!actual.startsWith(base + '/'))
+      throw new Error('Only files inside this workspace can be published.');
+    const file = posix.basename(actual);
+    const suffix = /\.(?:n8n\.json|tar\.gz)$/i.exec(file)?.[0] ?? extname(file);
+    return {
+      relativePath: posix.relative(base, actual),
+      fileName:
+        name && !name.toLowerCase().endsWith(suffix.toLowerCase())
+          ? `${name}${suffix}`
+          : name || file,
+      mimeType: fileMimeType(actual),
+    };
+  }
   async function publishArtifact(
     threadId: string,
     path: string,
@@ -273,21 +292,11 @@ export function createArtifactService(options: {
     database?: Pick<PoolClient, 'query'>,
     onCreated?: (cleanup: () => Promise<void>) => void,
   ) {
-    z.uuid().parse(threadId);
-    if (!path || path.length > 4096 || path.includes('\0') || path.includes('\\'))
-      throw new Error('A workspace file path is required.');
-    const base = `/workspace/${threadId}`;
-    const actual = posix.resolve(base, path);
-    if (!actual.startsWith(base + '/'))
-      throw new Error('Only files inside this workspace can be published.');
-    const file = posix.basename(actual);
-    const suffix = /\.(?:n8n\.json|tar\.gz)$/i.exec(file)?.[0] ?? extname(file);
+    const resolved = resolvePublication(threadId, path, name);
     return storeArtifact(
-      Buffer.from(await read(threadId, posix.relative(base, actual), fileBytes, 'publication')),
-      name && !name.toLowerCase().endsWith(suffix.toLowerCase())
-        ? `${name}${suffix}`
-        : name || file,
-      fileMimeType(actual),
+      Buffer.from(await read(threadId, resolved.relativePath, fileBytes, 'publication')),
+      resolved.fileName,
+      resolved.mimeType,
       threadId,
       database,
       onCreated,
@@ -448,6 +457,7 @@ export function createArtifactService(options: {
     storeArtifact,
     storeUpload,
     publishArtifact,
+    resolvePublication,
     readArtifact,
     readThreadArtifacts,
     renewUploads,

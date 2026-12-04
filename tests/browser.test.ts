@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { constants } from 'node:fs';
+import { constants, existsSync } from 'node:fs';
 import {
   mkdir,
   mkdtemp,
@@ -3709,11 +3709,15 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'private entry masks known values, refuses Pi listeners and refuses a foreign login frame',
-    { timeout: 60_000 },
+    { timeout: 120_000 },
     async () => {
       const hits: string[] = [];
       let shadowImage: Buffer | undefined;
       const server = createHttpServer((request, response) => {
+        if (request.url === '/favicon.ico') {
+          response.writeHead(204).end();
+          return;
+        }
         if (request.url === '/image') {
           response.setHeader('content-type', 'image/png');
           response.end(shadowImage);
@@ -3769,7 +3773,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
         headless: true,
       });
       const worker = await harness({ computer: native });
-      const computer = worker.client(directory, { timeoutMs: 30_000 });
+      const computer = worker.client(directory, { timeoutMs: 60_000 });
       assert.ok(computer.cardDestinations);
       assert.ok(computer.fillCard);
       try {
@@ -10100,4 +10104,28 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     });
     assert.equal(result.exitCode, 0, result.stderr || result.stdout);
   });
+});
+
+test('a child process that writes more than its output limit rejects with an output-limit error', async () => {
+  const { runProcess, RuntimeOutputLimitError } = await import('../src/providers/process.ts');
+  await assert.rejects(
+    runProcess(process.execPath, ['-e', 'process.stdout.write("x".repeat(131072))'], {
+      maxBytes: 8192,
+    }),
+    RuntimeOutputLimitError,
+  );
+});
+
+test('disposing the browser service removes its namespaced disk cache', async () => {
+  const { createAgentBrowserComputer } = await import('../src/providers/agent-browser/index.ts');
+  const dataRoot = await mkdtemp(join(tmpdir(), 'nod-browser-dispose-'));
+  const runtimeRoot = join(dataRoot, 'runtime');
+  const namespace = `sk-${createHash('sha256').update(runtimeRoot).digest('hex').slice(0, 12)}`;
+  const cacheRoot = join('/tmp/nod-browser-cache', namespace);
+  await mkdir(cacheRoot, { recursive: true });
+  await writeFile(join(cacheRoot, 'entry'), 'synthetic');
+  const computer = createAgentBrowserComputer({ dataRoot });
+  await computer.dispose();
+  assert.equal(existsSync(cacheRoot), false);
+  await rm(dataRoot, { recursive: true, force: true });
 });

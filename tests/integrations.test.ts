@@ -10264,6 +10264,82 @@ test(
 );
 
 test(
+  'MCP OAuth sign-in start does not hold a database connection across remote authorization discovery',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 15_000 },
+  async (t) => {
+    const schema = `test_mcp_oauth_pool_${randomUUID().replaceAll('-', '')}`;
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const { createPool } = await import('../src/server/db.ts');
+    const singlePool = createPool({
+      connectionString: process.env.TEST_DATABASE_URL,
+      options: `-c search_path=${schema}`,
+      max: 1,
+      connectionTimeoutMillis: 250,
+    });
+    const app = Fastify();
+    t.after(async () => {
+      await app.close();
+      await singlePool.end();
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
+    });
+    const ownerId = 'fixture-mcp-single-pool';
+    const key = randomBytes(32);
+    const keyStore = { id: 'fixture', configured: true, getKey: async () => key };
+    const grantVault = await createAppGrantVault(singlePool, { ownerId, keyStore });
+    const transport = createDiscoveredTransport(async () => {
+      throw new Error('Proposal creation must not call the remote server.');
+    });
+    let concurrentQuerySucceeded = false;
+    const discovered = await createDiscoveredConnections(singlePool, {
+      ownerId,
+      baseUrl: 'http://localhost:4310',
+      grantVault,
+      transport,
+      oauth: {
+        async begin(_endpoint, redirectUri, _state, _scope, clientId) {
+          const check = await singlePool.query<{ ok: number }>('SELECT 1 AS ok');
+          concurrentQuerySucceeded = check.rows[0]?.ok === 1;
+          return {
+            url: 'https://authorization.example.test/consent',
+            saved: {
+              redirectUri,
+              ...(clientId ? { clientInformation: { client_id: clientId } } : {}),
+            },
+          };
+        },
+        async finish() {
+          throw new Error('Unused');
+        },
+        async refresh() {
+          throw new Error('Unused');
+        },
+      },
+    });
+    discovered.registerRoutes(app);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/apps/mcp',
+      payload: {
+        name: 'Single Pool OAuth MCP',
+        endpoint: 'https://93.184.216.34/mcp',
+        auth: 'oauth',
+        clientIdRequired: true,
+      },
+    });
+    assert.equal(created.statusCode, 200, created.body);
+    const authorized = await app.inject({
+      method: 'POST',
+      url: `/api/apps/discovery/${created.json().id}/authorize`,
+      payload: { clientId: 'synthetic-client' },
+    });
+    assert.equal(authorized.statusCode, 200, authorized.body);
+    assert.equal(concurrentQuerySucceeded, true);
+  },
+);
+
+test(
   'renames a custom MCP server for the owner without changing its saved connection',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {

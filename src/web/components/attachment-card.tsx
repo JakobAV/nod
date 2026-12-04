@@ -14,14 +14,12 @@ import {
   type AttachmentTrigger,
   type ImagePreview,
 } from './attachment-images';
-import {
-  loadPreviewPdf,
-  PdfPage,
-  type PreviewPdfDocument,
-  type PreviewPdfLoading,
-} from './attachment-pdf';
+import type { loadPreviewPdf, PreviewPdfDocument, PreviewPdfLoading } from './attachment-pdf';
 
 type LoadPdf = typeof loadPreviewPdf;
+const defaultLoadPdf: LoadPdf = async (...args) =>
+  (await import('./attachment-pdf')).loadPreviewPdf(...args);
+const LazyPdfPage = lazy(async () => ({ default: (await import('./attachment-pdf')).PdfPage }));
 const AttachmentData = lazy(() => import('./attachment-data'));
 type DataKind = ComponentProps<typeof AttachmentData>['kind'];
 const ignoreDetail = () => {};
@@ -157,13 +155,15 @@ function PdfThumbnail({
   return (
     <span className="attachment-card-preview" ref={element} aria-hidden="true">
       {document && (
-        <PdfPage
-          document={document}
-          number={1}
-          width={width + 24}
-          onError={hide}
-          onRendered={release}
-        />
+        <Suspense fallback={null}>
+          <LazyPdfPage
+            document={document}
+            number={1}
+            width={width + 24}
+            onError={hide}
+            onRendered={release}
+          />
+        </Suspense>
       )}
     </span>
   );
@@ -274,7 +274,7 @@ export function conversationFiles(
 
 export function MessageAttachments({
   attachments,
-  loadDocument = loadPreviewPdf,
+  loadDocument = defaultLoadPdf,
 }: {
   attachments: Artifact[];
   loadDocument?: LoadPdf;

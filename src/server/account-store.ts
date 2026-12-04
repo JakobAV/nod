@@ -22,8 +22,8 @@ export function createAccountStore(
 } {
   async function save(connection: Pick<Pool, 'query'>, ownerId: string, input: AccountUpdate) {
     const result = await connection.query<AccountSettings>(
-      `INSERT INTO account_settings (owner_id,theme,onboarding_completed,usage_data,usage_data_revision,traces)
-       VALUES ($1,COALESCE($2,'system'),COALESCE($3,false),COALESCE($4,true),CASE WHEN COALESCE($4,true) THEN 1 ELSE 2 END,COALESCE($5,false))
+      `INSERT INTO account_settings (owner_id,theme,onboarding_completed,usage_data,usage_data_revision,traces,team_bots_notified,team_bots_dismissed)
+       VALUES ($1,COALESCE($2,'system'),COALESCE($3,false),COALESCE($4,true),CASE WHEN COALESCE($4,true) THEN 1 ELSE 2 END,COALESCE($5,false),COALESCE($6,false),COALESCE($7,false))
        ON CONFLICT (owner_id) DO UPDATE SET
          theme=COALESCE($2,account_settings.theme),
          onboarding_completed=COALESCE($3,account_settings.onboarding_completed),
@@ -31,14 +31,18 @@ export function createAccountStore(
          usage_data_revision=account_settings.usage_data_revision +
            CASE WHEN $4 IS NOT NULL AND $4 IS DISTINCT FROM account_settings.usage_data THEN 1 ELSE 0 END,
          traces=COALESCE($5,account_settings.traces),
+         team_bots_notified=COALESCE($6,account_settings.team_bots_notified),
+         team_bots_dismissed=COALESCE($7,account_settings.team_bots_dismissed),
          updated_at=now()
-       RETURNING theme,onboarding_completed AS "onboardingCompleted",usage_data AS "usageData",traces`,
+       RETURNING theme,onboarding_completed AS "onboardingCompleted",usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed"`,
       [
         ownerId,
         input.theme ?? null,
         input.onboardingCompleted ?? null,
         input.usageData ?? null,
         input.traces ?? null,
+        input.teamBotsNotified ?? null,
+        input.teamBotsDismissed ?? null,
       ],
     );
     return result.rows[0];
@@ -54,7 +58,9 @@ export function createAccountStore(
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS usage_data boolean NOT NULL DEFAULT false;
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS usage_data_revision bigint NOT NULL DEFAULT 0;
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS traces boolean NOT NULL DEFAULT false;
-      ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS seen_surveys text[] NOT NULL DEFAULT '{}'`);
+      ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS seen_surveys text[] NOT NULL DEFAULT '{}';
+      ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS team_bots_notified boolean NOT NULL DEFAULT false;
+      ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS team_bots_dismissed boolean NOT NULL DEFAULT false`);
     },
     async seenSurveys(ownerId) {
       const result = await database.query<{ seen: string[] }>(
@@ -91,7 +97,7 @@ export function createAccountStore(
     },
     async read(ownerId) {
       const result = await database.query<AccountSettings>(
-        `SELECT theme, onboarding_completed AS "onboardingCompleted", usage_data AS "usageData",traces
+        `SELECT theme, onboarding_completed AS "onboardingCompleted", usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed"
          FROM account_settings WHERE owner_id=$1`,
         [ownerId],
       );
@@ -101,6 +107,8 @@ export function createAccountStore(
           onboardingCompleted: false,
           usageData: true,
           traces: false,
+          teamBotsNotified: false,
+          teamBotsDismissed: false,
         }
       );
     },

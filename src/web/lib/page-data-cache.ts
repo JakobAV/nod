@@ -140,7 +140,7 @@ function createPageDataCache(
       for (const [path, value] of entries) {
         if (!path.startsWith(prefix)) continue;
         if (!value.listeners.size) {
-          if (!value.visited) {
+          if (!value.visited && !value.pending) {
             value.generation++;
             value.controller?.abort();
             value.controller = undefined;

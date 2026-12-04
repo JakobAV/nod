@@ -2045,6 +2045,8 @@ describe('account routes', () => {
       onboardingCompleted: false,
       usageData: false,
       traces: false,
+      teamBotsNotified: false,
+      teamBotsDismissed: false,
     };
     let usageRevision = 0;
     const calls = { writes: 0, started: 0 };
@@ -2074,6 +2076,8 @@ describe('account routes', () => {
           onboardingCompleted: input.onboardingCompleted ?? saved.onboardingCompleted,
           usageData: input.usageData ?? saved.usageData,
           traces: input.traces ?? saved.traces,
+          teamBotsNotified: input.teamBotsNotified ?? saved.teamBotsNotified,
+          teamBotsDismissed: input.teamBotsDismissed ?? saved.teamBotsDismissed,
         };
         return {
           ...record,
@@ -2653,6 +2657,145 @@ describe('account routes', () => {
     traces.record(trace('After opting out'));
     await settle(4);
     assert.equal(delivered.length, 3);
+  });
+
+  test('team bots notify and dismiss preferences persist through account updates', async (t) => {
+    const f = await fixture();
+    t.after(() => f.app.close());
+    const initial = await f.app.inject({ method: 'GET', url: '/api/session' });
+    assert.equal(initial.statusCode, 200);
+    assert.equal(initial.json().settings.teamBotsNotified, false);
+    assert.equal(initial.json().settings.teamBotsDismissed, false);
+    const updated = await f.app.inject({
+      method: 'PATCH',
+      url: '/api/account',
+      headers: { origin: 'http://localhost' },
+      payload: { teamBotsNotified: true },
+    });
+    assert.equal(updated.statusCode, 200);
+    assert.equal(updated.json().settings.teamBotsNotified, true);
+    assert.equal(updated.json().settings.teamBotsDismissed, false);
+    const dismissed = await f.app.inject({
+      method: 'PATCH',
+      url: '/api/account',
+      headers: { origin: 'http://localhost' },
+      payload: { teamBotsDismissed: true },
+    });
+    assert.equal(dismissed.statusCode, 200);
+    assert.equal(dismissed.json().settings.teamBotsDismissed, true);
+    const reloaded = await f.app.inject({ method: 'GET', url: '/api/session' });
+    assert.equal(reloaded.json().settings.teamBotsNotified, true);
+    assert.equal(reloaded.json().settings.teamBotsDismissed, true);
+  });
+
+  test('team bots notify records bounded usage context and person properties once when sharing is on', async (t) => {
+    const captured: Parameters<ProductAnalytics['capture']>[0][] = [];
+    const personUpdates: Parameters<NonNullable<ProductAnalytics['setPersonProperties']>>[0][] = [];
+    const installationId = randomUUID();
+    const analytics = await createAnalytics({
+      provider: {
+        capture: (event) => captured.push(event),
+        setPersonProperties: async (input) => {
+          personUpdates.push(input);
+          return true;
+        },
+        shutdown: async () => {},
+      },
+      environment: 'production',
+      dataRoot: '.',
+      installationId,
+    });
+    const f = await fixture(analytics, undefined, undefined, undefined, undefined, {
+      usageContext: async () => ({
+        connectedApps: 3,
+        schedules: 2,
+        completedTasks: 9,
+        connectedChannels: 1,
+      }),
+    });
+    f.activity.days = 5;
+    t.after(() => f.app.close());
+
+    await f.app.inject({
+      method: 'PATCH',
+      url: '/api/account',
+      headers: { origin },
+      payload: { usageData: true },
+    });
+    captured.length = 0;
+
+    const first = await f.app.inject({
+      method: 'PATCH',
+      url: '/api/account',
+      headers: { origin },
+      payload: { teamBotsNotified: true },
+    });
+    assert.equal(first.statusCode, 200);
+    await Promise.resolve();
+
+    const notifyEvents = captured.filter((event) => event.event === 'team_bots_notify_requested');
+    assert.equal(notifyEvents.length, 1);
+    assert.equal(notifyEvents[0].properties.connected_app_count, 3);
+    assert.equal(notifyEvents[0].properties.schedule_count, 2);
+    assert.equal(notifyEvents[0].properties.completed_task_count, 9);
+    assert.equal(notifyEvents[0].properties.connected_channel_count, 1);
+    assert.equal(notifyEvents[0].properties.active_days_bucket, '3-6');
+    assert.equal(personUpdates.length, 1);
+    assert.equal(personUpdates[0].distinctId, `local:${installationId}`);
+    assert.equal(personUpdates[0].properties.team_bots_notify_requested, true);
+    assert.match(
+      String(personUpdates[0].properties.team_bots_notify_requested_at),
+      /^\d{4}-\d{2}-\d{2}T/,
+    );
+    assert.deepEqual(Object.keys(personUpdates[0].properties).sort(), [
+      'team_bots_notify_requested',
+      'team_bots_notify_requested_at',
+    ]);
+
+    const second = await f.app.inject({
+      method: 'PATCH',
+      url: '/api/account',
+      headers: { origin },
+      payload: { teamBotsNotified: true },
+    });
+    assert.equal(second.statusCode, 200);
+    await Promise.resolve();
+    assert.equal(
+      captured.filter((event) => event.event === 'team_bots_notify_requested').length,
+      1,
+    );
+    assert.equal(personUpdates.length, 1);
+  });
+
+  test('team bots notify does not send events or person properties when usage sharing is off', async (t) => {
+    const captured: Parameters<ProductAnalytics['capture']>[0][] = [];
+    const personUpdates: Parameters<NonNullable<ProductAnalytics['setPersonProperties']>>[0][] = [];
+    const analytics = await createAnalytics({
+      provider: {
+        capture: (event) => captured.push(event),
+        setPersonProperties: async (input) => {
+          personUpdates.push(input);
+          return true;
+        },
+        shutdown: async () => {},
+      },
+      environment: 'production',
+      dataRoot: '.',
+      installationId: randomUUID(),
+    });
+    const f = await fixture(analytics);
+    t.after(() => f.app.close());
+
+    const response = await f.app.inject({
+      method: 'PATCH',
+      url: '/api/account',
+      headers: { origin },
+      payload: { teamBotsNotified: true },
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().settings.teamBotsNotified, true);
+    assert.equal(captured.length, 0);
+    assert.equal(personUpdates.length, 0);
   });
 
   test('account changes require the same origin and owner and never accept provider or owner input', async (t) => {
@@ -9959,6 +10102,8 @@ test('startup facts keep only structured bounded codes and do not call getters o
     undefined,
   );
   assert.equal(calls, 0);
+  assert.equal(startupEventFacts('wake_recovery', {}).event, 'wake_recovery');
+  assert.equal(startupEventFacts('synthetic-private-event', {}).event, 'diagnostic_text_omitted');
   for (const value of [-1, 1.5, Infinity, NaN, 86400001])
     assert.equal(startupEventFacts('update', { durationMs: value }).durationMs, undefined);
   assert.equal(

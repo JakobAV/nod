@@ -114,6 +114,7 @@ export interface RuntimeContext {
   prompt: string;
   audioCaption?: string;
   background?: boolean;
+  scheduledRun?: boolean;
   scheduleCache?: 'short' | 'long';
   model?: ModelSelection;
   modelChosen?: boolean;
@@ -199,6 +200,7 @@ export interface RuntimeContext {
     presentation?: Presentation,
     handoff?: boolean,
   ): Promise<void>;
+  validatePresentation?(presentation: Presentation): Promise<void>;
   reactToMessage?(
     messageId: string,
     reaction: MessageReaction | null,
@@ -290,6 +292,7 @@ export interface RuntimeResult {
   waitingFor?: 'question' | 'approval' | 'credentials';
   message?: string;
   replyToMessageId?: string | null;
+  presentation?: Presentation;
   answerChoices?: AnswerChoices;
   handoffBrowserId?: string;
   result?: string;

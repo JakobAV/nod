@@ -1,27 +1,53 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { presentationSchema, type Presentation } from '../../shared/presentation';
 import { ArrowRight, ChevronDown, ExternalLink, Maximize2 } from './icons';
 import { useArtifactDrawer } from './artifact-context';
-import { ConnectApps } from './presentation-apps';
-import { Booking } from './presentation-booking';
-import {
-  CardHead,
-  CardNote,
-  CardPickSend,
-  Compare,
-  Draft,
-  FactAction,
-  FactList,
-  Items,
-  pickLinks,
-  Schedule,
-} from './presentation-cards';
-import { PresentationChart } from './presentation-chart';
-import { Flights, Seats } from './presentation-travel';
 import { useAnalyticsView } from '../hooks/use-analytics-view';
 import { captureAnalytics } from '../lib/analytics';
-import { Places } from './presentation-places';
 import { Button } from './ui';
+
+const ConnectApps = lazy(() =>
+  import('./presentation-apps').then((m) => ({ default: m.ConnectApps })),
+);
+const Booking = lazy(() => import('./presentation-booking').then((m) => ({ default: m.Booking })));
+const PresentationChart = lazy(() =>
+  import('./presentation-chart').then((m) => ({ default: m.PresentationChart })),
+);
+const Flights = lazy(() => import('./presentation-travel').then((m) => ({ default: m.Flights })));
+const Seats = lazy(() => import('./presentation-travel').then((m) => ({ default: m.Seats })));
+const Places = lazy(() => import('./presentation-places').then((m) => ({ default: m.Places })));
+const PresentationCards = lazy(() =>
+  import('./presentation-cards').then((m) => ({
+    default: function PresentationCards({
+      visual,
+      preferList,
+    }: {
+      visual: Presentation;
+      preferList?: boolean;
+    }) {
+      return (
+        <>
+          {(visual.type === 'items' ||
+            visual.type === 'schedule' ||
+            visual.type === 'facts' ||
+            visual.type === 'compare') && <m.CardHead visual={visual} />}
+          {visual.type === 'items' && (
+            <m.Items key={JSON.stringify(visual)} visual={visual} preferList={preferList} />
+          )}
+          {visual.type === 'schedule' && <m.Schedule visual={visual} />}
+          {visual.type === 'facts' && <m.FactList visual={visual} />}
+          {visual.type === 'compare' && <m.Compare visual={visual} />}
+          {visual.type === 'draft' && <m.Draft visual={visual} />}
+          {'note' in visual && <m.CardNote note={visual.note} />}
+          {visual.type === 'facts' && <m.FactAction action={visual.action} />}
+          {(visual.type === 'items' || visual.type === 'compare') && (
+            <m.CardPickSend links={m.pickLinks(visual)} />
+          )}
+        </>
+      );
+    },
+  })),
+);
 
 type Visual<T extends Presentation['type']> = Extract<Presentation, { type: T }>;
 
@@ -29,10 +55,12 @@ export function MessagePresentation({
   value,
   messageId,
   analyticsKey,
+  preferList,
 }: {
   value: unknown;
   messageId?: string;
   analyticsKey?: string;
+  preferList?: boolean;
 }) {
   const parsed = presentationSchema.safeParse(value);
   const drawer = useArtifactDrawer();
@@ -50,7 +78,12 @@ export function MessagePresentation({
       </p>
     );
   const visual = parsed.data;
-  if (visual.type === 'apps') return <ConnectApps visual={visual} analyticsRef={root} />;
+  if (visual.type === 'apps')
+    return (
+      <Suspense fallback={null}>
+        <ConnectApps visual={visual} analyticsRef={root} />
+      </Suspense>
+    );
   const expandAction =
     messageId && visual.type !== 'image' ? (
       <Button
@@ -82,31 +115,25 @@ export function MessagePresentation({
       aria-label={visual.title}
     >
       {visual.type !== 'flights' && visual.type !== 'booking' && expandAction}
-      {visual.type === 'image' && <PresentedImage key={visual.artifactId} visual={visual} />}
-      {visual.type === 'flights' && (
-        <Flights key={JSON.stringify(visual)} visual={visual} action={expandAction} />
-      )}
-      {visual.type === 'seats' && <Seats key={JSON.stringify(visual)} visual={visual} />}
-      {visual.type === 'map' && <Places key={JSON.stringify(visual)} visual={visual} />}
-      {visual.type === 'booking' && <Booking visual={visual} action={expandAction} />}
-      {visual.type === 'diagram' && <Diagram key={JSON.stringify(visual)} visual={visual} />}
-      {visual.type === 'chart' && (
-        <PresentationChart key={JSON.stringify(visual)} visual={visual} />
-      )}
-      {(visual.type === 'items' ||
-        visual.type === 'schedule' ||
-        visual.type === 'facts' ||
-        visual.type === 'compare') && <CardHead visual={visual} />}
-      {visual.type === 'items' && <Items key={JSON.stringify(visual)} visual={visual} />}
-      {visual.type === 'schedule' && <Schedule visual={visual} />}
-      {visual.type === 'facts' && <FactList visual={visual} />}
-      {visual.type === 'compare' && <Compare visual={visual} />}
-      {visual.type === 'draft' && <Draft visual={visual} />}
-      {'note' in visual && <CardNote note={visual.note} />}
-      {visual.type === 'facts' && <FactAction action={visual.action} />}
-      {(visual.type === 'items' || visual.type === 'compare') && (
-        <CardPickSend links={pickLinks(visual)} />
-      )}
+      <Suspense fallback={null}>
+        {visual.type === 'image' && <PresentedImage key={visual.artifactId} visual={visual} />}
+        {visual.type === 'flights' && (
+          <Flights key={JSON.stringify(visual)} visual={visual} action={expandAction} />
+        )}
+        {visual.type === 'seats' && <Seats key={JSON.stringify(visual)} visual={visual} />}
+        {visual.type === 'map' && <Places key={JSON.stringify(visual)} visual={visual} />}
+        {visual.type === 'booking' && <Booking visual={visual} action={expandAction} />}
+        {visual.type === 'diagram' && <Diagram key={JSON.stringify(visual)} visual={visual} />}
+        {visual.type === 'chart' && (
+          <PresentationChart key={JSON.stringify(visual)} visual={visual} />
+        )}
+        {(visual.type === 'items' ||
+          visual.type === 'schedule' ||
+          visual.type === 'facts' ||
+          visual.type === 'compare' ||
+          visual.type === 'draft' ||
+          'note' in visual) && <PresentationCards visual={visual} preferList={preferList} />}
+      </Suspense>
       {visual.type !== 'flights' && (visual.asOf || visual.sources.length > 0) && (
         <details className="presentation-sources">
           <summary>

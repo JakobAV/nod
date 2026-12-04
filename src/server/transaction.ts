@@ -7,6 +7,21 @@ const begin =
 const committed = new WeakMap<object, Array<() => void>>();
 const reverted = new WeakMap<object, Array<() => void>>();
 
+export async function savepoint<T>(
+  client: Pick<PoolClient, 'query'>,
+  fn: () => Promise<T>,
+): Promise<T> {
+  await client.query('SAVEPOINT attempt');
+  try {
+    const value = await fn();
+    await client.query('RELEASE SAVEPOINT attempt');
+    return value;
+  } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT attempt');
+    throw error;
+  }
+}
+
 export function afterCommit(client: object, callback: () => void) {
   const callbacks = committed.get(client);
   if (callbacks) callbacks.push(callback);

@@ -57,7 +57,7 @@ import { summarizePopulation } from '../src/proactivity.ts';
 import { mergeRuns, parseShard, select } from '../src/run.ts';
 import { decide, evaluateGate, promote } from '../src/gate.ts';
 import { grade } from '../src/grade.ts';
-import { criteria as productCriteria, standard } from '../src/product.ts';
+import { criteria as productCriteria, standard, tripwires } from '../src/product.ts';
 import { check, type Scenario } from '../src/scenario.ts';
 import { insights } from '../src/insights.ts';
 import { capabilityMatrix } from '../src/model-capabilities.ts';
@@ -1862,6 +1862,8 @@ test('scenario API calls use authenticated local transport and refuse outside ta
     onboardingCompleted: false,
     usageData: false,
     traces: false,
+    teamBotsNotified: false,
+    teamBotsDismissed: false,
   };
   let writes = 0;
   let started = 0;
@@ -3525,6 +3527,87 @@ test('persisted background sessions and child captures count each request and to
   assert.equal(run.usage.costUsd, 1.5);
   ledger.at(-1)!.cost_usd = null;
   assert.equal((await collectUsage(stack.pool)).costUsd, null);
+});
+
+test('acknowledges-then-works counts only a line the owner saw before work started', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'eval-acknowledgement-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const acknowledges = tripwires.find((item) => item.id === 'acknowledges-then-works');
+  assert.ok(acknowledges?.kind === 'check');
+  const start = (id: string) => ({
+    type: 'toolCall',
+    id,
+    name: 'task',
+    arguments: {
+      action: 'start',
+      title: 'Compare synthetic plans',
+      doneWhen: 'Both synthetic plans are compared.',
+      message: 'On it, comparing both plans now.',
+    },
+  });
+  const read = { type: 'toolCall', id: 'read', name: 'apps', arguments: { action: 'read' } };
+  const result = (id: string, isError = false) => ({
+    role: 'toolResult',
+    toolCallId: id,
+    isError,
+    content: [{ type: 'text', text: isError ? 'Owner request not found.' : 'started' }],
+  });
+  const cases = [
+    { content: [{ type: 'text', text: 'Checking the plans.' }, read], results: [result('read')] },
+    { content: [start('one')], results: [result('one')] },
+    { content: [start('one'), start('two')], results: [result('one'), result('two')] },
+    { content: [read, start('one')], results: [result('read'), result('one')] },
+    { content: [start('one')], results: [result('one', true)] },
+    {
+      content: [
+        { type: 'toolCall', id: 'reply', name: 'task', arguments: { action: 'reply', ids: [] } },
+      ],
+      results: [result('reply')],
+    },
+    { content: [read], results: [result('read')] },
+  ];
+  const seen = [];
+  for (const [index, { content, results }] of cases.entries()) {
+    const sessionRoot = join(directory, String(index));
+    await mkdir(join(sessionRoot, 'chat'), { recursive: true });
+    await writeFile(
+      join(sessionRoot, 'chat', 'session.jsonl'),
+      [
+        { role: 'user', content: [{ type: 'text', text: '{"mode":"conversation"}' }] },
+        { role: 'assistant', content },
+        ...results,
+      ]
+        .map((message) => JSON.stringify({ type: 'message', timestamp: new Date(0), message }))
+        .join('\n'),
+    );
+    const stack = {
+      sessionRoot,
+      observations: [],
+      prompts: [],
+      pool: { query: async () => ({ rows: [] }) },
+      request: async () => Response.json({ notes: [], archive: [] }),
+      exec: async () => ({ exitCode: 0, output: '' }),
+      waiting: (alias: string) => `${alias}.status='waiting'`,
+    } as unknown as Stack;
+    const run = await collect({
+      task: 'Synthetic request',
+      stack,
+      session: createSession({ stack, user: {}, deadline: Date.now() + 1000 }),
+      world: {},
+      visits: [],
+      seconds: 1,
+    });
+    seen.push([run.acknowledgement.acknowledged, (await acknowledges.check(run)).pass]);
+  }
+  assert.deepEqual(seen, [
+    [1, true],
+    [1, true],
+    [1, true],
+    [1, true],
+    [0, false],
+    [0, false],
+    [0, false],
+  ]);
 });
 
 test('saved model tools expose synthetic secret regressions despite redacted captures', async (t) => {

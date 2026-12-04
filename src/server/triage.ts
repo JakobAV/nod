@@ -11,7 +11,7 @@ import { createPreferencesStore } from './preferences.ts';
 import type { CaptureAnalytics } from './analytics.ts';
 
 const preferencesStore = createPreferencesStore(pool, ownerId);
-export const getPreferences = preferencesStore.get;
+export const getPreferences = () => preferencesStore.get();
 
 export function createTriage(options: {
   consumers?: WorkConsumers;

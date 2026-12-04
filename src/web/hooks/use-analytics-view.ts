@@ -8,7 +8,8 @@ export function useAnalyticsView<
     | 'artifact_viewed'
     | 'answer_choices_viewed'
     | 'schedule_notice_viewed'
-    | 'sleep_notice_viewed',
+    | 'sleep_notice_viewed'
+    | 'team_bots_card_viewed',
 >(event: Event, properties: AnalyticsProperties<Event>, key: string, enabled = true) {
   const serialized = JSON.stringify(properties);
   return useCallback(

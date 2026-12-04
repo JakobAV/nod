@@ -108,7 +108,7 @@ type DesktopWindow = Window & {
     onUpdateStatus?(listener: (status: DesktopUpdateStatus) => void): () => void;
     dismissUpdate?(version: string | number): Promise<void>;
     retryUpdate?(id: number): Promise<void>;
-    downloadUpdate?(): Promise<void>;
+    downloadUpdate?(): Promise<boolean>;
     restartUpdate?(): Promise<void>;
     prepare?(options?: { retry: boolean }): Promise<DesktopStatus>;
     installWsl?(): Promise<DesktopStatus>;

@@ -93,25 +93,43 @@ class TelegramMarkdown extends TelegramFormatConverter {
   }
 }
 
+const defaultRequestTimeoutMs = 30_000;
+const defaultUploadTimeoutMs = 60_000;
+
 class Telegram extends TelegramAdapter {
   protected override readonly formatConverter = new TelegramMarkdown();
+  private readonly requestTimeoutMs: number;
+  private readonly uploadTimeoutMs: number;
 
-  constructor(...options: ConstructorParameters<typeof TelegramAdapter>) {
-    super(...options);
+  constructor(
+    options: ConstructorParameters<typeof TelegramAdapter>[0],
+    timeouts: { requestTimeoutMs: number; uploadTimeoutMs: number },
+  ) {
+    super(options);
     Reflect.set(this, 'richMessagesAvailable', false);
+    this.requestTimeoutMs = timeouts.requestTimeoutMs;
+    this.uploadTimeoutMs = timeouts.uploadTimeoutMs;
   }
 
   protected override telegramFetch<TResult>(
     method: string,
     payload?: Record<string, unknown> | FormData,
-    request?: { signal?: AbortSignal },
+    request?: { timeoutMs?: number; signal?: AbortSignal },
   ) {
+    const defaultTimeoutMs =
+      method === 'getUpdates'
+        ? undefined
+        : payload instanceof FormData
+          ? this.uploadTimeoutMs
+          : this.requestTimeoutMs;
     return super.telegramFetch<TResult>(
       method,
       payload && !(payload instanceof FormData) && 'text' in payload
         ? { ...payload, link_preview_options: { is_disabled: true } }
         : payload,
-      request,
+      defaultTimeoutMs === undefined || request?.timeoutMs !== undefined
+        ? request
+        : { ...request, timeoutMs: defaultTimeoutMs },
     );
   }
 
@@ -266,6 +284,35 @@ class Telegram extends TelegramAdapter {
 class WhatsAppUploadError extends Error {}
 
 class WhatsApp extends WhatsAppAdapter {
+  constructor(
+    options: ConstructorParameters<typeof WhatsAppAdapter>[0],
+    timeouts: { requestTimeoutMs: number; uploadTimeoutMs: number },
+  ) {
+    super(options);
+    const originalFetchJson = Reflect.get(WhatsAppAdapter.prototype, 'graphFetchJson') as (
+      url: string,
+      init: RequestInit | undefined,
+      label: string,
+      context: Record<string, unknown>,
+    ) => Promise<unknown>;
+    Reflect.set(
+      this,
+      'graphFetchJson',
+      (
+        url: string,
+        init: RequestInit | undefined,
+        label: string,
+        context: Record<string, unknown>,
+      ) => {
+        const ms =
+          init?.body instanceof FormData ? timeouts.uploadTimeoutMs : timeouts.requestTimeoutMs;
+        const timeout = AbortSignal.timeout(ms);
+        const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+        return originalFetchJson.call(this, url, { ...init, signal }, label, context);
+      },
+    );
+  }
+
   protected override async uploadMedia(file: { data: Buffer; filename: string; mimeType: string }) {
     try {
       return await super.uploadMedia(file);
@@ -405,11 +452,15 @@ function channelConfiguration(env: Environment) {
 export function createChatSdkTransport(
   pool: Pool,
   environment: Environment,
-  options: { fetch?: typeof fetch } = {},
+  options: { fetch?: typeof fetch; requestTimeoutMs?: number; uploadTimeoutMs?: number } = {},
 ): MessagingTransport {
   const env = { ...environment };
   const request = options.fetch ?? fetch;
   const mediaRequest = request;
+  const timeouts = {
+    requestTimeoutMs: options.requestTimeoutMs ?? defaultRequestTimeoutMs,
+    uploadTimeoutMs: options.uploadTimeoutMs ?? defaultUploadTimeoutMs,
+  };
   const telegramAccountId = env.TELEGRAM_BOT_TOKEN?.split(':')[0];
   const configuration = channelConfiguration(env);
   const configured = (provider: string) =>
@@ -417,26 +468,32 @@ export function createChatSdkTransport(
       (channel) => channel.provider === provider && channel.status === 'configured',
     );
   const telegram = configured('telegram')
-    ? new Telegram({
-        botToken: env.TELEGRAM_BOT_TOKEN!,
-        secretToken: env.TELEGRAM_WEBHOOK_SECRET_TOKEN!,
-        allowedUserIds: [env.TELEGRAM_ALLOWED_USER_ID ?? ''],
-        mode: 'webhook',
-        allowUnverifiedWebhooks: false,
-        apiUrl: 'https://api.telegram.org',
-        logger,
-      })
+    ? new Telegram(
+        {
+          botToken: env.TELEGRAM_BOT_TOKEN!,
+          secretToken: env.TELEGRAM_WEBHOOK_SECRET_TOKEN!,
+          allowedUserIds: [env.TELEGRAM_ALLOWED_USER_ID ?? ''],
+          mode: 'webhook',
+          allowUnverifiedWebhooks: false,
+          apiUrl: 'https://api.telegram.org',
+          logger,
+        },
+        timeouts,
+      )
     : undefined;
   const whatsapp = configured('whatsapp')
-    ? new WhatsApp({
-        userName: 'nod',
-        accessToken: env.WHATSAPP_ACCESS_TOKEN!,
-        appSecret: env.WHATSAPP_APP_SECRET!,
-        phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID!,
-        verifyToken: env.WHATSAPP_VERIFY_TOKEN!,
-        apiUrl: 'https://graph.facebook.com',
-        logger,
-      })
+    ? new WhatsApp(
+        {
+          userName: 'nod',
+          accessToken: env.WHATSAPP_ACCESS_TOKEN!,
+          appSecret: env.WHATSAPP_APP_SECRET!,
+          phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID!,
+          verifyToken: env.WHATSAPP_VERIFY_TOKEN!,
+          apiUrl: 'https://graph.facebook.com',
+          logger,
+        },
+        timeouts,
+      )
     : undefined;
   const state = createPostgresState({ client: pool, keyPrefix: 'nod-channels', logger });
   const bot = new Chat({

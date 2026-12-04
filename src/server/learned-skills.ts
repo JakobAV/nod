@@ -123,7 +123,8 @@ export function createLearnedSkills(options: {
   async function learn(
     raw: unknown,
     turn: string,
-    commit: <T>(write: () => Promise<T>) => Promise<T> = (write) => write(),
+    commit: <T>(write: (client?: import('pg').PoolClient) => Promise<T>) => Promise<T> = (write) =>
+      write(),
     signal?: AbortSignal,
   ) {
     signal?.throwIfAborted();
@@ -157,51 +158,54 @@ export function createLearnedSkills(options: {
     const skill = await prepare(draft, tree.sensitive, signal);
     if (!skill)
       return { status: 'not_saved', reason: 'Nothing reusable remained without personal details.' };
-    const saved = await commit(() =>
-      memory.edit((fresh) => {
-        if (fresh.generation !== tree.generation)
-          throw new Error('Memory changed while this skill was being prepared. Save it again.');
-        const now = new Date().toISOString();
-        const existing = fresh.skills.find((item) => item.name === input.name);
-        if (existing?.updated !== current?.updated)
-          throw new Error(
-            'The skill changed while it was prepared. Read it again before you save it.',
-          );
-        if (fresh.sensitive !== tree.sensitive)
-          throw new Error('The sensitive-topics setting changed. Save the skill again.');
-        const priorVersion = existing?.version ?? (existing ? 1 : 0);
-        const history = existing
-          ? [
-              ...(existing.history ?? []),
-              {
-                version: priorVersion,
-                description: existing.description,
-                body: existing.body,
-                updated: existing.updated,
-              },
-            ].slice(-maxSkillHistory)
-          : undefined;
-        const overlayTarget =
-          input.action === 'save'
-            ? (input.overlayFor ?? existing?.overlayFor)
-            : existing?.overlayFor;
-        const next: Skill = {
-          ...existing,
-          name: input.name,
-          ...skill,
-          learned: existing?.learned ?? now,
-          updated: now,
-          version: priorVersion + 1,
-          failures: 0,
-          stale: false,
-          ...(history?.length ? { history } : {}),
-          ...(overlayTarget ? { overlayFor: overlayTarget } : {}),
-          ...((existing?.turn ?? turn) ? { turn: existing?.turn ?? turn } : {}),
-        };
-        fresh.skills = [...fresh.skills.filter((item) => item !== existing), next];
-        makeRoom(fresh, next);
-        return { status: existing ? 'updated' : 'saved', name: next.name };
-      }),
+    const saved = await commit((client) =>
+      memory.edit(
+        (fresh) => {
+          if (fresh.generation !== tree.generation)
+            throw new Error('Memory changed while this skill was being prepared. Save it again.');
+          const now = new Date().toISOString();
+          const existing = fresh.skills.find((item) => item.name === input.name);
+          if (existing?.updated !== current?.updated)
+            throw new Error(
+              'The skill changed while it was prepared. Read it again before you save it.',
+            );
+          if (fresh.sensitive !== tree.sensitive)
+            throw new Error('The sensitive-topics setting changed. Save the skill again.');
+          const priorVersion = existing?.version ?? (existing ? 1 : 0);
+          const history = existing
+            ? [
+                ...(existing.history ?? []),
+                {
+                  version: priorVersion,
+                  description: existing.description,
+                  body: existing.body,
+                  updated: existing.updated,
+                },
+              ].slice(-maxSkillHistory)
+            : undefined;
+          const overlayTarget =
+            input.action === 'save'
+              ? (input.overlayFor ?? existing?.overlayFor)
+              : existing?.overlayFor;
+          const next: Skill = {
+            ...existing,
+            name: input.name,
+            ...skill,
+            learned: existing?.learned ?? now,
+            updated: now,
+            version: priorVersion + 1,
+            failures: 0,
+            stale: false,
+            ...(history?.length ? { history } : {}),
+            ...(overlayTarget ? { overlayFor: overlayTarget } : {}),
+            ...((existing?.turn ?? turn) ? { turn: existing?.turn ?? turn } : {}),
+          };
+          fresh.skills = [...fresh.skills.filter((item) => item !== existing), next];
+          makeRoom(fresh, next);
+          return { status: existing ? 'updated' : 'saved', name: next.name };
+        },
+        { client },
+      ),
     );
     remembered('save', 'agent');
     return saved;

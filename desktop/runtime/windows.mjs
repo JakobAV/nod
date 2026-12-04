@@ -18,8 +18,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path';
 import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import { assetHash, resumableDownload, timeLeft } from './assets.mjs';
-import { execute, finishRuntime } from './index.mjs';
+import { assetHash, execute, resumableDownload, timeLeft } from './assets.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 
 const holders = new Map();
@@ -541,12 +540,7 @@ async function prepareWindows(options, onComputerStart, progress) {
     timeout: 900_000,
   });
   if (!holders.has(distribution)) {
-    const holder = spawn(wsl, [...guestArgs, '/usr/bin/sleep', 'infinity'], {
-      env: hostEnvironment,
-      stdio: 'ignore',
-      windowsHide: true,
-    });
-    holder.on('error', () => {});
+    const holder = spawnDistributionHolder(wsl, guestArgs, hostEnvironment);
     holder.on('exit', () => {
       if (holders.get(distribution) === holder) holders.delete(distribution);
     });
@@ -565,7 +559,9 @@ async function prepareWindows(options, onComputerStart, progress) {
   };
   await mkdir(dockerEnvironment.TEMP, { recursive: true });
   await mkdir(dockerEnvironment.DOCKER_CONFIG, { recursive: true });
-  return finishRuntime({
+  if (typeof options.finishRuntime !== 'function')
+    throw new Error('Nod runtime finisher is unavailable.');
+  return options.finishRuntime({
     dataRoot,
     resourcesPath,
     assets,
@@ -623,7 +619,9 @@ export async function stopWindowsRuntime(options) {
       ).catch(() => {});
       await execute(wsl, ['--terminate', distribution], { env, timeout: 90_000 });
     }
-    holders.get(distribution)?.kill();
+    const holder = holders.get(distribution);
+    holder?.stdin?.end();
+    holder?.kill();
     holders.delete(distribution);
   } catch (error) {
     if (error.code === 'ENOENT') return;
@@ -652,4 +650,16 @@ export async function removeWindowsComputer(dataRoot) {
       generatedComputerPath(saved.computerPath, distribution))
   )
     await rm(saved.computerPath, { recursive: true, force: true });
+}
+
+export function spawnDistributionHolder(wsl, guestArgs, env, spawnFn = spawn) {
+  const holder = spawnFn(wsl, [...guestArgs, '/bin/cat'], {
+    env,
+    stdio: ['pipe', 'ignore', 'ignore'],
+    windowsHide: true,
+  });
+  holder.on('error', () => {});
+  holder.stdin?.on('error', () => {});
+  holder.unref?.();
+  return holder;
 }

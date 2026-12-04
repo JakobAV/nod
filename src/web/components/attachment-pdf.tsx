@@ -3,7 +3,7 @@ import { FileText, Minus, Plus } from './icons';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import { Button } from './ui';
-import { PreviewLoading } from './attachment-data';
+import { PreviewLoading } from './attachment-status';
 
 export type PreviewPdfDocument = Pick<PDFDocumentProxy, 'numPages' | 'getPage'>;
 export type PreviewPdfLoading = {

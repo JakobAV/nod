@@ -256,7 +256,9 @@ export function createProactivity(options: {
     ALTER TABLE proactive_sources ADD COLUMN IF NOT EXISTS reads_turn uuid;
     ALTER TABLE proactive_sources ADD COLUMN IF NOT EXISTS quiet_checks integer NOT NULL DEFAULT 0;
     ALTER TABLE proactive_evidence ADD COLUMN IF NOT EXISTS screen_policy text;
-    ALTER TABLE proactive_issues ADD COLUMN IF NOT EXISTS claimed_turn uuid;`);
+    ALTER TABLE proactive_issues ADD COLUMN IF NOT EXISTS claimed_turn uuid;
+    CREATE INDEX IF NOT EXISTS proactive_closures_source ON proactive_closures(owner_id,(primary_record->>'sourceId'));
+    CREATE INDEX IF NOT EXISTS proactive_evidence_retry ON proactive_evidence(owner_id,retry_after) WHERE available IS NULL;`);
     }, pool);
   }
   async function sourceCatalog(signal = AbortSignal.timeout(sourceTimeout), client?: PoolClient) {

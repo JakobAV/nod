@@ -529,8 +529,24 @@ export function createBridgeComputer(options: {
       let settled = false;
       let cancelling = false;
       let drainTimer: ReturnType<typeof setTimeout> | undefined;
+      const effectiveTimeoutMs =
+        options.timeoutMs ??
+        (signal === undefined &&
+        [
+          'currentPage',
+          'cardDestinations',
+          'checkoutImage',
+          'hold',
+          'close',
+          'clear',
+          'discard',
+        ].includes(input.method)
+          ? 60_000
+          : undefined);
       const timer =
-        options.timeoutMs === undefined ? undefined : setTimeout(() => cancel(), options.timeoutMs);
+        effectiveTimeoutMs === undefined
+          ? undefined
+          : setTimeout(() => cancel(), effectiveTimeoutMs);
       const cleanup = () => {
         clearTimeout(timer);
         clearTimeout(drainTimer);

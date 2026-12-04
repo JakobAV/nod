@@ -77,14 +77,20 @@ export function createHistorySearch({
       : undefined;
     if (before && !boundary) throw new Error('This history result is unavailable.');
     const terms = `WITH terms AS (SELECT replace(plainto_tsquery('english',coalesce($2,''))::text,'&','|')::tsquery AS q,
-      coalesce((SELECT time_zone FROM preferences WHERE owner_id=$1),'UTC') AS zone)`;
+      coalesce((SELECT time_zone FROM preferences WHERE owner_id=$1),'UTC') AS zone,
+      (SELECT th.id FROM threads th WHERE th.owner_id=$1 AND th.archived_at IS NULL) AS thread_id)`;
     const scope = (alias: string) =>
-      `${alias}.owner_id=$1 AND ${activeThreadSql(alias)}
-       AND ($3::timestamptz IS NULL OR (${alias}.created_at,${alias}.id)<($3,$4::uuid))
-       AND ($5::date IS NULL OR (${alias}.created_at AT TIME ZONE terms.zone)::date>=$5)
-       AND ($6::date IS NULL OR (${alias}.created_at AT TIME ZONE terms.zone)::date<=$6)`;
+      `${alias}.owner_id=$1 AND ${alias}.thread_id=terms.thread_id${
+        before
+          ? ` AND (${alias}.created_at,${alias}.id)<($3,$4::uuid)`
+          : ' AND ($3::timestamptz IS NULL OR $4::uuid IS NULL OR TRUE)'
+      }${from ? ` AND (${alias}.created_at AT TIME ZONE terms.zone)::date>=$5` : ' AND ($5::date IS NULL OR TRUE)'}${
+        to
+          ? ` AND (${alias}.created_at AT TIME ZONE terms.zone)::date<=$6`
+          : ' AND ($6::date IS NULL OR TRUE)'
+      }`;
     const where = (alias: string, column: string) =>
-      `${scope(alias)} AND ($2::text IS NULL OR to_tsvector('english',${column}) @@ terms.q)`;
+      query ? `${scope(alias)} AND to_tsvector('english',${column}) @@ terms.q` : scope(alias);
     const ordered = (alias: string, column: string) =>
       `${query && order === 'relevance' ? `ts_rank_cd(to_tsvector('english',${column}),terms.q,1) DESC,` : ''}${alias}.created_at DESC,${alias}.id DESC`;
     const values = [
@@ -104,12 +110,15 @@ export function createHistorySearch({
           )
         : Promise.resolve({ rows: [] }),
       pool.query<HistoryMessage & { place: string; total: number }>(
-        `${terms}, corpus AS (
+        `${terms}, docs AS (
          SELECT m.id,m.owner_id,m.turn_id,m.role,m.text,m.created_at,to_tsvector('english',m.text) AS v
-         FROM messages m CROSS JOIN terms WHERE ${scope('m')} AND m.hidden_at IS NULL),
-       docs AS (SELECT corpus.* FROM corpus CROSS JOIN terms WHERE ($2::text IS NULL OR corpus.v @@ terms.q)${kept('corpus')}),
+         FROM messages m CROSS JOIN terms WHERE ${where('m', 'm.text')} AND m.hidden_at IS NULL${kept('m')}),
+       corpus_size AS (
+         SELECT CASE WHEN (SELECT count(*) FROM (SELECT DISTINCT lexeme FROM unnest(tsvector_to_array(to_tsvector('english',coalesce($2,'')))) lexeme) lex)>1
+           THEN (SELECT count(*)::float8 FROM messages m CROSS JOIN terms WHERE ${scope('m')} AND m.hidden_at IS NULL${kept('m')})
+           ELSE 1::float8 END AS n),
        weights AS (
-         SELECT w,ln(1+((SELECT count(*) FROM corpus)-count(*)+0.5)/(count(*)+0.5)) AS idf
+         SELECT w,ln(1+((SELECT n FROM corpus_size)-count(*)+0.5)/(count(*)+0.5)) AS idf
          FROM (SELECT DISTINCT lexeme AS w FROM unnest(tsvector_to_array(to_tsvector('english',coalesce($2,'')))) lexeme) words
          JOIN docs ON docs.v @@ quote_literal(w)::tsquery GROUP BY w),
        scores AS (
@@ -134,23 +143,41 @@ export function createHistorySearch({
     }
     const picked = page.rows.slice(0, 20);
     const nextCursor = page.rows.length > 20 ? picked.at(-1)!.id : null;
-    const { rows: messages } = await pool.query<HistoryMessage>(
-      `WITH terms AS (SELECT replace(plainto_tsquery('english',coalesce($4,''))::text,'&','|')::tsquery AS q),
-       thread AS (
-         SELECT m.id,m.owner_id,m.role,m.text,m.turn_id,m.created_at,row_number() OVER (ORDER BY m.created_at,m.id) AS n
-         FROM messages m WHERE m.owner_id=$1 AND m.hidden_at IS NULL AND ${activeThreadSql('m')}),
-       picked AS (SELECT t.n,ids.place,t.id FROM unnest($2::uuid[]) WITH ORDINALITY ids(id,place) JOIN thread t ON t.id=ids.id),
-       shown AS (
-         SELECT t.*,bool_or(p.id=t.id) AS match,min(p.place) AS place FROM thread t
-         JOIN picked p ON t.n BETWEEN p.n-$3 AND p.n+$3 GROUP BY t.id,t.owner_id,t.role,t.text,t.turn_id,t.created_at,t.n)
-       SELECT s.id,s.role,CASE WHEN length(s.text)<=1200 THEN s.text
-         ELSE ts_headline('english',s.text,terms.q,'StartSel="",StopSel="",MaxWords=60,MinWords=20,MaxFragments=3,FragmentDelimiter=" … "') END AS text,
-         length(s.text)>1200 AS shortened,s.turn_id,s.created_at,
-         split_part(COALESCE(u.channel,'web'),':',1) AS channel,s.match
-       FROM shown s CROSS JOIN terms LEFT JOIN turns u ON u.id=s.turn_id AND u.owner_id=$1
-       WHERE TRUE${kept('s')} ORDER BY s.place,s.n`,
-      [ownerId, picked.map((row) => row.id), query ? 1 : 0, query ?? null],
-    );
+    const { rows: messages } = picked.length
+      ? await pool.query<HistoryMessage>(
+          `WITH terms AS (
+             SELECT replace(plainto_tsquery('english',coalesce($4,''))::text,'&','|')::tsquery AS q,
+               (SELECT th.id FROM threads th WHERE th.owner_id=$1 AND th.archived_at IS NULL) AS thread_id),
+           picked AS (
+             SELECT m.id,m.thread_id,m.created_at,ids.place
+             FROM unnest($2::uuid[]) WITH ORDINALITY ids(id,place)
+             CROSS JOIN terms
+             JOIN messages m ON m.id=ids.id AND m.owner_id=$1 AND m.thread_id=terms.thread_id AND m.hidden_at IS NULL),
+           neighbors AS (
+             SELECT n.id,n.owner_id,n.role,n.text,n.turn_id,n.created_at,p.id=n.id AS hit,p.place
+             FROM picked p CROSS JOIN LATERAL (
+               (SELECT b.id,b.owner_id,b.role,b.text,b.turn_id,b.created_at FROM messages b
+                WHERE b.owner_id=$1 AND b.thread_id=p.thread_id AND b.hidden_at IS NULL AND (b.created_at,b.id)<(p.created_at,p.id)
+                ORDER BY b.created_at DESC,b.id DESC LIMIT $3)
+               UNION ALL
+               (SELECT c.id,c.owner_id,c.role,c.text,c.turn_id,c.created_at FROM messages c WHERE c.id=p.id)
+               UNION ALL
+               (SELECT a.id,a.owner_id,a.role,a.text,a.turn_id,a.created_at FROM messages a
+                WHERE a.owner_id=$1 AND a.thread_id=p.thread_id AND a.hidden_at IS NULL AND (a.created_at,a.id)>(p.created_at,p.id)
+                ORDER BY a.created_at,a.id LIMIT $3)
+             ) n),
+           shown AS (
+             SELECT id,owner_id,role,text,turn_id,created_at,bool_or(hit) AS match,min(place) AS place
+             FROM neighbors GROUP BY id,owner_id,role,text,turn_id,created_at)
+           SELECT s.id,s.role,CASE WHEN length(s.text)<=1200 THEN s.text
+             ELSE ts_headline('english',s.text,terms.q,'StartSel="",StopSel="",MaxWords=60,MinWords=20,MaxFragments=3,FragmentDelimiter=" … "') END AS text,
+             length(s.text)>1200 AS shortened,s.turn_id,s.created_at,
+             split_part(COALESCE(u.channel,'web'),':',1) AS channel,s.match
+           FROM shown s CROSS JOIN terms LEFT JOIN turns u ON u.id=s.turn_id AND u.owner_id=$1
+           WHERE TRUE${kept('s')} ORDER BY s.place,s.created_at,s.id`,
+          [ownerId, picked.map((row) => row.id), query ? 1 : 0, query ?? null],
+        )
+      : { rows: [] as HistoryMessage[] };
     return {
       turns: turns.rows,
       messages,

@@ -122,11 +122,11 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 16px 16px 12px;
+  padding: 14px 16px 4px;
 }
 .choice-card-title {
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 22px;
 }
 .choice-card-count {
@@ -137,7 +137,7 @@
 }
 .choice-card-title .message-text {
   margin: 0;
-  font-weight: 500;
+  font-weight: 600;
 }
 .choice-card-title .message-text strong,
 .chat-page .message .choice-card-title .message-text strong {
@@ -146,15 +146,13 @@
 .choice-card-list {
   display: flex;
   flex-direction: column;
-  margin: 0 16px 16px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+  margin: 0;
+  padding: 4px 0 0;
+  background: transparent;
 }
 .choice-card-input {
   gap: 12px;
-  padding-right: 8px;
+  padding-right: 16px;
 }
 .choice-card-input input {
   flex: 1;
@@ -165,6 +163,8 @@
   color: var(--foreground);
   background: transparent;
   font: inherit;
+  font-size: 14px;
+  line-height: 20px;
 }
 .choice-card-input input::placeholder {
   color: var(--muted-foreground);
@@ -175,9 +175,6 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.choice-card-list:has(+ .choice-card-footer) {
-  margin-bottom: 0;
-}
 .choice-card-list + .action-card-note {
   margin-top: 0;
 }
@@ -187,7 +184,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 16px;
+  padding: 10px 16px 14px;
 }
 .choice-card-skip {
   min-height: 40px;
@@ -232,28 +229,41 @@
   outline-offset: 2px;
 }
 .choice-card-row {
+  position: relative;
   box-sizing: border-box;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   width: 100%;
   min-height: 48px;
-  padding: 11px 14px;
+  padding: 13px 16px;
   border: 0;
-  border-top: 1px solid var(--border);
   color: var(--foreground);
-  background: var(--surface);
+  background: transparent;
   font: inherit;
   font-size: 15px;
+  font-weight: 500;
   line-height: 21px;
   text-align: left;
+  transition: background-color 120ms ease;
+}
+.choice-card-row + .choice-card-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+.choice-card-row[data-chosen] {
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
 }
 .choice-card-input {
   align-items: center;
-  padding-block: 8px;
-}
-.choice-card-row:first-child {
-  border-top: 0;
+  padding-block: 10px;
+  font-weight: 400;
 }
 button.choice-card-row {
   cursor: pointer;
@@ -265,6 +275,17 @@ button.choice-card-row:focus-visible {
 button.choice-card-row[aria-disabled='true'] {
   cursor: default;
   opacity: 0.6;
+}
+.choice-card-pen {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+}
+.choice-card-pen[data-on] {
+  color: var(--primary);
 }
 .choice-card-badge {
   display: grid;

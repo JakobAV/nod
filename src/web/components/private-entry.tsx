@@ -1,10 +1,13 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import { Check, X } from './icons';
 import type { VaultListEntry } from '../../shared/contracts';
 import { pageDataCache } from '../lib/page-data-cache';
-import { VaultItemForm } from './vault-item-form';
-import { Payment } from '../pages/payment';
 import { Button } from './ui';
+
+const VaultItemForm = lazy(() =>
+  import('./vault-item-form').then((m) => ({ default: m.VaultItemForm })),
+);
+const Payment = lazy(() => import('../pages/payment').then((m) => ({ default: m.Payment })));
 
 type Entry = { kind: 'payment' | 'card'; id: string; path: string; serial: number };
 type PrivateEntry = { open(href: string, trigger?: HTMLElement): boolean; close(): void };
@@ -179,11 +182,13 @@ export function PrivateEntryWorkspace({
                 <X size={18} aria-hidden="true" />
               </Button>
             </div>
-            {entry.kind === 'card' ? (
-              <NewPaymentCard onClose={close} />
-            ) : (
-              <Payment id={entry.id} embedded onClose={close} />
-            )}
+            <Suspense fallback={null}>
+              {entry.kind === 'card' ? (
+                <NewPaymentCard onClose={close} />
+              ) : (
+                <Payment id={entry.id} embedded onClose={close} />
+              )}
+            </Suspense>
           </aside>
         )}
       </div>

@@ -252,3 +252,87 @@ export function createDesktopLifecycle({
     },
   };
 }
+
+export function startRuntimeWakeMonitor({
+  powerMonitor,
+  active,
+  checkHealth,
+  recover,
+  onError,
+  retryDelayMs = 1_000,
+}) {
+  let stopped = false;
+  let checking = false;
+  let resumePending = false;
+  let retryTimer;
+  let currentController;
+
+  const delay = (ms, signal) =>
+    new Promise((resolve) => {
+      if (signal.aborted) return resolve(false);
+      const onAbort = () => {
+        clearTimeout(retryTimer);
+        retryTimer = undefined;
+        resolve(false);
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      retryTimer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort);
+        retryTimer = undefined;
+        resolve(true);
+      }, ms);
+      retryTimer.unref?.();
+    });
+
+  const run = async () => {
+    if (stopped || checking || !active()) return;
+    checking = true;
+    const controller = new AbortController();
+    currentController = controller;
+    try {
+      let lastError;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (stopped || controller.signal.aborted || !active()) return;
+        try {
+          await checkHealth(controller.signal);
+          return;
+        } catch (error) {
+          lastError = error;
+          if (attempt === 0) {
+            const waited = await delay(retryDelayMs, controller.signal);
+            if (!waited) return;
+          }
+        }
+      }
+      if (!stopped && !controller.signal.aborted && active()) {
+        await recover(lastError);
+      }
+    } catch (error) {
+      if (!stopped && !controller.signal.aborted) onError?.(error);
+    } finally {
+      if (currentController === controller) currentController = undefined;
+      checking = false;
+      if (resumePending && !stopped) {
+        resumePending = false;
+        void run();
+      }
+    }
+  };
+
+  const onResume = () => {
+    if (stopped || !active()) return;
+    if (checking) resumePending = true;
+    else void run();
+  };
+
+  powerMonitor.on('resume', onResume);
+  return () => {
+    stopped = true;
+    resumePending = false;
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
+    currentController?.abort();
+    currentController = undefined;
+    powerMonitor.removeListener('resume', onResume);
+  };
+}

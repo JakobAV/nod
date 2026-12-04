@@ -585,6 +585,197 @@ input[type='range']:disabled {
 .sidebar-bottom .nav-link {
   font-size: var(--text-control);
 }
+.team-bots-expanded {
+  padding: 0 0 8px;
+}
+.team-bots-rail {
+  position: relative;
+  display: none;
+  padding-bottom: 4px;
+}
+.sidebar-collapsed .team-bots-expanded {
+  display: none;
+}
+.sidebar-collapsed .team-bots-rail {
+  display: block;
+}
+@media (min-width: 641px) and (max-height: 760px) {
+  .team-bots-expanded {
+    display: none;
+  }
+  .team-bots-rail {
+    display: block;
+  }
+}
+.team-bots-rail-button {
+  --team-bots-mark-bg: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-sm);
+}
+.team-bots-rail-button:hover {
+  border-color: var(--input-hover);
+  background: var(--surface-subtle);
+  --team-bots-mark-bg: var(--surface-subtle);
+}
+.team-bots-rail-button[aria-expanded='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  --team-bots-mark-bg: var(--accent-soft);
+}
+.team-bots-rail-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.team-bots-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--foreground);
+}
+.team-bots-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.team-bots-mark-card {
+  width: 26px;
+  height: 18px;
+}
+.team-bots-mark-rail {
+  width: 36px;
+  height: 24px;
+}
+.team-bots-mark-back {
+  opacity: 0.42;
+  transition:
+    transform 180ms var(--ease-enter),
+    opacity 180ms var(--ease-enter);
+}
+.team-bots-mark-front {
+  transition: transform 180ms var(--ease-enter);
+}
+@media (hover: hover) {
+  .team-bots-rail-button:hover .team-bots-mark-back {
+    opacity: 0.65;
+    transform: translateX(1.5px);
+  }
+  .team-bots-rail-button:hover .team-bots-mark-front {
+    transform: translateX(-0.75px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-bots-mark-back,
+  .team-bots-mark-front {
+    transition: none;
+  }
+}
+.team-bots-popover {
+  position: absolute;
+  left: calc(100% + 10px);
+  bottom: 4px;
+  z-index: 40;
+  width: 236px;
+}
+.team-bots-popover .team-bots-card {
+  box-shadow: var(--shadow-menu);
+}
+.team-bots-card {
+  --team-bots-mark-bg: var(--surface);
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-sm);
+}
+.team-bots-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.team-bots-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.team-bots-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.team-bots-dismiss {
+  width: 24px;
+  height: 24px;
+  margin: -4px -4px 0 0;
+}
+.team-bots-body {
+  display: grid;
+  gap: 4px;
+}
+.team-bots-title {
+  margin: 0;
+  font-size: var(--text-control);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+.team-bots-copy {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+.team-bots-notify {
+  width: 100%;
+  gap: 6px;
+  font-size: 13px;
+}
+.team-bots-done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  margin: 0;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  background: var(--surface-subtle);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.team-bots-done svg {
+  color: var(--success);
+}
+.team-bots-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--error);
+}
+.mobile-sheet-team-bots {
+  padding: 8px 0 4px;
+}
 @media (min-width: 641px) and (max-height: 360px) {
   .sidebar {
     overflow-y: auto;

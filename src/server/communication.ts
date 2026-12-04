@@ -320,7 +320,7 @@ export function createCommunication(options: {
            ${receipts ? 'AND NOT EXISTS (SELECT 1 FROM chat_verification_submissions v WHERE v.message_id=m.id)' : ''}
            AND NOT EXISTS (
              SELECT 1 FROM messages offer, jsonb_array_elements(offer.suggestions->'tasks') task
-             WHERE offer.owner_id=$1 AND offer.thread_id=$2 AND task->>'title'=m.text)
+             WHERE offer.owner_id=$1 AND offer.thread_id=$2 AND offer.suggestions IS NOT NULL AND task->>'title'=m.text)
            ${background ? `AND ${backgroundVisibilitySql('$4')}` : ''}
          ORDER BY m.created_at DESC,m.id DESC LIMIT 30`,
         background

@@ -1,5 +1,5 @@
 import { Tooltip } from './tooltip';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Globe2, KeyRound, Link2 } from './icons';
 import type { AppSetupStatus } from '../../shared/contracts';
@@ -9,10 +9,13 @@ import type { SetupKind } from '../lib/message-links';
 import { setupLinkHash } from '../lib/connection-url';
 import { desktopLinksAvailable, openConnection } from '../lib/desktop';
 import { AppConnectionDialog, type AppSignIn } from './app-connection-dialog';
-import { AppDiscoveryDialog } from './app-discovery-dialog';
 import { ServiceLogo } from './service-logo';
 import { usePrivateEntry } from './private-entry';
 import { Button } from './ui';
+
+const AppDiscoveryDialog = lazy(() =>
+  import('./app-discovery-dialog').then((m) => ({ default: m.AppDiscoveryDialog })),
+);
 
 const icons = { vault: KeyRound, website: Globe2, app: Link2 };
 const paymentLink = /^\/payments\/([a-f0-9-]{36})\/?$/i;
@@ -455,17 +458,19 @@ export function SetupActions({
         </div>
       )}
       {discoveryHref && (
-        <AppDiscoveryDialog
-          key={discoveryHref}
-          id={appLink.exec(discoveryHref)![1]}
-          onClose={() => setDiscoveryHref(null)}
-          onConnected={(name) => {
-            setAnnouncement(`${name} connected.`);
-            complete(discoveryHref);
-            setDiscoveryHref(null);
-          }}
-          returnFocus={() => trigger.current}
-        />
+        <Suspense fallback={null}>
+          <AppDiscoveryDialog
+            key={discoveryHref}
+            id={appLink.exec(discoveryHref)![1]}
+            onClose={() => setDiscoveryHref(null)}
+            onConnected={(name) => {
+              setAnnouncement(`${name} connected.`);
+              complete(discoveryHref);
+              setDiscoveryHref(null);
+            }}
+            returnFocus={() => trigger.current}
+          />
+        </Suspense>
       )}
       <AppConnectionDialog
         signIn={signIn}

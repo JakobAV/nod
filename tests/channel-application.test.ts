@@ -731,7 +731,9 @@ test(
         try {
           application = await createApplication({
             agent: { open: async (options) => ({ resumed: false, abort() {}, dispose() {}, prompt: async (text) => {
-              const request = JSON.parse(text.split('Request data (JSON):\n')[1].split('\n')[0]).currentInstruction;
+              const line = text.split('Request data (JSON):\n')[1]?.split('\n')[0];
+              if (!line) { options.onEvent({ type: 'final', text: 'NO_REPLY' }); return; }
+              const request = JSON.parse(line).currentInstruction;
               if (request === 'held') { entered(); await gate; }
               const name = request === 'automatic' ? 'send_message' : 'create_audio';
               const tool = options.tools.find(tool => tool.name === name);

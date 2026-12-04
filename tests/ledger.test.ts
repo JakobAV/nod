@@ -579,3 +579,232 @@ test(
     }
   },
 );
+
+test(
+  'hot message, turn, event, integration queue and history search queries use index scans',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 45_000 },
+  async (t) => {
+    const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
+    const schema = `test_wave4_perf_${suffix}`;
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const url = new URL(process.env.TEST_DATABASE_URL!);
+    url.searchParams.set('options', `-c search_path=${schema}`);
+    const prevDbUrl = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = url.href;
+    const db = await import('../src/server/db.ts');
+    const { createHistorySearch } = await import('../src/server/history.ts');
+    const { createIntegrations } = await import('../src/server/integrations.ts');
+    const pool = db.createPool({ connectionString: url.href, max: 4 });
+    const owner = 'local-development';
+    const threadId = randomUUID();
+
+    function collectNodes(plan: Record<string, unknown>, out: Array<Record<string, unknown>> = []) {
+      out.push(plan);
+      const plans = plan.Plans as Array<Record<string, unknown>> | undefined;
+      if (Array.isArray(plans)) for (const child of plans) collectNodes(child, out);
+      return out;
+    }
+
+    try {
+      await db.initializeDatabase();
+      await createIntegrations(pool, {
+        ownerId: owner,
+        baseUrl: 'http://localhost:4310',
+        provider: {
+          id: 'composio',
+          configured: true,
+          listConnections: async () => [],
+          initiateConnection: async () => ({
+            redirectUrl: 'https://example.com',
+            connectionId: 'c1',
+          }),
+          deleteConnection: async () => {},
+          searchTools: async () => ({ tools: {} }),
+          executeAction: async () => ({}),
+        } as unknown as Parameters<typeof createIntegrations>[1]['provider'],
+        wake: async () => false,
+        refresh() {},
+      });
+
+      const archivedThreadId = randomUUID();
+      await pool.query(
+        'INSERT INTO threads(id,owner_id,archived_at) VALUES($1,$2,NULL),($3,$2,now())',
+        [threadId, owner, archivedThreadId],
+      );
+      await pool.query(
+        `INSERT INTO messages(id,owner_id,thread_id,role,text,created_at)
+         SELECT gen_random_uuid(),$1,$2,'user','Archived chat line ' || g,now() - (g || ' seconds')::interval
+         FROM generate_series(1,12000) g`,
+        [owner, archivedThreadId],
+      );
+      await pool.query(
+        `INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status,created_at,started_at)
+         SELECT gen_random_uuid(),$1,$2,$2,'user','Synthetic turn ' || g,'succeeded',
+           now() - (g || ' seconds')::interval, now() - (g || ' seconds')::interval
+         FROM generate_series(1,12000) g`,
+        [owner, threadId],
+      );
+      await pool.query(
+        `INSERT INTO messages(id,owner_id,thread_id,role,text,created_at)
+         SELECT gen_random_uuid(),$1,$2,'user',
+           CASE WHEN g IN (5,500,5000) THEN 'Contains needlequartztoken marker ' || g ELSE 'Ordinary synthetic chat line ' || g END,
+           now() - (g || ' milliseconds')::interval
+         FROM generate_series(1,12000) g`,
+        [owner, threadId],
+      );
+      await pool.query(
+        `INSERT INTO turn_events(id,turn_id,type,summary,created_at)
+         SELECT gen_random_uuid(),u.id,'tool_complete','bash',
+           CASE WHEN row_number() OVER () <= 5 THEN now() - interval '1 hour' ELSE now() - interval '30 days' END
+         FROM (SELECT id FROM turns LIMIT 12000) u`,
+      );
+      await pool.query(
+        `INSERT INTO integration_events(id,owner_id,provider_id,summary,state,created_at)
+         SELECT 'ev-old-' || g,$1,'composio','Old delivered event','delivered',now() - interval '10 days'
+         FROM generate_series(1,12000) g`,
+        [owner],
+      );
+      await pool.query(
+        `INSERT INTO integration_events(id,owner_id,provider_id,summary,state,created_at)
+         VALUES ('ev-new-1',$1,'composio','Fresh queued event','queued',now())`,
+        [owner],
+      );
+      await pool.query('ANALYZE threads, turns, messages, turn_events, integration_events');
+
+      await t.test(
+        'millisecond-ordered visible messages query uses index scan without sorting all thread messages',
+        async () => {
+          const cursor = new Date().toISOString();
+          const cursorId = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+          const { rows } = await pool.query<{
+            'QUERY PLAN': Array<{ Plan: Record<string, unknown> }>;
+          }>(
+            `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+           SELECT m.id FROM messages m
+           WHERE m.owner_id=$1 AND m.thread_id=$4 AND m.hidden_at IS NULL
+             AND m.created_at>=COALESCE((SELECT chat_cleared_at FROM threads WHERE id=$4 AND owner_id=$1),'-infinity')
+             AND ($2::timestamptz IS NULL OR (date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC'),m.id) < (date_trunc('milliseconds',$2::timestamptz AT TIME ZONE 'UTC'),COALESCE($3::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
+           ORDER BY date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC') DESC,m.id DESC LIMIT 61`,
+            [owner, cursor, cursorId, threadId],
+          );
+          const nodes = collectNodes(rows[0]!['QUERY PLAN'][0]!.Plan);
+          assert.equal(
+            nodes.some((n) => n['Node Type'] === 'Sort'),
+            false,
+          );
+          assert.equal(
+            nodes.some((n) => n['Node Type'] === 'Seq Scan' && n['Relation Name'] === 'messages'),
+            false,
+          );
+        },
+      );
+
+      await t.test(
+        'session turn lookup and 7-day turn_events count avoid full table scans and sorts',
+        async () => {
+          const turnPlan = await pool.query<{
+            'QUERY PLAN': Array<{ Plan: Record<string, unknown> }>;
+          }>(
+            `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+           SELECT id FROM turns WHERE owner_id=$1 AND session_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1`,
+            [owner, threadId],
+          );
+          const turnNodes = collectNodes(turnPlan.rows[0]!['QUERY PLAN'][0]!.Plan);
+          assert.equal(
+            turnNodes.some((n) => n['Node Type'] === 'Sort'),
+            false,
+          );
+          assert.equal(
+            turnNodes.some((n) => n['Node Type'] === 'Seq Scan' && n['Relation Name'] === 'turns'),
+            false,
+          );
+
+          const eventPlan = await pool.query<{
+            'QUERY PLAN': Array<{ Plan: Record<string, unknown> }>;
+          }>(
+            `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+           SELECT count(*) FROM turn_events e JOIN turns u ON u.id=e.turn_id
+           WHERE u.owner_id=$1 AND e.type='tool_complete' AND e.created_at>now()-interval '7 days'`,
+            [owner],
+          );
+          const eventNodes = collectNodes(eventPlan.rows[0]!['QUERY PLAN'][0]!.Plan);
+          assert.equal(
+            eventNodes.some(
+              (n) => n['Node Type'] === 'Seq Scan' && n['Relation Name'] === 'turn_events',
+            ),
+            false,
+          );
+        },
+      );
+
+      await t.test('integration_events 5s queue poll uses partial queue index', async () => {
+        const pollPlan = await pool.query<{
+          'QUERY PLAN': Array<{ Plan: Record<string, unknown> }>;
+        }>(
+          `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+           SELECT e.id FROM integration_events e
+           WHERE e.provider_id=$1 AND e.owner_id=$2
+             AND (e.state='queued' OR (e.state='processing' AND e.claimed_at < now() - interval '5 minutes'))
+           ORDER BY e.created_at LIMIT 1`,
+          ['composio', owner],
+        );
+        const pollNodes = collectNodes(pollPlan.rows[0]!['QUERY PLAN'][0]!.Plan);
+        assert.equal(
+          pollNodes.some(
+            (n) => n['Node Type'] === 'Seq Scan' && n['Relation Name'] === 'integration_events',
+          ),
+          false,
+        );
+      });
+
+      await t.test(
+        'history search pushes full-text query into GIN index without sequential scanning messages',
+        async () => {
+          const executedPlans: Array<Array<Record<string, unknown>>> = [];
+          const trackedPool = {
+            query: (async (sql: unknown, values?: unknown[]) => {
+              if (typeof sql === 'string' && sql.includes('FROM messages')) {
+                const explained = await pool.query<{
+                  'QUERY PLAN': Array<{ Plan: Record<string, unknown> }>;
+                }>(`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`, values);
+                executedPlans.push(collectNodes(explained.rows[0]!['QUERY PLAN'][0]!.Plan));
+              }
+              return pool.query(sql as string, values);
+            }) as typeof pool.query,
+          };
+          await pool.query('VACUUM ANALYZE threads, messages, turns');
+          const search = createHistorySearch({ pool: trackedPool, ownerId: owner });
+          const result = await search({ query: 'needlequartztoken' });
+          assert.equal(result.totalMatches, 3);
+          const multiResult = await search({ query: 'needlequartztoken marker' });
+          assert.equal(multiResult.totalMatches, 3);
+          for (const nodes of executedPlans) {
+            assert.equal(
+              nodes.some(
+                (n) =>
+                  n['Node Type'] === 'Seq Scan' &&
+                  n['Relation Name'] === 'messages' &&
+                  Number(n['Actual Loops'] ?? 1) > 0,
+              ),
+              false,
+            );
+          }
+          assert.ok(
+            executedPlans.some((nodes) =>
+              nodes.some((n) => n['Index Name'] === 'messages_text_search'),
+            ),
+            'history search should read messages through the messages_text_search GIN index',
+          );
+        },
+      );
+    } finally {
+      await pool.end().catch(() => {});
+      await db.pool.end().catch(() => {});
+      if (prevDbUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = prevDbUrl;
+      await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => {});
+      await admin.end();
+    }
+  },
+);

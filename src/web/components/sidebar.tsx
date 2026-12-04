@@ -1,6 +1,7 @@
 import { type Ref, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LayoutGrid, Moon, Settings, Sun } from './icons';
 import { BrandMark } from './brand';
+import { SidebarTeamBots, TeamBotsCard } from './team-bots-card';
 import { Tooltip } from './tooltip';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import type { AccountControls } from './account-menu';
@@ -14,6 +15,7 @@ import {
 
 export function Sidebar({
   path,
+  collapsed = false,
   unreadCount = 0,
   unreadPending = false,
   presence,
@@ -23,6 +25,7 @@ export function Sidebar({
   actionsRef,
 }: {
   path: string;
+  collapsed?: boolean;
   unreadCount?: number;
   unreadPending?: boolean;
   presence?: 'working' | 'waiting';
@@ -358,20 +361,32 @@ export function Sidebar({
               })}
             </nav>
             {account && (
-              <div className="mobile-sheet-actions">
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeMobileMenu();
-                    queueMicrotask(() =>
-                      account.onSettings('General', mobileTrigger.current ?? undefined),
-                    );
-                  }}
-                >
-                  <Settings size={20} aria-hidden="true" />
-                  <span>Settings</span>
-                </button>
-              </div>
+              <>
+                {!account.teamBotsDismissed && (
+                  <div className="mobile-sheet-team-bots">
+                    <TeamBotsCard
+                      notified={account.teamBotsNotified}
+                      location="mobile_menu"
+                      onNotify={account.onTeamBotsNotify}
+                      onDismiss={account.onTeamBotsDismiss}
+                    />
+                  </div>
+                )}
+                <div className="mobile-sheet-actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMobileMenu();
+                      queueMicrotask(() =>
+                        account.onSettings('General', mobileTrigger.current ?? undefined),
+                      );
+                    }}
+                  >
+                    <Settings size={20} aria-hidden="true" />
+                    <span>Settings</span>
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </dialog>
@@ -391,24 +406,33 @@ export function Sidebar({
           </Tooltip>
         )}
         {account && (
-          <Tooltip
-            content="Settings"
-            shortcut={desktop ? shortcutLabel(',', mac) : undefined}
-            side="right"
-            forceOpen={hints}
-          >
-            <button
-              type="button"
-              className={`nav-link ${path.startsWith('/settings') ? 'nav-link-active' : ''}`}
-              aria-label="Settings"
-              aria-current={path.startsWith('/settings') ? 'page' : undefined}
-              aria-keyshortcuts={desktop ? `${mac ? 'Meta' : 'Control'}+,` : undefined}
-              onClick={(event) => account.onSettings('General', event.currentTarget)}
+          <>
+            <SidebarTeamBots
+              collapsed={collapsed}
+              notified={account.teamBotsNotified}
+              dismissed={account.teamBotsDismissed}
+              onNotify={account.onTeamBotsNotify}
+              onDismiss={account.onTeamBotsDismiss}
+            />
+            <Tooltip
+              content="Settings"
+              shortcut={desktop ? shortcutLabel(',', mac) : undefined}
+              side="right"
+              forceOpen={hints}
             >
-              <Settings size={20} solid={path.startsWith('/settings')} aria-hidden="true" />
-              <span className="nav-label">Settings</span>
-            </button>
-          </Tooltip>
+              <button
+                type="button"
+                className={`nav-link ${path.startsWith('/settings') ? 'nav-link-active' : ''}`}
+                aria-label="Settings"
+                aria-current={path.startsWith('/settings') ? 'page' : undefined}
+                aria-keyshortcuts={desktop ? `${mac ? 'Meta' : 'Control'}+,` : undefined}
+                onClick={(event) => account.onSettings('General', event.currentTarget)}
+              >
+                <Settings size={20} solid={path.startsWith('/settings')} aria-hidden="true" />
+                <span className="nav-label">Settings</span>
+              </button>
+            </Tooltip>
+          </>
         )}
       </div>
     </aside>

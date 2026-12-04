@@ -326,6 +326,21 @@ export async function createAnalytics(options: {
       expected,
     );
   }
+  function setTeamBotsNotifyRequested(
+    owner: string,
+    requestedAt = new Date().toISOString(),
+    expected?: ReturnType<typeof consent>,
+  ) {
+    return setOwnerPersonProperties(
+      owner,
+      {
+        team_bots_notify_requested: true,
+        team_bots_notify_requested_at: requestedAt,
+      },
+      undefined,
+      expected,
+    );
+  }
   function setUsageData(owner: string, enabled: boolean, revision = state(owner).revision) {
     const current = state(owner);
     if (current.enabled === enabled && current.revision === revision) return;
@@ -347,6 +362,7 @@ export async function createAnalytics(options: {
     setOnboardingProfileAnswers,
     setOnboardingProfileProperties,
     setUpdatesEmail,
+    setTeamBotsNotifyRequested,
     withRun<T>(owner: string, operation: () => T, traceIds?: TraceIds): T {
       return runs.run(
         { owner, id: randomUUID(), consent: consent(owner), traceIds: safeTraceIds(traceIds) },

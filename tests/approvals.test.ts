@@ -6016,3 +6016,43 @@ test(
     }
   },
 );
+
+test('trust.answer bounds reply interpretation with a timeout and honors caller cancellation', async () => {
+  const { setTimeout: delay } = await import('node:timers/promises');
+  const { createTrust } = await import('../src/server/trust.ts');
+  let receivedSignal: AbortSignal | undefined;
+  let releaseCurate = () => {};
+  const trust = createTrust({
+    review: (_instructions: string, _input: unknown, signal?: AbortSignal) => {
+      receivedSignal = signal;
+      return new Promise((_resolve, reject) => {
+        const onAbort = () => reject(signal?.reason ?? new DOMException('Cancelled', 'AbortError'));
+        releaseCurate = onAbort;
+        if (signal?.aborted) return onAbort();
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
+    },
+    ownerWords: async () => ({ current: '', recent: [], rules: '', schedule: null }),
+  } as unknown as Parameters<typeof createTrust>[0]);
+
+  const stop = new AbortController();
+  const pending = (
+    trust.answer as (reply: string, signal?: AbortSignal) => Promise<boolean | undefined>
+  )('Yes, send the synthetic report now.', stop.signal);
+  pending.catch(() => {});
+  try {
+    await delay(10);
+    assert.ok(receivedSignal);
+    stop.abort(new DOMException('Stopped by owner', 'AbortError'));
+    const outcome = await Promise.race([
+      pending.then(
+        () => 'resolved',
+        () => 'aborted',
+      ),
+      delay(200).then(() => 'hung'),
+    ]);
+    assert.equal(outcome, 'aborted');
+  } finally {
+    releaseCurate();
+  }
+});

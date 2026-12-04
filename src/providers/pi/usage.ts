@@ -24,6 +24,7 @@ function costEstimate(value: unknown, usage?: Usage): number | null {
   )
     return null;
   const total = cost.total as number;
+  if (cost.totalFromProvider === true) return total;
   const sum = names.slice(0, -1).reduce((result, name) => result + (cost[name] as number), 0);
   if (Math.abs(sum - total) > 1e-8 * Math.max(1, total)) return null;
   return total;

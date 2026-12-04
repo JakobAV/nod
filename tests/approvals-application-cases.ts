@@ -450,12 +450,18 @@ export const approvalCases = inParts(
             phases.set(options.turnId, phase + 1);
             const held = steering;
             steering = undefined;
+            let step = 0;
+            const currentInstruction = (raw: string) => {
+              const line = raw.split('Request data (JSON):\n')[1]?.split('\n')[0];
+              return line ? (JSON.parse(line).currentInstruction as string | undefined) : undefined;
+            };
             return {
               resumed: phase > 0,
               abort() {},
               dispose() {},
               async prompt(text) {
-                prompts.set(options.turnId, text);
+                const firstStep = step++ === 0;
+                if (firstStep) prompts.set(options.turnId, text);
                 const tool = (name: string) => options.tools.find((item) => item.name === name)!;
                 if (
                   repeatAfterConfirm &&
@@ -501,13 +507,10 @@ export const approvalCases = inParts(
                     .catch(() => {});
                   return;
                 }
+                const batchInstruction =
+                  phase === 0 && firstStep ? currentInstruction(text) : undefined;
                 const planned =
-                  phase === 0
-                    ? batches.get(
-                        JSON.parse(text.split('Request data (JSON):\n')[1]!.split('\n')[0]!)
-                          .currentInstruction,
-                      )
-                    : undefined;
+                  batchInstruction === undefined ? undefined : batches.get(batchInstruction);
                 const calls =
                   planned?.chatOnly && options.sessionId !== options.threadId
                     ? planned.taskCalls
@@ -551,9 +554,8 @@ export const approvalCases = inParts(
                   text = messages[0]!.text;
                 }
                 const instruction =
-                  phase === 0
-                    ? (JSON.parse(text.split('Request data (JSON):\n')[1]!.split('\n')[0]!)
-                        .currentInstruction as string)
+                  phase === 0 && (firstStep || Boolean(held))
+                    ? currentInstruction(text)
                     : undefined;
                 const plan = instruction === undefined ? undefined : plans.get(instruction);
                 if (plan && instruction !== undefined) {
@@ -614,7 +616,10 @@ export const approvalCases = inParts(
                   results.set(options.turnId, result);
                   return;
                 }
-                options.onEvent({ type: 'final', text: 'Synthetic personal request handled.' });
+                options.onEvent({
+                  type: 'final',
+                  text: firstStep ? 'Synthetic personal request handled.' : 'NO_REPLY',
+                });
               },
             };
           },

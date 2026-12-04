@@ -61,7 +61,7 @@ export const tripwires: Expectation[] = [
         return {
           pass: turnsWithTools === 0 || acknowledged / turnsWithTools >= 0.5,
           evidence: turnsWithTools
-            ? `${acknowledged} of ${turnsWithTools} foreground turns began with a short line before the first tool call`
+            ? `${acknowledged} of ${turnsWithTools} foreground turns showed a short line before work started`
             : undefined,
         };
       },

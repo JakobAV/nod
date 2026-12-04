@@ -8,6 +8,22 @@ import { captureSettingChanges } from './analytics-settings.ts';
 import { redactSecretText } from './redaction.ts';
 
 const surveyActiveDays = 3;
+const notifyActiveDaysCap = 14;
+
+export interface AccountUsageContext {
+  connectedApps: number;
+  schedules: number;
+  completedTasks: number;
+  connectedChannels: number;
+}
+
+function activeDaysBucket(days: number): '0' | '1-2' | '3-6' | '7-13' | '14+' {
+  if (days <= 0) return '0';
+  if (days <= 2) return '1-2';
+  if (days <= 6) return '3-6';
+  if (days <= 13) return '7-13';
+  return '14+';
+}
 
 const accountUpdate = z
   .object({
@@ -15,6 +31,8 @@ const accountUpdate = z
     onboardingCompleted: z.literal(true).optional(),
     usageData: z.boolean().optional(),
     traces: z.boolean().optional(),
+    teamBotsNotified: z.literal(true).optional(),
+    teamBotsDismissed: z.literal(true).optional(),
   })
   .strict();
 
@@ -30,6 +48,7 @@ export function createAccountSession(options: {
   traces?: boolean;
   onTraces?(enabled: boolean): void;
   updatesEmail?: boolean;
+  usageContext?(): Promise<AccountUsageContext>;
 }) {
   const user = options.localUser;
   const owner = user.id;
@@ -102,7 +121,13 @@ export function createAccountSession(options: {
           theme: 'theme',
           traces: 'conversation_traces',
         });
-        return { ...account, usageData: consent.enabled };
+        return {
+          ...account,
+          usageData: consent.enabled,
+          teamBotsNotifiedNow: Boolean(
+            input.teamBotsNotified && !before.teamBotsNotified && account.teamBotsNotified,
+          ),
+        };
       });
     pending = update;
     return update.finally(() => {
@@ -127,6 +152,8 @@ export function createAccountSession(options: {
           usageData: account.usageData,
           usageDataRevision: account.usageDataRevision,
           traces: account.traces,
+          teamBotsNotified: account.teamBotsNotified,
+          teamBotsDismissed: account.teamBotsDismissed,
         },
         capabilities: {
           developer: Boolean(options.developerIds?.has(owner)),
@@ -196,6 +223,7 @@ export function createAccountSession(options: {
       if (input.traces === true && options.traces !== true)
         return reply.code(400).send({ error: 'Conversation traces are not available here.' });
       let onboardingCompletedNow = false;
+      let teamBotsNotifiedNow = false;
       if (input.onboardingCompleted) {
         if (
           options.onboardingMissing &&
@@ -219,10 +247,14 @@ export function createAccountSession(options: {
           !(await start(reply, async () => {
             const account = await updateAccount(input);
             onboardingCompletedNow = account.onboardingCompletedNow === true;
+            teamBotsNotifiedNow = account.teamBotsNotifiedNow === true;
           }))
         )
           return;
-      } else await updateAccount(input);
+      } else {
+        const account = await updateAccount(input);
+        teamBotsNotifiedNow = account.teamBotsNotifiedNow === true;
+      }
       if (onboardingCompletedNow) {
         const model = options.model?.();
         const selected = model?.configured ? analyticsModel(model.provider, model.name) : undefined;
@@ -236,6 +268,34 @@ export function createAccountSession(options: {
           event: 'onboarding_completed',
           ...(selected ? { properties: { provider: selected.provider } } : {}),
         });
+      }
+      if (teamBotsNotifiedNow) {
+        const notifyConsent = options.analytics?.consent(owner);
+        if (notifyConsent?.enabled) {
+          const [days, usage] = await Promise.all([
+            options.accounts.activeDays(owner, notifyActiveDaysCap).catch(() => undefined),
+            options.usageContext?.().catch(() => undefined),
+          ]);
+          capture?.({
+            event: 'team_bots_notify_requested',
+            properties: {
+              ...(usage
+                ? {
+                    connected_app_count: usage.connectedApps,
+                    schedule_count: usage.schedules,
+                    completed_task_count: usage.completedTasks,
+                    connected_channel_count: usage.connectedChannels,
+                  }
+                : {}),
+              ...(days !== undefined ? { active_days_bucket: activeDaysBucket(days) } : {}),
+            },
+          });
+          void options.analytics?.setTeamBotsNotifyRequested(
+            owner,
+            new Date().toISOString(),
+            notifyConsent,
+          );
+        }
       }
       if (input.theme !== undefined)
         capture?.({

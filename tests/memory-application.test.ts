@@ -108,12 +108,16 @@ test(
         agent: {
           async open(options) {
             contexts.push(options.ownerContext ?? '');
+            let step = 0;
             return {
               resumed: false,
               abort() {},
               dispose() {},
               async prompt(text) {
-                const input = text.split('Request data (JSON):\n')[1]?.split('\n')[0];
+                const firstStep = step++ === 0;
+                const input = firstStep
+                  ? text.split('Request data (JSON):\n')[1]?.split('\n')[0]
+                  : undefined;
                 const plan = input ? plans.get(JSON.parse(input).currentInstruction) : undefined;
                 for (const step of plan?.steps ?? []) {
                   if (step.rejected) await assert.rejects(run(options, step));
@@ -121,7 +125,9 @@ test(
                 }
                 options.onEvent({
                   type: 'final',
-                  text: plan?.finalText ?? 'Synthetic memory request handled.',
+                  text: firstStep
+                    ? (plan?.finalText ?? 'Synthetic memory request handled.')
+                    : 'NO_REPLY',
                 });
               },
             };

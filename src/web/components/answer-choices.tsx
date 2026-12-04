@@ -184,28 +184,33 @@ export function AnswerChoices({
       aria-labelledby={`${id}-question`}
       aria-busy={busy}
     >
-      <div className="choice-card-heading">
-        <div id={`${id}-question`} className="choice-card-title">
-          {title}
+      {(title || multiple) && (
+        <div className="choice-card-heading">
+          {title && (
+            <div id={`${id}-question`} className="choice-card-title">
+              {title}
+            </div>
+          )}
+          {multiple && (
+            <p className="choice-card-count" aria-live="polite">
+              {count ? `${count} selected` : 'Pick one or more'}
+            </p>
+          )}
         </div>
-        {multiple && (
-          <p className="choice-card-count" aria-live="polite">
-            {count ? `${count} selected` : 'Pick one or more'}
-          </p>
-        )}
-      </div>
+      )}
       <div
         className="choice-card-list"
         role={multiple ? 'group' : 'radiogroup'}
-        aria-labelledby={`${id}-question`}
+        aria-labelledby={title ? `${id}-question` : undefined}
       >
-        {options.map((option, index) => {
+        {options.map((option) => {
           const on = picked.includes(option);
           return (
             <button
               key={option.id}
               type="button"
               className="answer-choice choice-card-row"
+              data-chosen={on || undefined}
               {...(multiple ? { 'aria-pressed': on } : { role: 'radio', 'aria-checked': on })}
               aria-disabled={locked}
               onClick={() => {
@@ -221,17 +226,26 @@ export function AnswerChoices({
                 );
               }}
             >
-              <ChoiceBadge index={index} on={on}>
-                {on ? <Check size={14} /> : undefined}
-              </ChoiceBadge>
+              <span
+                className="card-radio"
+                data-multiple={multiple || undefined}
+                data-on={on || undefined}
+                aria-hidden="true"
+              >
+                {on && <Check size={11} />}
+              </span>
               <ChoiceCopy label={choiceAnswerText([option])} />
             </button>
           );
         })}
         <div className="choice-card-row choice-card-input">
-          <ChoiceBadge on={Boolean(typed)}>
+          <span
+            className="choice-card-pen"
+            data-on={Boolean(typed) || undefined}
+            aria-hidden="true"
+          >
             <PenLine size={14} />
-          </ChoiceBadge>
+          </span>
           <input
             className="answer-choices-write"
             value={text}
@@ -289,24 +303,33 @@ export function ChoiceAnswer({
 }) {
   return (
     <section className="action-card action-card-settled choice-card" data-analytics-private>
-      <div className="choice-card-heading">
-        <div className="choice-card-title">{title}</div>
-      </div>
+      {title && (
+        <div className="choice-card-heading">
+          <div className="choice-card-title">{title}</div>
+        </div>
+      )}
       <div className="choice-card-list" role="group" aria-label="Your answer">
         {choices.options.map(
-          (option, index) =>
+          (option) =>
             answer.choiceIds.includes(option.id) && (
               <div key={option.id} className="choice-card-row choice-card-chosen">
-                <ChoiceBadge index={index} on />
+                <span
+                  className="choice-card-radio"
+                  data-multiple={choices.multiple || undefined}
+                  data-on
+                  aria-hidden="true"
+                >
+                  <Check size={11} />
+                </span>
                 <ChoiceCopy label={choiceAnswerText([option])} />
               </div>
             ),
         )}
         {answer.text && (
           <div className="choice-card-row choice-card-chosen">
-            <ChoiceBadge on>
+            <span className="choice-card-pen" data-on aria-hidden="true">
               <PenLine size={14} />
-            </ChoiceBadge>
+            </span>
             <span className="choice-card-written">{answer.text}</span>
           </div>
         )}

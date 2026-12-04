@@ -384,20 +384,18 @@ test(
         },
         artifacts: {
           ...localArtifacts,
-          async publishArtifact(...args) {
-            if (args[1].endsWith('/query-failure.txt')) {
+          async storeArtifact(...args) {
+            if (args[1] === 'query-failure.txt') {
               publicationQueryFailures += 1;
               await args[4]!.query('SELECT 1/0');
             }
-            const artifact = await localArtifacts.publishArtifact(...args);
-            const row = (
-              await args[4]!.query('SELECT storage_path FROM artifacts WHERE id=$1', [artifact.id])
-            ).rows[0];
-            publicationPaths.set(artifact.name, row.storage_path);
-            return artifact;
-          },
-          async storeArtifact(...args) {
             const artifact = await localArtifacts.storeArtifact(...args);
+            if (args[4]) {
+              const row = (
+                await args[4].query('SELECT storage_path FROM artifacts WHERE id=$1', [artifact.id])
+              ).rows[0];
+              publicationPaths.set(artifact.name, row.storage_path);
+            }
             const publication = args[3] ? publications.get(args[3]) : undefined;
             if (publication) {
               publication.stored(artifact);
@@ -746,14 +744,14 @@ test(
             started = resolve;
           });
           let resume!: () => void;
-          publicationRead = {
-            started() {
+          publications.set(threadId, {
+            stored() {
               if (++reads === 4) started();
             },
             resume: new Promise<void>((resolve) => {
               resume = resolve;
             }),
-          };
+          });
           const active: Array<() => boolean> = [];
           const runtime = createAgentRuntime({
             computer: fakeComputer(),
@@ -826,7 +824,7 @@ test(
             assert.equal((await response).statusCode, 200);
           } finally {
             resume();
-            publicationRead = undefined;
+            publications.delete(threadId);
             await stopping;
             await runtime.dispose();
             runtimes.delete(prompt);

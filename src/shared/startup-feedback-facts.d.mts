@@ -60,6 +60,7 @@ export type StartupEvent =
   | 'engine_start'
   | 'engine_exit'
   | 'health_timeout'
+  | 'wake_recovery'
   | 'startup_failed'
   | 'update'
   | 'diagnostic_text_omitted';

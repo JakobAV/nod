@@ -3843,3 +3843,194 @@ test('a pause in the engine resets how long it has been awake', async (t) => {
   pass(6);
   assert.equal(awakeMs(), 30_000);
 });
+test(
+  'transactional schedule, task and memory writes complete on a single-connection pool without re-entrant checkouts',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 15_000 },
+  async (t) => {
+    const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
+    const schema = `test_single_pool_${suffix}`;
+    const bossSchema = `test_single_boss_${suffix}`;
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const url = new URL(process.env.TEST_DATABASE_URL!);
+    url.searchParams.set('options', `-c search_path=${schema}`);
+    const previousDatabaseUrl = process.env.DATABASE_URL;
+    const previousBossSchema = process.env.PGBOSS_SCHEMA;
+    if (!previousDatabaseUrl) process.env.DATABASE_URL = url.href;
+    if (!previousBossSchema) process.env.PGBOSS_SCHEMA = bossSchema;
+    const db = await import('../src/server/db.ts');
+    const { transaction } = await import('../src/server/transaction.ts');
+    const thread = await import('../src/server/thread.ts');
+    const { createPersonalService } = await import('../src/server/personal.ts');
+    const { createTasks } = await import('../src/server/tasks.ts');
+    const { createPostgresObjectStore } = await import('../src/server/object-storage.ts');
+    const { createMemoryService } = await import('../src/server/memory.ts');
+    const { createLedger } = await import('../src/server/ledger.ts');
+    const { PgBoss } = await import('pg-boss');
+    const boss = new PgBoss({ connectionString: url.href, schema: bossSchema, max: 2 });
+    const singlePool = db.createPool({
+      connectionString: url.href,
+      max: 1,
+      connectionTimeoutMillis: 300,
+    });
+    t.after(async () => {
+      await boss.stop({ graceful: false }).catch(() => {});
+      await thread.stopThreadWorkers().catch(() => {});
+      await singlePool.end().catch(() => {});
+      if (!previousBossSchema) delete process.env.PGBOSS_SCHEMA;
+      if (!previousDatabaseUrl) {
+        await db.pool.end().catch(() => {});
+        delete process.env.DATABASE_URL;
+      }
+      await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => {});
+      await admin.query(`DROP SCHEMA IF EXISTS ${bossSchema} CASCADE`).catch(() => {});
+      await admin.end();
+    });
+    await boss.start();
+    await thread.initializeThreads();
+    const ownerId = 'local-development';
+    await singlePool.query(`
+      CREATE TABLE nod_locks (key text PRIMARY KEY);
+      CREATE TABLE threads (
+        id uuid PRIMARY KEY, owner_id text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+        archived_at timestamptz, chat_restarted_at timestamptz, chat_cleared_at timestamptz, observer_session_id uuid
+      );
+      CREATE UNIQUE INDEX threads_active_owner ON threads(owner_id) WHERE archived_at IS NULL;
+      CREATE TABLE turns (
+        id uuid PRIMARY KEY, owner_id text NOT NULL, thread_id uuid NOT NULL REFERENCES threads(id),
+        session_id uuid NOT NULL, parent_turn_id uuid REFERENCES turns(id), message_id uuid,
+        task_id uuid, task_revision integer, source text NOT NULL, source_id text,
+        channel text NOT NULL DEFAULT 'web', channel_source_id text, prompt text NOT NULL DEFAULT '',
+        status text NOT NULL DEFAULT 'queued', waiting_reason text, error text, proactive boolean NOT NULL DEFAULT false,
+        background boolean NOT NULL DEFAULT false, automatic boolean NOT NULL DEFAULT false,
+        withdrawn boolean NOT NULL DEFAULT false, context_exhausted boolean NOT NULL DEFAULT false,
+        handoff_browser_id text, start_after timestamptz, outside_action_at timestamptz,
+        lease_expires_at timestamptz, fence_token integer NOT NULL DEFAULT 0, retry_count integer NOT NULL DEFAULT 0,
+        created_at timestamptz NOT NULL DEFAULT now(), started_at timestamptz, finished_at timestamptz
+      );
+      CREATE UNIQUE INDEX turns_owner_source ON turns(owner_id,source_id) WHERE source_id IS NOT NULL;
+      CREATE UNIQUE INDEX turns_proactive_queued ON turns(owner_id,thread_id) WHERE proactive AND source='event' AND status='queued';
+      CREATE TABLE messages (
+        id uuid PRIMARY KEY, owner_id text NOT NULL, thread_id uuid NOT NULL REFERENCES threads(id),
+        turn_id uuid REFERENCES turns(id), reply_to_message_id uuid REFERENCES messages(id),
+        role text NOT NULL, text text NOT NULL DEFAULT '', display_text text,
+        attachments jsonb NOT NULL DEFAULT '[]', input_attachments jsonb NOT NULL DEFAULT '[]',
+        presentation jsonb, suggestions jsonb, answer_choices jsonb, question_answer jsonb,
+        approval_answer boolean, audio_caption text, stream_id text, hidden_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE preferences (
+        owner_id text PRIMARY KEY, notification_rule text NOT NULL DEFAULT '',
+        rules text NOT NULL DEFAULT '', time_zone text, locale text,
+        hour_cycle text NOT NULL DEFAULT 'auto', quiet_hours_enabled boolean NOT NULL DEFAULT false,
+        quiet_start text NOT NULL DEFAULT '22:00', quiet_end text NOT NULL DEFAULT '08:00',
+        speech_voice text, speech_reply text NOT NULL DEFAULT 'auto',
+        proactive_paused boolean NOT NULL DEFAULT false, local_files_enabled boolean NOT NULL DEFAULT false
+      );
+    `);
+    const store = createPostgresObjectStore({ database: singlePool, ownerId });
+    await store.initialize();
+    const memory = createMemoryService({ pool: singlePool, ownerId, store });
+    const ledger = createLedger({ pool: singlePool, ownerId });
+    await ledger.initialize();
+    const tasks = createTasks({ pool: singlePool, ownerId });
+    await tasks.initialize();
+    const personal = createPersonalService({
+      pool: singlePool,
+      ownerId,
+      scheduler: boss,
+      memory,
+      sessionCosts: ledger.sessionCosts,
+      sessionUsage: ledger.sessionUsage,
+      recentTurnUsage: ledger.recentTurnUsage,
+      workPricing: () => ({
+        modelId: 'synthetic-model',
+        plan: false,
+        pricing: 'variable',
+      }),
+      enqueueTurn: async () => randomUUID(),
+      refresh() {},
+      validateModel: (choice) => choice,
+    });
+    await personal.initialize();
+    const threadId = randomUUID();
+    const turnId = randomUUID();
+    const msgId = randomUUID();
+    const proactiveTurnId = randomUUID();
+    await singlePool.query('INSERT INTO threads(id,owner_id) VALUES($1,$2)', [threadId, ownerId]);
+    await singlePool.query(
+      'INSERT INTO preferences(owner_id,proactive_paused,quiet_hours_enabled) VALUES($1,false,false) ON CONFLICT(owner_id) DO UPDATE SET proactive_paused=false,quiet_hours_enabled=false',
+      [ownerId],
+    );
+    await singlePool.query(
+      "INSERT INTO turns(id,owner_id,thread_id,session_id,message_id,source,prompt,status) VALUES($1,$2,$3,$3,$4,'user','Create synthetic Monday schedule and pause memory','running')",
+      [turnId, ownerId, threadId, msgId],
+    );
+    await singlePool.query(
+      "INSERT INTO messages(id,owner_id,thread_id,turn_id,role,text) VALUES($1,$2,$3,$4,'user','Create synthetic Monday schedule and pause memory')",
+      [msgId, ownerId, threadId, turnId],
+    );
+    await singlePool.query(
+      "INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status,proactive) VALUES($1,$2,$3,$1,'event','Assess due sources','running',true)",
+      [proactiveTurnId, ownerId, threadId],
+    );
+
+    const created = (await transaction(
+      (client) =>
+        personal.manage(
+          'schedule_create',
+          {
+            title: 'Synthetic Monday check',
+            prompt: 'Check synthetic Monday inbox.',
+            kind: 'recurring',
+            cron: '0 9 * * 1',
+            timeZone: 'UTC',
+          },
+          undefined,
+          { client },
+        ),
+      singlePool,
+    )) as Schedule;
+    assert.equal(created.title, 'Synthetic Monday check');
+
+    const updated = (await transaction(
+      (client) =>
+        personal.manage(
+          'schedule_update',
+          { id: created.id, title: 'Synthetic Tuesday check' },
+          undefined,
+          { client },
+        ),
+      singlePool,
+    )) as Schedule;
+    assert.equal(updated.title, 'Synthetic Tuesday check');
+
+    await transaction(
+      (client) =>
+        personal.manage(
+          'memory_control',
+          { enabled: false },
+          { sourceMessageId: msgId, turnId },
+          { client },
+        ),
+      singlePool,
+    );
+    assert.equal(await memory.enabled(), false);
+
+    const startedTask = await tasks.execute(
+      { turnId: proactiveTurnId, threadId },
+      {
+        action: 'start',
+        key: 'synthetic-matter-1',
+        title: 'Prepare synthetic follow-up',
+        doneWhen: 'Prepared',
+        brief: 'Check synthetic invoice.',
+        now: 'Reading invoice',
+        message: 'Starting synthetic follow-up.',
+      },
+      null,
+    );
+    assert.ok(startedTask);
+  },
+);

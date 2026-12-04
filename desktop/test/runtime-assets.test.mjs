@@ -6006,3 +6006,94 @@ test('local test installs refuse normal apps and cannot reuse or follow foreign 
   assert.equal(await readFile(saved, 'utf8'), 'synthetic preserved account data');
   assert.deepEqual(await readdir(foreign), ['test-profile.json']);
 });
+
+test(
+  'Windows guest holder exits automatically when its parent process is killed with SIGKILL',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const { spawn } = await import('node:child_process');
+    const root = await mkdtemp(join(tmpdir(), 'nod-holder-kill-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const fakeWsl = join(root, 'fake-wsl.sh');
+    const holderPidFile = join(root, 'holder.pid');
+    const parentReadyFile = join(root, 'parent.ready');
+    await writeFile(
+      fakeWsl,
+      `#!/bin/sh
+echo "$$" > "${holderPidFile}"
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = "--exec" ]; then
+    shift
+    break
+  fi
+  shift
+done
+if [ "$1" = "/usr/bin/sleep" ]; then
+  exec /bin/sleep 30
+fi
+exec "$@"
+`,
+      { mode: 0o755 },
+    );
+    const windowsUrl = new URL('../runtime/windows.mjs', import.meta.url).href;
+    const parent = spawn(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { writeFileSync } from 'node:fs';
+const mod = await import(${JSON.stringify(windowsUrl)});
+if (typeof mod.spawnDistributionHolder !== 'function') process.exit(2);
+mod.spawnDistributionHolder(${JSON.stringify(fakeWsl)}, ['--distribution', 'nod-synthetic', '--user', 'root', '--exec'], process.env);
+writeFileSync(${JSON.stringify(parentReadyFile)}, 'ready');
+setInterval(() => {}, 1000);`,
+      ],
+      { stdio: 'ignore' },
+    );
+    let holderPid = 0;
+    t.after(() => {
+      try {
+        process.kill(parent.pid, 'SIGKILL');
+      } catch {}
+      if (holderPid) {
+        try {
+          process.kill(holderPid, 'SIGKILL');
+        } catch {}
+      }
+    });
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline) {
+      if (parent.exitCode !== null) break;
+      const raw = await readFile(holderPidFile, 'utf8').catch(() => '');
+      if (raw.trim() && existsSync(parentReadyFile)) {
+        holderPid = Number(raw.trim());
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.equal(
+      parent.exitCode,
+      null,
+      'Expected spawnDistributionHolder to start and keep parent alive',
+    );
+    assert.ok(holderPid > 0, 'Expected holder PID to be recorded');
+
+    process.kill(parent.pid, 'SIGKILL');
+    await new Promise((resolve) => parent.once('exit', resolve));
+
+    let holderExited = false;
+    const exitDeadline = Date.now() + 3_000;
+    while (Date.now() < exitDeadline) {
+      try {
+        process.kill(holderPid, 0);
+      } catch (error) {
+        if (error.code === 'ESRCH') {
+          holderExited = true;
+          break;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.equal(holderExited, true, 'Expected holder process to exit on parent SIGKILL');
+  },
+);

@@ -1,5 +1,7 @@
 import {
+  lazy,
   memo,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -31,8 +33,10 @@ import {
   type AttachmentTrigger,
   type ImagePreview,
 } from './attachment-images';
-import AttachmentData, { PreviewUnavailable } from './attachment-data';
-import PdfPreview from './attachment-pdf';
+import { PreviewLoading, PreviewUnavailable } from './attachment-status';
+
+const AttachmentData = lazy(() => import('./attachment-data'));
+const PdfPreview = lazy(() => import('./attachment-pdf'));
 import { FileActions, fileDrag, prepareFile } from './file-actions';
 import { apiResponse, errorMessage, responseError } from '../lib/api';
 import { Button } from './ui';
@@ -190,7 +194,11 @@ const ArtifactView = memo(function ArtifactView({
       </div>
     );
   if (kind === 'image' && mode === 'code' && ownedArtifactUrl(item.url))
-    return <AttachmentData item={item} kind="text" mode="code" stage={stage} onDetail={onDetail} />;
+    return (
+      <Suspense fallback={<PreviewLoading />}>
+        <AttachmentData item={item} kind="text" mode="code" stage={stage} onDetail={onDetail} />
+      </Suspense>
+    );
   if (kind === 'image') return <ImageView item={item} onDetail={onDetail} onError={fail} />;
   if (kind === 'video') return <VideoView item={item} onDetail={onDetail} onError={fail} />;
   if (kind === 'audio')
@@ -199,8 +207,17 @@ const ArtifactView = memo(function ArtifactView({
         <AudioPlayer item={item} onDuration={(seconds) => onDetail(duration(seconds))} />
       </div>
     );
-  if (kind === 'pdf') return <PdfPreview url={item.url} onDetail={onDetail} />;
-  return <AttachmentData item={item} kind={kind} mode={mode} stage={stage} onDetail={onDetail} />;
+  if (kind === 'pdf')
+    return (
+      <Suspense fallback={<PreviewLoading />}>
+        <PdfPreview url={item.url} onDetail={onDetail} />
+      </Suspense>
+    );
+  return (
+    <Suspense fallback={<PreviewLoading />}>
+      <AttachmentData item={item} kind={kind} mode={mode} stage={stage} onDetail={onDetail} />
+    </Suspense>
+  );
 });
 
 function storedWidth() {

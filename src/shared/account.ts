@@ -15,6 +15,8 @@ export interface AccountSettings {
   onboardingCompleted: boolean;
   usageData: boolean;
   traces: boolean;
+  teamBotsNotified: boolean;
+  teamBotsDismissed: boolean;
 }
 
 export interface SessionResponse {
@@ -34,6 +36,8 @@ export interface AccountUpdate {
   onboardingCompleted?: true;
   usageData?: boolean;
   traces?: boolean;
+  teamBotsNotified?: true;
+  teamBotsDismissed?: true;
 }
 
 export type AccountPreferences = Preferences;

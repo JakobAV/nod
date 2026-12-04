@@ -1312,20 +1312,48 @@ button.message-work:is(:hover, :focus-visible) {
   background: var(--hover);
   color: var(--foreground);
 }
-.task-line-summary > svg {
+.task-line-summary[data-attention='needs_you'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+.task-line-summary[data-attention='failed'] {
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--error);
+  font-weight: 500;
+}
+.task-line-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.task-line-lead-icon {
+  flex: none;
+}
+.task-line-summary[data-attention='done'] .task-line-lead-icon {
+  color: var(--success);
+}
+.task-line-summary > .task-line-chevron {
   flex: none;
   transition: transform 200ms ease;
 }
-.task-line-summary[aria-expanded='true'] > svg {
+.task-line-summary[aria-expanded='true'] > .task-line-chevron {
   transform: rotate(180deg);
 }
 .task-line-needs {
   color: var(--accent);
   font-weight: 500;
 }
+.task-line-failed {
+  color: var(--error);
+  font-weight: 500;
+}
 .task-line-sep {
   margin-inline: 5px;
-  opacity: 0.6;
+  color: var(--muted-foreground);
+  font-weight: 400;
 }
 .task-line-pop {
   position: absolute;
@@ -1382,6 +1410,43 @@ button.message-work:is(:hover, :focus-visible) {
 .task-line-status[data-status='needs_you'] {
   color: var(--accent);
   font-weight: 500;
+}
+.task-line-status[data-status='failed'] {
+  color: var(--error);
+  font-weight: 500;
+}
+.task-line-row-icon {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.task-line-row-icon[data-status='needs_you'] {
+  color: var(--accent);
+}
+.task-line-row-icon[data-status='failed'] {
+  color: var(--error);
+}
+.task-line-row-icon[data-status='done'] {
+  color: var(--success);
+}
+.task-line-section-label {
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.task-line-jump {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.task-line-row-done:is(:hover, :focus-visible) .task-line-jump {
+  color: var(--foreground);
 }
 @container (max-width: 640px) {
   .task-line-summary:has(.task-line-needs) .task-line-running {
@@ -1453,6 +1518,30 @@ button.message-work:is(:hover, :focus-visible) {
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--accent-soft);
+}
+.task-stack-failed {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  color: var(--error);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.task-stack-failed svg {
+  flex: none;
+  margin-top: 2px;
+}
+.task-stack-result {
+  max-height: 36vh;
+  overflow: auto;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--hover);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .task-stack-ask .message-text {
   font-size: 13px;
@@ -1600,6 +1689,14 @@ button.task-chip:is(:hover, :focus-visible) {
 }
 .task-chip[data-status='needs_you'] .task-chip-kicker {
   color: var(--accent);
+  font-weight: 500;
+}
+.task-chip[data-status='failed'] .task-chip-kicker {
+  color: var(--error);
+  font-weight: 500;
+}
+.task-chip[data-status='done'] .task-chip-kicker {
+  color: var(--success);
   font-weight: 500;
 }
 .task-chip-title {

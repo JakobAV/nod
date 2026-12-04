@@ -1,10 +1,10 @@
 {
-  "version": "0.10.7",
-  "previousTag": "nod-v0.10.6",
-  "source": "7539e1834292a3eed78fd952db2e0104aadc30f2",
-  "highlights": "## 💬 Chat apps that keep working\n\n- **WhatsApp:** Some accounts now ask you to confirm the new linked device on your phone and scan again. Nod handles that step.\n- **WhatsApp links last:** A working link is no longer removed when WhatsApp can't be reached for a few minutes.\n- **Messages follow you:** Schedule results and reminders go to a chat app as soon as you pair it.\n- **Telegram:** Approval buttons disappear once you answer them.\n\n## 😴 Schedules and sleeping computers\n\nA computer that wakes for a moment no longer starts a due run and then drops it. Nod waits until the computer has stayed awake. If a run still stops partway, you see why and can select **Run now**.\n\nNod also reminds you once that schedules need this computer awake, and offers to turn on **Open at login** and **Keep this computer awake when plugged in**.\n\n## Also in this release\n\n- **Bifrost:** Connect a Bifrost gateway in **Settings → Models**.",
+  "version": "0.10.8",
+  "previousTag": "nod-v0.10.7",
+  "source": "36dc0c2577ff651aeb0b866cc94ff6cc4d5ffea2",
+  "highlights": "## ✅ See where every task stands\n\nTasks now show whether Nod is working, waiting on you, failed or done. Select a finished task to jump to its result in chat.\n\n## Also in this release\n\n- **Schedules:** Fixed scheduled briefs and reminders that ran but never arrived, and runs that stopped after a short sleep.\n- **Approvals:** When you ask Nod to check with you first, you get the approval card again.\n- **Faster app:** Nod loads less when it opens and stays smoother while long replies come in.\n- **Update notice:** **Try again** no longer gets stuck, and you can dismiss the notice while it works.\n- **OpenRouter:** Requests billed at a different price than listed now show their cost in **Usage** and count toward your limit.",
   "video": {
-    "url": "https://github.com/user-attachments/assets/669e0034-27af-40c1-a27f-4b32c8fee6be",
-    "releaseSha256": "defeb7fbb90b201b1644c4c1fdb8bea673c579b787e61e270a2582ca4cdbbcc7"
+    "url": "https://github.com/user-attachments/assets/f818fec5-7c48-44d9-b064-d35b5843c58f",
+    "releaseSha256": "074a6580601056850a51ac1c0740641fcae01816e7ecaa3b015b2bec0f970ec1"
   }
 }

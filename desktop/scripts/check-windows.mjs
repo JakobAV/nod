@@ -184,7 +184,7 @@ if (process.env.WORKSPACE_CONTAINER) {
     const profile = join(installation, 'synthetic-profile');
     const runtime = await import('../runtime/windows.mjs');
     const { openDatabase } = await import('../runtime/database.mjs');
-    const { availablePort, computerNames } = await import('../runtime/index.mjs');
+    const { availablePort, computerNames, finishRuntime } = await import('../runtime/index.mjs');
     const names = computerNames(profile);
     const system = (name) => join(process.env.SYSTEMROOT, 'System32', name);
     console.log('Checking that a WSL failure offers its repair and keeps the Windows error.');
@@ -303,6 +303,7 @@ if (process.env.WORKSPACE_CONTAINER) {
           dataRoot: profile,
           resourcesPath: engine,
           computerDirectory: elsewhere,
+          finishRuntime,
           onStatus: (value) => value.phase === 'downloading' || console.log(value.message),
           resolveDownloadUrl: async () =>
             'https://runtime.example.invalid/nod-Runtime-win32-x64.tar.gz',
@@ -399,6 +400,7 @@ if (process.env.WORKSPACE_CONTAINER) {
         {
           dataRoot: profile,
           resourcesPath: engine,
+          finishRuntime,
           onStatus: (value) => console.log(value.message),
         },
         () => {},
@@ -430,6 +432,7 @@ if (process.env.WORKSPACE_CONTAINER) {
             dataRoot: profile,
             resourcesPath: engine,
             database,
+            finishRuntime,
             onMoved: () => moved++,
             onStatus: (value) => console.log(value.message),
           },

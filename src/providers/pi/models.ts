@@ -69,6 +69,7 @@ const reconnectChatGpt = `Reconnect your ChatGPT account in ${appPages['/setting
 
 export const localModelSilenceMs = 30 * 60_000;
 export const modelFirstEventMs = 90_000;
+export const modelStreamSilenceMs = 10 * 60_000;
 
 function supportedModel(model: Model<Api>): Model<Api> {
   if (model.provider === 'groq' && model.id.startsWith('qwen/'))
@@ -1297,8 +1298,21 @@ export async function createPiModelRuntime(
     let completeRequest: ((error?: string, status?: number) => Promise<void>) | undefined;
     let settleBudget: ((spentUsd: number | null) => Promise<void>) | undefined;
     const silence = new AbortController();
+    const quiet = { ms: 0, streaming: false };
     let silenceTimer: ReturnType<typeof setTimeout> | undefined;
     const heard = () => clearTimeout(silenceTimer);
+    const armSilence = (streaming: boolean) => {
+      heard();
+      quiet.streaming = streaming;
+      quiet.ms =
+        access.provider === 'compatible'
+          ? localModelSilenceMs
+          : streaming
+            ? modelStreamSilenceMs
+            : modelFirstEventMs;
+      silenceTimer = setTimeout(() => silence.abort(), quiet.ms);
+      silenceTimer.unref?.();
+    };
     const guardedFetch =
       usesServerAddress(access.provider) ||
       access.provider === 'radius' ||
@@ -1324,7 +1338,7 @@ export async function createPiModelRuntime(
         await options?.onResponse?.(response, model);
       },
       onProviderStreamEvent: async (event, model) => {
-        heard();
+        armSilence(true);
         phase = 'stream';
         if (model.api === 'openai-completions') textContentParts(event);
         await options?.onProviderStreamEvent?.(event, model);
@@ -1473,66 +1487,66 @@ export async function createPiModelRuntime(
             : null;
         });
         phase = 'payload';
-        if (access.provider !== 'compatible') {
-          heard();
-          silenceTimer = setTimeout(() => silence.abort(), modelFirstEventMs);
-          silenceTimer.unref?.();
-        }
+        armSilence(false);
         return prepared;
       },
     });
     const events = createAssistantMessageEventStream();
     void (async () => {
-      for await (const event of upstream) {
-        if (usage && (event.type === 'done' || event.type === 'error'))
-          usage.apply(event.type === 'done' ? event.message.usage : event.error.usage);
-        if (event.type === 'error')
-          Object.assign(
-            event.error,
-            JSON.parse(
-              JSON.stringify(event.error, (_key, value) => {
-                if (typeof value !== 'string') return value;
-                for (const secret of secrets) value = value.replaceAll(secret, '[redacted]');
-                return value;
-              }),
-            ),
-          );
-        if (event.type === 'done' || event.type === 'error') heard();
-        if (event.type === 'error' && silence.signal.aborted && !options?.signal?.aborted) {
-          event.error.stopReason = 'error';
-          event.error.errorMessage = `${modelProviderNames[access.provider]} sent no response for ${modelFirstEventMs / 1000} seconds, so the request timed out.`;
-        }
-        if (event.type === 'error') {
-          const error = event.error;
-          error.errorMessage = `${error.errorMessage || 'The provider gave no reason.'}${status ? ` (HTTP ${status})` : ''}${transportCause ? ` (transport cause: ${transportCause})` : ''} [request phase: ${phase}]`;
-        }
-        if ((event.type === 'done' || event.type === 'error') && phase !== 'prepare') {
-          const message = event.type === 'done' ? event.message : event.error;
-          if (
-            message.stopReason !== 'aborted' &&
-            !options?.signal?.aborted &&
-            (message.stopReason !== 'error' ||
-              !(
-                isRetryableAssistantError(message) ||
-                isContextOverflow(message, target.contextWindow)
-              ))
-          )
-            await completeRequest?.(
-              message.stopReason === 'error' ? message.errorMessage : undefined,
-              status,
+      try {
+        for await (const event of upstream) {
+          if (usage && (event.type === 'done' || event.type === 'error'))
+            usage.apply(event.type === 'done' ? event.message.usage : event.error.usage);
+          if (event.type === 'error')
+            Object.assign(
+              event.error,
+              JSON.parse(
+                JSON.stringify(event.error, (_key, value) => {
+                  if (typeof value !== 'string') return value;
+                  for (const secret of secrets) value = value.replaceAll(secret, '[redacted]');
+                  return value;
+                }),
+              ),
             );
+          if (event.type === 'done' || event.type === 'error') heard();
+          if (event.type === 'error' && silence.signal.aborted && !options?.signal?.aborted) {
+            event.error.stopReason = 'error';
+            event.error.errorMessage = `${modelProviderNames[access.provider]} ${quiet.streaming ? 'stopped responding' : 'sent no response'} for ${quiet.ms / 1000} seconds, so the request timed out.`;
+          }
+          if (event.type === 'error') {
+            const error = event.error;
+            error.errorMessage = `${error.errorMessage || 'The provider gave no reason.'}${status ? ` (HTTP ${status})` : ''}${transportCause ? ` (transport cause: ${transportCause})` : ''} [request phase: ${phase}]`;
+          }
+          if ((event.type === 'done' || event.type === 'error') && phase !== 'prepare') {
+            const message = event.type === 'done' ? event.message : event.error;
+            if (
+              message.stopReason !== 'aborted' &&
+              !options?.signal?.aborted &&
+              (message.stopReason !== 'error' ||
+                !(
+                  isRetryableAssistantError(message) ||
+                  isContextOverflow(message, target.contextWindow)
+                ))
+            )
+              await completeRequest?.(
+                message.stopReason === 'error' ? message.errorMessage : undefined,
+                status,
+              );
+          }
+          if (event.type === 'done' || event.type === 'error') {
+            const message = event.type === 'done' ? event.message : event.error;
+            await settleBudget?.(piUsageMetrics(message.usage).costUsd ?? null);
+            requestFacts.set(message, {
+              requestPhase: phase,
+              requestKind: cacheWarm ? 'cache_warm' : 'regular',
+            });
+          }
+          events.push(event);
         }
-        if (event.type === 'done' || event.type === 'error') {
-          const message = event.type === 'done' ? event.message : event.error;
-          await settleBudget?.(piUsageMetrics(message.usage).costUsd ?? null);
-          requestFacts.set(message, {
-            requestPhase: phase,
-            requestKind: cacheWarm ? 'cache_warm' : 'regular',
-          });
-        }
-        events.push(event);
+        events.end(await upstream.result());
+      } finally {
+        heard();
       }
-      events.end(await upstream.result());
     })();
     if (reportCacheUsage && options?.maxTokens === 1 && options.maxRetries === 0) {
       const id = randomUUID();

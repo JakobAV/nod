@@ -160,7 +160,10 @@ export function TaskCard({ task, live }: { task: Task; live?: Activity }) {
         : 'todo';
   const chevron = <ChevronDown size={16} aria-hidden="true" className="task-preview-chevron" />;
   const handoffMessage = task.browserHandoff ? task.questionMessageId : null;
-  const startMessage = task.questionMessageId ?? task.messageId;
+  const startMessage =
+    task.status === 'done'
+      ? (task.finishMessageId ?? task.messageId)
+      : (task.questionMessageId ?? task.messageId);
   const line =
     expanded && task.status === 'needs_you'
       ? task.now || 'Waiting for your answer'
@@ -475,7 +478,7 @@ export function Scheduled({
         </div>
       )}
       {finished.length > 0 && (
-        <details className="schedule-inactive">
+        <details className="schedule-inactive" open={open.length === 0}>
           <summary>
             Finished <span>{finished.length}</span>
             <ChevronDown size={16} aria-hidden="true" />

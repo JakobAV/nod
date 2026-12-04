@@ -178,10 +178,15 @@ export function createActivity({
     keepAwake.set(working);
   }
 
+  let scheduleRunsReady = false;
+
   async function read(): Promise<LiveWork[]> {
-    const runs = Boolean(
-      (await pool.query("SELECT to_regclass('schedule_runs') AS name")).rows[0]?.name,
-    );
+    if (!scheduleRunsReady) {
+      scheduleRunsReady = Boolean(
+        (await pool.query("SELECT to_regclass('schedule_runs') AS name")).rows[0]?.name,
+      );
+    }
+    const runs = scheduleRunsReady;
     const { rows } = await pool.query(query(runs), [ownerId, trimCharacters]);
     const name = model?.();
     return rows

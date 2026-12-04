@@ -12,12 +12,17 @@ import { fileBytes } from '../shared/files.ts';
 import { lockSetup } from './locks.ts';
 
 export function createPostgresObjectStore(options: {
-  database: Pool | PoolClient;
+  database: Pick<Pool, 'query'> | Pool | PoolClient;
   ownerId: string;
-}): PrivateObjectStore & { initialize(): Promise<void> } {
+}): PrivateObjectStore & {
+  initialize(): Promise<void>;
+  forClient(client: Pick<Pool, 'query'>): PrivateObjectStore;
+} {
   if (!options.ownerId || options.ownerId.length > 200) throw objectFailure();
   const atomic = <T>(run: (client: PoolClient) => Promise<T>) =>
-    'totalCount' in options.database ? transaction(run, options.database) : run(options.database);
+    'totalCount' in options.database
+      ? transaction(run, options.database as Pool)
+      : run(options.database as PoolClient);
   async function safe<T>(action: () => Promise<T>) {
     try {
       return await action();
@@ -93,5 +98,7 @@ export function createPostgresObjectStore(options: {
         if (condition?.expectedVersion !== undefined && result.rowCount !== 1)
           throw new ObjectStoreConflict();
       }),
+    forClient: (client) =>
+      createPostgresObjectStore({ database: client, ownerId: options.ownerId }),
   };
 }

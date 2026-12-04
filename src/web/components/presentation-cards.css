@@ -51,39 +51,65 @@
 .card-band.card-pick-send {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 4px;
+  gap: 0;
+  padding: 0 16px 12px;
   border-top: 0;
 }
-.card-pick-bar {
+.card-pick-input {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
 }
-.card-pick-bar:empty {
-  display: none;
+.card-pick-input .choice-card-badge {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.card-pick-input .choice-card-badge[data-on] {
+  color: var(--primary);
+  background: transparent;
+}
+.card-pick-input:has(.card-pick-write:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  border-radius: 6px;
 }
 .card-pick-write {
-  flex: 1 1 160px;
+  flex: 1 1 auto;
   min-width: 0;
-  height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 0;
+  border: 0;
   outline: none;
   color: var(--foreground);
-  background: var(--surface);
+  background: transparent;
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
+  line-height: 20px;
 }
 .card-pick-write::placeholder {
   color: var(--muted-foreground);
 }
-.card-pick-write:focus-visible {
-  border-color: var(--ring);
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+.card-pick-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 10px;
+}
+.card-pick-footer:empty {
+  display: none;
+}
+.card-pick-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 .card-pick-hint {
   margin: 0;
@@ -238,11 +264,13 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
 .message-presentation button.card-tile[aria-disabled] {
   cursor: default;
 }
-.card-tiles li[data-chosen] .card-tile,
-.card-items[data-gutter='choice'] li[data-chosen] {
+.card-tiles li[data-chosen] .card-tile {
   border-color: var(--primary);
   box-shadow: 0 0 0 1px var(--primary);
   background: color-mix(in srgb, var(--primary) 7%, var(--surface-subtle));
+}
+.card-items[data-gutter='choice'] li[data-chosen] {
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
 }
 :is(.card-tiles, .card-items)[data-settled] li:not([data-chosen]) {
   opacity: 0.5;
@@ -359,7 +387,7 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
 }
 .card-items li[data-tall] .card-row {
   align-items: flex-start;
-  padding-block: 12px;
+  padding-block: 13px;
 }
 .card-items li[data-tall] .card-dot {
   margin-top: 8px;
@@ -415,8 +443,10 @@ a.card-row {
   min-width: 0;
 }
 .card-title {
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.35;
+  letter-spacing: -0.01em;
   overflow-wrap: break-word;
 }
 .card-sub,
@@ -440,12 +470,16 @@ a.card-row {
   flex-direction: column;
   align-items: flex-end;
   max-width: 40%;
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.3;
   text-align: right;
 }
 .card-value small {
   color: var(--muted-foreground);
   font-size: 12px;
+  font-weight: 400;
 }
 .card-chevron {
   flex: 0 0 auto;
@@ -520,19 +554,27 @@ a.card-row {
   margin-top: 4px;
 }
 .card-items[data-gutter='choice'] {
-  display: grid;
-  gap: 8px;
+  margin: 0 -16px;
 }
 .card-items[data-gutter='choice'] > li {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface-subtle);
+  padding: 0 16px;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+.card-items[data-gutter='choice'] > li[data-chosen] {
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+}
+.card-items[data-gutter='choice'] > li + li {
+  border-top: 0;
+}
+.card-items[data-gutter='choice'] > li + li > .card-row-pick {
+  border-top: 1px solid var(--border);
 }
 .card-items[data-gutter='choice'] .card-row {
-  padding-inline: 14px 4px;
+  padding-inline: 0;
 }
 .card-items[data-gutter='choice'] li:not(:has(.card-toggle)) .card-row {
-  padding-right: 14px;
+  padding-right: 0;
 }
 .card-row-pick {
   display: flex;
@@ -565,7 +607,7 @@ a.card-row {
   transform: rotate(180deg);
 }
 .card-items[data-gutter='choice'] .card-detail {
-  padding: 0 14px 14px 44px;
+  padding: 0 0 14px 30px;
 }
 .card-stop,
 .card-warning {
@@ -1009,15 +1051,20 @@ button.card-contender {
   width: 18px;
   box-sizing: border-box;
 }
+.card-contender:not(:has(.card-contender-image)) {
+  padding: 6px 8px 8px;
+  border-color: transparent;
+  background: transparent;
+}
 .card-contender:not(:has(.card-contender-image)) .card-radio {
-  top: 9px;
-  right: 9px;
+  top: 7px;
+  right: 7px;
 }
 .card-contender:not(:has(.card-contender-image)) .card-pick {
   position: static;
   order: -1;
   align-self: flex-start;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .card-contender:not(:has(.card-contender-image)):has(.card-radio) .card-contender-text {
   padding-right: 22px;
@@ -1033,13 +1080,13 @@ button.card-contender {
   object-fit: contain;
   background: var(--surface-subtle);
 }
-.card-compare th[data-winner] .card-contender {
+.card-compare th[data-winner] .card-contender:has(.card-contender-image) {
   border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
 }
 .card-compare th[data-chosen] .card-contender {
   border-color: var(--primary);
   box-shadow: 0 0 0 1px var(--primary);
-  background: color-mix(in srgb, var(--primary) 7%, var(--surface-subtle));
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
 }
 .card-compare[data-settled] thead th:not([data-chosen]) {
   opacity: 0.5;
@@ -1097,7 +1144,10 @@ button.card-contender {
   :is(a, button).card-row:hover .card-chevron {
     color: var(--foreground);
   }
-  .card-items[data-gutter='choice'] li:has(.card-row:not([aria-disabled]):hover),
+  .card-items[data-gutter='choice']
+    li:not([data-chosen]):has(.card-row:not([aria-disabled]):hover) {
+    background: var(--surface-subtle);
+  }
   .message-presentation button.card-tile:not([aria-disabled]):hover {
     border-color: var(--gray-50);
   }

@@ -361,7 +361,7 @@ export function createTrust(options: {
     return (result as { readOnly?: unknown } | undefined)?.readOnly === true;
   }
 
-  async function answer(reply: string) {
+  async function answer(reply: string, signal?: AbortSignal) {
     const thumb = /^(👍|👎)\uFE0F?\p{Emoji_Modifier}?$/u.exec(reply.trim());
     if (thumb) return thumb[1] === '👍';
     const question: DecisionQuestion = {
@@ -377,7 +377,10 @@ export function createTrust(options: {
         },
       ],
     };
-    const result = await review(answerInstructions, { reply }, undefined, question);
+    const timeout = AbortSignal.timeout(10_000);
+    const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const result = await review(answerInstructions, { reply }, deadline, question);
+    deadline.throwIfAborted();
     const value = result && typeof result === 'object' && (result as { answer?: unknown }).answer;
     return value === 'yes' ? true : value === 'no' ? false : undefined;
   }

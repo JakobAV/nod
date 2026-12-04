@@ -351,6 +351,17 @@ export function ScheduleRow({
   );
 }
 
+function quietScheduleRun(run: ScheduleRun) {
+  return (
+    run.status === 'succeeded' &&
+    !run.error &&
+    !run.messageId &&
+    !run.observation &&
+    !run.attachmentMessageId &&
+    (run.quiet ?? true)
+  );
+}
+
 function ScheduleRunLine({
   run,
   selected,
@@ -384,7 +395,10 @@ function ScheduleRunLine({
             const failure = run.error ? describeModelFailure(run.error) : undefined;
             return failure
               ? `${failure.title} — ${failure.guidance}`
-              : (run.error ?? run.messagePreview ?? run.observation?.summary ?? '');
+              : run.error ||
+                  run.messagePreview ||
+                  run.observation?.summary ||
+                  (quietScheduleRun(run) ? 'Checked — nothing to send' : '');
           })()}
         </span>
         <span className="schedule-run-cost">
@@ -406,7 +420,7 @@ function ScheduleRunDetail({
 }) {
   const dateFormat = useDateFormat();
   const date = (value: string) => scheduleDate(value, run.timeZone, dateFormat);
-  const text = run.messageText ?? run.messagePreview ?? '';
+  const text = run.messageText || run.messagePreview || '';
   const facts = [
     typeof run.costUsd === 'number'
       ? `${money(run.costUsd)}${['queued', 'running', 'waiting'].includes(run.status) ? ' so far' : ' recorded cost'}`
@@ -462,10 +476,12 @@ function ScheduleRunDetail({
           </a>
         </p>
       )}
-      {text.trim() && (
+      {text.trim() ? (
         <div className="schedule-run-text">
           <MessageText text={text} />
         </div>
+      ) : (
+        quietScheduleRun(run) && <p className="saved-plan-note">Checked — nothing to send.</p>
       )}
       {run.attachmentMessageId && (
         <Button

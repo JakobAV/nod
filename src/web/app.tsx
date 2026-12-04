@@ -1,13 +1,15 @@
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ArrowLeft } from './components/icons';
 import { Chat } from './pages/chat';
-import { Usage } from './pages/usage';
-import { Vault } from './pages/vault';
-import { Apps } from './pages/apps';
-import { Channels } from './pages/channels';
-import { Payment } from './pages/payment';
-import { Scheduled } from './pages/tasks';
-import { PreparedWork } from './pages/prepared';
 import { useAppState } from './hooks/use-app-state';
 import { useChatUnread } from './hooks/use-chat-unread';
 import { useBrowserNotifications } from './hooks/use-browser-notifications';
@@ -26,15 +28,34 @@ import { FeedbackDialog } from './components/feedback';
 import { createFeedbackCapture } from './lib/feedback-capture';
 import { navigate, replaceNavigation, sidebarItems, subscribeNavigation } from './lib/navigation';
 import { appPagePath, preparedWorkId } from '../shared/app-links';
-import { BrowserWindow } from './pages/browser';
 import { readUiPreference, writeUiPreference } from './lib/ui-preferences';
 import type { AccountPreferences, AccountUpdate, SessionResponse } from '../shared/account';
 import type { useSession } from './hooks/use-session';
-import { Privacy } from './pages/privacy';
-import { Onboarding } from './pages/onboarding';
-import { SurveyCard } from './components/survey-card';
-import { AccountSettings, isSettingsPage, settingsSections } from './components/account-settings';
+import { isSettingsPage, settingsSections } from './lib/settings-sections';
 import { capturePageview } from './lib/analytics';
+
+const Usage = lazy(() => import('./pages/usage').then((m) => ({ default: m.Usage })));
+const Vault = lazy(() => import('./pages/vault').then((m) => ({ default: m.Vault })));
+const Apps = lazy(() => import('./pages/apps').then((m) => ({ default: m.Apps })));
+const Channels = lazy(() => import('./pages/channels').then((m) => ({ default: m.Channels })));
+const Payment = lazy(() => import('./pages/payment').then((m) => ({ default: m.Payment })));
+const Scheduled = lazy(() => import('./pages/tasks').then((m) => ({ default: m.Scheduled })));
+const PreparedWork = lazy(() =>
+  import('./pages/prepared').then((m) => ({ default: m.PreparedWork })),
+);
+const BrowserWindow = lazy(() =>
+  import('./pages/browser').then((m) => ({ default: m.BrowserWindow })),
+);
+const Privacy = lazy(() => import('./pages/privacy').then((m) => ({ default: m.Privacy })));
+const Onboarding = lazy(() =>
+  import('./pages/onboarding').then((m) => ({ default: m.Onboarding })),
+);
+const AccountSettings = lazy(() =>
+  import('./components/account-settings').then((m) => ({ default: m.AccountSettings })),
+);
+const SurveyCard = lazy(() =>
+  import('./components/survey-card').then((m) => ({ default: m.SurveyCard })),
+);
 import type { AccountControls, AccountTab } from './components/account-menu';
 import { usePageData } from './hooks/use-page-data';
 import { resolveBrowserRegion, setDateFormat } from './lib/date-format';
@@ -207,6 +228,7 @@ function Workspace({
       {!settingsPage(path) && (
         <Sidebar
           path={path}
+          collapsed={collapsed}
           unreadCount={unread.count}
           unreadPending={unread.pending}
           presence={
@@ -274,21 +296,27 @@ function Workspace({
                 <ChatSkeleton />
               )}
             </div>
-            {(path === '/usage' || path === '/vault') && (
-              <>
-                <Usage hidden={path !== '/usage'} />
-                <Vault hidden={path !== '/vault'} />
-              </>
-            )}
-            {path === '/apps' && (
-              <Apps key={session.user!.id} configuration={state?.configuration} onAsk={askInChat} />
-            )}
-            {path === '/channels' && <Channels />}
-            {path === '/tasks' && (
-              <Scheduled onAsk={askInChat} activity={connected ? state?.activity : undefined} />
-            )}
-            {preparedWorkId(path) && <PreparedWork key={path} id={preparedWorkId(path)!} />}
-            {settings}
+            <Suspense fallback={null}>
+              {(path === '/usage' || path === '/vault') && (
+                <>
+                  <Usage hidden={path !== '/usage'} />
+                  <Vault hidden={path !== '/vault'} />
+                </>
+              )}
+              {path === '/apps' && (
+                <Apps
+                  key={session.user!.id}
+                  configuration={state?.configuration}
+                  onAsk={askInChat}
+                />
+              )}
+              {path === '/channels' && <Channels />}
+              {path === '/tasks' && (
+                <Scheduled onAsk={askInChat} activity={connected ? state?.activity : undefined} />
+              )}
+              {preparedWorkId(path) && <PreparedWork key={path} id={preparedWorkId(path)!} />}
+              {settings}
+            </Suspense>
             {!settingsPage(path) &&
               !preparedWorkId(path) &&
               !sidebarItems.some((item) => item.path === path) && (
@@ -358,6 +386,10 @@ function AuthenticatedApp({
     setFeedbackDiscovery(false);
   };
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackMounted, setFeedbackMounted] = useState(false);
+  useEffect(() => {
+    if (feedbackOpen) setFeedbackMounted(true);
+  }, [feedbackOpen]);
   const [feedbackScreenshot, setFeedbackScreenshot] = useState<File | null>(null);
   const draftCapture = useMemo(() => createFeedbackCapture(session.user!.id), [session.user!.id]);
   const feedbackCapture = useRef<Promise<File | null> | null>(null);
@@ -388,6 +420,10 @@ function AuthenticatedApp({
     onFeedbackHandled();
   }, [feedbackRequest, onFeedbackHandled]);
   const settingsOpen = settingsPage(path);
+  const [settingsMounted, setSettingsMounted] = useState(settingsOpen);
+  useEffect(() => {
+    if (settingsOpen) setSettingsMounted(true);
+  }, [settingsOpen]);
   const settingsReturn = useRef<{ path: string; trigger: HTMLElement | null }>({
     path: settingsOpen || path === '/memory' ? '/' : path,
     trigger: null,
@@ -531,11 +567,15 @@ function AuthenticatedApp({
     theme: session.settings!.theme,
     usageData: session.settings!.usageData,
     traces: session.capabilities.traces ? session.settings!.traces : undefined,
+    teamBotsNotified: session.settings!.teamBotsNotified,
+    teamBotsDismissed: session.settings!.teamBotsDismissed,
     saving,
     onSettings: openSettings,
     onTheme: (theme) => onAccountUpdate({ theme }),
     onUsageData: (usageData) => onAccountUpdate({ usageData }),
     onTraces: (traces) => onAccountUpdate({ traces }),
+    onTeamBotsNotify: () => onAccountUpdate({ teamBotsNotified: true }),
+    onTeamBotsDismiss: () => onAccountUpdate({ teamBotsDismissed: true }),
   };
   const allowed = path !== '/browser' || session.capabilities.developer;
   const payment = /^\/payments\/([^/]+)\/?$/.exec(path);
@@ -549,38 +589,48 @@ function AuthenticatedApp({
           </Button>
         </main>
       ) : path === '/browser' ? (
-        desktopSettingsAvailable() ? (
-          <BrowserWindow />
-        ) : (
-          <BrowserNotificationWindow
-            key={session.user!.id}
-            ownerId={session.user!.id}
-            onFocusMessage={setBrowserNotificationTarget}
-          />
-        )
+        <Suspense fallback={null}>
+          {desktopSettingsAvailable() ? (
+            <BrowserWindow />
+          ) : (
+            <BrowserNotificationWindow
+              key={session.user!.id}
+              ownerId={session.user!.id}
+              onFocusMessage={setBrowserNotificationTarget}
+            />
+          )}
+        </Suspense>
       ) : payment ? (
-        <Payment key={payment[1]} id={payment[1]} />
+        <Suspense fallback={null}>
+          <Payment key={payment[1]} id={payment[1]} />
+        </Suspense>
       ) : onboarding ? (
-        <Onboarding
-          user={session.user!}
-          onFeedback={openFeedback}
-          usageShared={Boolean(session.analytics?.enabled)}
-          updatesEmail={session.capabilities.updatesEmail}
-          traces={account.traces}
-          onTraces={account.onTraces}
-          onComplete={async () => {
-            setFinishingOnboarding(true);
-            await finishOnboarding(session.settings!.onboardingCompleted, () =>
-              onAccountUpdate({ onboardingCompleted: true }),
-            );
-            pendingDesktopPage.current = null;
-            replaceNavigation('/');
-            setFinishingOnboarding(false);
-          }}
-        />
+        <Suspense fallback={<SetupProgress title="Opening Nod…" />}>
+          <Onboarding
+            user={session.user!}
+            onFeedback={openFeedback}
+            usageShared={Boolean(session.analytics?.enabled)}
+            updatesEmail={session.capabilities.updatesEmail}
+            traces={account.traces}
+            onTraces={account.onTraces}
+            onComplete={async () => {
+              setFinishingOnboarding(true);
+              await finishOnboarding(session.settings!.onboardingCompleted, () =>
+                onAccountUpdate({ onboardingCompleted: true }),
+              );
+              pendingDesktopPage.current = null;
+              replaceNavigation('/');
+              setFinishingOnboarding(false);
+            }}
+          />
+        </Suspense>
       ) : (
         <>
-          <SurveyCard />
+          {Boolean(session.analytics?.enabled && session.analytics?.surveys) && (
+            <Suspense fallback={null}>
+              <SurveyCard />
+            </Suspense>
+          )}
           <Workspace
             path={path}
             session={session}
@@ -589,55 +639,57 @@ function AuthenticatedApp({
             onFocusMessageHandled={() => setBrowserNotificationTarget(undefined)}
             onReturnToMemory={memorySource ? () => openSettings('Memory') : undefined}
             settings={
-              <AccountSettings
-                account={account}
-                open={settingsOpen}
-                initialTab={settingsTab}
-                openRequest={settingsRequest}
-                onOpenSource={(messageId) => {
-                  setMemorySource(true);
-                  window.dispatchEvent(
-                    new CustomEvent('nod:focus-message', {
-                      detail: { messageId, source: 'memory' },
-                    }),
-                  );
-                }}
-                onOpenChange={(open) => {
-                  if (!open) {
-                    const previous = settingsReturn.current;
-                    navigate(previous.path);
-                    window.requestAnimationFrame(() => {
-                      if (window.location.pathname !== previous.path) return;
-                      if (
-                        previous.trigger?.isConnected &&
-                        !previous.trigger.closest('[hidden], [inert]')
-                      ) {
-                        previous.trigger.focus({ preventScroll: true });
-                        if (document.activeElement === previous.trigger) return;
-                      }
-                      const composer =
-                        previous.path === '/'
-                          ? document.querySelector<HTMLElement>(
-                              '.composer-editor[contenteditable="true"]',
-                            )
-                          : null;
-                      (composer ?? document.getElementById('workspace'))?.focus({
-                        preventScroll: true,
+              (settingsMounted || settingsOpen) && (
+                <AccountSettings
+                  account={account}
+                  open={settingsOpen}
+                  initialTab={settingsTab}
+                  openRequest={settingsRequest}
+                  onOpenSource={(messageId) => {
+                    setMemorySource(true);
+                    window.dispatchEvent(
+                      new CustomEvent('nod:focus-message', {
+                        detail: { messageId, source: 'memory' },
+                      }),
+                    );
+                  }}
+                  onOpenChange={(open) => {
+                    if (!open) {
+                      const previous = settingsReturn.current;
+                      navigate(previous.path);
+                      window.requestAnimationFrame(() => {
+                        if (window.location.pathname !== previous.path) return;
+                        if (
+                          previous.trigger?.isConnected &&
+                          !previous.trigger.closest('[hidden], [inert]')
+                        ) {
+                          previous.trigger.focus({ preventScroll: true });
+                          if (document.activeElement === previous.trigger) return;
+                        }
+                        const composer =
+                          previous.path === '/'
+                            ? document.querySelector<HTMLElement>(
+                                '.composer-editor[contenteditable="true"]',
+                              )
+                            : null;
+                        (composer ?? document.getElementById('workspace'))?.focus({
+                          preventScroll: true,
+                        });
                       });
-                    });
+                    }
+                  }}
+                  onTabChange={(tab, replace) => {
+                    if (replace) {
+                      replaceNavigation(settingsPath(tab));
+                    } else navigate(settingsPath(tab));
+                  }}
+                  onReplayOnboarding={
+                    import.meta.env?.DEV === true && !desktopSettingsAvailable()
+                      ? () => navigate('/onboarding?replay=1')
+                      : undefined
                   }
-                }}
-                onTabChange={(tab, replace) => {
-                  if (replace) {
-                    replaceNavigation(settingsPath(tab));
-                  } else navigate(settingsPath(tab));
-                }}
-                onReplayOnboarding={
-                  import.meta.env?.DEV === true && !desktopSettingsAvailable()
-                    ? () => navigate('/onboarding?replay=1')
-                    : undefined
-                }
-              />
+                />
+              )
             }
             onFeedback={openFeedback}
             onDismissFeedbackDiscovery={
@@ -648,19 +700,23 @@ function AuthenticatedApp({
           />
         </>
       )}
-      <FeedbackDialog
-        key={session.user!.id}
-        ownerId={session.user!.id}
-        screenshot={feedbackScreenshot}
-        onDraftCleared={draftCapture.reset}
-        open={feedbackOpen}
-        onOpenChange={setFeedbackOpen}
-        returnFocus={() =>
-          feedbackTrigger.current?.isConnected
-            ? feedbackTrigger.current
-            : document.getElementById('feedback-launcher')
-        }
-      />
+      {(feedbackMounted || feedbackOpen) && (
+        <Suspense fallback={null}>
+          <FeedbackDialog
+            key={session.user!.id}
+            ownerId={session.user!.id}
+            screenshot={feedbackScreenshot}
+            onDraftCleared={draftCapture.reset}
+            open={feedbackOpen}
+            onOpenChange={setFeedbackOpen}
+            returnFocus={() =>
+              feedbackTrigger.current?.isConnected
+                ? feedbackTrigger.current
+                : document.getElementById('feedback-launcher')
+            }
+          />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -778,7 +834,9 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
       {updating ? (
         <SetupProgress title="Updating Nod…" description="Nod reopens when it’s done." />
       ) : /^\/privacy\/?$/.test(path) ? (
-        <Privacy />
+        <Suspense fallback={null}>
+          <Privacy />
+        </Suspense>
       ) : (
         <AccountApp
           sessionState={sessionState}

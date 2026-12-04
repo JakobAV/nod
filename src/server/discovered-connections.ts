@@ -911,8 +911,7 @@ export async function createDiscoveredConnections(
     let authorizationFailed = false;
     let authorizationError: unknown;
     try {
-      const result = await transaction(async (client) => {
-        const pending = await proposal(id, client, true);
+      const checkState = (pending: ProposalRow) => {
         if (
           (expectedStateHash && pending.oauth_state_hash !== expectedStateHash) ||
           (suppliedStateHash !== undefined && pending.oauth_state_hash !== suppliedStateHash)
@@ -925,6 +924,11 @@ export async function createDiscoveredConnections(
           throw error('This app is already connected.', 409);
         if (pending.oauth_status === 'completing')
           throw error('Sign-in is finishing. Wait a moment.', 409);
+        return path;
+      };
+      const prepared = await transaction(async (client) => {
+        const pending = await proposal(id, client, true);
+        const path = checkState(pending);
         let saved: { url?: string; attempt?: string; clientId?: string } | undefined;
         if (pending.oauth_state_hash) {
           saved = JSON.parse((await options.grantVault.read(pending.id, client)).value);
@@ -937,39 +941,55 @@ export async function createDiscoveredConnections(
                 [pending.id, owner, returnTo],
               );
             return {
-              url: saved.url,
-              ...(typeof saved.attempt === 'string' &&
-              /^[A-Za-z0-9_-]{43}$/.test(saved.attempt) &&
-              createHash('sha256').update(saved.attempt).digest('hex') === pending.oauth_state_hash
-                ? { attempt: saved.attempt }
-                : {}),
-            };
+              reused: {
+                url: saved.url,
+                ...(typeof saved.attempt === 'string' &&
+                /^[A-Za-z0-9_-]{43}$/.test(saved.attempt) &&
+                createHash('sha256').update(saved.attempt).digest('hex') ===
+                  pending.oauth_state_hash
+                  ? { attempt: saved.attempt }
+                  : {}),
+              },
+            } as const;
           }
         }
         const selectedClientId = clientId ?? saved?.clientId;
         if (path.clientIdRequired && !selectedClientId) throw error('Enter the client ID.');
-        attempt = pending;
-        const state = randomBytes(32).toString('base64url');
-        let started: Awaited<ReturnType<DiscoveredOAuth['begin']>>;
-        try {
-          started = await via(path).oauth.begin(
-            path.endpoint,
-            callbackUrl(),
-            state,
-            path.scope,
-            selectedClientId,
-            path.kind === 'http' ? path.oauth : undefined,
-          );
-        } catch (cause) {
-          authorizationFailed = true;
-          authorizationError = cause;
-          const reason =
-            (cause instanceof Error && (cause.message || Object(cause).errorCode)) || String(cause);
-          throw error(
-            `The service sign-in could not start: ${redactSecretText(String(reason)).slice(0, 500)}`,
-            502,
-          );
-        }
+        return {
+          pending,
+          path,
+          selectedClientId,
+          priorStateHash: pending.oauth_state_hash ?? null,
+        } as const;
+      }, pool);
+      if ('reused' in prepared) return prepared.reused;
+      attempt = prepared.pending;
+      const state = randomBytes(32).toString('base64url');
+      let started: Awaited<ReturnType<DiscoveredOAuth['begin']>>;
+      try {
+        started = await via(prepared.path).oauth.begin(
+          prepared.path.endpoint,
+          callbackUrl(),
+          state,
+          prepared.path.scope,
+          prepared.selectedClientId,
+          prepared.path.kind === 'http' ? prepared.path.oauth : undefined,
+        );
+      } catch (cause) {
+        authorizationFailed = true;
+        authorizationError = cause;
+        const reason =
+          (cause instanceof Error && (cause.message || Object(cause).errorCode)) || String(cause);
+        throw error(
+          `The service sign-in could not start: ${redactSecretText(String(reason)).slice(0, 500)}`,
+          502,
+        );
+      }
+      const result = await transaction(async (client) => {
+        const pending = await proposal(id, client, true);
+        checkState(pending);
+        if ((pending.oauth_state_hash ?? null) !== prepared.priorStateHash)
+          throw error('This sign-in changed. Use the newest window or try again.', 409);
         const updated = await client.query(
           `UPDATE discovered_connection_proposals
          SET account_name=$3,oauth_state_hash=$4,oauth_status='pending',oauth_error=NULL,link_hash=$5,callback_return_to=$6
@@ -990,7 +1010,7 @@ export async function createDiscoveredConnections(
             state: started.saved,
             url: started.url,
             attempt: state,
-            ...(selectedClientId ? { clientId: selectedClientId } : {}),
+            ...(prepared.selectedClientId ? { clientId: prepared.selectedClientId } : {}),
           }),
           client,
           new Date(Date.now() + 15 * 60_000),

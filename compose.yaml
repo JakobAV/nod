@@ -2,6 +2,7 @@ name: nod-local
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: nod
       POSTGRES_PASSWORD: ${NOD_POSTGRES_PASSWORD:?Run pnpm start from the repository root to set up and start Nod.}
@@ -21,6 +22,7 @@ services:
       dockerfile: Dockerfile.browser
     container_name: nod-browser
     hostname: nod-browser
+    restart: unless-stopped
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -51,6 +53,7 @@ services:
       dockerfile: Dockerfile.workspace
     image: nod-local-workspace
     container_name: nod-workspace
+    restart: unless-stopped
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -68,6 +71,7 @@ services:
     command: ['sleep', 'infinity']
   workspace-network:
     image: nod-local-workspace
+    restart: unless-stopped
     pull_policy: never
     dns: [1.1.1.1, 8.8.8.8]
     user: root

@@ -133,24 +133,26 @@ export function usagePdf(report: UsageReport, exported: Date) {
   }
   y -= 12;
   line('This month’s runs', 12, true, 22);
+  const dayFormatter = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone,
+  });
+  const timeFormatter = new Intl.DateTimeFormat(locale, {
+    ...clockOptions(locale, report.hourCycle),
+    timeZone,
+  });
   let day = '';
   for (const entry of entries) {
     const at = new Date(entry.at);
-    const label = at.toLocaleDateString(locale, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      timeZone,
-    });
+    const label = dayFormatter.format(at);
     if (label !== day) {
       day = label;
       y -= 6;
       line(label, 9, true, 14);
     }
-    const time = at.toLocaleTimeString(locale, {
-      ...clockOptions(locale, report.hourCycle),
-      timeZone,
-    });
+    const time = timeFormatter.format(at);
     const did = [...new Set(entry.actions.map(actionText))].join(', ');
     line(
       `${time}  ${entry.title}${did ? ` (${did})` : ''}`,

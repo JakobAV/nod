@@ -101,10 +101,11 @@ export function createPreferencesStore(pool: Pool, ownerId: string, analytics?: 
   const validate = validatePreferences;
   return {
     validate,
-    async get(): Promise<Preferences> {
-      const result = await pool.query(`SELECT ${columns} FROM preferences WHERE owner_id=$1`, [
-        ownerId,
-      ]);
+    async get(connection: Pick<Pool, 'query'> = pool): Promise<Preferences> {
+      const result = await connection.query(
+        `SELECT ${columns} FROM preferences WHERE owner_id=$1`,
+        [ownerId],
+      );
       return result.rows[0] ?? { ...defaultPreferences };
     },
     async update(

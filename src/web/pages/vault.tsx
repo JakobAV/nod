@@ -1,5 +1,5 @@
 import { PageTitle } from '../components/page-title';
-import { useEffect, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionMenu, ActionMenuItem } from '../components/action-menu';
 import { ChevronRight, CreditCard, Globe, Import, KeyRound, Plus } from '../components/icons';
 import type { VaultListEntry } from '../../shared/contracts';
@@ -56,17 +56,31 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
   const items = entries ?? [];
   const empty = Boolean(entries) && !items.length;
   const split = !phone && !empty;
-  const search = query.trim().toLowerCase();
-  const visible = items
-    .filter(
-      (item) =>
-        !search ||
-        [item.label, subtitle(item), item.kind === 'card' ? '' : originLabel(item.origin)]
-          .join(' ')
-          .toLowerCase()
-          .includes(search),
-    )
-    .sort((a, b) => a.label.localeCompare(b.label));
+  const deferredQuery = useDeferredValue(query);
+  const indexed = useMemo(
+    () =>
+      [...items]
+        .sort((a, b) => a.label.localeCompare(b.label))
+        .map((item) => ({
+          item,
+          haystack: [
+            item.label,
+            subtitle(item),
+            item.kind === 'card' ? '' : originLabel(item.origin),
+          ]
+            .join(' ')
+            .toLowerCase(),
+        })),
+    [items],
+  );
+  const search = deferredQuery.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      search
+        ? indexed.filter((entry) => entry.haystack.includes(search)).map((entry) => entry.item)
+        : indexed.map((entry) => entry.item),
+    [indexed, search],
+  );
   const selected =
     items.find((item) => item.id === selectedId) ??
     (selectedId === undefined && split && !adding ? visible[0] : undefined);

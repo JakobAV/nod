@@ -17,6 +17,7 @@ export function subscribeAppEvents(
   let source: EventSource | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let delay = 1000;
+  let lastSessionRefresh = 0;
   function current() {
     const session = sessionStore.getSnapshot();
     return (
@@ -31,13 +32,21 @@ export function subscribeAppEvents(
     if (!current() || timer !== undefined) return;
     timer = setTimeout(() => {
       timer = undefined;
-      if (current() && source?.readyState === EventSource.CLOSED) connect();
+      if (current() && (!source || source.readyState === EventSource.CLOSED)) connect();
     }, delay);
     delay = Math.min(delay * 2, 30_000);
   }
   function release() {
     source?.close();
     feedbackClient.sources = feedbackClient.sources.filter((item) => item !== source);
+  }
+  function wake() {
+    if (!current()) return;
+    delay = 1000;
+    if (!source || source.readyState === EventSource.CLOSED) {
+      clearRetry();
+      connect();
+    }
   }
   function connect() {
     if (!current()) return;
@@ -56,7 +65,7 @@ export function subscribeAppEvents(
     };
     events.onerror = () => {
       if (!accepted()) return;
-      const closed = events.readyState === EventSource.CLOSED;
+      const closed = events.readyState === EventSource.CLOSED || events.readyState === 0;
       feedbackClient.streamReconnects++;
       recordFeedbackError(
         'error',
@@ -66,8 +75,15 @@ export function subscribeAppEvents(
       );
       opened = false;
       handlers.error();
-      void sessionStore.refresh();
-      if (closed) schedule();
+      const now = Date.now();
+      if (now - lastSessionRefresh >= 5_000) {
+        lastSessionRefresh = now;
+        void sessionStore.refresh();
+      }
+      if (closed) {
+        release();
+        schedule();
+      }
     };
     events.onmessage = (event) => {
       if (!accepted()) return;
@@ -75,8 +91,21 @@ export function subscribeAppEvents(
       handlers.message(event);
     };
   }
+  function onVisibility() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') wake();
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', wake);
+    if (typeof document !== 'undefined')
+      document.addEventListener('visibilitychange', onVisibility);
+  }
   function dispose() {
     disposed = true;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', wake);
+      if (typeof document !== 'undefined')
+        document.removeEventListener('visibilitychange', onVisibility);
+    }
     clearRetry();
     release();
     source = undefined;

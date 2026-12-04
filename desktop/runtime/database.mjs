@@ -16,7 +16,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { availablePort, execute } from './index.mjs';
+import { availablePort, execute } from './assets.mjs';
 
 const stateVersion = 1;
 

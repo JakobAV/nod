@@ -36,6 +36,7 @@ const events = new Set([
   'engine_start',
   'engine_exit',
   'health_timeout',
+  'wake_recovery',
   'startup_failed',
   'update',
 ]);

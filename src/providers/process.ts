@@ -6,11 +6,18 @@ export interface ProcessOptions {
   input?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  maxBytes?: number;
 }
 
 export class RuntimeTimeLimitError extends Error {
   constructor() {
     super('Runtime command exceeded its time limit.');
+  }
+}
+
+export class RuntimeOutputLimitError extends Error {
+  constructor() {
+    super('Runtime command output exceeded its size limit.');
   }
 }
 
@@ -48,21 +55,34 @@ export function runProcess(
     });
     const chunks: Buffer[] = [];
     const errors: Buffer[] = [];
+    let receivedBytes = 0;
     let stopped = false;
+    let overflowed = false;
     const stop = () => {
       stopped = true;
       child.kill('SIGKILL');
     };
+    const recordChunk = (target: Buffer[], chunk: Buffer) => {
+      if (overflowed) return;
+      receivedBytes += chunk.length;
+      if (options.maxBytes !== undefined && receivedBytes > options.maxBytes) {
+        overflowed = true;
+        child.kill('SIGKILL');
+        return;
+      }
+      target.push(chunk);
+    };
     const timer = options.timeoutMs === undefined ? undefined : setTimeout(stop, options.timeoutMs);
     const abort = () => stop();
     options.signal?.addEventListener('abort', abort, { once: true });
-    child.stdout.on('data', (chunk) => chunks.push(chunk));
-    child.stderr.on('data', (chunk) => errors.push(chunk));
+    child.stdout.on('data', (chunk: Buffer) => recordChunk(chunks, chunk));
+    child.stderr.on('data', (chunk: Buffer) => recordChunk(errors, chunk));
     child.on('error', () => reject(new Error('The required runtime executable is unavailable.')));
     child.on('close', (code) => {
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', abort);
       if (options.signal?.aborted) return reject(new Error('Task cancelled.'));
+      if (overflowed) return reject(new RuntimeOutputLimitError());
       if (stopped) return reject(new RuntimeTimeLimitError());
       resolve({
         stdout: Buffer.concat(chunks).toString('utf8'),

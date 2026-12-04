@@ -247,6 +247,11 @@ const sleepNotice=client.capture('sleep_notice_answered',{choice:'turn_on',setti
 check('SL-bounded',sleepNotice?.properties.choice==='turn_on'&&sleepNotice.properties.settings==='off'&&!JSON.stringify(sleepNotice).includes('PRIVATE_'));
 check('SL-viewed',client.capture('sleep_notice_viewed',{settings:'unknown',schedule:'PRIVATE_SCHEDULE_CANARY'})?.properties.settings==='unknown'&&client.capture('sleep_notice_viewed',{settings:'PRIVATE_SETTINGS_CANARY'})===null);
 check('SL-unknown',client.capture('sleep_notice_answered',{choice:'PRIVATE_CHOICE_CANARY',settings:'on'})===null&&client.capture('sleep_notice_answered',{choice:'ok',settings:'PRIVATE_SETTINGS_CANARY'})===null);
+const teamBotsClick=client.capture('team_bots_notify_clicked',{location:'sidebar',email:'PRIVATE_EMAIL_CANARY',owner:'PRIVATE_OWNER_CANARY'});
+check('TB-clicked',teamBotsClick?.properties.location==='sidebar'&&!JSON.stringify(teamBotsClick).includes('PRIVATE_'));
+check('TB-viewed',client.capture('team_bots_card_viewed',{location:'sidebar_popover',email:'PRIVATE_EMAIL_CANARY'})?.properties.location==='sidebar_popover'&&client.capture('team_bots_card_viewed',{location:'PRIVATE_LOCATION_CANARY'})===null);
+check('TB-dismissed',client.capture('team_bots_card_dismissed',{location:'mobile_menu',email:'PRIVATE_EMAIL_CANARY'})?.properties.location==='mobile_menu'&&client.capture('team_bots_card_dismissed',{location:'PRIVATE_LOCATION_CANARY'})===null);
+check('TB-unknown',client.capture('team_bots_notify_clicked',{location:'PRIVATE_LOCATION_CANARY'})===null);
 for(const [path,route] of [
  ['https://private-host.example.test/payments/private-id?code=PRIVATE_URL_CANARY#PRIVATE_FRAGMENT_CANARY','/payments'],
  ['/prepared/00000000-0000-4000-8000-000000000705?token=PRIVATE_URL_CANARY','/prepared'],
@@ -1244,5 +1249,228 @@ test('analytics reject the old provider field instead of accepting two contracts
         false,
       );
     }
+  }
+});
+
+test('deferred analytics client loading flushes cold-load events, drops opted-out buffers on re-enable, and drops stale-account buffers at flush', async () => {
+  const cwd = process.cwd();
+  for (const mode of [
+    'flush',
+    'opt_out_before_load',
+    'account_switch_before_load',
+    'opt_out_then_reenable',
+    'account_switch_same_identity',
+  ] as const) {
+    const result = await runProcess(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '-e',
+        `
+          import assert from 'node:assert/strict';
+          import { JSDOM } from 'jsdom';
+          const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+            url: 'http://127.0.0.1:4173/',
+          });
+          Object.assign(globalThis, {
+            window: dom.window,
+            document: dom.window.document,
+            localStorage: dom.window.localStorage,
+          });
+          const { setRequestAccount } = await import('./src/web/lib/api.ts');
+          const {
+            configureAnalytics,
+            setAnalyticsClient,
+            capturePageview,
+            captureAnalytics,
+          } = await import('./src/web/lib/analytics.ts');
+          const captured = [];
+          const client = {
+            options: undefined,
+            init(_key, options) {
+              this.options = options;
+            },
+            capture(event, properties = {}) {
+              const sanitized = this.options?.before_send?.({
+                uuid: '0190c1a2-0000-7000-8000-000000000099',
+                event,
+                timestamp: new Date(),
+                properties,
+              });
+              if (sanitized) captured.push([sanitized.event, sanitized.properties.route, sanitized.properties.step]);
+              return sanitized;
+            },
+            _send_request() {},
+            set_config(options) {
+              this.options = { ...this.options, ...options };
+            },
+            reset() {},
+          };
+          setRequestAccount('owner-one');
+          configureAnalytics(
+            { enabled: true, distinctId: 'local:owner-one', environment: 'development' },
+            'web',
+          );
+          capturePageview('/');
+          captureAnalytics('onboarding_step_viewed', { step: 'brain', direction: 'forward' });
+          if (${JSON.stringify(mode)} === 'opt_out_before_load') {
+            configureAnalytics(
+              { enabled: false, distinctId: null, environment: 'development' },
+              'web',
+            );
+          }
+          if (${JSON.stringify(mode)} === 'account_switch_before_load') {
+            setRequestAccount('owner-two');
+            configureAnalytics(
+              { enabled: true, distinctId: 'local:owner-two', environment: 'development' },
+              'web',
+            );
+          }
+          if (${JSON.stringify(mode)} === 'opt_out_then_reenable') {
+            configureAnalytics(
+              { enabled: false, distinctId: null, environment: 'development' },
+              'web',
+            );
+            configureAnalytics(
+              { enabled: true, distinctId: 'local:owner-one', environment: 'development' },
+              'web',
+            );
+          }
+          if (${JSON.stringify(mode)} === 'account_switch_same_identity') {
+            setRequestAccount('owner-two');
+          }
+          setAnalyticsClient(client);
+          if (${JSON.stringify(mode)} === 'flush') {
+            assert.deepEqual(captured, [
+              ['app_opened', '/', undefined],
+              ['$pageview', '/', undefined],
+              ['onboarding_step_viewed', '/', 'brain'],
+            ]);
+          } else if (${JSON.stringify(mode)} === 'opt_out_before_load') {
+            assert.deepEqual(captured, []);
+          } else {
+            assert.deepEqual(captured, [['app_opened', '/', undefined]]);
+          }
+          dom.window.close();
+        `,
+      ],
+      { cwd },
+    );
+    assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+  }
+});
+
+test('buffered analytics keep their fire timestamp and flush sanitized on page hide', async () => {
+  const cwd = process.cwd();
+  for (const mode of ['timestamp', 'hidden_beacon', 'burst_no_loss', 'ios_ua'] as const) {
+    const result = await runProcess(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '-e',
+        `
+          import assert from 'node:assert/strict';
+          import { JSDOM } from 'jsdom';
+          const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+            url: 'http://127.0.0.1:4173/',
+          });
+          Object.assign(globalThis, {
+            window: dom.window,
+            document: dom.window.document,
+            localStorage: dom.window.localStorage,
+          });
+          Object.defineProperty(globalThis, 'navigator', {
+            configurable: true,
+            value: dom.window.navigator,
+          });
+          const { setRequestAccount } = await import('./src/web/lib/api.ts');
+          const { configureAnalytics, setAnalyticsClient, capturePageview, captureAnalytics } =
+            await import('./src/web/lib/analytics.ts');
+          const captured = [];
+          const client = {
+            options: undefined,
+            init(_key, options) { this.options = options; },
+            capture(event, properties = {}, options = {}) {
+              const sanitized = this.options?.before_send?.({
+                uuid: '0190c1a2-0000-7000-8000-000000000099',
+                event, timestamp: options.timestamp ?? new Date(), properties,
+              });
+              if (sanitized) captured.push([sanitized.event, options.timestamp ? options.timestamp.getTime() : null, sanitized.properties.delivery]);
+              return sanitized;
+            },
+            _send_request() {},
+            set_config(options) { this.options = { ...this.options, ...options }; },
+            reset() {},
+          };
+          setRequestAccount('owner-one');
+          configureAnalytics({ enabled: true, distinctId: 'local:owner-one', environment: 'development' }, 'web');
+          const fireTime = Date.now();
+          capturePageview('/');
+          captureAnalytics('onboarding_step_viewed', { step: 'brain', direction: 'forward', private: 'synthetic-private' });
+          if (${JSON.stringify(mode)} === 'timestamp') {
+            await new Promise((r) => setTimeout(r, 60));
+            setAnalyticsClient(client);
+            const stamped = captured.filter((c) => c[1] !== null);
+            assert.ok(stamped.length >= 2, 'buffered events flushed');
+            for (const [, ts] of stamped) assert.ok(ts <= fireTime + 25, 'fire timestamp preserved, not flush time');
+            assert.ok(captured.every((c) => c[2] === 'sdk'), 'sdk events carry the sdk delivery marker');
+          } else if (${JSON.stringify(mode)} === 'burst_no_loss') {
+            const bodies = [];
+            Object.defineProperty(dom.window.navigator, 'sendBeacon', {
+              configurable: true,
+              value: (url, body) => { bodies.push(body); return true; },
+            });
+            for (let i = 0; i < 98; i++)
+              captureAnalytics('onboarding_step_viewed', { step: 'brain', direction: 'forward' });
+            Object.defineProperty(dom.window.document, 'visibilityState', { configurable: true, value: 'hidden' });
+            dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'));
+            const total = bodies.reduce((a, b) => a + JSON.parse(b).batch.length, 0);
+            assert.equal(total, 100, 'pre-load burst is flushed, not dropped at the cap');
+          } else if (${JSON.stringify(mode)} === 'ios_ua') {
+            Object.defineProperty(dom.window.navigator, 'userAgent', {
+              configurable: true,
+              value:
+                'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0 Mobile/15E148 Safari/604.1',
+            });
+            const bodies = [];
+            Object.defineProperty(dom.window.navigator, 'sendBeacon', {
+              configurable: true,
+              value: (url, body) => { bodies.push(body); return true; },
+            });
+            Object.defineProperty(dom.window.document, 'visibilityState', { configurable: true, value: 'hidden' });
+            dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'));
+            const props = JSON.parse(bodies[0]).batch[0].properties;
+            assert.equal(props.$os, 'iOS', 'iOS UA is not mislabeled Mac OS X');
+            assert.equal(props.$browser, 'Chrome', 'iOS Chrome (CriOS) is Chrome, not Safari');
+            assert.equal(props.$device_type, 'Mobile');
+          } else {
+            const beacons = [];
+            Object.defineProperty(dom.window.navigator, 'sendBeacon', {
+              configurable: true,
+              value: (url, body) => { beacons.push([url, body]); return true; },
+            });
+            Object.defineProperty(dom.window.document, 'visibilityState', { configurable: true, value: 'hidden' });
+            dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'));
+            assert.equal(beacons.length, 1, 'hidden page flushes the buffer via beacon');
+            const payload = JSON.parse(beacons[0][1]);
+            assert.ok(beacons[0][0].endsWith('/batch/'));
+            assert.ok(payload.batch.length >= 2, 'buffered events beaconed');
+            assert.ok(!beacons[0][1].includes('synthetic-private'), 'beacon path redacts private props');
+            const beaconProps = payload.batch[0].properties;
+            assert.equal(beaconProps.delivery, 'beacon', 'beacon events carry the beacon delivery marker');
+            assert.ok(beaconProps.$device_type, 'beacon carries device type');
+            assert.ok(beaconProps.$browser, 'beacon carries browser');
+            assert.ok(beaconProps.$os, 'beacon carries os');
+          }
+          dom.window.close();
+        `,
+      ],
+      { cwd },
+    );
+    assert.equal(result.exitCode, 0, result.stderr || result.stdout);
   }
 });

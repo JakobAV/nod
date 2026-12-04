@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, Check, ChevronDown, ChevronLeft, ChevronUp } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronUp,
+  CircleAlert,
+  CircleCheck,
+  LoaderCircle,
+  MessageCircle,
+} from 'lucide-react';
 import { captureAnalytics } from '../lib/analytics';
 import { errorMessage, post } from '../lib/api';
 import type { Activity, Task } from '../../shared/contracts';
@@ -7,12 +18,21 @@ import { LiveLine } from './live-line';
 import { MessageText } from './message';
 
 const started = (task: Task) => task.status === 'queued' || task.status === 'working';
+const recentDoneMs = 24 * 60 * 60 * 1000;
 
 function progress(task: Task, finishing: boolean) {
   if (task.status === 'needs_you') return 'Needs you';
+  if (task.status === 'failed') return 'Failed';
+  if (task.status === 'done') return 'Done';
   if (finishing) return 'Finishing';
   const steps = task.steps?.length ?? 0;
-  return steps ? `${Math.min((task.stepIndex ?? 0) + 1, steps)}/${steps}` : 'Working';
+  return steps ? `${Math.min((task.stepIndex ?? 0) + 1, steps)}/${steps}` : 'Running';
+}
+
+function activeRank(task: Task) {
+  if (task.status === 'needs_you') return 0;
+  if (task.status === 'failed') return 1;
+  return 2;
 }
 
 function textBottom(element: Element) {
@@ -31,22 +51,46 @@ function lastLine(thinking: HTMLElement) {
   return lines.at(-1);
 }
 
+function focusMessage(messageId: string) {
+  window.dispatchEvent(new CustomEvent('nod:focus-message', { detail: { messageId } }));
+}
+
 export function TaskLine({
   tasks,
   live,
+  clearedAt,
   card,
 }: {
   tasks: Task[];
   live: Activity[];
+  clearedAt?: string | null;
   card(task: Task, close: () => void, back?: () => void): ReactNode;
 }) {
   const running = new Set(live.flatMap((item) => (item.taskId ? [item.taskId] : [])));
-  const open = tasks.filter(
-    (task) =>
-      Boolean(task.messageId) &&
-      (started(task) || task.status === 'needs_you' || running.has(task.id)),
+  const active = tasks
+    .filter(
+      (task) =>
+        Boolean(task.messageId) &&
+        (started(task) ||
+          task.status === 'needs_you' ||
+          task.status === 'failed' ||
+          running.has(task.id)),
+    )
+    .sort((a, b) => activeRank(a) - activeRank(b));
+  const activeSet = new Set(active.map((task) => task.id));
+  const clearedMs = clearedAt ? Date.parse(clearedAt) : Number.NaN;
+  const cutoff = Math.max(
+    Date.now() - recentDoneMs,
+    Number.isFinite(clearedMs) ? clearedMs : Number.NEGATIVE_INFINITY,
   );
-  const ids = open.map((task) => task.id).join(' ');
+  const done = tasks.filter((task) => {
+    if (task.status !== 'done' || activeSet.has(task.id)) return false;
+    if (!task.finishMessageId && !task.messageId) return false;
+    const closedMs = Date.parse(task.closedAt ?? task.updatedAt);
+    return Number.isFinite(closedMs) && closedMs >= cutoff;
+  });
+  const tracked = [...active, ...done];
+  const activeIds = active.map((task) => task.id).join(' ');
   const [view, setView] = useState<string | null>(null);
   const [room, setRoom] = useState<number | undefined>();
   const [linked, setLinked] = useState(false);
@@ -71,21 +115,21 @@ export function TaskLine({
   useEffect(() => {
     const openTask = (event: Event) => {
       const id = (event as CustomEvent<{ taskId?: unknown }>).detail?.taskId;
-      if (typeof id !== 'string' || !ids.split(' ').includes(id)) return;
+      if (typeof id !== 'string' || !activeIds.split(' ').includes(id)) return;
       event.preventDefault();
       show(id);
     };
     window.addEventListener('nod:open-task', openTask);
     return () => window.removeEventListener('nod:open-task', openTask);
-  }, [ids]);
+  }, [activeIds]);
   useEffect(() => {
     const hover = (event: Event) => {
       const id = (event as CustomEvent<{ taskId?: unknown }>).detail?.taskId;
-      setLinked(typeof id === 'string' && ids.split(' ').includes(id));
+      setLinked(typeof id === 'string' && activeIds.split(' ').includes(id));
     };
     window.addEventListener('nod:hover-task', hover);
     return () => window.removeEventListener('nod:hover-task', hover);
-  }, [ids]);
+  }, [activeIds]);
   useEffect(() => {
     if (!view) return;
     const outside = (event: PointerEvent) => {
@@ -103,7 +147,7 @@ export function TaskLine({
       document.removeEventListener('keydown', escape);
     };
   }, [view]);
-  const visible = open.length > 0;
+  const visible = tracked.length > 0;
   useEffect(() => {
     const line = root.current;
     const button = summary.current;
@@ -156,11 +200,17 @@ export function TaskLine({
       line.style.marginBottom = '';
     };
   }, [visible]);
-  const count = open.length;
-  const needs = open.filter((task) => task.status === 'needs_you').length;
-  const current = view && view !== 'list' ? open.find((task) => task.id === view) : undefined;
-  const listing = view === 'list' && count > 1;
+  const activeCount = active.length;
+  const doneCount = done.length;
+  const needs = active.filter((task) => task.status === 'needs_you').length;
+  const failed = active.filter((task) => task.status === 'failed').length;
+  const runningCount = activeCount - needs - failed;
+  const singleActive = activeCount === 1 && doneCount === 0;
+  const current = view && view !== 'list' ? tracked.find((task) => task.id === view) : undefined;
+  const listing = view === 'list' && !singleActive;
   const expanded = Boolean(current || listing);
+  const attention =
+    needs > 0 ? 'needs_you' : failed > 0 ? 'failed' : activeCount > 0 ? 'running' : 'done';
   useEffect(() => {
     if (view && !expanded) setView(null);
   }, [view, expanded]);
@@ -175,35 +225,71 @@ export function TaskLine({
         type="button"
         ref={summary}
         className={`task-line-summary${linked ? ' task-line-linked' : ''}`}
+        data-attention={attention}
         aria-expanded={expanded}
         onClick={() => {
           if (expanded) setView(null);
-          else show(count > 1 ? 'list' : open[0]!.id);
+          else show(singleActive ? active[0]!.id : 'list');
         }}
       >
+        {attention === 'needs_you' ? (
+          <span className="task-line-dot" data-status="needs_you" aria-hidden="true" />
+        ) : attention === 'failed' ? (
+          <CircleAlert size={13} className="task-line-lead-icon" aria-hidden="true" />
+        ) : attention === 'running' ? (
+          <LoaderCircle size={13} className="task-line-lead-icon spin" aria-hidden="true" />
+        ) : (
+          <CircleCheck size={13} className="task-line-lead-icon" aria-hidden="true" />
+        )}
         <span className="task-line-text" ref={text}>
-          {needs === count ? (
-            <span className="task-line-needs">
-              {count === 1 ? '1 task needs you' : `${count} tasks need you`}
+          {activeCount === 0 ? (
+            <span>
+              {doneCount} {doneCount === 1 ? 'task' : 'tasks'} done
             </span>
-          ) : (
+          ) : needs > 0 ? (
             <>
-              <span>
-                {count} {count === 1 ? 'task' : 'tasks'}
-                <span className="task-line-running"> running</span>
+              <span className="task-line-needs">
+                {needs === 1 ? '1 task needs you' : `${needs} tasks need you`}
               </span>
-              {needs > 0 && (
-                <>
+              {failed > 0 && (
+                <span className="task-line-failed">
                   <span className="task-line-sep" aria-hidden="true">
                     ·
                   </span>
-                  <span className="task-line-needs">{needs} needs you</span>
-                </>
+                  {failed} failed
+                </span>
+              )}
+              {runningCount > 0 && (
+                <span className="task-line-running">
+                  <span className="task-line-sep" aria-hidden="true">
+                    ·
+                  </span>
+                  {runningCount} running
+                </span>
               )}
             </>
+          ) : failed > 0 ? (
+            <>
+              <span className="task-line-failed">
+                {failed === 1 ? '1 task failed' : `${failed} tasks failed`}
+              </span>
+              {runningCount > 0 && (
+                <span className="task-line-running">
+                  <span className="task-line-sep" aria-hidden="true">
+                    ·
+                  </span>
+                  {runningCount} running
+                </span>
+              )}
+            </>
+          ) : (
+            <span>
+              {runningCount} {runningCount === 1 ? 'task' : 'tasks'}
+              <span className="task-line-running"> running</span>
+            </span>
           )}
         </span>
-        <ChevronUp size={14} aria-hidden="true" />
+        <ChevronUp size={14} className="task-line-chevron" aria-hidden="true" />
       </button>
       {expanded && (
         <div
@@ -211,26 +297,80 @@ export function TaskLine({
           ref={pop}
           tabIndex={-1}
           role="group"
-          aria-label={current ? current.title : 'Running tasks'}
+          aria-label={current ? current.title : 'Tasks'}
           style={room ? { maxHeight: room } : undefined}
         >
           {current ? (
-            card(current, () => move(null), count > 1 ? () => move('list') : undefined)
+            card(current, () => move(null), !singleActive ? () => move('list') : undefined)
           ) : (
-            <div className="task-line-list" aria-label="Running tasks">
-              {open.map((task) => (
-                <button
-                  key={task.id}
-                  type="button"
-                  className="task-line-row"
-                  onClick={() => move(task.id)}
-                >
-                  <span className="task-line-title">{task.title}</span>
-                  <span className="task-line-status" data-status={task.status}>
-                    {progress(task, !started(task) && task.status !== 'needs_you')}
-                  </span>
-                </button>
-              ))}
+            <div className="task-line-list" aria-label="Tasks">
+              {active.map((task) => {
+                const Icon =
+                  task.status === 'needs_you'
+                    ? MessageCircle
+                    : task.status === 'failed'
+                      ? CircleAlert
+                      : LoaderCircle;
+                const spinning =
+                  started(task) || (task.status !== 'needs_you' && task.status !== 'failed');
+                return (
+                  <button
+                    key={task.id}
+                    type="button"
+                    className="task-line-row"
+                    onClick={() => move(task.id)}
+                  >
+                    <Icon
+                      size={14}
+                      aria-hidden="true"
+                      className={`task-line-row-icon${spinning ? ' spin' : ''}`}
+                      data-status={task.status}
+                    />
+                    <span className="task-line-title">{task.title}</span>
+                    <span className="task-line-status" data-status={task.status}>
+                      {progress(
+                        task,
+                        !started(task) && task.status !== 'needs_you' && task.status !== 'failed',
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+              {doneCount > 0 && (
+                <>
+                  {activeCount > 0 && (
+                    <div className="task-line-section-label">Done · {doneCount}</div>
+                  )}
+                  {done.map((task) => {
+                    const targetId = task.finishMessageId ?? task.messageId;
+                    return (
+                      <button
+                        key={task.id}
+                        type="button"
+                        className="task-line-row task-line-row-done"
+                        onClick={() => {
+                          if (!targetId) return;
+                          captureAnalytics('task_action', { action: 'show_in_chat' });
+                          focusMessage(targetId);
+                          setView(null);
+                        }}
+                      >
+                        <CircleCheck
+                          size={14}
+                          aria-hidden="true"
+                          className="task-line-row-icon"
+                          data-status="done"
+                        />
+                        <span className="task-line-title">{task.title}</span>
+                        <span className="task-line-jump">
+                          <span>Jump</span>
+                          <ArrowUpRight size={13} aria-hidden="true" />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
             </div>
           )}
         </div>
@@ -256,8 +396,17 @@ export function TaskStackCard({
   const [error, setError] = useState('');
   const [details, setDetails] = useState(false);
   const steps = task.steps ?? [];
-  const index = Math.min(task.stepIndex ?? 0, steps.length);
+  const index = task.status === 'done' ? steps.length : Math.min(task.stepIndex ?? 0, steps.length);
+  const closed = task.status === 'done' || task.status === 'cancelled';
   const handoff = task.browserHandoff ? task.questionMessageId : null;
+  const jumpMessage =
+    task.status === 'done'
+      ? (task.finishMessageId ?? task.messageId)
+      : task.status === 'needs_you'
+        ? (task.questionMessageId ?? task.messageId)
+        : task.status === 'failed'
+          ? task.messageId
+          : null;
   return (
     <article className="task-stack-panel" data-status={task.status}>
       <header className="task-stack-panel-head">
@@ -265,7 +414,7 @@ export function TaskStackCard({
           <button
             type="button"
             className="task-stack-close task-stack-back"
-            aria-label="All running tasks"
+            aria-label="All tasks"
             onClick={onBack}
           >
             <ChevronLeft size={16} aria-hidden="true" />
@@ -286,7 +435,18 @@ export function TaskStackCard({
           <MessageText text={task.question} />
         </div>
       )}
-      {live && task.status !== 'needs_you' && (
+      {task.status === 'failed' && (
+        <div className="task-stack-failed" role="status">
+          <CircleAlert size={15} aria-hidden="true" />
+          <span>This task failed. Reply to try again, or stop it.</span>
+        </div>
+      )}
+      {task.status === 'done' && task.result && (
+        <div className="task-stack-result">
+          <MessageText text={task.result} />
+        </div>
+      )}
+      {live && task.status !== 'needs_you' && task.status !== 'failed' && !closed && (
         <p className="task-stack-now">
           <LiveLine item={live} history={false} />
         </p>
@@ -294,7 +454,7 @@ export function TaskStackCard({
       {steps.length ? (
         <ol className="task-todo" data-status={task.status}>
           {steps.map((step, i) => (
-            <li key={i} data-s={i < index ? 'done' : i === index ? 'current' : 'todo'}>
+            <li key={i} data-s={i < index ? 'done' : i === index && !closed ? 'current' : 'todo'}>
               <span className="task-todo-box" aria-hidden="true">
                 {i < index && <Check size={10} strokeWidth={3} />}
               </span>
@@ -303,7 +463,10 @@ export function TaskStackCard({
           ))}
         </ol>
       ) : (
-        !live && task.now && <p className="task-stack-now">{task.now}</p>
+        !live &&
+        task.status !== 'failed' &&
+        !closed &&
+        task.now && <p className="task-stack-now">{task.now}</p>
       )}
       {details && task.doneWhen && (
         <div className="task-stack-details" id={`task-details-${task.id}`}>
@@ -336,45 +499,59 @@ export function TaskStackCard({
               type="button"
               onClick={() => {
                 captureAnalytics('task_action', { action: 'open_browser' });
-                window.dispatchEvent(
-                  new CustomEvent('nod:focus-message', { detail: { messageId: handoff } }),
-                );
+                focusMessage(handoff);
                 onClose();
               }}
             >
               Open browser
             </button>
           ) : (
-            onReply && (
-              <button
-                type="button"
-                onClick={() => {
-                  captureAnalytics('task_action', { action: 'reply' });
-                  onReply();
-                }}
-              >
-                Reply
-              </button>
-            )
+            <>
+              {jumpMessage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    captureAnalytics('task_action', { action: 'show_in_chat' });
+                    focusMessage(jumpMessage);
+                    onClose();
+                  }}
+                >
+                  Show in chat
+                </button>
+              )}
+              {!closed && onReply && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    captureAnalytics('task_action', { action: 'reply' });
+                    onReply();
+                  }}
+                >
+                  Reply
+                </button>
+              )}
+            </>
           )}
-          <button
-            type="button"
-            disabled={stopping}
-            onClick={async () => {
-              captureAnalytics('task_action', { action: 'stop' });
-              setStopping(true);
-              setError('');
-              try {
-                await post(`/api/tasks/${task.id}/stop`);
-              } catch (cause) {
-                setError(errorMessage(cause));
-              } finally {
-                setStopping(false);
-              }
-            }}
-          >
-            {stopping ? 'Stopping…' : 'Stop'}
-          </button>
+          {!closed && (
+            <button
+              type="button"
+              disabled={stopping}
+              onClick={async () => {
+                captureAnalytics('task_action', { action: 'stop' });
+                setStopping(true);
+                setError('');
+                try {
+                  await post(`/api/tasks/${task.id}/stop`);
+                } catch (cause) {
+                  setError(errorMessage(cause));
+                } finally {
+                  setStopping(false);
+                }
+              }}
+            >
+              {stopping ? 'Stopping…' : 'Stop'}
+            </button>
+          )}
         </span>
       </footer>
       {error && (
@@ -395,26 +572,30 @@ export function TaskChip({
   running: boolean;
   answerId?: string;
 }) {
-  const inStack = started(task) || task.status === 'needs_you' || running;
+  const inStack =
+    started(task) || task.status === 'needs_you' || task.status === 'failed' || running;
+  const doneTarget = task.finishMessageId ?? answerId;
   const state =
     task.status === 'needs_you'
       ? 'needs_you'
-      : inStack
-        ? 'working'
-        : task.status === 'done'
-          ? 'done'
-          : 'idle';
+      : task.status === 'failed'
+        ? 'failed'
+        : inStack
+          ? 'working'
+          : task.status === 'done'
+            ? 'done'
+            : 'idle';
   const kicker =
     task.status === 'needs_you'
       ? 'Needs you'
-      : inStack
-        ? started(task)
-          ? 'Task started'
-          : 'Finishing'
-        : task.status === 'done'
-          ? 'Task done'
-          : task.status === 'failed'
-            ? 'Task failed'
+      : task.status === 'failed'
+        ? 'Task failed'
+        : inStack
+          ? started(task)
+            ? 'Task running'
+            : 'Finishing'
+          : task.status === 'done'
+            ? 'Task done'
             : task.status === 'cancelled'
               ? 'Task stopped'
               : 'Task waiting';
@@ -422,7 +603,7 @@ export function TaskChip({
     ? task.status === 'needs_you'
       ? 'Reply'
       : 'Show'
-    : task.status === 'done' && answerId
+    : task.status === 'done' && doneTarget
       ? 'See answer'
       : null;
   const link = (taskId: string | null) =>
@@ -463,9 +644,7 @@ export function TaskChip({
           );
           return;
         }
-        window.dispatchEvent(
-          new CustomEvent('nod:focus-message', { detail: { messageId: answerId } }),
-        );
+        if (doneTarget) focusMessage(doneTarget);
       }}
     >
       {content}

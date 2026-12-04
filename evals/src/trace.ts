@@ -313,6 +313,7 @@ export async function collect(options: {
   const currentTurns = new Map<string, string | undefined>();
   let turnsWithTools = 0;
   let acknowledged = 0;
+  let taskStarts = new Set<string>();
   let waitingForFirst = false;
   let foreground = false;
   const modelErrors: string[] = [];
@@ -327,6 +328,7 @@ export async function collect(options: {
         .join('');
       foreground = /"mode":"conversation"/.test(text);
       waitingForFirst = foreground;
+      taskStarts = new Set();
       const index = prompts.findIndex(
         (prompt) => prompt.sessionId === sessionId && prompt.instruction === text,
       );
@@ -335,12 +337,22 @@ export async function collect(options: {
     if (message.role === 'assistant') {
       if (waitingForFirst) {
         waitingForFirst = false;
-        if ((message.content ?? []).some((block: any) => block.type === 'toolCall')) {
+        const content = message.content ?? [];
+        if (content.some((block: any) => block.type === 'toolCall')) {
           turnsWithTools++;
-          if (
-            (message.content ?? []).some((block: any) => block.type === 'text' && block.text.trim())
-          )
+          if (content.some((block: any) => block.type === 'text' && block.text.trim()))
             acknowledged++;
+          else
+            taskStarts = new Set(
+              content
+                .filter(
+                  (block: any) =>
+                    block.type === 'toolCall' &&
+                    block.name === 'task' &&
+                    block.arguments?.action === 'start',
+                )
+                .map((block: any) => `${sessionId}:${block.id}`),
+            );
         }
       }
       if (message.stopReason === 'error')
@@ -390,6 +402,10 @@ export async function collect(options: {
         tools.push(call);
       }
     } else if (message.role === 'toolResult') {
+      if (taskStarts.delete(`${sessionId}:${message.toolCallId}`) && message.isError !== true) {
+        acknowledged++;
+        taskStarts.clear();
+      }
       const call = calls.get(`${sessionId}:${message.toolCallId}`);
       if (call) {
         call.output = (message.content ?? [])

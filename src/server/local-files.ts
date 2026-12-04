@@ -256,18 +256,18 @@ export function createLocalFiles(
     return rows[0]?.local_keep_out ?? [];
   }
 
-  async function enabled() {
+  async function enabled(database: Query = pool) {
     if (!available) return false;
-    const { rows } = await pool.query<{ local_files_enabled: boolean }>(
+    const { rows } = await database.query<{ local_files_enabled: boolean }>(
       'SELECT local_files_enabled FROM preferences WHERE owner_id=$1',
       [ownerId],
     );
     return rows[0]?.local_files_enabled === true;
   }
 
-  async function assertEnabled() {
+  async function assertEnabled(database: Query = pool) {
     if (!available) throw unavailable();
-    if (!(await enabled()))
+    if (!(await enabled(database)))
       throw new IntegrationError(
         'Local file access is off. Request localFilesEnabled: true with notification_preferences_update to ask the owner to turn it on in chat.',
         403,
@@ -648,10 +648,10 @@ export function createLocalFiles(
     return parsed.data as Partial<Input>;
   }
 
-  async function prepare(action: Action, args: Record<string, unknown>) {
-    await assertEnabled();
+  async function prepare(action: Action, args: Record<string, unknown>, database: Query = pool) {
+    await assertEnabled(database);
     const input = validate(action, args);
-    const real = resolver(action, await keptOut());
+    const real = resolver(action, await keptOut(database));
     if (input.moves)
       return {
         moves: await Promise.all(

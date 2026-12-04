@@ -13,7 +13,7 @@ import {
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { remarkLinkDestinations } from '../lib/markdown';
-import { Download, ExternalLink, FileText, Folder } from './icons';
+import { ExternalLink, FileText, Folder } from './icons';
 import { safeMessageLink } from '../lib/message-links';
 import { formatNumber } from '../lib/date-format';
 import { fileSize, textPreviewBytes } from '../lib/attachment-kind';
@@ -29,7 +29,6 @@ import {
   sandboxedDocument,
 } from './attachment-frame';
 import { SlidesView } from './attachment-slides';
-import { Button, Skeleton } from './ui';
 import { Tabs } from './tabs';
 
 type DataKind =
@@ -61,38 +60,8 @@ const limits: Record<DataKind, number> = {
 const WorkflowCanvas = lazy(() => import('./n8n-canvas'));
 const numberLike = /^[-+(]?[$€£¥]?\s?\d[\d,.\s]*%?\)?(?:\s?[$€£¥]|\s?[A-Z]{3})?$/;
 
-export function PreviewUnavailable({
-  item,
-  message = 'Preview unavailable',
-}: {
-  item: ImagePreview;
-  message?: string;
-}) {
-  return (
-    <div className="artifact-empty" role="status">
-      <FileGlyph name={item.name} mimeType={item.mimeType ?? ''} size={32} />
-      <span>{message}</span>
-      {item.downloadUrl && ownedArtifactUrl(item.downloadUrl) && (
-        <Button variant="outline" size="sm" asChild>
-          <a href={item.downloadUrl} download={item.name}>
-            <Download size={16} aria-hidden="true" />
-            Download
-          </a>
-        </Button>
-      )}
-    </div>
-  );
-}
-
-export function PreviewLoading() {
-  return (
-    <div className="artifact-loading" role="status" aria-label="Loading preview">
-      {[72, 88, 64, 80, 46].map((width) => (
-        <Skeleton key={width} style={{ width: `${width}%` }} />
-      ))}
-    </div>
-  );
-}
+import { PreviewLoading, PreviewUnavailable } from './attachment-status';
+export { PreviewLoading, PreviewUnavailable };
 
 function SpreadsheetLink({ href }: { href: string }) {
   const host = new URL(href).hostname;

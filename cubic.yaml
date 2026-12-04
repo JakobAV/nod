@@ -1,0 +1,5 @@
+version: 1
+reviews:
+  enabled: false
+pr_descriptions:
+  generate: false
