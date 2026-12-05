@@ -93,6 +93,7 @@ export interface Run {
     requests?: (UsageDetails & { budgetEstimateUsd?: number | null })[];
   };
   compactions?: number;
+  compactionTurns?: string[];
   firstReplySeconds: number | null;
   acknowledgement: { turnsWithTools: number; acknowledged: number };
   seconds: number;
@@ -254,7 +255,8 @@ export async function collectUsage(pool: Stack['pool']): Promise<Run['usage']> {
     await pool.query(`SELECT m.cost_usd,m.details,
     CASE WHEN (to_jsonb(t)->>'proactive')::boolean THEN 'observer' WHEN t.background THEN 'background'
       WHEN t.id IS NOT NULL THEN 'foreground' ELSE 'housekeeping' END AS role
-    FROM model_usage m LEFT JOIN turns t ON t.id=m.turn_id AND t.owner_id=m.owner_id`)
+    FROM model_usage m LEFT JOIN turns t ON t.id=m.turn_id AND t.owner_id=m.owner_id
+    WHERE NOT COALESCE((m.details->>'evalSeed')::boolean, false)`)
   ).rows;
   const tokens = usage.reduce(
     (total, row) =>
@@ -318,8 +320,12 @@ export async function collect(options: {
   let foreground = false;
   const modelErrors: string[] = [];
   let compactions = 0;
+  const compactionTurns: string[] = [];
   for (const { sessionId, entry } of await sessionEvents(stack.sessionRoot)) {
-    if (entry.type === 'compaction') compactions++;
+    if (entry.type === 'compaction') {
+      compactions++;
+      compactionTurns.push(currentTurns.get(sessionId) ?? '');
+    }
     if (entry.type !== 'message') continue;
     const message = entry.message;
     if (message.role === 'user') {
@@ -581,6 +587,7 @@ export async function collect(options: {
     visits: options.visits,
     usage,
     compactions,
+    compactionTurns,
     firstReplySeconds,
     acknowledgement: { turnsWithTools, acknowledged },
     seconds: options.seconds,

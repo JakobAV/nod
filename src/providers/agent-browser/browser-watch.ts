@@ -22,6 +22,7 @@ export async function watchBrowser(options: {
   incoming: string;
   initScript: string;
   closed: () => void;
+  changed?: () => void;
   sessions: () => Array<{ root: string; directory: string }>;
 }) {
   await rm(options.incoming, { recursive: true, force: true });
@@ -65,6 +66,7 @@ export async function watchBrowser(options: {
     ...(tree.childFrames ?? []).flatMap((child) => frameIds(frameTree.parse(child))),
   ];
   const attached = new Map<string, string>();
+  const ready = new Set<string>();
   const framesIn = async (page: string) => {
     const sessionId = attached.get(page);
     if (!sessionId) return [];
@@ -134,19 +136,37 @@ export async function watchBrowser(options: {
       message.method === 'Target.targetInfoChanged'
     ) {
       const info = target.safeParse(message.params?.targetInfo).data;
-      if (info?.type === 'page') pages.set(info.targetId, info.openerId);
+      if (info?.type === 'page') {
+        const opener = info.openerId ?? pages.get(info.targetId);
+        const created = !pages.has(info.targetId);
+        const moved = !created && pages.get(info.targetId) !== opener;
+        if (created && !info.openerId) ready.add(info.targetId);
+        pages.set(info.targetId, opener);
+        if ((created || moved) && ready.has(info.targetId)) options.changed?.();
+      }
     } else if (message.method === 'Target.attachedToTarget') {
       const sessionId = String(message.params?.sessionId);
       const info = target.safeParse(message.params?.targetInfo).data;
       if (info) attached.set(info.targetId, sessionId);
-      void prepare(sessionId, info?.type).catch(() => {});
+      void prepare(sessionId, info?.type).then(
+        () => {
+          if (info?.type === 'page') {
+            ready.add(info.targetId);
+            options.changed?.();
+          }
+        },
+        () => {},
+      );
     } else if (message.method === 'Target.detachedFromTarget') {
       const targetId = message.params?.targetId;
       if (typeof targetId === 'string') attached.delete(targetId);
     } else if (message.method === 'Target.targetDestroyed') {
       const gone = String(message.params?.targetId);
+      const tracked = pages.has(gone);
       for (const [page, opener] of pages) if (opener === gone) pages.set(page, pages.get(gone));
       pages.delete(gone);
+      ready.delete(gone);
+      if (tracked) options.changed?.();
     } else if (message.method === 'Browser.downloadWillBegin') {
       const download = started.safeParse(message.params).data;
       if (download)
@@ -180,7 +200,8 @@ export async function watchBrowser(options: {
     socket.close();
     throw error;
   }
-  const tabs = (root: string) => [...pages.keys()].filter((page) => rootOf(page) === root);
+  const tabs = (root: string) =>
+    [...pages.keys()].filter((page) => (page === root || ready.has(page)) && rootOf(page) === root);
   return {
     open: () => socket.readyState === WebSocket.OPEN,
     close: () => {
@@ -195,7 +216,7 @@ export async function watchBrowser(options: {
           .parse(await send('Target.getTargets', {}))
           .targetInfos.map((info) => info.targetId),
       );
-      return tabs(root).filter((tab) => open.has(tab));
+      return [...pages.keys()].filter((tab) => rootOf(tab) === root && open.has(tab));
     },
     closeTab: (page: string) => send('Target.closeTarget', { targetId: page }),
     newWindow: async () =>

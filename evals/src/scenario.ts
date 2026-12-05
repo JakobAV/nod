@@ -35,6 +35,7 @@ export interface World {
   proactiveBaseline?: boolean;
   notificationRule?: string;
   rules?: string;
+  seedUsageUsd?: number;
   apps?: AppsWorld;
   localFiles?: Record<string, string | Buffer>;
   desktop?: FakeDesktop;

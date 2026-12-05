@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import type { Pool } from 'pg';
 import { Compile } from 'typebox/compile';
 import { validateToolArguments } from '@earendil-works/pi-ai';
@@ -31,7 +31,8 @@ import type {
 } from '../src/ports/agent.ts';
 import { createSkillLibrary } from '../src/providers/pi/skills.ts';
 import { createDocumentation } from '../src/server/documentation.ts';
-import { coreSkills } from '../src/runtime/prompt.ts';
+import { coreSkills, forgetSentMemory, unsentMemory } from '../src/runtime/prompt.ts';
+import type { MemoryBrief } from '../src/ports/memory-recall.ts';
 import { localResultTimes } from '../src/runtime/time-context.ts';
 import { memoryActions, nodActions, toolDefinitions } from '../src/runtime/tools.ts';
 import { createAgentRuntime } from '../src/runtime/index.ts';
@@ -4329,4 +4330,409 @@ test('scheduled runs never drop substantive plain text and keep conditional watc
   );
   assert.equal(sharedFilePrompts, 1);
   assert.deepEqual(sharedFileRun.replies, []);
+});
+
+describe('memory evidence resend', () => {
+  const message = (id: string) => ({
+    id,
+    role: 'user',
+    text: `text ${id}`,
+    at: '2026-01-01T00:00:00Z',
+    shortened: false,
+  });
+  const brief = (ids: string[]): MemoryBrief => ({
+    mode: 'recall',
+    facts: [],
+    messages: ids.map(message),
+    searches: [{ query: 'q', totalMatches: ids.length, complete: true, nextCursor: null }],
+  });
+
+  test('a resumed session gets only memory it has not seen', () => {
+    const first = unsentMemory('s1', brief(['a', 'b']), 'record');
+    assert.deepEqual(
+      first.messages.map((m) => m.id),
+      ['a', 'b'],
+    );
+    const second = unsentMemory('s1', brief(['a', 'b', 'c']), 'reuse');
+    assert.deepEqual(
+      second.messages.map((m) => m.id),
+      ['c'],
+    );
+    assert.equal(second.alreadyInConversation, 2);
+    assert.equal(second.searches.length, 1);
+  });
+
+  test('a fresh session resends everything and sessions do not share state', () => {
+    unsentMemory('s2', brief(['a']), 'record');
+    assert.deepEqual(
+      unsentMemory('s3', brief(['a']), 'reuse').messages.map((m) => m.id),
+      ['a'],
+    );
+    assert.deepEqual(
+      unsentMemory('s2', brief(['a']), 'record').messages.map((m) => m.id),
+      ['a'],
+    );
+  });
+
+  test('items cut by the prompt budget are sent on a later turn', () => {
+    const ids = Array.from({ length: 150 }, (_, i) => `m${i}`);
+    const all = ids.map((id) => ({ ...message(id), text: 'x'.repeat(1000) }));
+    const first = unsentMemory('s4', { ...brief([]), messages: all }, 'record');
+    assert.ok(first.messages.length > 0 && first.messages.length < ids.length);
+    const sent = new Set(first.messages.map((m) => m.id));
+    const second = unsentMemory('s4', { ...brief([]), messages: all }, 'reuse');
+    assert.ok(second.messages.length > 0);
+    assert.ok(second.messages.every((m) => !sent.has(m.id)));
+  });
+
+  test('forgetting a session, as after compaction, sends everything again', () => {
+    unsentMemory('s5', brief(['a', 'b']), 'record');
+    forgetSentMemory('s5');
+    assert.deepEqual(
+      unsentMemory('s5', brief(['a', 'b']), 'reuse').messages.map((m) => m.id),
+      ['a', 'b'],
+    );
+  });
+
+  test('a skip turn sends the full block and clears the record', () => {
+    unsentMemory('s6', brief(['a', 'b']), 'record');
+    assert.deepEqual(
+      unsentMemory('s6', brief(['a', 'b']), 'skip').messages.map((m) => m.id),
+      ['a', 'b'],
+    );
+    assert.deepEqual(
+      unsentMemory('s6', brief(['a', 'b']), 'reuse').messages.map((m) => m.id),
+      ['a', 'b'],
+    );
+  });
+
+  const dentist = {
+    path: 'people/dentist',
+    area: 'people',
+    text: 'Dentist: Dr. Okafor.',
+    status: 'active',
+    updated: '2026-01-01T00:00:00Z',
+    edited: null,
+    expires: null,
+    learnedFrom: null,
+    sources: [{ id: 'src1', at: '2026-01-01T00:00:00Z', channel: null }],
+    fact: { subject: 'dentist', value: 'Dr. Okafor' },
+  };
+  const withFacts = (...facts: object[]) => ({ ...brief([]), facts }) as unknown as MemoryBrief;
+
+  test('an identical fact on a later turn is not sent again', () => {
+    unsentMemory('s7', withFacts(dentist), 'record');
+    const same = unsentMemory('s7', withFacts({ ...dentist }), 'reuse');
+    assert.equal(same.facts.length, 0);
+    assert.equal(same.alreadyInConversation, 1);
+  });
+
+  const changes: Record<string, object> = {
+    expires: { expires: '2026-02-01T00:00:00Z' },
+    edited: { edited: '2026-01-05T00:00:00Z' },
+    updated: { updated: '2026-01-06T00:00:00Z' },
+    structured: { fact: { subject: 'dentist', value: 'Dr. Lindqvist' } },
+    source: { sources: [{ id: 'src2', at: '2026-01-01T00:00:00Z', channel: null }] },
+  };
+  for (const [name, change] of Object.entries(changes))
+    test(`a fact whose ${name} changed is sent again`, () => {
+      const session = `s7-${name}`;
+      unsentMemory(session, withFacts(dentist), 'record');
+      const next = unsentMemory(session, withFacts({ ...dentist, ...change }), 'reuse');
+      assert.equal(next.facts.length, 1);
+    });
+
+  test('facts rendered in shortened form are not sent again next turn', () => {
+    const facts = Array.from({ length: 120 }, (_, index) => ({
+      path: `notes/n${index}`,
+      area: 'notes',
+      text: 'x'.repeat(500),
+      status: 'active',
+      updated: '2026-01-01T00:00:00Z',
+      edited: null,
+      expires: null,
+      learnedFrom: null,
+      sources: [],
+    }));
+    const all = { ...brief([]), facts } as unknown as MemoryBrief;
+    const first = unsentMemory('s8', all, 'record');
+    assert.ok(first.facts.length > 0 && first.facts.length < facts.length);
+    const sent = new Set(first.facts.map(({ path }) => path));
+    const second = unsentMemory('s8', all, 'reuse');
+    assert.ok(second.facts.length > 0);
+    assert.ok(second.facts.every(({ path }) => !sent.has(path)));
+  });
+});
+
+describe('memory evidence resend through the runtime', () => {
+  type Message = MemoryBrief['messages'][number];
+  const message = (id: string) => ({
+    id,
+    role: 'user',
+    text: `owner said ${id}`,
+    at: '2026-01-01T00:00:00Z',
+    shortened: false,
+  });
+  const brief = (ids: string[]): MemoryBrief => ({
+    mode: 'recall',
+    facts: [],
+    messages: ids.map(message),
+    searches: [],
+  });
+
+  function parse(text: string): unknown {
+    return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  }
+
+  function memory(text: string) {
+    const request = parse(text) as { memoryForThisRequest?: string };
+    if (typeof request.memoryForThisRequest !== 'string') return undefined;
+    return parse(request.memoryForThisRequest) as {
+      messages: Array<{ id: string }>;
+      alreadyInConversation?: number;
+    };
+  }
+
+  const ids = (text: string) => memory(text)?.messages.map((item) => item.id);
+
+  async function harness(t: test.TestContext) {
+    const directory = await mkdtemp(join(tmpdir(), 'nod-resend-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const state = {
+      resumed: false,
+      compact: false,
+      compactDuring: false,
+      fail: false,
+      prompts: [] as string[],
+      brief: brief([]),
+    };
+    const agent: Agent = {
+      async open(options) {
+        return {
+          resumed: state.resumed,
+          compactContext: state.compact,
+          abort() {},
+          dispose() {},
+          async prompt(text) {
+            state.prompts.push(text);
+            if (state.compactDuring)
+              options.onEvent({
+                type: 'provider_usage',
+                usage: {
+                  id: randomUUID(),
+                  provider: 'fixture',
+                  category: 'agent',
+                  operation: 'compaction',
+                  model: 'fixture',
+                  turnId: options.turnId,
+                  status: 'succeeded',
+                  durationMs: 1,
+                },
+              });
+            if (state.fail) throw new Error('model unavailable');
+            options.onEvent({ type: 'final', text: 'ok' });
+          },
+        };
+      },
+      dispose() {},
+    };
+    const makeRuntime = () => {
+      const instance = createAgentRuntime({
+        agent,
+        computer: fakeComputer(),
+        workspace: fakeWorkspace(),
+        prepareMemory: async () => state.brief,
+      });
+      t.after(() => instance.dispose());
+      return instance;
+    };
+    let runtime = makeRuntime();
+    const sessionId = `s${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const turn = async (
+      next: {
+        ids: string[];
+        messages?: Message[];
+        resumed?: boolean;
+        compact?: boolean;
+        compactDuring?: boolean;
+        fail?: boolean;
+      },
+      extra: Partial<RuntimeContext> = {},
+      session = sessionId,
+    ) => {
+      state.brief = next.messages ? { ...brief([]), messages: next.messages } : brief(next.ids);
+      state.resumed = next.resumed ?? true;
+      state.compact = next.compact ?? false;
+      state.compactDuring = next.compactDuring ?? false;
+      state.fail = next.fail ?? false;
+      await runtime.runTurn({
+        ...({} as RuntimeContext),
+        threadId: `t-${session}`,
+        sessionId: session,
+        turnId: randomUUID(),
+        prompt: 'what did I say?',
+        history: [],
+        attachments: [],
+        memory: '',
+        workspacePath: directory,
+        signal: new AbortController().signal,
+        emit: async () => {},
+        reply: async () => {},
+        delta: () => {},
+        ...extra,
+      });
+      return state.prompts.at(-1)!;
+    };
+    return {
+      turn,
+      sessionId,
+      restart: () => {
+        runtime = makeRuntime();
+      },
+    };
+  }
+
+  test('a resumed conversation gets only evidence it has not seen', async (t) => {
+    const { turn } = await harness(t);
+    assert.deepEqual(ids(await turn({ ids: ['a', 'b'], resumed: false })), ['a', 'b']);
+    const second = await turn({ ids: ['a', 'b', 'c'] });
+    assert.deepEqual(ids(second), ['c']);
+    assert.equal(memory(second)?.alreadyInConversation, 2);
+  });
+
+  test('a compact turn resets the record, so the next normal turn sends everything', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a', 'b'], resumed: false });
+    await turn({ ids: ['a', 'b', 'c'] });
+    const compact = await turn({ ids: ['a', 'b', 'c'], compact: true });
+    assert.deepEqual(ids(compact), ['a', 'b', 'c']);
+    assert.equal(memory(compact)?.alreadyInConversation, undefined);
+    assert.deepEqual(ids(await turn({ ids: ['a', 'b', 'c'] })), ['a', 'b', 'c']);
+  });
+
+  test('a lost record, as after a restart, sends everything again', async (t) => {
+    const { turn, restart } = await harness(t);
+    await turn({ ids: ['a', 'b'], resumed: false });
+    restart();
+    assert.deepEqual(ids(await turn({ ids: ['a', 'b'] })), ['a', 'b']);
+  });
+
+  test('sessions do not share what they have seen', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a'], resumed: false });
+    assert.deepEqual(ids(await turn({ ids: ['a'] }, {}, 'other-session')), ['a']);
+  });
+
+  test('a compaction during a turn makes the next turn send everything again', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a', 'b'], resumed: false });
+    assert.deepEqual(ids(await turn({ ids: ['a', 'b', 'c'], compactDuring: true })), ['c']);
+    const after = await turn({ ids: ['a', 'b', 'c'] });
+    assert.deepEqual(ids(after), ['a', 'b', 'c']);
+    assert.equal(memory(after)?.alreadyInConversation, undefined);
+    assert.deepEqual(ids(await turn({ ids: ['a', 'b', 'c', 'd'] })), ['d']);
+  });
+
+  test('scheduled turns always carry the full evidence', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a', 'b'], resumed: false });
+    const first = await turn({ ids: ['a', 'b'] }, { scheduleCache: 'short' });
+    const second = await turn({ ids: ['a', 'b'] }, { scheduleCache: 'short' });
+    assert.deepEqual(ids(first), ['a', 'b']);
+    assert.deepEqual(ids(second), ['a', 'b']);
+    assert.equal(memory(second)?.alreadyInConversation, undefined);
+  });
+
+  test('proactive turns always carry the full evidence', async (t) => {
+    const { turn } = await harness(t);
+    const proactivity = {
+      instructions: 'Fixture observer.',
+      issues: [],
+      sources: [],
+      read: async () => ({}),
+      update: async () => ({}),
+    };
+    await turn({ ids: ['a', 'b'], resumed: false }, { background: true, proactivity });
+    const next = await turn({ ids: ['a', 'b'] }, { background: true, proactivity });
+    assert.deepEqual(ids(next), ['a', 'b']);
+    assert.equal(memory(next)?.alreadyInConversation, undefined);
+  });
+
+  test('a normal turn after a scheduled turn gets the full evidence', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a'], resumed: false });
+    await turn({ ids: ['a', 'b'] }, { scheduleCache: 'short' });
+    assert.deepEqual(ids(await turn({ ids: ['a', 'b', 'c'] })), ['a', 'b', 'c']);
+  });
+
+  test('a normal turn after a proactive turn gets the full evidence', async (t) => {
+    const { turn } = await harness(t);
+    const proactivity = {
+      instructions: 'Fixture observer.',
+      issues: [],
+      sources: [],
+      read: async () => ({}),
+      update: async () => ({}),
+    };
+    await turn({ ids: ['a'], resumed: false });
+    await turn({ ids: ['a', 'b'] }, { background: true, proactivity });
+    assert.deepEqual(ids(await turn({ ids: ['a', 'b', 'c'] })), ['a', 'b', 'c']);
+  });
+
+  test('automatic turns always carry the full evidence', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a', 'b'], resumed: false });
+    const automatic = await turn({ ids: ['a', 'b'] }, { automatic: true });
+    assert.deepEqual(ids(automatic), ['a', 'b']);
+    assert.equal(memory(automatic)?.alreadyInConversation, undefined);
+    assert.deepEqual(ids(await turn({ ids: ['a', 'b'] })), ['a', 'b']);
+  });
+
+  test('a turn that fails before finishing does not mark its evidence as seen', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a', 'b'], resumed: false });
+    await assert.rejects(turn({ ids: ['a', 'b', 'c'], fail: true }));
+    const retry = await turn({ ids: ['a', 'b', 'c'] });
+    assert.deepEqual(ids(retry), ['c']);
+    assert.equal(memory(retry)?.alreadyInConversation, 2);
+  });
+
+  test('a turn that compacts and then fails forgets earlier evidence too', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a', 'b'], resumed: false });
+    await assert.rejects(turn({ ids: ['a', 'b', 'c'], compactDuring: true, fail: true }));
+    const retry = await turn({ ids: ['a', 'b', 'c'] });
+    assert.deepEqual(ids(retry), ['a', 'b', 'c']);
+    assert.equal(memory(retry)?.alreadyInConversation, undefined);
+  });
+
+  test('the omitted count survives the final budget when the block is nearly full', async (t) => {
+    const { turn } = await harness(t);
+    const budget = 32_000;
+    const wide = (id: string): Message => ({ ...message(id), text: 'x'.repeat(500) });
+    const name = (index: number) => `m${String(index).padStart(3, '0')}`;
+    const shortLength = (items: Message[]) =>
+      JSON.stringify({
+        mode: 'recall',
+        shortened: true,
+        facts: [],
+        messages: items.map((item) => ({
+          ...item,
+          text: item.text.slice(0, 400),
+          shortened: true,
+        })),
+        searches: [],
+      }).length;
+    const items: Message[] = [];
+    while (shortLength([...items, wide(name(items.length))]) <= budget)
+      items.push(wide(name(items.length)));
+    if (budget - shortLength(items) < 10) items.pop();
+    const last = items.at(-1)!;
+    last.id += 'p'.repeat(budget - shortLength(items) - 10);
+    const everything = [message('a'), ...items];
+    await turn({ ids: [], messages: [message('a')], resumed: false });
+    const second = await turn({ ids: [], messages: everything });
+    assert.equal(memory(second)?.alreadyInConversation, 1);
+    assert.deepEqual(ids(await turn({ ids: [], messages: everything })), [last.id]);
+  });
 });

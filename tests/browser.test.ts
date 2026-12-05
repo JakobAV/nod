@@ -329,23 +329,32 @@ test(
       const frameReader = frameStream.stream()[Symbol.asyncIterator]();
       let frameBytes = Buffer.alloc(0);
       const readFrame = async () => {
-        while (frameBytes.length < 4) {
-          const { value, done } = await frameReader.next();
-          assert.equal(done, false);
-          frameBytes = Buffer.concat([frameBytes, Buffer.from(value)]);
+        for (;;) {
+          while (frameBytes.length < 4) {
+            const { value, done } = await frameReader.next();
+            assert.equal(done, false);
+            frameBytes = Buffer.concat([frameBytes, Buffer.from(value)]);
+          }
+          const size = frameBytes.readUInt32BE(0);
+          if (!size) {
+            frameBytes = frameBytes.subarray(4);
+            continue;
+          }
+          while (frameBytes.length < size + 4) {
+            const { value, done } = await frameReader.next();
+            assert.equal(done, false);
+            frameBytes = Buffer.concat([frameBytes, Buffer.from(value)]);
+          }
+          const frame = frameBytes.subarray(4, size + 4).toString();
+          frameBytes = frameBytes.subarray(size + 4);
+          return frame;
         }
-        const size = frameBytes.readUInt32BE(0);
-        while (frameBytes.length < size + 4) {
-          const { value, done } = await frameReader.next();
-          assert.equal(done, false);
-          frameBytes = Buffer.concat([frameBytes, Buffer.from(value)]);
-        }
-        const frame = frameBytes.subarray(4, size + 4).toString();
-        frameBytes = frameBytes.subarray(size + 4);
-        return frame;
       };
       try {
         assert.equal(await readFrame(), 'first-frame');
+        const heartbeat = await frameReader.next();
+        assert.equal(heartbeat.done, false);
+        assert.deepEqual(Buffer.from(heartbeat.value), Buffer.alloc(4));
         assert.equal(yieldedSecondFrame, false);
         assert.deepEqual((await post('/api/browser-handoff/frame-ack', { view: viewId })).json(), {
           ok: true,
@@ -382,20 +391,26 @@ test(
       const reconnectReader = reconnectStream.stream()[Symbol.asyncIterator]();
       let reconnectBytes = Buffer.alloc(0);
       const readReconnectFrame = async () => {
-        while (reconnectBytes.length < 4) {
-          const { value, done } = await reconnectReader.next();
-          assert.equal(done, false);
-          reconnectBytes = Buffer.concat([reconnectBytes, Buffer.from(value)]);
+        for (;;) {
+          while (reconnectBytes.length < 4) {
+            const { value, done } = await reconnectReader.next();
+            assert.equal(done, false);
+            reconnectBytes = Buffer.concat([reconnectBytes, Buffer.from(value)]);
+          }
+          const size = reconnectBytes.readUInt32BE(0);
+          if (!size) {
+            reconnectBytes = reconnectBytes.subarray(4);
+            continue;
+          }
+          while (reconnectBytes.length < size + 4) {
+            const { value, done } = await reconnectReader.next();
+            assert.equal(done, false);
+            reconnectBytes = Buffer.concat([reconnectBytes, Buffer.from(value)]);
+          }
+          const frame = reconnectBytes.subarray(4, size + 4).toString();
+          reconnectBytes = reconnectBytes.subarray(size + 4);
+          return frame;
         }
-        const size = reconnectBytes.readUInt32BE(0);
-        while (reconnectBytes.length < size + 4) {
-          const { value, done } = await reconnectReader.next();
-          assert.equal(done, false);
-          reconnectBytes = Buffer.concat([reconnectBytes, Buffer.from(value)]);
-        }
-        const frame = reconnectBytes.subarray(4, size + 4).toString();
-        reconnectBytes = reconnectBytes.subarray(size + 4);
-        return frame;
       };
       try {
         assert.equal(await readReconnectFrame(), 'reconnected-first-frame');
@@ -2905,6 +2920,8 @@ describe('native browser controls', { concurrency: 3 }, () => {
     { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 180_000 },
     async () => {
       const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+      let oauthStep2User = '';
+      let oauthCompleted = '';
       const directory = await mkdtemp(join(tmpdir(), 'nod-one-browser-native-'));
       const server = createHttpServer((request, response) => {
         const signedIn = /(?:^|; )account=owner(?:;|$)/.test(request.headers.cookie ?? '');
@@ -2928,6 +2945,30 @@ describe('native browser controls', { concurrency: 3 }, () => {
           return response.end(
             '<h1>Popup page</h1><button id="done" onclick="window.close()">Done</button>',
           );
+        if (request.url === '/oauth-start')
+          return response.end(
+            '<style>body{margin:0;background:#fff}#google{position:fixed;left:0;top:0;width:240px;height:80px}</style>' +
+              `<button id="google" onclick="window.open('http://localhost:${(server.address() as { port: number }).port}/oauth-step1','oauth','popup,width=500,height=600')">Sign in</button>`,
+          );
+        if (request.url === '/oauth-step1') {
+          response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+          return response.end(
+            '<style>body{margin:0;background:rgb(0,220,90)}#email{position:fixed;left:40px;top:100px;width:300px;height:40px;background:#fff}#next{position:fixed;right:20px;bottom:20px;width:90px;height:44px;background:rgb(0,255,0)}</style>' +
+              '<input id="email" type="email"><button id="next" onclick="location.href=\'/oauth-step2?u=\'+encodeURIComponent(document.querySelector(\'#email\').value)">Next</button>',
+          );
+        }
+        if (request.url?.startsWith('/oauth-step2')) {
+          oauthStep2User = new URL(request.url, 'http://localhost').searchParams.get('u') ?? '';
+          response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+          return response.end(
+            '<style>body{margin:0;background:#fff}#finish{position:fixed;right:20px;bottom:20px;width:90px;height:44px;background:rgb(0,0,255)}</style>' +
+              `<h1>Step 2</h1><button id="finish" onclick="fetch('http://127.0.0.1:${(server.address() as { port: number }).port}/oauth-complete',{mode:'no-cors'}).then(()=>window.close())">Next</button>`,
+          );
+        }
+        if (request.url === '/oauth-complete') {
+          oauthCompleted = oauthStep2User;
+          return response.end('ok');
+        }
         const name = [...ids, 'b-again'].find((id) => request.url === `/${id}`) ?? 'home';
         response.end(
           `<h1>${name} ${signedIn ? 'signed in' : 'signed out'}</h1>` +
@@ -2948,6 +2989,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
                 dataRoot: directory,
                 browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
                 headless: true,
+                viewport: { width: 1440, height: 900 },
               }),
           privateNetwork: true,
           daemonCommand: async (path, command, signal, timeoutMs) => {
@@ -3057,6 +3099,59 @@ describe('native browser controls', { concurrency: 3 }, () => {
         await computer.act('a', { action: 'click', selector: '#done' }).catch(() => {});
         await waitFor(async () => (await page('a')).url === `${origin}/a`);
         assert.deepEqual(await ownTabs('a'), [tabs[0]]);
+
+        await computer.act('a', { action: 'open', url: `${origin}/oauth-start` });
+        const handoffController = new AbortController();
+        const handoffFrames = computer.view!('a', handoffController.signal)[Symbol.asyncIterator]();
+        const nextMatchingFrame = async (predicate: (value: BrowserViewFrame) => boolean) => {
+          for (let count = 0; count < 40; count++) {
+            const nextFrame = await Promise.race([
+              handoffFrames.next(),
+              delay(5_000).then(() => assert.fail('Timed out waiting for handoff frame.')),
+            ]);
+            assert.equal(nextFrame.done, false);
+            if (predicate(nextFrame.value!)) return nextFrame.value!;
+          }
+          assert.fail('Did not receive matching handoff frame.');
+        };
+        try {
+          const initialHandoff = await nextMatchingFrame((value) => value.origin === origin);
+          assert.ok(initialHandoff.image.length > 0);
+          await computer.control!('a', { type: 'mouse', event: 'down', x: 0.05, y: 0.05 });
+          await computer.control!('a', { type: 'mouse', event: 'up', x: 0.05, y: 0.05 });
+          const popupOrigin = `http://localhost:${address.port}`;
+          const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+          const popupFrame = await nextMatchingFrame((value) => value.origin === popupOrigin);
+          const popupImage = await loadImage(popupFrame.image);
+          assert.equal(popupImage.width, 1440);
+          assert.equal(popupImage.height, 900);
+          const probe = createCanvas(1, 1).getContext('2d');
+          probe.drawImage(popupImage, -720, -450);
+          const centerPixel = probe.getImageData(0, 0, 1, 1).data;
+          assert.ok(centerPixel[1]! > 180 && centerPixel[0]! < 80);
+          await computer.control!('a', {
+            type: 'mouse',
+            event: 'down',
+            x: 120 / 1440,
+            y: 120 / 900,
+          });
+          await computer.control!('a', { type: 'mouse', event: 'up', x: 120 / 1440, y: 120 / 900 });
+          await computer.control!('a', { type: 'text', text: 'synthetic-owner@example.test' });
+          const nextButton = { x: (1440 - 65) / 1440, y: (900 - 42) / 900 };
+          await computer.control!('a', { type: 'mouse', event: 'down', ...nextButton });
+          await computer.control!('a', { type: 'mouse', event: 'up', ...nextButton });
+          await waitFor(async () => oauthStep2User === 'synthetic-owner@example.test');
+          await nextMatchingFrame(() => true);
+          await computer.control!('a', { type: 'mouse', event: 'down', ...nextButton });
+          await computer.control!('a', { type: 'mouse', event: 'up', ...nextButton });
+          await waitFor(async () => oauthCompleted === 'synthetic-owner@example.test');
+          await nextMatchingFrame((value) => value.origin === origin);
+          assert.equal((await page('a')).url, `${origin}/oauth-start`);
+        } finally {
+          handoffController.abort();
+          await handoffFrames.return?.();
+        }
+        await computer.act('a', { action: 'open', url: `${origin}/a` });
 
         await computer.act('b', { action: 'click', selector: '#popup' });
         await waitFor(async () => (await page('b')).url === `${origin}/popup`);
@@ -5549,7 +5644,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       globalThis.fetch = async (path, options) => {
         if (path.startsWith('/api/browser-handoff/stream?'))
           return new Response(new ReadableStream({ start(controller) {
-            controller.enqueue(new Uint8Array([0, 0, 0, 1, 0]));
+            controller.enqueue(new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]));
             closeHandoffStream = () => controller.error(new DOMException('Handoff ended.', 'AbortError'));
             options.signal.addEventListener('abort', () => controller.error(options.signal.reason), { once: true });
           } }));

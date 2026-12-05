@@ -924,10 +924,11 @@ export const toolDefinitions = {
   ),
   share_file: defineTool(
     'share_file',
-    'Attach a workspace file to your next reply, or deliver it on its own. Prefer Markdown via share_file for reusable reports, guides or playbooks. Check first and share once.',
+    'Attach a workspace file to your next reply, or deliver it on its own. Prefer Markdown via share_file for reusable reports, guides or playbooks. Check first and share each result once. Every shared file is kept in Artifacts, except contact cards (.vcf) and location.json. Sharing a file again from the same path after its content changed saves a new version of the same entry; the result gives version {id,version,type}. To update an entry from a file at another path, such as a copy in workspaceAttachments, pass its version id as artifact.',
     Type.Object({
       path: Type.String(),
       name: Type.Optional(Type.String()),
+      artifact: Type.Optional(uuid),
     }),
     true,
   ),
@@ -1865,7 +1866,7 @@ export function nodTools(
         };
       return result;
     }),
-    bind(toolDefinitions.share_file, (p) => context.publish(p.path, p.name)),
+    bind(toolDefinitions.share_file, (p) => context.publish(p.path, p.name, p.artifact)),
     bind(toolDefinitions.create_audio, async (p) => {
       if (!context.createAudio)
         throw new Error('Audio generation is not available in this runtime.');

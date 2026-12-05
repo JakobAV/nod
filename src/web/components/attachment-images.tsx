@@ -20,6 +20,7 @@ export interface ImagePreview {
   mimeType?: string;
   downloadUrl?: string;
   source?: Artifact['source'];
+  version?: Artifact['version'];
   presentation?: Presentation;
 }
 

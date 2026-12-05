@@ -105,6 +105,8 @@ Native opening is limited to supported document and raster image types. Save oth
 | Code, JSON and text                     | With syntax highlighting                                           |
 | ZIP                                     | The list of files inside                                           |
 
+Ask for a page, a specification, a runbook, a reference page, a weekly update or meeting notes to view on screen, and Nod writes one HTML file that follows your light or dark theme and prints cleanly. Ask for PowerPoint, Word or PDF when you plan to edit or forward the file. Slides come as PowerPoint.
+
 HTML files run in a sandbox, apart from Nod. Their scripts work, but they can't reach Nod or your accounts, load anything from the internet, send forms or open windows. If a page navigates to a website, its preview closes. Other files open without running any code.
 
 Previews have size limits: 4 MB for text, Markdown, HTML and spreadsheets, 25 MB for Word documents and 60 MB for presentations. Download larger files to open them.
@@ -112,6 +114,62 @@ Previews have size limits: 4 MB for text, Markdown, HTML and spreadsheets, 25 MB
 When Nod puts a full workspace file path in a link or inline code in a reply, the server checks the file and attaches it. The link opens the attachment. A path the server can't attach, such as a folder, a missing file or a location outside this conversation's workspace, stays as plain text and the rest of the reply still arrives. File paths in code blocks remain examples.
 
 Files Nod saves along the way stay private in the workspace until it shares them. Ask for one by name if you want it. Telegram and the WhatsApp QR connection receive shared files up to 50 MB each. With the WhatsApp Cloud API, open Nod to get files. See [Telegram and WhatsApp](/use/channels/).
+
+## Find an artifact again
+
+Every file Nod shares from its workspace is kept on **Artifacts**, outside the conversation it came from: pages, documents, presentations, spreadsheets, images and other files. Each one shows a small preview, its title, its type, its version and when it was last saved. Select one to open it in the panel. Type in **Search** to show only the ones whose title contains those words.
+
+The buttons next to the search box change how the artifacts are shown. Nod remembers both choices in this browser.
+
+| Button           | What it does                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| **Sort**         | Orders artifacts by newest first, oldest first or title. Newest first is the default |
+| **Show as list** | Switches between a grid of previews and a compact list                               |
+
+Select a type under the search box to show only that type, and select it again to show everything.
+
+| Type       | What it holds                                                     |
+| ---------- | ----------------------------------------------------------------- |
+| **Docs**   | HTML pages, PDF, Word, Markdown, text and code files              |
+| **Slides** | PowerPoint presentations                                          |
+| **Data**   | Excel, OpenDocument, CSV and TSV files                            |
+| **Images** | Pictures and charts                                               |
+| **Files**  | Everything else, such as archives, audio, video and n8n workflows |
+
+Files Nod makes outside its workspace, such as screenshots and voice replies, are not kept. Neither are contact cards and locations Nod sends to a chat app.
+
+When you ask Nod to change a file it made, it saves a new version of the same entry instead of a new one. Nod matches a file to its earlier version by where it is saved in the conversation's workspace: its folder and file name. Two different results need different file names, and a file saved again without any change keeps its version. Use the picker in the panel's title to open an earlier version. To ask for a change from **Artifacts**, select **Use in message** in the panel: Nod opens the chat with that artifact attached.
+
+| What you see  | What it means                                         |
+| ------------- | ----------------------------------------------------- |
+| **Version 3** | The artifact has been changed twice since Nod made it |
+| The date      | When the latest version was saved                     |
+
+### Download in another format
+
+Select **Download** in the panel's toolbar. Some files offer a second format next to the original:
+
+| File                     | Formats                               |
+| ------------------------ | ------------------------------------- |
+| HTML page                | **HTML file** or **PDF**              |
+| Markdown                 | **Markdown file** or **PDF**          |
+| CSV or TSV               | The original or **Excel file**        |
+| Excel spreadsheet        | **Excel file** or **CSV file**        |
+| OpenDocument spreadsheet | **OpenDocument file** or **CSV file** |
+
+Other files download as they are. Files over 4 MB download only in their original format, apart from HTML pages, which can still be saved as PDF.
+
+**PDF** opens your system's print window. Choose **Save as PDF** there. The file prints in the light theme. Nod prints a page in a separate locked frame where the page's own scripts do not run, so a printed page shows what is on it before any script changes it. A Markdown file prints without its images.
+
+**Excel file** keeps every cell as written. Plain numbers become numbers; dates, percentages and codes with leading zeros stay as text. **CSV file** holds the first sheet only, and Nod tells you when the spreadsheet has more.
+
+The second format is made in your browser and isn't saved in Nod.
+
+Artifacts are private to you. Nod has no link that another person can open. To give someone a page, download it and send the file. A page is one file that needs no internet connection, so it opens the same way on their computer.
+
+### Delete an artifact
+
+An artifact keeps every version until you delete it. Select the bin on its card in **Artifacts**, then **Delete**. This removes every version and also takes the file out of the chat it was made in. It cannot be undone. The file Nod wrote in its workspace stays there, so Nod can share it again if you ask. [Remove all data](/trust/privacy/#delete-your-data) deletes every artifact.
 
 ## One workspace for all tasks
 

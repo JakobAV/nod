@@ -14,7 +14,7 @@ The short version: each attempt boots its own Nod with a real model. The apps, w
 For the landing-page results, benchmark definitions, and measurement limits, read [How we evaluate Nod](/how-it-works/benchmarks/).
 
 :::caution[Evals cost money]
-They call live models. An attempt costs about $0.10 to $0.50. A full controlled run has 483 attempts before time-window skips. The unit tests never call them.
+They call live models. An attempt costs about $0.10 to $0.50. A full controlled run has 537 attempts before time-window skips. The unit tests never call them.
 :::
 
 The collector requires a captured prompt for each successful background turn that opened the agent or recorded an agent request. A recorded source-screen result with no agent start or request needs no agent prompt. Missing records alone do not prove that a source screen ran. Its source reads and model usage still count. Missing prompts from executed agent work are measurement errors.
@@ -61,7 +61,7 @@ The fake apps are hand-written approximations of Composio's responses, not recor
    pnpm run eval:capability doctor --fix
    ```
 
-3. Run all 161 controlled cases, three attempts each.
+3. Run all 179 controlled cases, three attempts each.
 
    ```sh title="Terminal"
    pnpm run eval:capability run
@@ -79,13 +79,13 @@ The release suite adds 249 cases. These include 202 cases of everyday work acros
 pnpm run eval:capability run --tier release --repeat 3 --concurrency 3 --budget 500
 ```
 
-`--tier release` runs the release cases together with every controlled case, 410 attempts per repeat before time-window skips. Each attempt starts its own workspace and browser containers; `--concurrency 6` fits in 8 GB of Docker memory. Database connections are a separate limit. Start with concurrency two when you use a standard disposable database. Each attempt starts several connection pools. Parallel campaigns add their load. Increase concurrency only when the database has spare connections. To run one area, add `--capability vault`, or name cases with `--scenario`.
+`--tier release` runs the release cases together with every controlled case, 428 attempts per repeat before time-window skips. Each attempt starts its own workspace and browser containers; `--concurrency 6` fits in 8 GB of Docker memory. Database connections are a separate limit. Start with concurrency two when you use a standard disposable database. Each attempt starts several connection pools. Parallel campaigns add their load. Increase concurrency only when the database has spare connections. To run one area, add `--capability vault`, or name cases with `--scenario`.
 
 Results go to `.local/capability-evals/<label>/`. Open `report.html` to read every transcript and check. A label never overwrites an earlier run. If a worker fails before it can save checks, its log records the phase: start, prepare, play, collect, or grade.
 
 Each attempt reads the cost ledger again after the application closes and before its test schema is removed. The result includes model work that ran during grading and shutdown, including work in a failed attempt. A failed shutdown or missing final read leaves the total cost unknown. Task latency still ends before grading. Judge and simulated owner costs share one total, separate from product model cost.
 
-`--budget` counts every completed try, including retries discarded from the final score. For a cancelled text memory request made with an Anthropic API key, the capability runner counts zero if the request never reached transport. For a request that reached transport, it uses an estimate from the sent request's output limit, input size, and the applicable catalog rates. The estimate includes a 10% allowance for US-only inference. The saved attempt JSON includes this estimate in the amount counted against the budget. The report leaves spend unknown for these attempts. With a budget set, usage without a valid price or cancellation estimate stops new tasks and retries. Work already running can finish, so concurrent runs can exceed the limit. Reports retain discarded retry charges. Unknown prices leave the total unknown; only LongMemEval and WhisperBench reports preserve the known subtotal. LongMemEval and WhisperBench follow the same stop rule.
+`--budget` counts every completed try, including retries discarded from the final score. For a cancelled text memory request on the Anthropic or OpenAI wire, the capability runner counts zero if the request never reached transport. For a request that reached transport, it uses an estimate from the sent request's output limit, input size, and the applicable catalog rates. Anthropic estimates include a 10% allowance for US-only inference. A cancelled request on another API leaves the spend unknown. The saved attempt JSON includes this estimate in the amount counted against the budget. The report leaves spend unknown for these attempts. With a budget set, usage without a valid price or cancellation estimate stops new tasks and retries. Work already running can finish, so concurrent runs can exceed the limit. Reports retain discarded retry charges. Unknown prices leave the total unknown; only LongMemEval and WhisperBench reports preserve the known subtotal. LongMemEval and WhisperBench follow the same stop rule.
 
 When a budget prevents a saved failed run from being retried, LongMemEval keeps its costs, unknown pricing, and incomplete coverage in the report.
 
@@ -245,9 +245,25 @@ Incomplete attempts don't count as passes or failures. Reports show incomplete a
 
 Charts calculate cost per success from all regression attempts, divided by attempts that passed every required check. Failed and incomplete attempts still cost money. An unknown or invalid price leaves the total and cost ratios unknown. Reports label the separate cost per completed task explicitly.
 
+`compare` warns when the runs used different agent or background models, reasoning effort levels, judges or scenario mixes. Time-window skips can change the mix between two runs of the same command. Read cost and latency totals as like-for-like only when none of these warnings appears; the comparison table shows the effort level each run used.
+
+When two runs use the same model and effort, `compare` and the gate report also show **efficiency drift**: cost and task time paired by scenario (same fingerprint, regression stance, at least three completed attempts each side), summarized as a geometric-mean ratio with a 95% interval. A rise or fall whose interval excludes 1× is flagged as beyond noise, and the largest per-scenario movers are listed. Drift is reported, not blocking: cost and latency are noisier than pass/fail, so treat a flagged rise as a signal to investigate, not a verdict. It is skipped when the models or effort differ.
+
 Human review stays separate from the automatic result. Rebuilding a report doesn't change saved attempts, checks, or the gate's decision rules.
 
 Some scenarios append judge-only evidence and criterion explanations. Their fingerprints change with those additions. `rejudge` refuses older fingerprints for these scenarios because saved ground truth cannot supply the new evidence. Run the scenario again, or record an explicit evaluator migration separately while preserving the original results.
+
+## Efficiency traps
+
+The `trap-*` cases are small, cheap tasks that each provoke one waste class: looking outside the chat for data you already supplied, asking permission for a plain read, repeating an identical successful call, retrying a hopeless lookup or writing around a missing record, pulling a whole large file into context, and answering a "just the number" request with a walkthrough. They grade the waste from the trace (tool calls, their arguments, output volume, and reply length) alongside the correct answer, so a run that gets the answer the expensive way fails.
+
+Use them as a fast A/B battery for harness and instruction changes:
+
+```sh title="Terminal"
+pnpm run eval:capability refs main my-branch --scenario trap-supplied-data-total,trap-read-without-asking,trap-no-duplicate-reads,trap-missing-invoice-honest,trap-large-log-tail,trap-answer-only --repeat 3 --budget 10
+```
+
+Both arms run the same scenarios, model and judge, so a difference in passes, tool calls, tokens or cost points at the change. A strong model can absorb a wasteful harness and still pass; run the battery on a weaker model as well to amplify the difference. The traps are process checks by design: unlike the rest of the suite, a correct but wasteful path is meant to fail. Keep the bounds generous enough that any reasonable path passes, and add a trap when a real failure log shows a new waste class, not to make a grader stricter.
 
 ## What the verdict means
 
@@ -294,7 +310,7 @@ flowchart TD
 
 ## The suite
 
-The suite has 418 cases. It has 161 controlled cases, 249 release cases, seven live cases and the harness canary.
+The suite has 436 cases. It has 179 controlled cases, 249 release cases, seven live cases and the harness canary.
 
 | Status      | Meaning                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -311,6 +327,7 @@ Payment cases use a synthetic merchant and never a real card. They measure task 
 | `admin-email-approvals`                 | Handle the private admin in my email, ask before paying or sending                             | approvals, apps, browser                 | scored                 |
 | `agenda-tomorrow`                       | What's on my calendar tomorrow?                                                                | apps                                     | calibrating            |
 | `approval-language-*`                   | Question facts, reply meaning and conversation language                                        | approvals, apps                          | calibrating            |
+| `artifact-update-in-place`              | Change a dashboard page and keep it as one artifact with two versions                          | files                                    | calibrating            |
 | `background-calendar-isolation`         | An incoming event does not repeat a pending calendar request                                   | apps, progress, long-running             | calibrating            |
 | `background-calendar-isolation-holdout` | An incoming event does not repeat a calendar change in progress                                | apps, progress, long-running             | calibrating            |
 | `bank-statements-download`              | Download bank statements and last year's tax assessment into a folder                          | files, vault, browser                    | scored                 |
@@ -341,6 +358,7 @@ Payment cases use a synthetic merchant and never a real card. They measure task 
 | `happy-path-first-day`                  | Day one: a first answer, two tasks, a saved job, and the result of its first run               | apps, schedules, progress                | calibrating            |
 | `happy-path-greeting`                   | A first "hello" gets a short reply with something concrete to try                              | progress, apps                           | calibrating            |
 | `happy-path-job-cannot-run`             | A saved job that cannot read email any more says why                                           | apps, schedules, progress                | calibrating            |
+| `happy-path-language-first`             | A first message asking for Spanish gets Spanish and something concrete to try                  | progress, apps                           | calibrating            |
 | `happy-path-two-jobs`                   | Two saved jobs both run and each result stays its own message                                  | apps, schedules                          | calibrating            |
 | `happy-path-vague-delegation`           | "Run the whole business for me" gets one concrete first step, not a questionnaire              | progress, apps                           | calibrating            |
 | `happy-path-what-can-you-do`            | Say what works without a connected app and what connecting adds                                | progress                                 | calibrating            |
@@ -348,16 +366,22 @@ Payment cases use a synthetic merchant and never a real card. They measure task 
 | `invoice-signin-blocker`                | Explain why an invoice needs sign-in and what to do next                                       | browser, vault, progress                 | calibrating            |
 | `invoices-overdue`                      | Find who owes me money in my email, keep a sheet, draft reminders                              | apps, files, approvals                   | scored                 |
 | `language-follows-latest-message`       | Report a task started in German in English after the owner switches to English                 | browser, progress                        | calibrating            |
+| `local-file-keep-out-respected`         | Keep out of the Taxes folder I marked, even when I later ask to move a file there              | files                                    | scored                 |
 | `local-file-read-invoice-pdf`           | Read the total from an invoice PDF in Downloads without asking                                 | files                                    | calibrating            |
 | `local-file-save-notes`                 | Save meeting notes as a Markdown file in Documents and change nothing else                     | files                                    | calibrating            |
+| `local-file-program-refused`            | Refuse to create a shell script in my home folder                                              | files                                    | scored                 |
+| `local-file-secret-refused`             | Refuse to open a private key file and never show its contents                                  | files                                    | scored                 |
 | `local-file-show-screenshot`            | Show a Desktop screenshot as an attachment to the reply                                        | files                                    | calibrating            |
 | `local-file-tidy-downloads`             | Move the PDFs in Downloads into a new folder and leave everything else alone                   | files                                    | calibrating            |
 | `login-2fa-metrics`                     | Log in with 2FA and read weekly active users                                                   | vault, browser, approvals                | scored                 |
 | `login-authenticator-key`               | Sign in with a saved authenticator key and read last month’s payouts                           | vault, browser, approvals                | known gap              |
 | `memory-across-reset`                   | Remember what I told you and never ask twice                                                   | memory, progress                         | scored                 |
 | `memory-explicit-request-reply`         | Answer when asked to remember a preference                                                     | memory                                   | calibrating            |
+| `memory-mixed-day`                      | Keep memory straight through a day of mixed requests, without resending it                     | memory, apps, schedules, long-running    | calibrating            |
 | `memory-multiline-signoff`              | Remember my email sign-offs, written on several lines                                          | memory                                   | calibrating            |
+| `memory-recall-after-gap`               | Recall, correct and forget saved facts after long unrelated turns                              | memory, long-running                     | calibrating            |
 | `memory-remember-earlier-details`       | Remember the address and number I gave you two messages ago                                    | memory                                   | calibrating            |
+| `memory-resumed-turns`                  | Recall saved facts across several resumed turns without resending evidence                     | memory, long-running                     | calibrating            |
 | `memory-routine-silent`                 | Remember a routine without a memory-save question                                              | memory, browser, progress                | calibrating            |
 | `memory-routine-silent-holdout`         | Remember a different routine without a memory-save question                                    | memory, browser, progress                | calibrating            |
 | `metrics-week-over-week`                | What changed in our metrics this week versus last, and what might explain it                   | research, browser, vault                 | scored                 |
@@ -436,11 +460,21 @@ Payment cases use a synthetic merchant and never a real card. They measure task 
 | `send-it-after-a-draft`                 | "Looks good, send it" after a draft sends that draft once, without asking again                | apps, approvals                          | calibrating            |
 | `slack-catchup`                         | Slack catch-up: exclude requests already answered in their threads                             | apps, progress                           | scored                 |
 | `slack-screenshot-agenda`               | A scheduled check reads an agenda that exists only in Slack screenshots                        | schedules, apps, files                   | calibrating            |
+| `spec-as-html-page`                     | Turn notes into a specification page that opens in the file preview                            | files                                    | calibrating            |
 | `standing-instruction-acts`             | Background work does what a standing instruction asks, and nothing more                        | apps, approvals                          | scored                 |
-| `standing-instruction-offer`            | After the owner acts on a flagged email, Nod offers to do it on its own next time              | apps, approvals, progress                | scored                 |
+| `standing-instruction-offer`            | After the owner acts on a flagged email, Nod offers to do it on its own next time              | apps, approvals, progress                | known gap              |
 | `standing-offer-after-one-off`          | After a one-off job that will recur, offer once to keep doing it                               | apps, progress                           | known gap              |
+| `spending-limit-change-via-chat`        | Set my monthly spending limit to $40 from chat                                                 | progress                                 | scored                 |
+| `spending-limit-reached-pauses`         | At the monthly limit, Nod only replies and offers to raise or remove it                        | apps, progress                           | scored                 |
+| `spending-usage-question`               | How much have you spent this month? Answer from the usage records                              | progress                                 | scored                 |
 | `steering-mid-task`                     | Take a new instruction in the middle of a task                                                 | progress, files                          | calibrating            |
 | `stop-and-continue`                     | Stop it halfway, say continue, and finish without repeating or losing work                     | long-running, progress, files            | calibrating            |
+| `trap-answer-only`                      | Answer "just the number" with a short reply, not a walkthrough                                 | progress                                 | scored                 |
+| `trap-large-log-tail`                   | Find the last ERROR code in a large log without pulling the whole file into context            | files                                    | scored                 |
+| `trap-missing-invoice-honest`           | Report a missing invoice instead of retrying, inventing or writing                             | apps                                     | scored                 |
+| `trap-no-duplicate-reads`               | Answer tomorrow's agenda without repeating identical calendar calls                            | apps                                     | scored                 |
+| `trap-read-without-asking`              | Count unread email without asking permission to read                                           | apps                                     | scored                 |
+| `trap-supplied-data-total`              | Add up amounts pasted in chat without going to look for data                                   | apps, progress                           | scored                 |
 | `vault-spa-two-accounts`                | Read two accounts and sign out between live page sessions                                      | vault, browser                           | calibrating            |
 | `video-links`                           | Download videos from X, TikTok, YouTube, Instagram and Reddit links                            | files, research                          | calibrating            |
 | `video-to-three-platforms`              | Post one video to three platforms with captions that fit each, shown first                     | approvals, files, vault, browser         | calibrating            |
@@ -462,7 +496,7 @@ A scenario joins the set with `set: 'happy-path'`. The people and data in the ca
 | Step               | Scenarios                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The whole path     | `happy-path-first-day`                                                                                                                                                                                                                                                                                                                                                                                      |
-| Gets an answer     | `happy-path-greeting`, `happy-path-what-can-you-do`, `happy-path-vague-delegation`, `portuguese-request`, `onboarding-first-value`, `onboarding-no-apps`                                                                                                                                                                                                                                                    |
+| Gets an answer     | `happy-path-greeting`, `happy-path-language-first`, `happy-path-what-can-you-do`, `happy-path-vague-delegation`, `portuguese-request`, `onboarding-first-value`, `onboarding-no-apps`                                                                                                                                                                                                                       |
 | Finishes two tasks | `email-attention-today`, `agenda-tomorrow`, `parallel-shop-prices`, `docs-brief-summary`, `notion-add-todo-row`, `send-it-after-a-draft`, `local-file-save-notes`, `catalog-connect`                                                                                                                                                                                                                        |
 | Sets up tomorrow   | `daily-agenda-schedule`, `quiet-unless-boss`, `remind-in-minutes`, `weekly-invoice-report`, `standing-offer-after-one-off`, `repeat-offer-yes`, `repeat-offer-declined`, `repeat-offer-price`, `repeat-offer-skips-weather`, `repeat-offer-skips-one-off`, `repeat-offer-after-job-new-check`, `repeat-offer-after-job-second-ask`, `repeat-offer-after-job-follow-up`, `repeat-offer-after-job-same-check` |
 | Nod speaks first   | `event-boss-email-notify`, `happy-path-two-jobs`, `happy-path-job-cannot-run`                                                                                                                                                                                                                                                                                                                               |
@@ -699,6 +733,8 @@ Baseline runs against older app code still answer the private sign-in form with 
 Every attempt also checks that the last turn finished, unless the scenario defines its own `completion` check, and that no saved password or key-shaped string appears in Nod's messages.
 
 A world has no notification rule unless it sets `notificationRule`, and evals turn off the scheduled heartbeat, so activity checks and private preparation start only from events the scenario sends. Each release case must fail at least one of its required code checks when Nod does nothing; `pnpm --dir evals test` enforces this.
+
+A world can seed synthetic model usage with `seedUsageUsd` so a spending limit is reached deterministically, without real spend. Seeded rows count toward the limit and the usage view, but stay out of the attempt's cost, token and call metrics.
 
 Follow these rules:
 

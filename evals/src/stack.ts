@@ -17,7 +17,7 @@ import { integrationDatabaseUrl } from '../../scripts/local-database.ts';
 import { accessCookie, accessKey } from '../../src/server/access.ts';
 import { createCapture, type Observation } from './capture.ts';
 import { collectUsage, type Run } from './trace.ts';
-import { estimateAnthropicRequestUsd } from './spend.ts';
+import { estimateAnthropicRequestUsd, estimateCancelledRequestUsd } from './spend.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const repository = resolve(here, '../..');
@@ -125,6 +125,24 @@ export interface Stack {
   stop(): Promise<void>;
   finalUsage?: Run['usage'];
   effort?: ModelEffort;
+}
+
+export async function waitForIdleObserver(
+  pool: Pick<pg.Pool, 'query'>,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  attempts = 240,
+) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const busy = (
+      await pool.query<{ id: string }>(
+        `SELECT u.id FROM turns u WHERE (u.proactive OR u.session_id IN (SELECT observer_session_id FROM threads))
+          AND (u.status IN ('queued','running') OR (u.status='waiting' AND NOT EXISTS
+            (SELECT 1 FROM turns n WHERE n.owner_id=u.owner_id AND n.parent_turn_id=u.id AND n.session_id=u.session_id AND n.started_at IS NOT NULL))) LIMIT 1`,
+      )
+    ).rows[0];
+    if (!busy) return;
+    await sleep(250);
+  }
 }
 
 export function createStackRequest(baseUrl: string, cookie: string): Stack['request'] {
@@ -517,6 +535,7 @@ export async function startStack(options: {
           provider: model.provider,
           resolve: () => models.resolve(true),
           configured: () => models.configured,
+          estimateRequestUsd: estimateCancelledRequestUsd,
           estimateAnthropicRequestUsd,
         }),
         onboardingCurator: createPiMemoryCurator({
@@ -601,6 +620,7 @@ export async function startStack(options: {
         if (!legacy && !sources && typeof application!.integrations.activitySources === 'function')
           for (const source of await application!.integrations.activitySources())
             if (source.active) observationSources.push(source.connectionId);
+        if (!legacy) await waitForIdleObserver(pool);
         const queued = legacy
           ? await (
               application!.triage.triageEvent as unknown as (

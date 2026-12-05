@@ -240,7 +240,7 @@ Each deployment is one connection with one model. Add another connection for eac
 
 </Steps>
 
-Nod lists the gateway's models and gets their prices from [Bifrost's public price list](https://getbifrost.ai/datasheet). This request doesn't include your key or address. A model ID such as `anthropic/claude-fable-5` gets the price of `claude-fable-5` from Anthropic. A model that isn't in the list shows **No price**, the same as an [OpenAI-compatible server](/connect/local-models/#what-changes-with-these-connections). Nod doesn't read prices you set on your own gateway. Select **Reload models** to update the prices.
+Nod lists the gateway's models and gets their prices from [Bifrost's public price list](https://getbifrost.ai/datasheet). This request doesn't include your key or address. A model ID such as `anthropic/claude-fable-5` gets the price of `claude-fable-5` from Anthropic. Nod matches provider and model names the same way Bifrost does, without regard to uppercase and lowercase letters, so `vertex/gemini-4-neon` gets the price listed for `vertex_ai`. If the list has a higher price for requests above 100,000, 128,000, 200,000, or 272,000 input tokens, Nod uses that price for those requests. A model that isn't in the list shows **No price**, the same as an [OpenAI-compatible server](/connect/local-models/#what-changes-with-these-connections). Nod doesn't read prices you set on your own gateway. Select **Reload models** to update the prices.
 
 </TabItem>
 <TabItem label="OpenAI-compatible">

@@ -61,6 +61,7 @@ interface BrowserState {
   typed?: { value: string; origin: string; field: number; fresh: boolean; at: number };
   accounts?: { value: string; origin: string; at: number }[];
   pageSize?: [number, number];
+  views?: Set<() => void>;
   privateDocument?: string;
   sealedDocument?: string;
   checkoutAmounts?: { document: string; amounts: Map<string, number> };
@@ -95,6 +96,33 @@ const streamFrame = z.object({
     pageScaleFactor: z.number().positive().default(1),
   }),
 });
+
+function jpegDimensions(image: Buffer): [number, number] | undefined {
+  if (image.length < 4 || image[0] !== 0xff || image[1] !== 0xd8) return undefined;
+  let offset = 2;
+  while (offset + 8 < image.length) {
+    if (image[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
+    while (offset < image.length && image[offset] === 0xff) offset += 1;
+    if (offset >= image.length) break;
+    const marker = image[offset]!;
+    offset += 1;
+    if (marker === 0xd9 || marker === 0xda) break;
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > image.length) break;
+    const length = image.readUInt16BE(offset);
+    if (length < 2 || offset + length > image.length) break;
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (length < 7) break;
+      const height = image.readUInt16BE(offset + 3);
+      const width = image.readUInt16BE(offset + 5);
+      return width > 0 && height > 0 ? [width, height] : undefined;
+    }
+    offset += length;
+  }
+}
 
 function pageOrigin(url?: string) {
   try {
@@ -469,6 +497,13 @@ export function createAgentBrowserComputer(options: {
     if (!next || next === state.targetId) return;
     try {
       await requestDaemon(state.socket, { action: 'tab_switch', tabId: next }, signal);
+      state.pageSize = undefined;
+      if (viewport)
+        await requestDaemon(
+          state.socket,
+          { action: 'viewport', width: viewport.width, height: viewport.height },
+          signal,
+        ).catch(() => {});
     } catch (error) {
       state.seenTabs.delete(next);
       if (
@@ -481,6 +516,7 @@ export function createAgentBrowserComputer(options: {
       return;
     }
     state.targetId = next;
+    for (const wake of state.views ?? []) wake();
   }
 
   async function kill(state: BrowserState) {
@@ -665,6 +701,9 @@ export function createAgentBrowserComputer(options: {
       cdpUrl,
       closed: () => {
         if (owner.cdpUrl === cdpUrl) delete owner.cdpUrl;
+      },
+      changed: () => {
+        for (const state of browsers.values()) for (const wake of state.views ?? []) wake();
       },
       incoming: incomingDownloads,
       initScript: withoutPasskeys,
@@ -1271,6 +1310,13 @@ export function createAgentBrowserComputer(options: {
           if (!tab) throw new Error('Choose a tab from tab_list.');
           await command(state, { action: 'tab_switch', tabId: tab.targetId }, { signal });
           state.targetId = tab.targetId;
+          state.pageSize = undefined;
+          if (viewport)
+            await requestDaemon(
+              await daemonSocket(state, signal),
+              { action: 'viewport', width: viewport.width, height: viewport.height },
+              signal,
+            ).catch(() => {});
         }
         if (input.action === 'click') {
           if (gesture) await movePointer(state, gesture, signal);
@@ -2280,6 +2326,7 @@ export function createAgentBrowserComputer(options: {
       if (state.injecting) throw new BrowserLockedError();
       if (await privateDocumentOpen(state, signal)) throw new BrowserLockedError();
       if (input.type === 'copy') {
+        await followTabs(state, signal);
         const devtools = await inspector(state, signal);
         try {
           return await devtools.copySelection();
@@ -2288,6 +2335,7 @@ export function createAgentBrowserComputer(options: {
         }
       }
       const socket = await daemonSocket(state, signal);
+      await followTabs(state, signal);
       if (input.type === 'mouse') {
         const [width, height] = (state.pageSize ??= z
           .tuple([z.number().positive(), z.number().positive()])
@@ -2364,60 +2412,123 @@ export function createAgentBrowserComputer(options: {
   async function* view(id: string, signal: AbortSignal): AsyncGenerator<BrowserViewFrame> {
     const state = await liveBrowser(id, signal);
     if (!state?.started) throw new Error('Open a page in this task browser first.');
+    await serialize(state, () => followTabs(state, signal)).catch(() => {});
     const { port } = z
       .object({ port: z.number().int().min(1).max(65_535) })
       .parse(
         await requestDaemon(await daemonSocket(state, signal), { action: 'stream_status' }, signal),
       );
-    const socket = new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=30`);
     let latest: z.infer<typeof streamFrame> | undefined;
+    let shownTarget = state.targetId;
     let origin: string | undefined;
     let checked = 0;
+    let tabsChanged = false;
     let open = true;
     let wake = () => {};
     const stop = () => {
       open = false;
       wake();
     };
-    socket.addEventListener('message', (event) => {
-      try {
-        const message = JSON.parse(String(event.data));
-        const frame = streamFrame.safeParse(message);
-        if (!frame.success) return;
-        latest = frame.data;
-        wake();
-      } catch {
-        return;
+    const notifyTabs = () => {
+      tabsChanged = true;
+      wake();
+    };
+    const connectStream = () => {
+      const current = new WebSocket(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=30`);
+      current.addEventListener('message', (event) => {
+        if (current !== socket) return;
+        try {
+          const message = JSON.parse(String(event.data));
+          const frame = streamFrame.safeParse(message);
+          if (!frame.success) return;
+          latest = frame.data;
+          wake();
+        } catch {
+          return;
+        }
+      });
+      current.addEventListener('close', () => {
+        if (current === socket) stop();
+      });
+      current.addEventListener('error', () => {
+        if (current === socket) stop();
+      });
+      return current;
+    };
+    let socket: WebSocket | undefined = connectStream();
+    const rebindStream = async () => {
+      const previous = socket;
+      socket = undefined;
+      latest = undefined;
+      if (previous && previous.readyState !== WebSocket.CLOSED) {
+        await new Promise<void>((resolve) => {
+          previous.addEventListener('close', () => resolve(), { once: true });
+          previous.close();
+        });
       }
-    });
-    socket.addEventListener('close', stop);
-    socket.addEventListener('error', stop);
+      if (!open || signal.aborted) return;
+      socket = connectStream();
+    };
     signal.addEventListener('abort', stop, { once: true });
+    (state.views ??= new Set()).add(notifyTabs);
     try {
       while (open) {
         const frame = latest;
         latest = undefined;
         if (!frame) {
+          if (tabsChanged) {
+            tabsChanged = false;
+            const previous = shownTarget;
+            origin = pageOrigin(
+              await serialize(state, () => currentUrl(state, signal)).catch(() => undefined),
+            );
+            shownTarget = state.targetId;
+            checked = Date.now();
+            if (shownTarget !== previous) await rebindStream();
+            continue;
+          }
           await new Promise<void>((resolve) => (wake = resolve));
           continue;
         }
-        state.pageSize = [
-          frame.metadata.deviceWidth / frame.metadata.pageScaleFactor,
-          frame.metadata.deviceHeight / frame.metadata.pageScaleFactor,
-        ];
-        if (Date.now() - checked > 500) {
+        const checkTabs = tabsChanged || Date.now() - checked > 500;
+        tabsChanged = false;
+        if (checkTabs) {
+          const previous = shownTarget;
           checked = Date.now();
-          origin = pageOrigin(await currentUrl(state, signal).catch(() => undefined));
+          origin = pageOrigin(
+            await serialize(state, () => currentUrl(state, signal)).catch(() => undefined),
+          );
+          shownTarget = state.targetId;
+          if (shownTarget !== previous) {
+            await rebindStream();
+            continue;
+          }
         }
+        const image = Buffer.from(frame.data, 'base64');
+        const rendered = jpegDimensions(image);
+        const scale = frame.metadata.pageScaleFactor;
+        const device: [number, number] = [
+          frame.metadata.deviceWidth / scale,
+          frame.metadata.deviceHeight / scale,
+        ];
+        state.pageSize =
+          rendered &&
+          (Math.abs(rendered[0] - frame.metadata.deviceWidth) > 2 ||
+            Math.abs(rendered[1] - frame.metadata.deviceHeight) > 2) &&
+          Math.abs(rendered[0] * device[1] - rendered[1] * device[0]) >
+            rendered[0] * device[1] * 0.02
+            ? [rendered[0] / scale, rendered[1] / scale]
+            : device;
         if (!open) break;
         if (!state.injecting && !(await privateDocumentOpen(state, signal)))
-          yield { image: Buffer.from(frame.data, 'base64'), ...(origin ? { origin } : {}) };
-        if (socket.readyState === WebSocket.OPEN)
+          yield { image, ...(origin ? { origin } : {}) };
+        if (socket?.readyState === WebSocket.OPEN)
           socket.send(JSON.stringify({ type: 'ack', seq: frame.seq }));
       }
     } finally {
+      state.views?.delete(notifyTabs);
       signal.removeEventListener('abort', stop);
-      socket.close();
+      socket?.close();
     }
   }
 

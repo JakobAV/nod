@@ -42,13 +42,17 @@ import { threadIdentity } from '../ports/thread-identity.ts';
 import {
   compactHistory,
   compactMemory,
+  forgetSentMemory,
+  prepareSentMemory,
   compactOwnerContext,
   firstInstruction,
+  languageInstruction,
   observerInstruction,
   scheduledInstruction,
   ownerContext,
   steeredInstruction,
   systemPrompt,
+  type SentMemoryStore,
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { shorten } from '../shared/text.ts';
@@ -322,6 +326,7 @@ export function createAgentRuntime(dependencies: {
 }) {
   const { agent, computer, skills } = dependencies;
   const activeTurns = new Map<string, { abort(): void; done: Promise<void> }>();
+  const sentMemory: SentMemoryStore = new Map();
   let disposed = false;
   let disposal: Promise<void> | undefined;
   const completedDisposals = new Set<string>();
@@ -1347,7 +1352,7 @@ export function createAgentRuntime(dependencies: {
           children.add(child);
           assertActive();
           await child.prompt(
-            `${currentUserTime(context.timeZone)}\nYou are a subagent doing one part of the owner's request: ${title}\n${instruction}\nBe fast and focused: you have at most ${maxChildSteps} tool steps and ${Math.round(childTimeoutMs / 1000)} seconds. Use web_search, fetch_content or a few targeted browser steps; if a site blocks you or takes more than 2–3 tries, report what you found so far instead of looping. Your working directory is ${childPath}. Write new files there. The shared workspace is ${workspace.path}. Give complete file paths in your answer. Return any question or browser blocker to the parent agent. Do not hand your browser to the owner. Your final answer goes back to the parent agent, so include every result it needs.`,
+            `${currentUserTime(context.timeZone)}\nYou are a subagent doing one part of the owner's request: ${title}\n${instruction}\nBe fast and focused: you have at most ${maxChildSteps} tool steps and ${Math.round(childTimeoutMs / 1000)} seconds. Use web_search, fetch_content or a few targeted browser steps. When fetch_content cannot read a site the task names, open it in the browser before you report; if a site blocks you or takes more than 2–3 tries, report what you found so far instead of looping. Your working directory is ${childPath}. Write new files there. The shared workspace is ${workspace.path}. Give complete file paths in your answer. Return any question or browser blocker to the parent agent. Do not hand your browser to the owner. Your final answer goes back to the parent agent, so include every result it needs.`,
             [],
           );
           const childFailure = childProgress.failure(dependencies.redactError ?? String);
@@ -1485,6 +1490,7 @@ export function createAgentRuntime(dependencies: {
         return files.length ? { files, fallback } : undefined;
       };
       await context.emit('agent_start', 'Main agent', { execution });
+      let compactedDuringTurn = false;
       const opening = agent.open({
         ...execution,
         ...(context.model ? { model: context.model } : {}),
@@ -1516,7 +1522,7 @@ export function createAgentRuntime(dependencies: {
         },
         nextMessages:
           takeMessages &&
-          (async () => {
+          (async (step?: { ending: boolean }) => {
             const budget = { left: imageBudget };
             const messages = [];
             const incoming = await takeMessages();
@@ -1558,10 +1564,21 @@ export function createAgentRuntime(dependencies: {
               );
               void pendingReplies.catch(() => {});
             }
+            const language =
+              step?.ending && !incoming.length ? undefined : await context.currentLanguage?.();
+            if (language?.owner && language.owner.at !== context.conversationLanguage?.owner?.at) {
+              context.conversationLanguage = language;
+              if (!incoming.length)
+                messages.push({ text: instruct(languageInstruction(language)), images: [] });
+            }
             return messages;
           }),
         onEvent: (event) => {
           countUsage(event);
+          if (event.type === 'provider_usage' && event.usage.operation === 'compaction') {
+            compactedDuringTurn = true;
+            forgetSentMemory(sessionId, sentMemory);
+          }
           if (
             finalDelivered &&
             ['message_start', 'text_delta', 'thinking', 'message_end', 'final'].includes(event.type)
@@ -1664,6 +1681,17 @@ export function createAgentRuntime(dependencies: {
       const resumed = session.resumed;
       const compact = session.compactContext === true;
       const { images, omitted, analysis } = await inline(context.attachments, context.prompt);
+      const memoryMode =
+        context.proactivity || context.scheduleCache || context.automatic
+          ? 'skip'
+          : resumed
+            ? 'reuse'
+            : 'record';
+      if (compact) forgetSentMemory(sessionId, sentMemory);
+      const preparedMemory =
+        !compact && context.memoryBrief
+          ? prepareSentMemory(sessionId, context.memoryBrief, memoryMode, sentMemory)
+          : undefined;
       const requestContext = compact
         ? {
             ...context,
@@ -1672,7 +1700,12 @@ export function createAgentRuntime(dependencies: {
             tasks: [],
             memoryBrief: context.memoryBrief && compactMemory(context.memoryBrief),
           }
-        : context;
+        : preparedMemory
+          ? {
+              ...context,
+              memoryBrief: preparedMemory.brief,
+            }
+          : context;
       const observer = context.proactivity
         ? observerInstruction(
             requestContext,
@@ -1803,6 +1836,7 @@ export function createAgentRuntime(dependencies: {
           : '';
       waitingForUser = status !== 'succeeded';
       completed = true;
+      if (!compactedDuringTurn) preparedMemory?.commit();
       return {
         status,
         ...(result ? { result } : {}),

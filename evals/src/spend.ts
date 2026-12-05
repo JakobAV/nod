@@ -49,6 +49,49 @@ export function estimateAnthropicRequestUsd(
   }
 }
 
+export function estimateOpenAIRequestUsd(
+  model: Model<Api>,
+  body: RequestInit['body'],
+): number | null {
+  if (typeof body !== 'string') return null;
+  try {
+    const payload = JSON.parse(body);
+    const outputLimit =
+      payload.max_output_tokens ?? payload.max_completion_tokens ?? payload.max_tokens;
+    if (
+      payload.model !== model.id ||
+      !Number.isSafeInteger(outputLimit) ||
+      outputLimit <= 0 ||
+      payload.tools?.length
+    )
+      return null;
+    const inputTokens = Buffer.byteLength(body) * 2;
+    const rates = [
+      model.cost,
+      ...(model.cost.tiers ?? []).filter((tier) => inputTokens > tier.inputTokensAbove),
+    ];
+    const totals = rates.map((rate) => {
+      if (![rate.input, rate.output, rate.cacheRead, rate.cacheWrite].every(validCost)) return null;
+      return (inputTokens * rate.input + outputLimit * rate.output) / scale;
+    });
+    if (!totals.every(validCost)) return null;
+    const maximum = Math.max(...totals);
+    return validCost(maximum) && maximum > 0 ? maximum : null;
+  } catch {
+    return null;
+  }
+}
+
+export function estimateCancelledRequestUsd(
+  model: Model<Api>,
+  body: RequestInit['body'],
+): number | null {
+  if (model.api === 'anthropic-messages') return estimateAnthropicRequestUsd(model, body);
+  if (model.api === 'openai-responses' || model.api === 'openai-completions')
+    return estimateOpenAIRequestUsd(model, body);
+  return null;
+}
+
 export function sumBudgetCosts(prices: number[]) {
   return prices.reduce((total, price) => total + units(price), 0) / scale;
 }

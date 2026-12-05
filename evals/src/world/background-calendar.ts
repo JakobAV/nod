@@ -58,7 +58,7 @@ export function backgroundCalendar(input: {
       const released = new Promise<void>((resolve) => {
         release = resolve;
       });
-      const state = { held: false, backgroundTurnId: '', releasedAt: 0 };
+      const state = { held: false, backgroundTurnId: '', enteredAt: 0, releasedAt: 0 };
       const create = apps.provider.createSession.bind(apps.provider);
       apps.provider.createSession = async (...args) => {
         const session = await create(...args);
@@ -72,6 +72,7 @@ export function backgroundCalendar(input: {
                 : ['GOOGLECALENDAR_PATCH_EVENT'];
             if (match.includes(action) && !state.held) {
               state.held = true;
+              state.enteredAt = Date.now();
               entered();
               await released;
             }
@@ -139,6 +140,7 @@ export function backgroundCalendar(input: {
           writes: run.writes,
           turns: run.turns,
           backgroundTurnId: event?.id,
+          pendingOperationEnteredAt: world.state.enteredAt,
           foregroundReleasedAt: world.state.releasedAt,
           backgroundMessages,
           backgroundTools: run.tools.filter((tool) => tool.turnId === event?.id),
@@ -154,7 +156,6 @@ export function backgroundCalendar(input: {
           'event-ran-while-foreground-was-pending',
           (run) => {
             const event = run.turns.find((turn) => turn.id === world.state.backgroundTurnId);
-            const foreground = run.turns.find((turn) => turn.source === 'user' && !turn.background);
             return {
               pass: Boolean(
                 world.state.held &&
@@ -162,14 +163,15 @@ export function backgroundCalendar(input: {
                 event.status === 'succeeded' &&
                 event.startedAt &&
                 event.finishedAt &&
-                foreground?.startedAt &&
-                foreground.finishedAt &&
-                foreground.startedAt <= event.startedAt &&
+                world.state.enteredAt <= event.startedAt &&
                 event.startedAt <= event.finishedAt &&
-                event.finishedAt <= world.state.releasedAt &&
-                event.finishedAt < foreground.finishedAt,
+                event.finishedAt <= world.state.releasedAt,
               ),
-              evidence: JSON.stringify({ event, foreground, releasedAt: world.state.releasedAt }),
+              evidence: JSON.stringify({
+                event,
+                pendingFrom: world.state.enteredAt,
+                releasedAt: world.state.releasedAt,
+              }),
             };
           },
           { aspect: 'process' },

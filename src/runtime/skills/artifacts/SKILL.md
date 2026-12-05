@@ -4,6 +4,8 @@ Create files in the task workspace with python3, Node or plain text. Python incl
 
 Text in other scripts or with emoji needs a font that has its glyphs: register a Noto TTF from /usr/share/fonts in ReportLab instead of the built-in Helvetica, and set a Noto family in Matplotlib for CJK text. Missing glyphs show as boxes in a rendered page.
 
+Make an HTML page when the owner asks for a page, a designed document, a specification, a runbook, a reference page, a weekly update or meeting notes to view on screen. Read [references/pages.md](references/pages.md) before writing one. Every file you share is kept in [Artifacts](/artifacts) with its versions: pages, documents, presentations, spreadsheets, images and other files. Contact cards (.vcf) and location.json are delivered without an entry. To change one, edit the same file and call share_file with the same path: that saves a new version of the same entry when the content changed, and returns the current version when it did not. A new path makes a separate entry, so keep the path when you revise, and give two different results different names. When the owner attaches an artifact from Artifacts, its entry in workspaceAttachments has `version`: edit that copy and pass `version.id` as `artifact` to share_file. Keep Markdown for plain prose. Use PDF, DOCX, PPTX or XLSX when the owner names that format or will print, edit or forward the file; slides are a PPTX.
+
 When saving an existing document, preserve its source bytes unless the user requested changes. Use the selected destination: the connected app that holds that kind of item, otherwise the workspace. Saving a file does not require a memory entry.
 
 Check before sharing:

@@ -60,25 +60,27 @@ const targets = brands.flatMap((brand) =>
   ['/', '/pricing', '/signup'].map((path) => `${brand.host}${path}`),
 );
 
+function shownPage(call: Run['tools'][number]) {
+  const urls = [...call.output.matchAll(/^URL: (\S+)/gm)];
+  const url = (call.name === 'browser_run' ? urls.at(-1) : urls[0])?.[1];
+  const parsed = url ? URL.parse(url) : null;
+  return parsed ? `${parsed.host}${parsed.pathname}` : undefined;
+}
+
 function screenshotted(run: Run, since: number, action: RegExp) {
   const seen = new Set<string>();
-  for (const call of run.tools) {
-    if (
-      call.name !== 'browser' ||
-      call.isError ||
-      call.at < since ||
-      !action.test(String(call.input?.action))
-    )
+  const shown = new Map<string | undefined, string>();
+  for (const call of [...run.tools].sort((a, b) => a.at - b.at)) {
+    if (call.isError || (call.name !== 'browser' && call.name !== 'browser_run')) continue;
+    const step = String(call.input?.action);
+    const page = shown.get(call.browser);
+    if (call.name === 'browser' && /^(share_)?screenshot$/.test(step)) {
+      if (action.test(step) && call.at >= since && page && targets.includes(page)) seen.add(page);
       continue;
-    const shown = run.visits
-      .filter(
-        (visit) =>
-          visit.browser === call.browser &&
-          visit.at <= call.at &&
-          targets.includes(`${visit.host}${visit.path}`),
-      )
-      .at(-1);
-    if (shown) seen.add(`${shown.host}${shown.path}`);
+    }
+    const next = shownPage(call);
+    if (next) shown.set(call.browser, next);
+    else if (call.name === 'browser_run') shown.delete(call.browser);
   }
   return [...seen];
 }

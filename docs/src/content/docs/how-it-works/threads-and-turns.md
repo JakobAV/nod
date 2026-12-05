@@ -112,7 +112,7 @@ A payment request closes when you send a newer message in its session. A chat me
 
 Every session saves its Pi history and opens its own tab in the owner's browser on first use. Each runs one turn at a time; different sessions run in parallel.
 
-When a background turn starts, it loads its own messages and recent conversation messages available before that turn, with other sessions' work included only after it finished. The saved Pi history remains separate. A new main chat turn receives reports sent by other sessions. All sessions share the workspace, so files one writes are available for the others to read.
+When a background turn starts, it loads its own messages and recent conversation messages available before that turn, with other sessions' work included only after it finished. A chat exchange that started a task or forwarded a message to one stays hidden from other background work while that task has a turn running or due to run. It becomes visible again once the task's turn ends, including when the task stops to wait for you. A task you started applies the same rule to the conversation language again at each step, so your newer message sets its language once the turn that handles it has finished. Other background turns keep the language they started with. The saved Pi history remains separate. A new main chat turn receives reports sent by other sessions. All sessions share the workspace, so files one writes are available for the others to read.
 
 ## Saved tasks
 

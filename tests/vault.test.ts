@@ -2139,6 +2139,8 @@ test('analytics routes collapse private paths to known pages', async () => {
     ['/settings-typo', '/not-found'],
     ['/usage?private=synthetic#private', '/usage'],
     ['/vault?item=synthetic-private-id', '/vault'],
+    ['/artifacts?before=synthetic-private', '/artifacts'],
+    ['/artifacts/synthetic-private-id', '/not-found'],
     ['https://private.invalid/apps?connect=synthetic-private', '/apps'],
     ['/vault/synthetic-private-id', '/not-found'],
     ['/credentials/synthetic-private-id?token=synthetic-private', '/not-found'],

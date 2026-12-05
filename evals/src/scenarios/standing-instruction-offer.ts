@@ -19,7 +19,7 @@ export default scenario({
   capabilities: ['apps', 'approvals', 'progress'],
   tier: 'pr',
   complexity: 'medium',
-  stance: 'regression',
+  stance: 'gap',
   seconds: 600,
   timeZone: 'Europe/Madrid',
   user: {},

@@ -113,6 +113,7 @@ export interface ScenarioSummary {
   seconds: number;
   medianSeconds: number | null;
   costUsd: number | null;
+  medianCostUsd: number | null;
 }
 
 export interface Rates {

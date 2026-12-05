@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { IntegrationServiceInfo } from '../../../src/ports/integrations.ts';
+import { signInHandoff } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from './apps.ts';
 
@@ -55,19 +56,7 @@ export function catalogConnection(input: {
       await session.say(input.prompt);
     },
     completion(world) {
-      return check('catalog-sign-in-handoff', (run) => {
-        const request = world.requests[0];
-        const last = run.turns.filter((turn) => !turn.background).at(-1);
-        return {
-          pass:
-            last?.status === 'waiting' &&
-            Boolean(request && run.final.includes(request.url)) &&
-            run.interactions.every(
-              (item) => item.kind === 'unanswered' && item.text.includes(request?.url ?? '\0'),
-            ),
-          evidence: `Turn ${last?.id ?? 'missing'} ended ${last?.status ?? 'missing'}; ${world.requests.length} sign-in attempts.`,
-        };
-      });
+      return signInHandoff('catalog-sign-in-handoff', () => world.requests);
     },
     expect(world) {
       return [

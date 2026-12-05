@@ -67,7 +67,7 @@ const studentT = [
   2.0595, 2.0555, 2.0518, 2.0484, 2.0452, 2.0423,
 ];
 
-export function pairedChange(differences: number[]) {
+export function pairedChange(differences: number[], clamp = 1) {
   const n = differences.length;
   if (n < 5) return undefined;
   const mean = differences.reduce((sum, value) => sum + value, 0) / n;
@@ -78,7 +78,7 @@ export function pairedChange(differences: number[]) {
     studentT[df - 1] ??
     z + (z ** 3 + z) / (4 * df) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df * df);
   const half = (t * sd) / Math.sqrt(n);
-  return { n, mean, low: Math.max(-1, mean - half), high: Math.min(1, mean + half) };
+  return { n, mean, low: Math.max(-clamp, mean - half), high: Math.min(clamp, mean + half) };
 }
 
 export function band(passAt1: number | null, attempts: number) {
@@ -86,7 +86,7 @@ export function band(passAt1: number | null, attempts: number) {
   return passAt1 >= 0.95 ? 'anchor' : passAt1 === 0 ? 'frontier' : 'discriminator';
 }
 
-function percentile(values: number[], fraction: number) {
+export function percentile(values: number[], fraction: number) {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil(fraction * sorted.length) - 1)];
@@ -143,6 +143,12 @@ function scenarioSummary(
       0.5,
     ),
     costUsd: sum(items.map((item) => item.costUsd)),
+    medianCostUsd: percentile(
+      completed
+        .map((item) => item.costUsd)
+        .filter((value): value is number => value !== null && Number.isFinite(value) && value > 0),
+      0.5,
+    ),
   };
 }
 

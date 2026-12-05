@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-The proactivity engine reads your connected apps on its own and helps with concrete open needs. It prepares work for an unhandled request, an unresolved commitment, a problem, financial risk or recoverable payment that affects you, or work your notification rule asks for. For you it's just [nudges](/use/nudges/): messages when a concrete consequence needs your attention.
+The proactivity engine reads your connected apps on its own and helps with concrete open needs. It prepares work for an unhandled request, an unresolved commitment, a problem, financial risk or recoverable payment that affects you, or work your notification rule asks for. For you it's just [nudges](/use/nudges/): messages when your notification rule asks for them, a deadline is coming, or a concrete consequence needs your attention.
 
 Ideas, backlog entries, general opportunities and routine updates alone start no plan, draft, task or nudge, including private work. Nod can still use a model to check for an open need. A possible improvement or missing information in a backlog is not evidence of a present problem or obligation. Saving an idea is not a commitment. Nod does not turn it into an impact review because that review might be useful.
 
@@ -90,7 +90,7 @@ Every nudge includes a link to the saved result. Open it to read the full draft,
 
 ## Deliver at the right time
 
-There's no message count. The worker offers only work worth an interruption, weighed against the other open matters, and the server enforces what must always hold:
+There's no message count. The worker offers a new change your notification rule asks to hear about and requests or commitments you must act on by a deadline. Other work stays private unless it's worth an interruption, weighed against the other open matters. The server enforces what must always hold:
 
 - **One saved identity.** Related reports reuse the same primary source record and matter key. The model must recognize that they describe the same matter. Different keys can still cause repeated nudges.
 - **Once per matter.** A matter nudges you again only when its evidence changes and the change matters, such as an earlier deadline or a new option.

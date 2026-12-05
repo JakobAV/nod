@@ -10,7 +10,8 @@ import { errorMessage } from '../lib/api';
 import { Button } from './ui';
 import { analyticsForCurrentSession } from '../lib/analytics';
 import { attachmentKind } from '../lib/attachment-kind';
-import { actionMenuTabTarget } from './action-menu';
+import { ActionMenu, ActionMenuItem, actionMenuTabTarget } from './action-menu';
+import { exportFile, exportFormats, tabSeparated } from '../lib/convert';
 
 export function reuseFile(
   item: ImagePreview,
@@ -115,6 +116,15 @@ export function FileActions({
     const timer = setTimeout(() => setNotice(''), 5000);
     return () => clearTimeout(timer);
   }, [notice]);
+  const converted = location === 'drawer' && kind !== 'file' ? exportFormats[kind] : undefined;
+  const original =
+    kind === 'html'
+      ? 'HTML file'
+      : kind === 'markdown'
+        ? 'Markdown file'
+        : kind === 'spreadsheet'
+          ? `${/\.ods$/i.test(item.name) || artifact.mimeType.includes('opendocument') ? 'OpenDocument' : 'Excel'} file`
+          : `${tabSeparated(item.name, artifact.mimeType) ? 'TSV' : 'CSV'} file`;
   if (!ownedArtifactUrl(artifact.url)) return null;
   async function run(action: string, origin?: HTMLElement, capture = analyticsForCurrentSession()) {
     if (action === 'reuse') {
@@ -126,7 +136,22 @@ export function FileActions({
     const id = item.id;
     if (activeId.current === id) setBusy(true);
     try {
-      if (action === 'copy') {
+      if (action === 'export' && converted && kind !== 'file') {
+        const note = await exportFile(
+          artifact.url,
+          item.name,
+          artifact.mimeType,
+          item.size,
+          kind,
+          converted.format,
+        );
+        if (note && activeId.current === id) setNotice(note);
+        capture('artifact_action', {
+          kind,
+          location,
+          action: converted.format === 'pdf' ? 'print' : 'download_requested',
+        });
+      } else if (action === 'copy') {
         await copyImage(artifact.url);
         capture('artifact_action', { kind, location, action: 'copy' });
         if (activeId.current === id) setNotice('Image copied');
@@ -186,36 +211,78 @@ export function FileActions({
               <Copy size={15} />
             </Button>
           )}
-          {desktopFilesAvailable() ? (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={busy}
-                aria-label={`Save ${item.name}`}
-                title="Save to Downloads"
-                onClick={(event) =>
-                  void run('save', event.detail === 0 ? event.currentTarget : undefined)
-                }
-              >
-                <Download size={15} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={busy}
-                aria-label={`File actions for ${item.name}`}
-                title="More file actions"
-                onClick={() => void menu()}
-              >
-                <List size={15} />
-              </Button>
-            </>
+          {converted ? (
+            <ActionMenu
+              label={`Download ${item.name}`}
+              disabled={busy}
+              trigger={
+                <Button variant="ghost" size="icon" title="Download">
+                  <Download size={15} />
+                </Button>
+              }
+            >
+              {(close) => (
+                <>
+                  <ActionMenuItem
+                    onClick={() => {
+                      close();
+                      if (desktopFilesAvailable()) void run('save');
+                      else {
+                        const link = document.createElement('a');
+                        link.href = artifact.url;
+                        link.download = item.name;
+                        link.click();
+                        analyticsForCurrentSession()('artifact_action', {
+                          kind,
+                          location,
+                          action: 'download_requested',
+                        });
+                      }
+                    }}
+                  >
+                    {original}
+                  </ActionMenuItem>
+                  <ActionMenuItem
+                    onClick={() => {
+                      close();
+                      void run('export');
+                    }}
+                  >
+                    {converted.label}
+                  </ActionMenuItem>
+                </>
+              )}
+            </ActionMenu>
+          ) : desktopFilesAvailable() ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={busy}
+              aria-label={`Save ${item.name}`}
+              title="Save to Downloads"
+              onClick={(event) =>
+                void run('save', event.detail === 0 ? event.currentTarget : undefined)
+              }
+            >
+              <Download size={15} />
+            </Button>
           ) : (
             <Button variant="ghost" size="icon" title="Download file" asChild>
               <a href={artifact.url} download={item.name} aria-label={`Download ${item.name}`}>
                 <Download size={15} />
               </a>
+            </Button>
+          )}
+          {desktopFilesAvailable() && (
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={busy}
+              aria-label={`File actions for ${item.name}`}
+              title="More file actions"
+              onClick={() => void menu()}
+            >
+              <List size={15} />
             </Button>
           )}
         </span>
@@ -312,5 +379,6 @@ export function artifactFromPreview(item: ImagePreview): Artifact {
     mimeType: item.mimeType ?? 'application/octet-stream',
     size: item.size,
     url,
+    ...(item.version ? { version: item.version } : {}),
   };
 }

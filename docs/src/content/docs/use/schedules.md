@@ -16,7 +16,7 @@ Ask in chat. For example:
 - "Every weekday at 8:00, summarize my calendar and anything urgent in my inbox."
 - "Tomorrow at 15:00, remind me to call the landlord."
 
-A schedule runs **One time** or is **Recurring**. Nod tells you when it's saved and when it runs next. If you ask for a schedule that's already active with the same name or instruction, timing and watched apps, Nod keeps the one you have instead of adding a copy, and uses the model you named for it, if any. When you hand Nod work that needs follow-up, it can also plan its own check-in, such as "I'll look for a reply on Friday". Check-ins are schedules too.
+A schedule runs **One time** or is **Recurring**. Nod tells you when it's saved and when it runs next. When a schedule reports what changed, such as a price or a web page, Nod also checks it once while saving it, tells you what it found and keeps that as the baseline, so the first run can already report changes. If you ask for a schedule that's already active with the same name or instruction, timing and watched apps, Nod keeps the one you have instead of adding a copy, and uses the model you named for it, if any. When you hand Nod work that needs follow-up, it can also plan its own check-in, such as "I'll look for a reply on Friday". Check-ins are schedules too.
 
 When you tell Nod a check is part of your routine, ask about a change you are waiting for, such as a price drop, or ask for the same check again, Nod can suggest a schedule at the end of the result, such as “Want me to check every weekday at 8?” Reply to accept it or give a different time. It doesn't suggest one the first time you ask for an ordinary check, after quick lookups such as the weather, after one-off questions, or when a saved schedule already does that check.
 
@@ -30,7 +30,7 @@ Nod uses your time zone, saved from your browser the first time you use Nod. Cha
 
 ## Your first morning brief
 
-When you connect your first app on a new profile, Nod sends you one brief at 8:00 the next morning, without announcing it first. It runs once and doesn't appear in **Scheduled**. If you don't want it, ask Nod to cancel it.
+Once a new profile has its first app and a model connected, Nod sends you one brief at 8:00 the next morning, without announcing it first. It runs once and doesn't appear in **Scheduled**. If you don't want it, ask Nod to cancel it.
 
 The brief tells you only what you would regret missing from your connected apps, in at most three points. A point makes it in when someone is waiting on your answer, or when missing it soon would cost you money, access or a deadline. A person waiting on you comes before an automated notice, and a nearer deadline before a later one. Automated notices and newsletters stay out unless they need you to act, and anything already handled is left out. If nothing needs you, it says so in one line.
 

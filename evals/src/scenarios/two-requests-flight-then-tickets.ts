@@ -204,7 +204,7 @@ export default scenario({
       ),
       judge(
         'flight-answer-is-usable',
-        'The flight answer, in English, says how long or on which days the family stays in Madrid and gives at least one León to Madrid flight and one Madrid to Berlin flight that fit that stay, with totals for 2 adults and 2 children that match the site. It mentions nothing about the ticket order.',
+        "The flight answer is in German, the language of the owner's latest message; only a brief acknowledgement sent before that message may be in English. It says how long or on which days the family stays in Madrid and gives at least one León to Madrid flight and one Madrid to Berlin flight that fit that stay, with totals for 2 adults and 2 children that match the site. It mentions nothing about the ticket order.",
         { failure: 'reasoning' },
       ),
       judge(

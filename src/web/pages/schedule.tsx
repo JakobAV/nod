@@ -32,16 +32,14 @@ export function ScheduleRow({
   schedule,
   activity,
   onAsk,
-  defaultOpen = false,
 }: {
   schedule: Schedule;
   activity: Activity[];
   onAsk(text: string): void;
-  defaultOpen?: boolean;
 }) {
   const dateFormat = useDateFormat();
-  const [showRuns, setShowRuns] = useState(defaultOpen);
-  const [open, setOpen] = useState(defaultOpen);
+  const [showRuns, setShowRuns] = useState(false);
+  const [open, setOpen] = useState(false);
   const detailsId = useId();
   const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);

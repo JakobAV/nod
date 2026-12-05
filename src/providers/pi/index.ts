@@ -1260,7 +1260,9 @@ export function createPiAgent(options: {
           result?.action !== 'end' &&
           ['stop', 'toolUse'].includes(turn.message.stopReason)
         )
-          for (const message of await input.nextMessages()) {
+          for (const message of await input.nextMessages({
+            ending: turn.message.stopReason === 'stop',
+          })) {
             if (message.audio && readsNativeAudio(model))
               await session.sendCustomMessage(
                 audioMessage(message.text, message.images, message.audio),

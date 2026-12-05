@@ -221,12 +221,33 @@ function languageSample(row?: LanguageRow | { text: string; created_at: Date | s
     : undefined;
 }
 
-export function backgroundVisibilitySql(sessionParam: string, boundary = 'boundary') {
-  return `(m.created_at <= ${boundary}.at AND (u.id IS NULL OR u.session_id=${sessionParam}
-    OR m.id=${boundary}.message_id
-    OR u.id=${boundary}.parent_turn_id
-    OR (u.status IN ('succeeded','failed','cancelled') AND u.finished_at <= ${boundary}.at)))`;
+export const backgroundBoundarySql = (
+  owner: string,
+  thread: string,
+  turn: string,
+  at = 'created_at',
+) =>
+  `boundary AS (SELECT owner_id,thread_id,${at} AS at,parent_turn_id,message_id FROM turns
+    WHERE owner_id=${owner} AND thread_id=${thread} AND id=${turn})`;
+
+export function backgroundVisibilitySql(sessionParam: string) {
+  return `(m.created_at <= boundary.at AND (u.id IS NULL OR u.session_id=${sessionParam}
+    OR m.id=boundary.message_id
+    OR u.id=boundary.parent_turn_id
+    OR (u.status IN ('succeeded','failed','cancelled') AND u.finished_at <= boundary.at
+      AND u.id <> ALL(ARRAY(SELECT p.id FROM boundary b
+        JOIN turns c ON c.owner_id=b.owner_id AND c.session_id=ANY(ARRAY(SELECT w.session_id FROM boundary b
+          JOIN turns w ON w.owner_id=b.owner_id AND w.session_id NOT IN (b.thread_id,${sessionParam})
+            AND w.created_at <= b.at AND (w.start_after IS NULL OR w.start_after <= b.at)
+            AND (w.finished_at IS NULL OR w.finished_at > b.at)))
+        CROSS JOIN LATERAL (SELECT c.parent_turn_id UNION SELECT q.turn_id FROM messages q
+          WHERE q.owner_id=c.owner_id AND q.id=c.message_id) l(id)
+        JOIN turns p ON p.owner_id=c.owner_id AND p.id=l.id AND p.session_id<>c.session_id)))))`;
 }
+
+export const ownerTaskSources = ['user', 'task', 'resume'];
+
+const languageBoundarySql = `WITH ${backgroundBoundarySql('$1', '$2', '$3', `CASE WHEN to_jsonb(turns)->>'task_id' IS NOT NULL AND source IN (${ownerTaskSources.map((source) => `'${source}'`).join(',')}) THEN now() ELSE created_at END`)} `;
 
 export async function loadConversationLanguage(
   pool: Pick<Pool, 'query'>,
@@ -239,9 +260,7 @@ export async function loadConversationLanguage(
     ? undefined
     : (await pool.query("SELECT to_regclass('chat_verification_submissions') AS name")).rows[0]
         ?.name;
-  const boundaryCte = background
-    ? 'WITH boundary AS (SELECT created_at AS at,parent_turn_id,message_id FROM turns WHERE owner_id=$1 AND thread_id=$2 AND id=$3) '
-    : '';
+  const boundaryCte = background ? languageBoundarySql : '';
   const boundaryJoin = background ? 'CROSS JOIN boundary' : '';
   const boundaryFilter = background ? `AND ${backgroundVisibilitySql('$4')}` : '';
   const latest = (
@@ -313,7 +332,7 @@ export function createCommunication(options: {
     const background = turnId && session ? { turnId, sessionId: session } : undefined;
     const users = (
       await options.pool.query<{ text: string; created_at: Date }>(
-        `${background ? 'WITH boundary AS (SELECT created_at AS at,parent_turn_id,message_id FROM turns WHERE owner_id=$1 AND thread_id=$2 AND id=$3) ' : ''}SELECT m.text,m.created_at FROM messages m
+        `${background ? languageBoundarySql : ''}SELECT m.text,m.created_at FROM messages m
          ${background ? 'CROSS JOIN boundary' : ''}
          LEFT JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
          WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.role='user' AND m.text<>'' AND m.approval_answer IS NULL AND NOT ${withdrawnSql('m')}

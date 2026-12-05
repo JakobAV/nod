@@ -3241,6 +3241,73 @@ test('a question waits until messages queued during the step are read', async (t
   assert.equal(result.status, 'waiting_user');
 });
 
+test('a task reads a newer conversation language at its next step, not as an owner message and never to restart an ending turn', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-language-refresh-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const german = {
+    at: '2026-01-05T10:00:00.000Z',
+    text: 'Vergleiche bitte die synthetischen Preise.',
+  };
+  const english = { at: '2026-01-05T10:00:05.000Z', text: 'Which synthetic newsletter name fits?' };
+  const update = { id: randomUUID(), text: 'Synthetic task update', attachments: [] };
+  const german2 = {
+    at: '2026-01-05T10:00:12.000Z',
+    text: 'Danke, bitte kurz halten. Buche danach den synthetischen Tisch für Freitagabend.',
+  };
+  let latest: { at: string; text: string } = german;
+  let queued: (typeof update)[] = [];
+  const steps: string[][] = [];
+  const events: string[] = [];
+  const runtime = createAgentRuntime({
+    agent: {
+      open: async (input) => ({
+        resumed: false,
+        abort() {},
+        dispose() {},
+        prompt: async () => {
+          for (const [next, owner, ending] of [
+            [german, [], false],
+            [english, [], false],
+            [english, [], false],
+            [{ at: '2026-01-05T10:00:09.000Z', text: update.text }, [update], false],
+            [german2, [], true],
+            [german2, [], false],
+          ] as const) {
+            latest = next;
+            queued = [...owner];
+            steps.push((await input.nextMessages!({ ending })).map((message) => message.text));
+          }
+        },
+      }),
+      dispose() {},
+    },
+    computer: fakeComputer(),
+    workspace: fakeWorkspace(),
+  });
+  t.after(() => runtime.dispose());
+  await runtime.runTurn({
+    ...context(directory),
+    turnId: randomUUID(),
+    prompt: german.text,
+    background: true,
+    conversationLanguage: { owner: german },
+    takeMessages: async () => queued.splice(0),
+    currentLanguage: async () => ({ owner: latest }),
+    emit: async (type) => {
+      events.push(type);
+    },
+  });
+  assert.deepEqual(
+    steps.map((texts) => texts.length),
+    [0, 1, 0, 1, 0, 1],
+  );
+  assert.ok(steps[5]![0]!.includes('Danke, bitte kurz halten.'));
+  assert.ok(!steps[5]![0]!.includes('Freitagabend'));
+  assert.ok(steps[1]![0]!.includes(english.text));
+  assert.ok(steps[3]![0]!.includes(update.text));
+  assert.equal(events.filter((type) => type === 'steered').length, 1);
+});
+
 test('sign-in and payment approvals wait until queued messages are read', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'nod-read-first-sign-in-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -14064,7 +14131,7 @@ test('compatible servers offer the effort levels they publish for each model', a
   );
 });
 
-test('Bifrost models take prices from the Bifrost price sheet for their own provider', async () => {
+test('Bifrost models take prices and long-input prices from the Bifrost price sheet under Bifrost names', async () => {
   const price = (provider: string, input: number) => ({
     provider,
     input_cost_per_token: input,
@@ -14074,20 +14141,53 @@ test('Bifrost models take prices from the Bifrost price sheet for their own prov
   });
   let sheet: unknown = {
     'claude-fable-5': price('anthropic', 1e-5),
+    'claude-haiku-5-5': {
+      ...price('anthropic', 5e-6),
+      cache_read_input_token_cost: 5e-7,
+      input_cost_per_token_above_100k_tokens: 1e-5,
+      output_cost_per_token_above_100k_tokens: 5e-5,
+    },
     'openrouter/anthropic/claude-fable-5': price('openrouter', 2e-5),
     'gpt-4o': price('openai', 3e-6),
+    'openai/gpt-6-luna': {
+      provider: 'openai',
+      mode: 'decisions',
+      input_cost_per_token: 5e-7,
+      output_cost_per_token: 0,
+    },
+    'gpt-6-luna': { ...price('openai', 5e-7), cache_read_input_token_cost: 2.5e-7, mode: 'chat' },
+    'vertex_ai/gemini-4-neon': price('vertex_ai', 4e-6),
+    'together_ai/meta/llama-4': price('together_ai', 1.5e-6),
+    'bedrock_mantle/anthropic.claude-sonnet-5-5': price('bedrock_mantle', 2.2e-6),
+    'anthropic.claude-sonnet-5-5': price('bedrock', 2e-6),
+    'us.anthropic.claude-fable-5': price('bedrock_mantle', 5e-6),
+    'Azure/GPT-6-Astra': {
+      ...price('Azure', 1e-5),
+      cache_read_input_token_cost: 1e-6,
+      input_cost_per_token_above_272k_tokens: 2e-5,
+      output_cost_per_token_above_272k_tokens: 7.5e-5,
+    },
   };
+  const listed = [
+    'anthropic/claude-fable-5',
+    'anthropic/claude-haiku-5-5',
+    'openrouter/anthropic/claude-fable-5',
+    'azure/gpt-4o',
+    'openai/gpt-6-luna',
+    'ollama/llama3',
+    'vertex/gemini-4-neon',
+    'together/meta/llama-4',
+    'bedrock/anthropic.claude-sonnet-5-5',
+    'bedrock_mantle/anthropic.claude-sonnet-5-5',
+    'bedrock/us.anthropic.claude-fable-5',
+    'azure/gpt-6-astra',
+  ];
   const fetch = async (input: string | URL | Request) => {
     const url = new URL(new Request(input).url);
     if (url.href === 'https://getbifrost.ai/datasheet') return Response.json(sheet);
     assert.equal(url.pathname, '/v1/models');
     return Response.json({
-      data: [
-        'anthropic/claude-fable-5',
-        'openrouter/anthropic/claude-fable-5',
-        'azure/gpt-4o',
-        'ollama/llama3',
-      ].map((id) => ({ id, context_window: 200000 })),
+      data: listed.map((id) => ({ id, context_window: 200000 })),
     });
   };
   const catalog = () =>
@@ -14096,6 +14196,30 @@ test('Bifrost models take prices from the Bifrost price sheet for their own prov
       'api_key',
       { type: 'endpoint', url: 'http://127.0.0.1:1/v1', key: 'sk-bf-synthetic' },
     );
+  const models = await catalog();
+  assert.deepEqual(models.find((entry) => entry.choice.id === 'azure/gpt-6-astra')?.spec.cost, {
+    input: 10,
+    output: 50,
+    cacheRead: 1,
+    cacheWrite: 0,
+    tiers: [{ input: 20, output: 75, cacheRead: 1, cacheWrite: 0, inputTokensAbove: 272_000 }],
+  });
+  assert.deepEqual(
+    models.find((entry) => entry.choice.id === 'anthropic/claude-haiku-5-5')?.spec.cost,
+    {
+      input: 5,
+      output: 25,
+      cacheRead: 0.5,
+      cacheWrite: 0,
+      tiers: [{ input: 10, output: 50, cacheRead: 0.5, cacheWrite: 0, inputTokensAbove: 100_000 }],
+    },
+  );
+  assert.deepEqual(models.find((entry) => entry.choice.id === 'openai/gpt-6-luna')?.spec.cost, {
+    input: 0.5,
+    output: 2.5,
+    cacheRead: 0.25,
+    cacheWrite: 0,
+  });
   const costs = async () =>
     Object.fromEntries(
       (await catalog()).map((entry) => [
@@ -14105,12 +14229,20 @@ test('Bifrost models take prices from the Bifrost price sheet for their own prov
     );
   assert.deepEqual(await costs(), {
     'anthropic/claude-fable-5': [10, true],
+    'anthropic/claude-haiku-5-5': [5, true],
     'openrouter/anthropic/claude-fable-5': [20, true],
     'azure/gpt-4o': [0, false],
+    'openai/gpt-6-luna': [0.5, true],
     'ollama/llama3': [0, false],
+    'vertex/gemini-4-neon': [4, true],
+    'together/meta/llama-4': [1.5, true],
+    'bedrock/anthropic.claude-sonnet-5-5': [2, true],
+    'bedrock_mantle/anthropic.claude-sonnet-5-5': [2.2, true],
+    'bedrock/us.anthropic.claude-fable-5': [5, true],
+    'azure/gpt-6-astra': [10, true],
   });
   sheet = '<html>';
-  assert.deepEqual(Object.values(await costs()), Array(4).fill([0, false]));
+  assert.deepEqual(Object.values(await costs()), Array(listed.length).fill([0, false]));
 });
 
 test('new and saved Ollama models keep the effort value the server reads', async (t) => {

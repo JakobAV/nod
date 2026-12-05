@@ -1094,6 +1094,7 @@ async function initializeApplication(
     firstBrief: {
       connected: async () =>
         (await integrations.connectedApps()).some(({ connectionId }) => Boolean(connectionId)),
+      modelReady: () => adapters.model.configured,
       timeZone: async () => (await getPreferences()).timeZone,
     },
     phoneOffer,

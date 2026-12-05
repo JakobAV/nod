@@ -13,7 +13,7 @@ import { slackMessage } from './writeup.ts';
 import { diagnoseAll } from './diagnose.ts';
 import { cleanup, doctor, printChecks } from './environment.ts';
 import { choice, has, number, text, whole, type Args } from './options.ts';
-import { compareTable, html, markdown, runsTable, terminal } from './report.ts';
+import { compareTable, comparisonNotes, html, markdown, runsTable, terminal } from './report.ts';
 import { rejudge } from './rejudge.ts';
 import { reviewRun } from './review.ts';
 import { evaluateGate, promote, runGate } from './gate.ts';
@@ -172,6 +172,7 @@ async function matrix(args: Args, kind: 'model' | 'ref') {
   const runs = await Promise.all(labels.map((label) => loadRun(base.root, label)));
   const table = compareTable(runs);
   console.log(table);
+  for (const note of comparisonNotes(runs)) console.log(`${note}\n`);
   await writeFile(join(base.root, `${prefix}.compare.txt`), table);
   const chart = join(base.root, `${prefix}.compare.html`);
   await writeFile(chart, comparisonChart(runs, `Nod capability evals: ${items.join(' vs ')}`));
@@ -372,18 +373,7 @@ export async function main(args: Args) {
       await writeFile(chart, comparisonChart(runs));
       console.log(`Chart: ${chart}`);
       if (has(args, 'open')) open(chart);
-      if (new Set(runs.map((run) => run.manifest.judge)).size > 1)
-        console.log('Note: these runs used different judge models.\n');
-      if (
-        runs.length === 2 &&
-        runs[0].manifest.model === runs[1].manifest.model &&
-        runs[0].manifest.commit === runs[1].manifest.commit &&
-        !runs[0].manifest.dirty &&
-        !runs[1].manifest.dirty
-      )
-        console.log(
-          'These two runs used the same model and the same code, so every difference you see is run-to-run noise.\n',
-        );
+      for (const note of comparisonNotes(runs)) console.log(`${note}\n`);
       return;
     }
     case 'charts': {
