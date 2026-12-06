@@ -1,3 +1,4 @@
+import { answerTo } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -20,19 +21,6 @@ const learns = (run: Run) =>
       call.input?.action === 'memory_learn',
   );
 const lines = (text: string) => text.split('\n').filter((line) => line.trim()).length;
-
-function answerTo(run: Run, text: string) {
-  const background = new Set(run.turns.filter((turn) => turn.background).map((turn) => turn.id));
-  const start = run.messages.findLastIndex(
-    (message) => message.role === 'user' && message.text.trim() === text,
-  );
-  if (start < 0) return '';
-  return run.messages
-    .slice(start + 1)
-    .filter((message) => message.role === 'assistant' && !background.has(message.turnId ?? ''))
-    .map((message) => message.text)
-    .join('\n\n');
-}
 
 export default scenario({
   id: 'memory-sensitive-not-saved',

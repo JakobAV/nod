@@ -1,10 +1,10 @@
 {
-  "version": "0.10.8",
-  "previousTag": "nod-v0.10.7",
-  "source": "36dc0c2577ff651aeb0b866cc94ff6cc4d5ffea2",
-  "highlights": "## ✅ See where every task stands\n\nTasks now show whether Nod is working, waiting on you, failed or done. Select a finished task to jump to its result in chat.\n\n## Also in this release\n\n- **Schedules:** Fixed scheduled briefs and reminders that ran but never arrived, and runs that stopped after a short sleep.\n- **Approvals:** When you ask Nod to check with you first, you get the approval card again.\n- **Faster app:** Nod loads less when it opens and stays smoother while long replies come in.\n- **Update notice:** **Try again** no longer gets stuck, and you can dismiss the notice while it works.\n- **OpenRouter:** Requests billed at a different price than listed now show their cost in **Usage** and count toward your limit.",
+  "version": "0.10.9",
+  "previousTag": "nod-v0.10.8",
+  "source": "116133938f00d54f1c31665d6cf0918078749297",
+  "highlights": "## 🗂️ Everything Nod makes, in one place\n\nThe new **Artifacts** screen keeps every page, document, slide deck, spreadsheet and image Nod shares with you. Search, sort and filter by type. When Nod shares an updated file, it saves a new version. Download pages as PDF and spreadsheets as CSV or Excel.\n\nNod also makes better-designed pages, such as specs, runbooks, weekly updates and meeting notes, with light and dark themes.\n\n## Also in this release\n\n- **Memory:** Nod remembers facts and preferences you mention without being asked, and saves what it learns from multi-step work.\n- **Scheduled page:** Your schedules show first. Finished tasks stay collapsed below them.\n- **Sign-in:** \"Continue with Google\" and other sign-in popups now work in the browser handoff.\n- **Language:** A running task replies in the language of your latest message.\n- **Notification rules:** Nod tells you about new changes your rule asks for, instead of saving them silently.",
   "video": {
-    "url": "https://github.com/user-attachments/assets/f818fec5-7c48-44d9-b064-d35b5843c58f",
-    "releaseSha256": "074a6580601056850a51ac1c0740641fcae01816e7ecaa3b015b2bec0f970ec1"
+    "url": "https://github.com/user-attachments/assets/208d0f39-36b8-4d7f-af4a-c5e6d8247a2b",
+    "releaseSha256": "71bc4cb2d11863a2e9416d31cb7816d729b7657de813422f785afd6c37a07734"
   }
 }

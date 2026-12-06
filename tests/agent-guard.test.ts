@@ -194,7 +194,15 @@ async function fixture(
 
 function taskFixture(...[run, overrides = {}, runtimeOptions]: Parameters<typeof fixture>) {
   return fixture(
-    run,
+    async (tools, emit, options, request) => {
+      if (request.includes('without sending anything')) {
+        emit({ type: 'message_start' });
+        emit({ type: 'final', text: 'Synthetic task complete.' });
+        emit({ type: 'message_end', status: 'succeeded' });
+        return;
+      }
+      await run(tools, emit, options, request);
+    },
     {
       taskContext: {
         id: randomUUID(),
@@ -3163,21 +3171,11 @@ test('bug report actions stay out of background work without a task', async () =
     { background: true, manage },
   );
   assert.deepEqual(managed, []);
-  await fixture(
+  await taskFixture(
     async (tools) => {
       await call(tools, 'nod', draft);
     },
-    {
-      background: true,
-      manage,
-      taskContext: {
-        id: randomUUID(),
-        title: 'Synthetic task',
-        brief: 'Find the synthetic result.',
-        doneWhen: 'The result is delivered.',
-        revision: 1,
-      },
-    },
+    { background: true, manage },
   );
   assert.deepEqual(managed, ['bug_report_draft']);
 });

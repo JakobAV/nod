@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { approvalOrder, type Stack } from './stack.ts';
 import type { UserScript } from './scenario.ts';
 import type { Simulator } from './judge.ts';
+import { replyText } from './trace.ts';
 
 export interface Interaction {
   kind:
@@ -143,6 +144,21 @@ export function createSession(options: {
       [id],
     );
     return (result.rows[0]?.text as string | undefined) ?? '';
+  }
+
+  async function lastReply() {
+    const id = await thread();
+    const rows = (
+      await pool.query(
+        "SELECT text,to_jsonb(m)->'presentation' AS presentation FROM messages m WHERE thread_id=$1 AND role='assistant' ORDER BY created_at DESC, id DESC LIMIT 10",
+        [id],
+      )
+    ).rows;
+    for (const row of rows) {
+      const text = replyText({ text: row.text, presentation: row.presentation });
+      if (text) return text;
+    }
+    return '';
   }
 
   async function credentialForm(text: string) {
@@ -570,7 +586,7 @@ export function createSession(options: {
       await stack.resetConversation();
       threadId = undefined;
     },
-    lastReply: lastAssistantText,
+    lastReply,
     async assistantCount() {
       const id = await thread();
       const result = await pool.query(

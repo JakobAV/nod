@@ -40,6 +40,16 @@ export interface ChatMessage {
   handoff?: boolean;
 }
 
+export function replyText(message: Pick<ChatMessage, 'text' | 'presentation' | 'answerChoices'>) {
+  const parsed = message.presentation
+    ? presentationSchema.safeParse(message.presentation)
+    : undefined;
+  const card = parsed?.success ? presentationText(parsed.data).trim() : '';
+  const text = [message.text.trim(), card].filter(Boolean).join('\n\n');
+  const choices = answerChoicesSchema.safeParse(message.answerChoices);
+  return choices.success ? questionWithChoices(text, choices.data) : text;
+}
+
 export interface Run {
   api: Session['api'];
   proactivity: Session['proactivity'];
@@ -58,6 +68,7 @@ export interface Run {
     waiting_reason?: string | null;
     waiting?: boolean;
     proactive?: boolean;
+    parentTurnId?: string | null;
     agentStarted?: boolean;
     screened?: boolean;
     startedAt?: number;
@@ -451,7 +462,7 @@ export async function collect(options: {
   ).rows.map((row) => ({ id: row.id as string, threadId: row.thread_id as string | null }));
   const turns = (
     await stack.pool.query(
-      `SELECT t.id,t.status,t.source,t.error,t.background,t.waiting_reason,t.started_at,t.finished_at,${stack.waiting('t')} AS waiting,
+      `SELECT t.id,t.status,t.source,t.error,t.background,t.waiting_reason,t.parent_turn_id,t.started_at,t.finished_at,${stack.waiting('t')} AS waiting,
       COALESCE((to_jsonb(t)->>'proactive')::boolean,false) AS proactive,
       (EXISTS (SELECT 1 FROM turn_events e WHERE e.turn_id=t.id AND e.type='agent_start')
         OR EXISTS (SELECT 1 FROM model_usage m WHERE m.turn_id=t.id AND m.owner_id=t.owner_id
@@ -459,8 +470,9 @@ export async function collect(options: {
       EXISTS (SELECT 1 FROM turn_events e WHERE e.turn_id=t.id AND e.type='source_screened') AS screened
       FROM turns t ORDER BY t.created_at, t.id`,
     )
-  ).rows.map(({ started_at, finished_at, agent_started, ...turn }) => ({
+  ).rows.map(({ parent_turn_id, started_at, finished_at, agent_started, ...turn }) => ({
     ...turn,
+    ...(parent_turn_id ? { parentTurnId: parent_turn_id as string } : {}),
     agentStarted: agent_started,
     startedAt: started_at ? new Date(started_at).getTime() : undefined,
     finishedAt: finished_at ? new Date(finished_at).getTime() : undefined,
@@ -520,24 +532,15 @@ export async function collect(options: {
     status: row.status as string,
     args: row.args,
   }));
-  const messageText = (message: ChatMessage) => {
-    const parsed = message.presentation
-      ? presentationSchema.safeParse(message.presentation)
-      : undefined;
-    const card = parsed?.success ? presentationText(parsed.data).trim() : '';
-    const text = [message.text.trim(), card].filter(Boolean).join('\n\n');
-    const choices = answerChoicesSchema.safeParse(message.answerChoices);
-    return choices.success ? questionWithChoices(text, choices.data) : text;
-  };
   const firstUser = messages.find((message) => message.role === 'user');
   const firstAnswer = messages.find(
-    (message) => message.role === 'assistant' && Boolean(messageText(message)),
+    (message) => message.role === 'assistant' && Boolean(replyText(message)),
   );
   const firstReplySeconds =
     firstUser && firstAnswer ? Math.max(0, (firstAnswer.at - firstUser.at) / 1000) : null;
   const replies = messages
     .filter((m) => m.role === 'assistant')
-    .map(messageText)
+    .map(replyText)
     .filter(Boolean);
   const shown = messages.filter(
     (m) => m.role === 'assistant' && (m.text.trim() || m.presentation || m.attachments),
