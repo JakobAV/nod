@@ -3103,14 +3103,16 @@ describe('native browser controls', { concurrency: 3 }, () => {
         await computer.act('a', { action: 'open', url: `${origin}/oauth-start` });
         const handoffController = new AbortController();
         const handoffFrames = computer.view!('a', handoffController.signal)[Symbol.asyncIterator]();
-        const nextMatchingFrame = async (predicate: (value: BrowserViewFrame) => boolean) => {
+        const nextMatchingFrame = async (
+          predicate: (value: BrowserViewFrame) => boolean | Promise<boolean>,
+        ) => {
           for (let count = 0; count < 40; count++) {
             const nextFrame = await Promise.race([
               handoffFrames.next(),
               delay(5_000).then(() => assert.fail('Timed out waiting for handoff frame.')),
             ]);
             assert.equal(nextFrame.done, false);
-            if (predicate(nextFrame.value!)) return nextFrame.value!;
+            if (await predicate(nextFrame.value!)) return nextFrame.value!;
           }
           assert.fail('Did not receive matching handoff frame.');
         };
@@ -3121,14 +3123,15 @@ describe('native browser controls', { concurrency: 3 }, () => {
           await computer.control!('a', { type: 'mouse', event: 'up', x: 0.05, y: 0.05 });
           const popupOrigin = `http://localhost:${address.port}`;
           const { createCanvas, loadImage } = await import('@napi-rs/canvas');
-          const popupFrame = await nextMatchingFrame((value) => value.origin === popupOrigin);
-          const popupImage = await loadImage(popupFrame.image);
-          assert.equal(popupImage.width, 1440);
-          assert.equal(popupImage.height, 900);
-          const probe = createCanvas(1, 1).getContext('2d');
-          probe.drawImage(popupImage, -720, -450);
-          const centerPixel = probe.getImageData(0, 0, 1, 1).data;
-          assert.ok(centerPixel[1]! > 180 && centerPixel[0]! < 80);
+          await nextMatchingFrame(async (value) => {
+            if (value.origin !== popupOrigin) return false;
+            const popupImage = await loadImage(value.image);
+            if (popupImage.width !== 1440 || popupImage.height !== 900) return false;
+            const probe = createCanvas(1, 1).getContext('2d');
+            probe.drawImage(popupImage, -720, -450);
+            const centerPixel = probe.getImageData(0, 0, 1, 1).data;
+            return centerPixel[1]! > 180 && centerPixel[0]! < 80;
+          });
           await computer.control!('a', {
             type: 'mouse',
             event: 'down',
