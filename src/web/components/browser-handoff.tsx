@@ -74,6 +74,8 @@ export function BrowserHandoff({
     reject: (reason: unknown) => void;
   } | null>(null);
   const pressed = useRef<{ x: number; y: number; button: (typeof buttons)[number] } | null>(null);
+  const pasteFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pasteToken = useRef(0);
   const [attempt, setAttempt] = useState(0);
   const [live, setLive] = useState(false);
   const [shown, setShown] = useState(false);
@@ -93,7 +95,15 @@ export function BrowserHandoff({
   const [saveError, setSaveError] = useState('');
   const unavailable = failures >= 3;
 
+  function clearPasteFallback() {
+    pasteToken.current += 1;
+    if (pasteFallback.current === null) return;
+    clearTimeout(pasteFallback.current);
+    pasteFallback.current = null;
+  }
+
   function stopInput(controller: AbortController = lifetime.current) {
+    clearPasteFallback();
     controller.abort();
     pending.current.length = 0;
     for (const copy of clipboardCopies.current.values()) copy.reject(controller.signal.reason);
@@ -270,7 +280,25 @@ export function BrowserHandoff({
     if (event.altKey) return;
     const letter = event.key.toLowerCase();
     if (event.ctrlKey || event.metaKey) {
-      if (!isPrimaryModifier(event, mac) || letter === 'v' || !/^[a-z0-9]$/.test(letter)) return;
+      if (!isPrimaryModifier(event, mac) || !/^[a-z0-9]$/.test(letter)) return;
+      if (letter === 'v') {
+        if (typeof navigator.clipboard?.readText === 'function') {
+          clearPasteFallback();
+          const token = pasteToken.current;
+          pasteFallback.current = setTimeout(() => {
+            pasteFallback.current = null;
+            if (pasteToken.current !== token || lifetime.current.signal.aborted) return;
+            void navigator.clipboard
+              .readText()
+              .then((text) => {
+                if (text && pasteToken.current === token && !lifetime.current.signal.aborted)
+                  pasteText(text);
+              })
+              .catch(() => {});
+          }, 0);
+        }
+        return;
+      }
       event.preventDefault();
       if (letter === 'c' && !event.shiftKey) return copy();
       return queue({ type: 'key', key: `Control+${event.shiftKey ? 'Shift+' : ''}${letter}` });
@@ -284,13 +312,16 @@ export function BrowserHandoff({
     }
   }
 
-  function paste(event: React.ClipboardEvent<HTMLDivElement>) {
-    event.preventDefault();
-    const text = event.clipboardData
-      .getData('text/plain')
-      .replace(/\r\n?/g, '\n')
-      .replace(/\n+$/, '');
+  function pasteText(raw: string) {
+    const text = raw.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
     for (const piece of text.match(/[\s\S]{1,2000}/gu) ?? []) queue({ type: 'text', text: piece });
+  }
+
+  function paste(event: ClipboardEvent | React.ClipboardEvent<HTMLDivElement>) {
+    clearPasteFallback();
+    event.preventDefault();
+    const text = event.clipboardData?.getData('text/plain');
+    if (text) pasteText(text);
   }
 
   async function navigate(action: 'back' | 'reload') {
@@ -482,6 +513,18 @@ export function BrowserHandoff({
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
   }, [closed, live, expanded, loading, returning]);
+
+  useEffect(() => {
+    if (closed) return;
+    const onPaste = (event: ClipboardEvent) => {
+      const element = screen.current;
+      if (!element || document.activeElement !== element) return;
+      if (event.defaultPrevented) return;
+      paste(event);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [closed, live, loading, returning]);
 
   useEffect(() => {
     if (!expanded || closed) return;

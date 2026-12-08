@@ -51,7 +51,13 @@ import {
 import { fileBytes } from '../shared/files.ts';
 import { localeRegion, timeZoneRegion } from '../shared/date-locale.ts';
 import type { ObservationProvider, ObservationSource } from '../ports/proactivity.ts';
-import type { IntegrationProvider } from '../ports/integrations.ts';
+import {
+  ScheduledAppReadError,
+  awaitScheduledReadRetry,
+  randomScheduledReadRetryDelayMs,
+  connectionCode,
+  type IntegrationProvider,
+} from '../ports/integrations.ts';
 import { hasWorkspaceFiles, saveIntegrationFiles } from './integration-files.ts';
 import { privateEmailResult } from './integration-result.ts';
 import { createMailCheck } from './mail-check.ts';
@@ -132,7 +138,7 @@ import { createWorkAdmission, createWorkConsumers } from './work-admission.ts';
 import { createWritingStyleLearning } from './writing-style.ts';
 import { createChatVerification } from './chat-verification.ts';
 import { createAgentReactionService } from './agent-reactions.ts';
-import { createApprovals, turnOrigin } from './approvals.ts';
+import { createApprovals, turnOrigin, turnStartedSideEffect } from './approvals.ts';
 import { createCommunication, publicText } from './communication.ts';
 import { logFailure } from './failure-log.ts';
 import { createTrust } from './trust.ts';
@@ -255,6 +261,7 @@ export interface ApplicationAdapters {
   localSpeech?: LocalSpeechControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
   integrations: IntegrationProvider;
+  scheduledReadRetryDelayMs?: () => number;
   observations?: ObservationProvider[];
   keyStore: CredentialKeyStore;
   trash?: Trash;
@@ -434,8 +441,8 @@ export function createDefaultAdapters(
     get provider() {
       return models.current.provider;
     },
-    resolve: async () => {
-      const access = await models.resolve();
+    resolve: async (choice) => {
+      const access = await models.resolve(false, choice);
       return {
         ...access,
         effort: checkEffort(access.definition.choice.efforts),
@@ -658,6 +665,20 @@ export function createDefaultAdapters(
   };
 }
 
+function appReadRefusal(error: unknown): { coded: boolean } | undefined {
+  const refusal = z
+    .object({
+      upstreamStatus: z.number().optional(),
+      status: z.number().optional(),
+      code: z.string().optional(),
+    })
+    .safeParse(error);
+  if (!refusal.success) return undefined;
+  const status = refusal.data.upstreamStatus ?? refusal.data.status;
+  if (status !== 429 && status !== 503) return undefined;
+  return { coded: connectionCode(refusal.data.code) !== undefined };
+}
+
 const devTools = developmentMode && !desktopMode;
 
 function alternativeModel(models: ApplicationAdapters['models']) {
@@ -869,14 +890,6 @@ async function initializeApplication(
   const onboardingCurator = adapters.onboardingCurator
     ? ledger.curator(adapters.onboardingCurator)
     : curator;
-  void adapters.models?.setSelectionCheck(() =>
-    onboardingCurator.curate({
-      task: 'check',
-      instructions: 'Return only {"ok":true}.',
-      input: {},
-      automatic: false,
-    }),
-  );
   const decisions = adapters.decisions && ledger.decisions(adapters.decisions);
   const review: ModelReview = async (instructions, input, signal, question, responseSchema) => {
     if (question) {
@@ -1880,6 +1893,17 @@ async function initializeApplication(
   });
   const localConsent = await localAccounts.readConsent(ownerId);
   analytics.setUsageData(ownerId, localConsent?.enabled ?? false, localConsent?.revision);
+  void adapters.models?.setSelectionCheck(
+    (model) =>
+      onboardingCurator.curate({
+        task: 'check',
+        instructions: 'Return only {"ok":true}.',
+        input: {},
+        automatic: false,
+        ...(model ? { model } : {}),
+      }),
+    captureAnalytics,
+  );
   const ownerProfile = async () => {
     const [connections, preferences] = await Promise.all([
       integrations.list(ownerId, { refresh: false }),
@@ -2604,19 +2628,71 @@ async function initializeApplication(
             keptOut: await localFiles.keepOut(turn, String(args.path ?? ''), client),
           }));
         }
-        const readWork = (await turnOrigin(turn.turnId))?.source === 'user' ? 'read' : 'background';
+        const origin = await turnOrigin(turn.turnId);
+        const readWork = origin?.source === 'user' ? 'read' : 'background';
+        const scheduled = origin?.source === 'schedule';
+        const confirmScheduledReadRetryIsReadOnly = async (
+          input: Record<string, unknown>,
+          signal: AbortSignal,
+        ) => {
+          if (action === 'SEARCH_TOOLS') return true;
+          try {
+            return await trust.readOnly(action, input, {}, signal);
+          } catch (error) {
+            if (signal.aborted) throw error;
+            return false;
+          }
+        };
+        const executeApp = async (
+          input: Record<string, unknown>,
+          binding: string | undefined,
+          work: 'read' | 'background' | 'action',
+        ) => {
+          try {
+            return await integrations.execute(
+              ownerId,
+              action,
+              input,
+              turn,
+              options.signal,
+              binding,
+              work,
+            );
+          } catch (error) {
+            const refusal = scheduled && work === 'background' ? appReadRefusal(error) : undefined;
+            if (!refusal) throw error;
+            const unresolved = new ScheduledAppReadError(safeIntegrationFailure(error));
+            if (
+              !refusal.coded ||
+              (await turnStartedSideEffect(turn.turnId)) ||
+              !(await confirmScheduledReadRetryIsReadOnly(input, options.signal))
+            )
+              throw unresolved;
+            await awaitScheduledReadRetry(
+              adapters.scheduledReadRetryDelayMs?.() ?? randomScheduledReadRetryDelayMs(),
+              options.signal,
+            );
+            if (await turnStartedSideEffect(turn.turnId)) throw unresolved;
+            try {
+              return await integrations.execute(
+                ownerId,
+                action,
+                input,
+                turn,
+                options.signal,
+                binding,
+                'read',
+              );
+            } catch (retried) {
+              throw appReadRefusal(retried)
+                ? new ScheduledAppReadError(safeIntegrationFailure(retried))
+                : retried;
+            }
+          }
+        };
         if (action === 'SEARCH_TOOLS') {
           await options.admit?.(false, true);
-          const result = await integrations.execute(
-            ownerId,
-            action,
-            args,
-            turn,
-            options.signal,
-            undefined,
-            readWork,
-          );
-          return result;
+          return executeApp(args, undefined, readWork);
         }
         if (isLocalFilesAction(action) && localFiles.available && !(await localFiles.enabled())) {
           await localFiles.assertStartedByOwner(turn);
@@ -2697,12 +2773,8 @@ async function initializeApplication(
               );
           },
           run: async () => {
-            const result = await integrations.execute(
-              ownerId,
-              action,
+            const result = await executeApp(
               prepared,
-              turn,
-              options.signal,
               confirmationSession.executionBinding,
               !verdict.confirm && verdict.basis.kind === 'read' ? readWork : 'action',
             );

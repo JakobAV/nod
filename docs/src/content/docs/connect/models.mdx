@@ -11,7 +11,9 @@ Nod needs a model connection to think and reply. Connect one or more services in
 
 Your requests go to the service you connect. Paid providers bill you for use. To run a model on your own computer instead, see [Local models](/connect/local-models/).
 
-Nod checks the selected model in the background. You can continue setup as soon as Nod saves the connection and selects a model. Chat shows a small status while the check runs. It disappears when the check succeeds. If the check fails, chat shows the service's reason and a link to **Models**. A check the service turns away only because it's busy for now, such as a rate limit or a model at capacity (HTTP 429), doesn't count as a failure; a 429 for a used-up quota or billing limit does.
+When setup selects a model, Nod sends it a tiny request and waits up to 20 seconds for the answer before you can continue. After 20 seconds, you can continue and the check finishes in the background. Chat shows a small status while the check runs. It disappears when the check succeeds. If the check fails, setup and chat show the service's reason, and chat links to **Models**.
+
+When the check fails, Nod sends one more tiny request to the connection's smaller model, such as Gemini 3.8 Flash, Claude Haiku 5.5 or GPT-6 Luna on OpenRouter. If that model answers, setup offers a button to switch to it. If it doesn't answer either, for example because the account has no credit, setup offers no model from that connection. You can choose another model or provider, or select **Continue anyway**. A check the service turns away only because it's busy for now, such as a rate limit or a model at capacity (HTTP 429), doesn't count as a failure; a 429 for a used-up quota or billing limit does.
 
 A model discovery failure shows the service name, HTTP status and service reason when available, including Mistral's reason when it rejects a key. Nod removes the connection key.
 
@@ -158,7 +160,7 @@ Nod uses each model's output limit, up to 32,768 tokens per response.
 
 1. Select **Google Gemini**, then open the link to create a key in AI Studio.
 2. Copy the key into **API key** and select **Connect**.
-3. Keep the recommended Gemini 4 Argon if your project has paid API access. For a lower-cost option with limited free access, choose Gemini 3.8 Flash.
+3. Keep the recommended Gemini 4 Argon if your project has paid API access. For a lower-cost option with limited free access, choose Gemini 3.8 Flash. If Gemini 4 Argon fails the setup check and Gemini 3.8 Flash answers, setup offers to switch to it and links to Google's terms, because the free tier has different data-use terms.
 
 </Steps>
 

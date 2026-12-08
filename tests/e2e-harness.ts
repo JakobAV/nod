@@ -7,7 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import type { fauxToolCall } from '@earendil-works/pi-ai/providers/faux';
 import pg from 'pg';
+import { IntegrationConnectionError } from '../src/ports/integrations.ts';
 
 type Part = { type: string; text?: string; name?: string; arguments?: Record<string, unknown> };
 type Entry = { role: string; content: string | Part[]; stopReason?: string };
@@ -51,7 +53,11 @@ const requestData = (text: string) => {
   }
 };
 
-function scriptedReply(messages: Entry[]) {
+function scriptedReply(messages: Entry[]): {
+  hold?: string;
+  call?: { name: string; arguments: Parameters<typeof fauxToolCall>[1] };
+  text?: string;
+} {
   const finished = messages.findLastIndex(
     (entry) => entry.role === 'assistant' && entry.stopReason === 'stop',
   );
@@ -116,6 +122,51 @@ for (const id of ids) await tools.nod({ action: 'schedule_pause', args: { id } }
         }),
       };
     return { text: `Done: ${instruction}` };
+  }
+  const gmailCheck =
+    background && pending.findLast(({ text }) => text.includes('Check fixture Gmail.'));
+  if (gmailCheck) {
+    const requestCalls = current
+      .filter((entry) => entry.role === 'assistant')
+      .flatMap((entry) => (Array.isArray(entry.content) ? entry.content : []));
+    if (!requestCalls.some((part) => part.name === 'apps'))
+      return {
+        call: {
+          name: 'apps',
+          arguments: { action: 'SEARCH_TOOLS', args: { query: 'GMAIL_GET_PROFILE' } },
+        },
+      };
+    if (gmailCheck.text.includes('Use the fixture page if Gmail is unavailable.')) {
+      if (!requestCalls.some((part) => part.name === 'nod_browser'))
+        return {
+          call: { name: 'nod_browser', arguments: { action: 'open', url: 'https://example.com/' } },
+        };
+      if (
+        current.some(
+          (entry) => entry.role === 'toolResult' && textOf(entry).includes('Fixture page'),
+        )
+      )
+        return {
+          call: {
+            name: 'send_message',
+            arguments: {
+              text: gmailCheck.text.includes('Keep the result quiet.')
+                ? ''
+                : 'Checked the fallback page.',
+              intent: 'final',
+              scheduleCompleted: true,
+            },
+          },
+        };
+    }
+    if (!requestCalls.some((part) => part.name === 'send_message'))
+      return {
+        call: {
+          name: 'send_message',
+          arguments: { text: 'The connection service blocked the Gmail check.', intent: 'final' },
+        },
+      };
+    return { text: '' };
   }
   const tracked = pending
     .map((request) => /track: ([^\n]+)/.exec(request.text)?.[1]?.trim())
@@ -226,6 +277,25 @@ async function serve() {
     throw new Error('Speech is not part of the scripted harness.');
   };
   const integration = createIntegrationFixture(`http://localhost:${port}`, () => {});
+  const outage = process.env.NOD_E2E_APP_OUTAGE;
+  if (outage === 'session')
+    integration.provider.createSession = async () => {
+      throw new IntegrationConnectionError('unavailable', 'session', 503, 'service_unavailable');
+    };
+  if (outage === 'search') {
+    const createSession = integration.provider.createSession.bind(integration.provider);
+    integration.provider.createSession = async (...args) => ({
+      ...(await createSession(...args)),
+      search: async () => {
+        throw new IntegrationConnectionError(
+          'unavailable',
+          'session',
+          503,
+          'security_service_unavailable',
+        );
+      },
+    });
+  }
   const checker = {
     id: 'scripted-checker',
     configured: true,
@@ -297,6 +367,7 @@ async function serve() {
         }),
       }),
       integrations: integration.provider,
+      scheduledReadRetryDelayMs: () => 50,
       speech: { id: 'disabled', configured: false, synthesize: unavailable },
       keyStore: { id: 'scripted', configured: true, getKey: async () => key },
       model: { provider: 'openai', name: 'scripted', configured: true },
@@ -316,7 +387,13 @@ async function freePort() {
   return port;
 }
 
-export async function startNod(options: { checker?: boolean; nodeEnv?: string } = {}) {
+export async function startNod(
+  options: {
+    checker?: boolean;
+    nodeEnv?: string;
+    appOutage?: 'session' | 'search';
+  } = {},
+) {
   const base = new URL(process.env.TEST_DATABASE_URL!);
   const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
   const schema = `e2e_${suffix}`;
@@ -348,6 +425,7 @@ export async function startNod(options: { checker?: boolean; nodeEnv?: string } 
         PORT: String(port),
         NODE_ENV: options.nodeEnv ?? 'test',
         ...(options.checker ? { NOD_E2E_CHECKER: '1' } : {}),
+        ...(options.appOutage ? { NOD_E2E_APP_OUTAGE: options.appOutage } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

@@ -213,6 +213,7 @@ export const approvalCases = inParts(
     let browserControls = [{ role: 'button', name: 'Authorize payment' }];
     let calendarBrowser: Pick<Computer, 'act' | 'currentPage'> | undefined;
     let calendarReview: ((input: object) => unknown) | undefined;
+    let sendReview: ((responseSchema: unknown) => unknown) | undefined;
     let browserWording: ((input: Record<string, any>) => unknown) | undefined;
     let dialogOpen = false;
     let formTarget = 'https://bank.example.test/transfer/send';
@@ -222,6 +223,8 @@ export const approvalCases = inParts(
     const readOnlyActions = new Set<string>();
     let appOutage = false;
     let connectionWait: IntegrationBackoff | undefined;
+    let appRefusal: { status: 429 | 503; code?: string } | undefined;
+    let scheduledReadRetryDelay = () => 150;
     let appSessions = 0;
     let unoffered: string | undefined;
     let appResult: unknown;
@@ -339,6 +342,13 @@ export const approvalCases = inParts(
           Object(input.action).name === 'NOD_workspace_command'
         )
           return workspaceReview(input);
+        if (
+          task === 'review' &&
+          sendReview &&
+          'action' in input &&
+          Object(input.action).name === 'GMAIL_SEND_EMAIL'
+        )
+          return sendReview(responseSchema);
         if (task === 'review' && 'reply' in input) {
           smallReplies.push(input);
           report?.({
@@ -751,12 +761,33 @@ export const approvalCases = inParts(
             };
             if (unoffered) session.offers = async (action) => action !== unoffered;
             const search = session.search.bind(session);
-            session.search = async (...input) =>
-              toolSearch ? { tools: toolSearch, suggestions: [] } : search(...input);
+            session.search = async (...input) => {
+              if (appRefusal)
+                throw Object.assign(
+                  new Error(
+                    `${appRefusal.code ? `${appRefusal.code}, ` : ''}HTTP ${appRefusal.status}`,
+                  ),
+                  {
+                    status: appRefusal.status,
+                    ...(appRefusal.code ? { code: appRefusal.code } : {}),
+                  },
+                );
+              return toolSearch ? { tools: toolSearch, suggestions: [] } : search(...input);
+            };
             const execute = session.execute.bind(session);
             session.execute = async (...input) => {
               executedApps.push(input[0]);
               if (input[0] === 'GMAIL_GET_DRAFT') draftReadArgs.push({ ...input[1] });
+              if (appRefusal)
+                throw Object.assign(
+                  new Error(
+                    `${appRefusal.code ? `${appRefusal.code}, ` : ''}HTTP ${appRefusal.status}`,
+                  ),
+                  {
+                    status: appRefusal.status,
+                    ...(appRefusal.code ? { code: appRefusal.code } : {}),
+                  },
+                );
               if (appOutage) throw new Error('Synthetic provider outage.');
               if (calendarExecute && input[0].startsWith('GOOGLECALENDAR_'))
                 return calendarExecute(...input);
@@ -766,6 +797,7 @@ export const approvalCases = inParts(
             return session;
           },
         },
+        scheduledReadRetryDelayMs: () => scheduledReadRetryDelay(),
         observations: [
           {
             id: 'fixture',
@@ -2510,6 +2542,7 @@ export const approvalCases = inParts(
           const schedule = await reminder({ prompt: 'Synthetic automatic parent' });
           connectionWait = { until: Date.now() + 120_000, status: 429, code: 'installation_busy' };
           appResult = { id: 'synthetic-draft', message: { id: 'synthetic-message' } };
+          readOnlyActions.add('GMAIL_GET_DRAFT');
           const calls = [
             { action: 'SEARCH_TOOLS', args: { query: 'gmail' } },
             { action: 'GMAIL_GET_DRAFT', args: { draft_id: 'synthetic-draft' } },
@@ -2531,24 +2564,35 @@ export const approvalCases = inParts(
                 });
               }
               await waitFor(parent, 'succeeded');
-              for (const call of calls) {
-                const before = appSessions;
-                const prompt = `Synthetic automatic app read ${randomUUID()}`;
-                plans.set(prompt, { tool: 'apps', ...call });
-                const turn = await enqueueTurn(prompt, {
-                  source: 'task',
-                  parentTurnId: parent,
-                  background: true,
-                });
-                await waitFor(turn, 'succeeded|failed');
-                const saved = (await pool.query('SELECT error FROM turns WHERE id=$1', [turn]))
-                  .rows[0];
-                assert.match(
-                  JSON.stringify(results.get(turn)) ?? saved.error,
-                  /installation_busy.*HTTP 429/,
-                );
-                assert.equal(appSessions, before);
-                assert.deepEqual(await approvalsFor(turn), []);
+              if (source === 'schedule') {
+                scheduledReadRetryDelay = () => 20;
+                appRefusal = { status: 429, code: 'installation_busy' };
+              }
+              try {
+                for (const call of calls) {
+                  const before = appSessions;
+                  const prompt = `Synthetic automatic app read ${randomUUID()}`;
+                  plans.set(prompt, { tool: 'apps', ...call });
+                  const turn = await enqueueTurn(prompt, {
+                    source: 'task',
+                    parentTurnId: parent,
+                    background: true,
+                  });
+                  await waitFor(turn, 'succeeded|failed');
+                  const saved = (await pool.query('SELECT error FROM turns WHERE id=$1', [turn]))
+                    .rows[0];
+                  assert.match(
+                    JSON.stringify(results.get(turn)) ?? saved.error,
+                    /installation_busy.*HTTP 429/,
+                  );
+                  assert.equal(appSessions, source === 'schedule' ? before + 1 : before);
+                  assert.deepEqual(await approvalsFor(turn), []);
+                }
+              } finally {
+                if (source === 'schedule') {
+                  appRefusal = undefined;
+                  scheduledReadRetryDelay = () => 150;
+                }
               }
             }
             for (const call of calls) {
@@ -2571,6 +2615,235 @@ export const approvalCases = inParts(
           } finally {
             connectionWait = undefined;
             appResult = undefined;
+            readOnlyActions.clear();
+            await request('DELETE', `/api/schedules/${schedule.id}`);
+          }
+        },
+      );
+
+      await inPart(
+        'a scheduled read-only app lookup gets one retry after a short random wait',
+        async (t) => {
+          const schedule = await reminder({ prompt: 'Synthetic automatic parent' });
+          const priorDelay = scheduledReadRetryDelay;
+          scheduledReadRetryDelay = () => 30;
+          appResult = { id: 'synthetic-draft', message: { id: 'synthetic-message' } };
+          readOnlyActions.add('GMAIL_GET_DRAFT');
+          try {
+            const started = await request('POST', `/api/schedules/${schedule.id}/run`, {
+              requestId: randomUUID(),
+              expectedRevision: 0,
+            });
+            assert.equal(started.statusCode, 200, started.body);
+            const parent = started.json().turnId as string;
+            await waitFor(parent, 'succeeded');
+
+            await t.test('one refusal then success retries once and succeeds', async () => {
+              appRefusal = { status: 503, code: 'security_service_unavailable' };
+              const before = executedApps.length;
+              const prompt = `Synthetic retry success ${randomUUID()}`;
+              plans.set(prompt, {
+                tool: 'apps',
+                action: 'GMAIL_GET_DRAFT',
+                args: { draft_id: 'synthetic-draft' },
+              });
+              const turn = await enqueueTurn(prompt, {
+                source: 'task',
+                parentTurnId: parent,
+                background: true,
+              });
+              for (let attempt = 0; attempt < 300 && executedApps.length === before; attempt++)
+                await delay(10);
+              assert.equal(executedApps.length, before + 1);
+              appRefusal = undefined;
+              await waitFor(turn, 'succeeded');
+              assert.equal(executedApps.length, before + 2);
+              assert.deepEqual(await approvalsFor(turn), []);
+            });
+
+            await t.test('a 503 without a connection-service code is not retried', async () => {
+              appRefusal = { status: 503 };
+              const before = executedApps.length;
+              const prompt = `Synthetic retry uncoded refusal ${randomUUID()}`;
+              plans.set(prompt, {
+                tool: 'apps',
+                action: 'GMAIL_GET_DRAFT',
+                args: { draft_id: 'synthetic-draft' },
+              });
+              const turn = await enqueueTurn(prompt, {
+                source: 'task',
+                parentTurnId: parent,
+                background: true,
+              });
+              await waitFor(turn, 'failed');
+              await delay(100);
+              assert.equal(executedApps.length, before + 1);
+              appRefusal = undefined;
+            });
+
+            await t.test(
+              'an action Trust check cites as a read is not retried unless the stricter read-only check agrees',
+              async () => {
+                appRefusal = { status: 503, code: 'security_service_unavailable' };
+                sendReview = () => ({ run: true, source: 'read' });
+                const before = executedApps.filter((value) => value === 'GMAIL_SEND_EMAIL').length;
+                const writes = integrationFixture.writes.length;
+                const prompt = `Synthetic retry misclassified write ${randomUUID()}`;
+                plans.set(prompt, {
+                  tool: 'apps',
+                  action: 'GMAIL_SEND_EMAIL',
+                  args: {
+                    recipient_email: 'retry-misclassified@example.test',
+                    subject: 'Synthetic scheduled summary',
+                    body: 'Synthetic scheduled body.',
+                  },
+                });
+                try {
+                  const turn = await enqueueTurn(prompt, {
+                    source: 'task',
+                    parentTurnId: parent,
+                    background: true,
+                  });
+                  await waitFor(turn, 'failed');
+                  await delay(100);
+                  assert.equal(
+                    executedApps.filter((value) => value === 'GMAIL_SEND_EMAIL').length,
+                    before + 1,
+                  );
+                  assert.equal(integrationFixture.writes.length, writes);
+                } finally {
+                  sendReview = undefined;
+                  appRefusal = undefined;
+                }
+              },
+            );
+
+            await t.test(
+              'a refusal that persists fails the run after exactly one retry',
+              async () => {
+                appRefusal = { status: 503, code: 'security_service_unavailable' };
+                const before = executedApps.length;
+                const prompt = `Synthetic retry persists ${randomUUID()}`;
+                plans.set(prompt, {
+                  tool: 'apps',
+                  action: 'GMAIL_GET_DRAFT',
+                  args: { draft_id: 'synthetic-draft' },
+                });
+                const turn = await enqueueTurn(prompt, {
+                  source: 'task',
+                  parentTurnId: parent,
+                  background: true,
+                });
+                await waitFor(turn, 'failed');
+                assert.equal(executedApps.length, before + 2);
+                const saved = (await pool.query('SELECT error FROM turns WHERE id=$1', [turn]))
+                  .rows[0];
+                assert.match(saved.error, /security_service_unavailable.*HTTP 503/);
+                appRefusal = undefined;
+              },
+            );
+
+            await t.test(
+              'an outside action already recorded on the turn blocks the retry',
+              async () => {
+                appRefusal = { status: 503, code: 'security_service_unavailable' };
+                const before = executedApps.length;
+                const prompt = `Synthetic retry already acted ${randomUUID()}`;
+                plans.set(prompt, {
+                  tool: 'apps',
+                  action: 'GMAIL_GET_DRAFT',
+                  args: { draft_id: 'synthetic-draft' },
+                });
+                const turn = await enqueueTurn(prompt, {
+                  source: 'task',
+                  parentTurnId: parent,
+                  background: true,
+                });
+                await pool.query('UPDATE turns SET outside_action_at=now() WHERE id=$1', [turn]);
+                await waitFor(turn, 'failed');
+                assert.equal(executedApps.length, before + 1);
+                appRefusal = undefined;
+              },
+            );
+
+            await t.test('a refused scheduled write is sent once and never retried', async () => {
+              appRefusal = { status: 503, code: 'security_service_unavailable' };
+              const cited: string[] = [];
+              sendReview = (schema) => {
+                const source = z
+                  .object({
+                    properties: z.object({
+                      source: z.object({
+                        anyOf: z.tuple([z.object({ enum: z.array(z.string()) })], z.unknown()),
+                      }),
+                    }),
+                  })
+                  .parse(schema)
+                  .properties.source.anyOf[0].enum.find((entry) => entry !== 'read');
+                if (source) cited.push(source);
+                return { run: Boolean(source), source: source ?? null, rule: false };
+              };
+              const before = executedApps.filter((action) => action === 'GMAIL_SEND_EMAIL').length;
+              const writes = integrationFixture.writes.length;
+              const prompt = `Synthetic retry write ${randomUUID()}`;
+              plans.set(prompt, {
+                tool: 'apps',
+                action: 'GMAIL_SEND_EMAIL',
+                args: {
+                  recipient_email: 'retry-write@example.test',
+                  subject: 'Synthetic scheduled summary',
+                  body: 'Synthetic scheduled body.',
+                },
+              });
+              try {
+                const turn = await enqueueTurn(prompt, {
+                  source: 'task',
+                  parentTurnId: parent,
+                  background: true,
+                });
+                await waitFor(turn, 'succeeded|failed');
+                await delay(200);
+                assert.equal(
+                  executedApps.filter((action) => action === 'GMAIL_SEND_EMAIL').length,
+                  before + 1,
+                );
+                assert.equal(integrationFixture.writes.length, writes);
+                assert.equal(cited.length, 1);
+              } finally {
+                sendReview = undefined;
+                appRefusal = undefined;
+              }
+            });
+
+            await t.test('Stop during the wait aborts without retrying', async () => {
+              appRefusal = { status: 503, code: 'security_service_unavailable' };
+              scheduledReadRetryDelay = () => 5_000;
+              const before = executedApps.length;
+              const prompt = `Synthetic retry stop ${randomUUID()}`;
+              plans.set(prompt, {
+                tool: 'apps',
+                action: 'GMAIL_GET_DRAFT',
+                args: { draft_id: 'synthetic-draft' },
+              });
+              const turn = await enqueueTurn(prompt, {
+                source: 'task',
+                parentTurnId: parent,
+                background: true,
+              });
+              for (let attempt = 0; attempt < 300 && executedApps.length === before; attempt++)
+                await delay(10);
+              assert.equal(executedApps.length, before + 1);
+              assert.equal((await request('POST', '/api/thread/stop')).statusCode, 200);
+              await waitFor(turn, 'cancelled');
+              assert.equal(executedApps.length, before + 1);
+              appRefusal = undefined;
+              scheduledReadRetryDelay = () => 30;
+            });
+          } finally {
+            scheduledReadRetryDelay = priorDelay;
+            appRefusal = undefined;
+            appResult = undefined;
+            readOnlyActions.clear();
             await request('DELETE', `/api/schedules/${schedule.id}`);
           }
         },

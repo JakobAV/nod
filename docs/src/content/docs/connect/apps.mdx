@@ -98,7 +98,7 @@ Nod checks Gmail for new mail while it's running. The connection service doesn't
 
 ## When the connection service is busy
 
-All apps connected through the connection service share one allowance for your Nod install. When the service answers HTTP 429 (too many requests) or 503 (unavailable), Nod pauses background reads of all those apps. The pause lasts as long as the service's `Retry-After` header asks, up to 15 minutes. Without that header, the wait starts at one minute. A later refusal doubles it only if that request started after the previous refusal arrived. The wait can grow to 30 minutes. Refusals from requests already in flight do not each add a step. A successful app request that starts after the latest refusal ends the pause.
+All apps connected through the connection service share one allowance for your Nod install. When the service answers HTTP 429 (too many requests) or 503 (unavailable), Nod pauses background reads of all those apps. The pause lasts as long as the service's `Retry-After` header asks, up to 15 minutes. Without that header, the wait starts at one minute. A later refusal doubles it only if that request started after the previous refusal arrived and after the pause ended. The wait can grow to 30 minutes. Refusals from requests already in flight, or sent while the pause is on, such as closing a session or the rest of a batch read, do not add a step. A successful app request that starts after the latest refusal ends the pause.
 
 When the connection service reports its own rate limit or outage during a Gmail inbox check, Nod waits instead of trying that check again immediately. It keeps its cursor and any completed messages for a later check.
 
@@ -106,7 +106,8 @@ During the pause:
 
 - A read you ask for, in chat or a task you started, still tries once. If the service refuses it, the same wait rules apply.
 - An action, such as sending an email, fails at once with the time the pause ends. Nod doesn't send it, so it can't run twice. Ask again after that time.
-- Background checks, scheduled reads and reads in tasks Nod starts skip these apps. They can try again later.
+- Background checks and reads in tasks Nod starts skip these apps. They can try again later.
+- A [scheduled run](/use/schedules/) doesn't read these apps either, and a scheduled read or tool search the service refuses counts the same way. Nod retries that one read once, after a short random wait, even while the pause is still active, as long as the run hasn't already sent a reply or run an action. The retry only applies to a refusal the connection service itself sent back, and Nod independently confirms the exact app action is a read before trying it again. The run can finish the work another way and show **Succeeded**. Otherwise it shows **Failed** with the service's reason. Only that one read is retried; the run itself isn't, and the next scheduled run tries again.
 
 Errors name the service's reason, such as `installation_busy`, and the HTTP status. MCP servers, APIs, CLIs and local files don't use the connection service, so the pause doesn't affect them.
 

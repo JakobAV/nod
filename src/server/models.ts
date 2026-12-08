@@ -373,10 +373,11 @@ export function createModelService(options: {
     issues?: Record<string, ModelIssue>;
     retry?: Record<string, number>;
   })[] = [];
-  let selectionCheck: (() => Promise<unknown>) | undefined;
+  let selectionCheck: ((model?: ModelSelection) => Promise<unknown>) | undefined;
   let checked: string | undefined;
   let pendingCheck: Promise<unknown> | undefined;
   let checkIssue: ModelIssue | undefined;
+  let checkAlternative: ModelSelection | undefined;
   let initialized = false;
   let selection: ModelSelection | null = null;
   let routes: ModelRoutes = {};
@@ -478,19 +479,29 @@ export function createModelService(options: {
   }
   function checkSelection(state: ModelState) {
     const row = state.connections.find((item) => item.id === state.selection?.connectionId);
-    if (!selectionCheck || !row || row.status !== 'connected' || closed) return;
+    if (!row || row.status !== 'connected') {
+      checked = undefined;
+      pendingCheck = undefined;
+      checkIssue = undefined;
+      checkAlternative = undefined;
+      return;
+    }
+    if (!selectionCheck || closed) return;
     const key = `${row.id}:${state.selection!.modelId}:${credentialTag(credential(row))}`;
     if (key === checked) return;
     checked = key;
     checkIssue = undefined;
+    checkAlternative = undefined;
+    const modelId = state.selection!.modelId;
     const saved = credential(row);
     const port = saved?.type === 'endpoint' ? new URL(saved.url).port : undefined;
+    const capture = snapshotAnalytics(analytics);
     const check = selectionCheck()
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
         if (
           pendingCheck === check &&
           !(Object(error).providerStatus === 429 && Object(error).providerRetryable)
-        )
+        ) {
           checkIssue = {
             reason: createTextRedactor([...secrets])(
               modelFailureReason(error instanceof Error ? error.message : String(error)),
@@ -499,6 +510,8 @@ export function createModelService(options: {
               .trim()
               .slice(0, 300),
           };
+          options.changed?.();
+        }
         logFailure('model_check_failed', error, {
           provider: row.provider,
           ...(port === undefined
@@ -506,10 +519,38 @@ export function createModelService(options: {
             : { serverKind: port === '11434' ? 'ollama' : port === '1234' ? 'lmstudio' : 'other' }),
           status: Object(error).providerStatus,
         });
+        const small = row.models.find(
+          (model) => model.choice.id === memoryModels[row.provider] && !model.choice.audio,
+        );
+        if (pendingCheck !== check || !checkIssue || !small || small.choice.id === modelId) return;
+        const alternative = {
+          connectionId: row.id,
+          modelId: small.choice.id,
+          effort: defaultEffort(small.choice),
+        };
+        await selectionCheck!(alternative).then(
+          () => {
+            if (pendingCheck === check) checkAlternative = alternative;
+          },
+          (error: unknown) =>
+            logFailure('model_check_failed', error, {
+              provider: row.provider,
+              alternative: true,
+              status: Object(error).providerStatus,
+            }),
+        );
       })
       .finally(() => {
         if (pendingCheck !== check) return;
         pendingCheck = undefined;
+        if (checkIssue)
+          capture?.({
+            event: 'model_check_failed',
+            properties: {
+              provider: analyticsModel(row.provider).provider,
+              alternative_offered: Boolean(checkAlternative),
+            },
+          });
         options.changed?.();
       });
     pendingCheck = check;
@@ -1230,6 +1271,7 @@ export function createModelService(options: {
         reconnect: row?.status === 'reconnect',
         checking: Boolean(pendingCheck),
         issue: selection ? (service.issue(selection) ?? checkIssue) : undefined,
+        alternative: checkAlternative,
       };
     },
     issue(choice: Pick<ModelSelection, 'connectionId' | 'modelId'>) {
@@ -1430,7 +1472,7 @@ export function createModelService(options: {
     },
     view(): ModelsResponse {
       const unpriced = unpricedPreparationModel();
-      const selectionIssue = service.current.issue;
+      const { issue: selectionIssue, checking, alternative } = service.current;
       return {
         connections: rows.map(
           ({ id, provider, method, label, status, managed, models, keyEnding, issue }) => ({
@@ -1453,6 +1495,8 @@ export function createModelService(options: {
         ),
         selection,
         ...(selectionIssue ? { selectionIssue } : {}),
+        ...(checking ? { selectionChecking: true } : {}),
+        ...(selectionIssue && alternative ? { selectionAlternative: alternative } : {}),
         routes,
         backups,
         light: lightModel(),
@@ -1698,12 +1742,16 @@ export function createModelService(options: {
     setRequestBudget(reserve: NonNullable<ModelAccess['reserve']>) {
       requestBudget = reserve;
     },
-    async setSelectionCheck(check: () => Promise<unknown>) {
+    setSelectionCheck(
+      check: (model?: ModelSelection) => Promise<unknown>,
+      capture?: CaptureAnalytics,
+    ) {
+      if (capture) analytics = capture;
       selectionCheck = check;
-      if (initialized)
-        await store
-          .read()
-          .then(checkSelection, (error: unknown) => logFailure('model_check_failed', error));
+      if (!initialized) return Promise.resolve();
+      return store
+        .read()
+        .then(checkSelection, (error: unknown) => logFailure('model_check_failed', error));
     },
     async resolve(
       auxiliary = false,

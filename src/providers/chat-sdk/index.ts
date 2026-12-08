@@ -24,6 +24,7 @@ import {
 } from './telegram.ts';
 import { modelServiceError } from '../model-error.ts';
 import { errorCode } from '../../shared/error-code.ts';
+import { shorten } from '../../shared/text.ts';
 import {
   canDeliverWhatsAppLiteral,
   hasLiteralBlock,
@@ -213,7 +214,7 @@ class Telegram extends TelegramAdapter {
       {
         inline_keyboard: interaction.options.slice(0, 6).map((opt, index) => [
           {
-            text: opt.label.slice(0, 60),
+            text: shorten(`${index + 1}. ${opt.label}`, 60),
             callback_data: `${interactionPrefix}${compactId}:${index}`,
           },
         ]),
@@ -1165,12 +1166,14 @@ export function createChatSdkTransport(
             file.size > whatsappImageBytes
           : !file.size || file.size > telegramFileBytes,
       );
+      const baseMime = (mimeType: string) => mimeType.split(';')[0]!.trim().toLowerCase();
+      const firstMime = attachments[0] ? baseMime(attachments[0].mimeType) : '';
       const caption =
         input.channelId === 'telegram' &&
         attachments.length === 1 &&
         !unsent.length &&
-        !attachments[0].mimeType.startsWith('audio/') &&
-        !/^(?:text\/(?:x-)?vcard)$/.test(attachments[0].mimeType) &&
+        !firstMime.startsWith('audio/') &&
+        !/^(?:text\/(?:x-)?vcard)$/.test(firstMime) &&
         attachments[0].name !== 'location.json' &&
         input.text.trim() &&
         telegram!.fits(input.text, 1024)
@@ -1211,7 +1214,11 @@ export function createChatSdkTransport(
       };
       for (const file of attachments) {
         if (unsent.includes(file)) continue;
-        if (input.channelId === 'telegram' && /^audio\/(ogg|mpeg|mp4)$/.test(file.mimeType)) {
+        const mime = baseMime(file.mimeType);
+        if (
+          input.channelId === 'telegram' &&
+          /^audio\/(?:ogg|opus|mpeg|mp3|mp4|m4a|x-m4a|aac)$/.test(mime)
+        ) {
           const decoded = telegram!.decodeThreadId(input.threadId);
           const body = new FormData();
           body.set('chat_id', decoded.chatId);
@@ -1226,9 +1233,22 @@ export function createChatSdkTransport(
             unsent.push(file);
             continue;
           }
-          body.set('voice', new Blob([Uint8Array.from(bytes)], { type: file.mimeType }), file.name);
+          const magic = Buffer.from(bytes.subarray(0, 4)).toString('latin1');
+          const opusOffset = 27 + (bytes[26] ?? 0);
+          const isOggOpus =
+            magic === 'OggS' &&
+            bytes.length >= opusOffset + 8 &&
+            Buffer.from(bytes.subarray(opusOffset, opusOffset + 8)).toString('latin1') ===
+              'OpusHead';
+          const asVoice = isOggOpus || (/^audio\/(?:ogg|mpeg|mp4)$/.test(mime) && magic !== 'RIFF');
+          const endpoint = asVoice ? 'sendVoice' : 'sendAudio';
+          body.set(
+            asVoice ? 'voice' : 'audio',
+            new Blob([Uint8Array.from(bytes)], { type: mime }),
+            file.name,
+          );
           const response = await request(
-            `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendVoice`,
+            `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${endpoint}`,
             { method: 'POST', body, signal: AbortSignal.timeout(60_000), redirect: 'error' },
           );
           if (!response.ok) {

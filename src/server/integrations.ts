@@ -13,6 +13,7 @@ import {
   IntegrationInboxCursorExpired,
   IntegrationInboxTransientError,
   IntegrationPermissionError,
+  connectionCode,
   type ConnectedApp,
   type IntegrationProvider,
   type IntegrationSearch,
@@ -194,9 +195,12 @@ const serviceRefusal = z.object({ status: z.union([z.literal(429), z.literal(503
 const notRunMarker = z.object({ notRun: z.literal(true) });
 function requestFailure(prefix: string, error: unknown) {
   const status = z.object({ status: z.number().int().min(100).max(599) }).safeParse(error);
+  const code = connectionCode((error as { code?: unknown } | null)?.code);
   return Object.assign(
     new IntegrationError(failure(prefix, error), 502),
     status.success ? { upstreamStatus: status.data.status } : {},
+    code ? { code } : {},
+    notRunMarker.safeParse(error).success ? { notRun: true } : {},
   );
 }
 function messageIdentity(data: Record<string, unknown>, field: 'message' | 'thread') {
@@ -417,7 +421,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
         }`,
         wait.status,
       ),
-      { status: wait.status, notRun: true },
+      { status: wait.status, notRun: true, ...(wait.code ? { code: wait.code } : {}) },
     );
   }
 

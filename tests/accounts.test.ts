@@ -2387,7 +2387,12 @@ describe('account routes', () => {
       installationId: randomUUID(),
     });
     t.after(() => analytics.shutdown());
-    const selected = {
+    const selected: {
+      provider: string;
+      name: string;
+      configured: boolean;
+      issue?: { reason: string };
+    } = {
       provider: 'openai',
       name: 'openai/gpt-6-luna-decisions',
       configured: false,
@@ -2410,6 +2415,7 @@ describe('account routes', () => {
     assert.equal(setup.length, 1);
     assert.equal(setup[0].properties.provider, 'openai');
     assert.equal(setup[0].properties.model, 'openai/gpt-6-luna-decisions');
+    assert.equal(setup[0].properties.check_failed, false);
     assert.equal(
       captured.some(({ event }) => event === 'onboarding_completed'),
       false,
@@ -2417,12 +2423,14 @@ describe('account routes', () => {
 
     selected.provider = 'compatible';
     selected.name = 'https://private-model.example.test/account';
+    selected.issue = { reason: 'PRIVATE_MODEL_FAILURE_REASON' };
     assert.equal((await completeModelSetup()).statusCode, 200);
     setup = captured.filter(({ event }) => event === 'model_setup_completed');
     assert.equal(setup.length, 2);
     assert.equal(setup[1].properties.provider, 'compatible');
     assert.equal(setup[1].properties.model, 'custom');
-    assert.doesNotMatch(JSON.stringify(captured), /private-model/);
+    assert.equal(setup[1].properties.check_failed, true);
+    assert.doesNotMatch(JSON.stringify(captured), /private-model|PRIVATE_MODEL_FAILURE_REASON/);
 
     assert.equal((await update({ onboardingCompleted: true })).statusCode, 200);
     assert.equal((await completeModelSetup()).statusCode, 409);
@@ -2430,6 +2438,7 @@ describe('account routes', () => {
     assert.equal(setup.length, 3);
     assert.equal(setup[2].properties.provider, 'compatible');
     assert.equal(setup[2].properties.model, 'custom');
+    assert.equal(setup[2].properties.check_failed, true);
     assert.deepEqual(
       captured.slice(-2).map(({ event }) => event),
       ['model_setup_completed', 'onboarding_completed'],
@@ -4093,6 +4102,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
       ownerId: string,
       selectedBackend = backend,
       bootstrap?: Parameters<typeof createModelService>[0]['bootstrap'],
+      changed?: () => void,
     ) => {
       const service = createModelService({
         database,
@@ -4101,6 +4111,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
         backend: selectedBackend,
         origin: 'http://127.0.0.1:4310',
         bootstrap,
+        changed,
       });
       await service.initialize();
       services.push(service);
@@ -4182,6 +4193,9 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
 
       checks[1]!.reject(new Error(`HTTP 503: Synthetic service unavailable. ${key}`));
       await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(owner.current.checking, true);
+      checks[2]!.reject(new Error('Synthetic small model failure.'));
+      await new Promise((resolve) => setImmediate(resolve));
       assert.equal(owner.current.checking, false);
       assert.match(owner.current.issue!.reason, /HTTP 503: Synthetic service unavailable/);
       assert.doesNotMatch(owner.current.issue!.reason, /fixture-background-model-key/);
@@ -4262,6 +4276,154 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
       assert.match(owner.current.issue!.reason, /Synthetic insufficient_quota/);
     },
   );
+
+  test('a failed setup check offers the connection’s small model only when it answers', async (t) => {
+    const f = await fixture(t);
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    const cases = [
+      {
+        provider: 'google',
+        key: 'AIzaFixtureSetupCheckGoogleKey',
+        selected: 'gemini-4-argon',
+        small: 'gemini-3.8-flash',
+        error: Object.assign(
+          new Error(
+            'HTTP 429: Synthetic RESOURCE_EXHAUSTED. Quota exceeded for metric: generate_content_free_tier_requests, limit: 0',
+          ),
+          { providerStatus: 429, providerRetryable: false },
+        ),
+        answers: true,
+      },
+      {
+        provider: 'openrouter',
+        key: 'sk-or-fixture-setup-check-key',
+        selected: 'openai/gpt-6.1-sol',
+        small: 'openai/gpt-6-luna',
+        error: Object.assign(new Error('HTTP 402: Synthetic insufficient credits.'), {
+          providerStatus: 402,
+        }),
+        answers: false,
+      },
+      {
+        provider: 'anthropic',
+        key: 'sk-ant-fixture-setup-check-key',
+        selected: 'claude-opus-5-5',
+        small: 'claude-haiku-5-5',
+        error: Object.assign(new Error('HTTP 400: Synthetic credit balance is too low.'), {
+          providerStatus: 400,
+        }),
+        answers: false,
+      },
+    ] as const;
+    for (const item of cases) {
+      const definitions = await f.backend.catalog(item.provider, 'api_key');
+      let notifications = 0;
+      const owner = await f.create(
+        `fixture-setup-check-${item.provider}`,
+        {
+          ...f.backend,
+          catalog: async () => definitions,
+          connectKey: async (_provider, credential) => ({ credential, models: definitions }),
+        },
+        undefined,
+        () => {
+          notifications++;
+        },
+      );
+      const checkEvents: import('../src/server/analytics.ts').AnalyticsEvent[] = [];
+      const checks: {
+        model?: import('../src/shared/models.ts').ModelSelection;
+        resolve(): void;
+        reject(error: Error): void;
+      }[] = [];
+      await owner.setSelectionCheck(
+        (model) => new Promise<void>((resolve, reject) => checks.push({ model, resolve, reject })),
+        (event) => checkEvents.push(event),
+      );
+      const connectionId = await owner.addKey(item.provider, item.key);
+      assert.equal(owner.view().selection?.modelId, item.selected);
+      assert.equal(owner.view().selectionChecking, true);
+      assert.equal(checks.length, 1);
+      assert.equal(checks[0]!.model, undefined);
+
+      const beforeReject = notifications;
+      checks[0]!.reject(item.error);
+      await settle();
+      assert.equal(checks.length, 2, item.provider);
+      assert.equal(checks[1]!.model?.connectionId, connectionId);
+      assert.equal(checks[1]!.model?.modelId, item.small);
+      assert.equal(notifications, beforeReject + 1, item.provider);
+      assert.equal(owner.view().selectionChecking, true);
+      assert.ok(owner.view().selectionIssue?.reason.includes(item.error.message), item.provider);
+      assert.equal(owner.view().selectionAlternative, undefined);
+
+      if (item.answers) checks[1]!.resolve();
+      else checks[1]!.reject(new Error(item.error.message));
+      await settle();
+      const view = owner.view();
+      assert.equal(view.selectionChecking, undefined);
+      assert.ok(view.selectionIssue?.reason.includes(item.error.message), item.provider);
+      assert.deepEqual(view.selectionAlternative, item.answers ? checks[1]!.model : undefined);
+      assert.deepEqual(
+        checkEvents.filter(({ event }) => event === 'model_check_failed'),
+        [
+          {
+            event: 'model_check_failed',
+            properties: { provider: item.provider, alternative_offered: item.answers },
+          },
+        ],
+      );
+
+      await owner.select(view.selection!);
+      checks.at(-1)!.reject(
+        Object.assign(new Error('HTTP 429: Synthetic model is at capacity.'), {
+          providerStatus: 429,
+          providerRetryable: true,
+        }),
+      );
+      await settle();
+      assert.equal(checks.length, 3);
+      assert.equal(owner.view().selectionIssue, undefined);
+      assert.equal(owner.view().selectionAlternative, undefined);
+      assert.equal(checkEvents.filter(({ event }) => event === 'model_check_failed').length, 1);
+
+      const small = definitions.find((model) => model.choice.id === item.small)!;
+      await owner.select({ connectionId, modelId: item.small, effort: small.choice.efforts[0]! });
+      checks.at(-1)!.reject(new Error(item.error.message));
+      await settle();
+      assert.equal(checks.length, 4);
+      assert.equal(owner.view().selectionAlternative, undefined);
+      assert.deepEqual(checkEvents.filter(({ event }) => event === 'model_check_failed').at(-1), {
+        event: 'model_check_failed',
+        properties: { provider: item.provider, alternative_offered: false },
+      });
+
+      await owner.select(view.selection!);
+      assert.equal(checks.length, 5);
+      const stalePrimary = checks.at(-1)!;
+      await owner.remove(connectionId);
+      assert.equal(owner.view().selection, null);
+      assert.equal(owner.view().selectionChecking, undefined);
+      assert.equal(owner.view().selectionIssue, undefined);
+      assert.equal(owner.view().selectionAlternative, undefined);
+      stalePrimary.reject(item.error);
+      await settle();
+      assert.equal(checks.length, 5);
+      assert.equal(owner.view().selectionIssue, undefined);
+      assert.equal(owner.view().selectionAlternative, undefined);
+      assert.equal(checkEvents.filter(({ event }) => event === 'model_check_failed').length, 2);
+      assert.doesNotMatch(JSON.stringify(checkEvents), new RegExp(item.error.message.slice(0, 12)));
+
+      const readdedId = await owner.addKey(item.provider, item.key);
+      assert.equal(checks.length, 6);
+      assert.equal(owner.view().selectionChecking, true);
+      checks.at(-1)!.resolve();
+      await settle();
+      assert.equal(owner.view().selection?.connectionId, readdedId);
+      assert.equal(owner.view().selectionChecking, undefined);
+      assert.equal(owner.view().selectionIssue, undefined);
+    }
+  });
 
   test('OpenAI connections keep their regions through selection, refresh and restart', async (t) => {
     const f = await fixture(t);

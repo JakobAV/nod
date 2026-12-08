@@ -2437,6 +2437,11 @@ test(
         try {
           assert.equal(await sleepNotice.pending(), false);
           created.push((await create({ ...daily, title: 'Notice reminder' })).id);
+          await db.pool.query(`UPDATE schedules SET default_key='first-brief' WHERE id=$1`, [
+            created[0],
+          ]);
+          assert.equal(await sleepNotice.pending(), false);
+          await db.pool.query('UPDATE schedules SET default_key=NULL WHERE id=$1', [created[0]]);
           assert.equal(await sleepNotice.pending(), true);
           assert.equal((await request('POST', '/api/sleep-notice')).statusCode, 200);
           assert.equal(await sleepNotice.pending(), false);

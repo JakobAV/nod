@@ -12,7 +12,7 @@ import { retryAssistantCall } from '@earendil-works/pi-ai/utils/retry';
 import { createPiModelRuntime } from './models.ts';
 import { failedBeforeAnswer } from './fallback.ts';
 import type { ModelAccess } from '../../ports/models.ts';
-import { lightestEffort, modelPricingSignature } from '../../shared/models.ts';
+import { lightestEffort, modelPricingSignature, type ModelSelection } from '../../shared/models.ts';
 import type { MemoryCurator } from '../../ports/memory-curator.ts';
 import { agentModels, memoryModels } from '../../shared/model-defaults.ts';
 import { piUsageMetrics } from './usage.ts';
@@ -82,7 +82,7 @@ function json(text: string) {
 
 export function createPiMemoryCurator(options: {
   provider: string;
-  resolve?: () => Promise<ModelAccess | ModelAccess[] | undefined>;
+  resolve?: (model?: ModelSelection) => Promise<ModelAccess | ModelAccess[] | undefined>;
   retry?: boolean;
   configured?: () => boolean;
   model?: string;
@@ -144,12 +144,12 @@ export function createPiMemoryCurator(options: {
       return options.configured?.() ?? Boolean(options.apiKey);
     },
     async curate(
-      { task, instructions, input, responseSchema, images, automatic = true },
+      { task, instructions, input, responseSchema, images, automatic = true, model: choice },
       signal,
       report,
     ) {
       signal?.throwIfAborted();
-      const candidates = await options.resolve?.();
+      const candidates = await options.resolve?.(choice);
       if (Array.isArray(candidates) && candidates.length > 1)
         for (const [index, access] of candidates.entries()) {
           const last = index === candidates.length - 1;

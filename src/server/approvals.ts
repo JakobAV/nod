@@ -299,6 +299,22 @@ export async function turnOrigin(turnId: string) {
   }
 }
 
+export async function turnStartedSideEffect(turnId: string) {
+  return Boolean(
+    (
+      await pool.query<{ started: boolean }>(
+        `SELECT
+           EXISTS (SELECT 1 FROM turns WHERE id=$1 AND owner_id=$2 AND outside_action_at IS NOT NULL)
+           OR EXISTS (SELECT 1 FROM approvals WHERE owner_id=$2 AND (turn_id=$1 OR execution_turn_id=$1)
+             AND status IN ('confirmed','executing','uncertain','completed'))
+           OR EXISTS (SELECT 1 FROM messages WHERE owner_id=$2 AND turn_id=$1 AND role='assistant')
+           AS started`,
+        [turnId, ownerId],
+      )
+    ).rows[0]?.started,
+  );
+}
+
 export function confirmationChangedEvent(
   status: 'asked' | 'approved' | 'declined' | 'executed' | 'expired' | 'uncertain',
   action: string,

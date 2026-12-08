@@ -9,7 +9,7 @@ import { desktopFileAction, desktopFilesAvailable, nativeFileMenu } from '../lib
 import { errorMessage } from '../lib/api';
 import { Button } from './ui';
 import { analyticsForCurrentSession } from '../lib/analytics';
-import { attachmentKind } from '../lib/attachment-kind';
+import { attachmentKind, textPreviewBytes } from '../lib/attachment-kind';
 import { ActionMenu, ActionMenuItem, actionMenuTabTarget } from './action-menu';
 import { exportFile, exportFormats, tabSeparated } from '../lib/convert';
 
@@ -116,7 +116,10 @@ export function FileActions({
     const timer = setTimeout(() => setNotice(''), 5000);
     return () => clearTimeout(timer);
   }, [notice]);
-  const converted = location === 'drawer' && kind !== 'file' ? exportFormats[kind] : undefined;
+  const converted =
+    location === 'drawer' && kind !== 'file' && (kind === 'html' || item.size <= textPreviewBytes)
+      ? exportFormats[kind]
+      : undefined;
   const original =
     kind === 'html'
       ? 'HTML file'

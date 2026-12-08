@@ -403,14 +403,20 @@ export function createTasks(options: {
   ) {
     const task = (
       await client.query(
-        `SELECT t.*,u.thread_id,u.channel,u.channel_source_id FROM tasks t
-        JOIN turns u ON u.id=$3 AND u.owner_id=t.owner_id
-        JOIN turns first ON first.id=t.turn_id AND first.thread_id=u.thread_id AND first.owner_id=t.owner_id
+        `SELECT t.*,parent.thread_id,parent.channel,parent.channel_source_id,
+          COALESCE(${activeHandoffSql},false) AS handoff
+       FROM tasks t
+        JOIN turns parent ON parent.id=$3 AND parent.owner_id=t.owner_id
+        JOIN turns u ON u.id=t.turn_id AND u.thread_id=parent.thread_id AND u.owner_id=t.owner_id
        WHERE t.id=$1 AND t.owner_id=$2 FOR NO KEY UPDATE OF t`,
         [taskId, ownerId, parentTurnId],
       )
     ).rows[0];
     if (!task) throw failure('Task not found.', 404);
+    if (task.handoff)
+      throw failure(
+        'This task is waiting on an open browser handoff. Point the owner to the Browser panel or Open browser on the task card instead of sending a task reply.',
+      );
     const sourceId = `task-delivery:${task.session_id}:${sourceMessageId}`;
     const prior = (
       await client.query('SELECT id FROM turns WHERE owner_id=$1 AND source_id=$2', [
@@ -726,14 +732,18 @@ export function createTasks(options: {
         throw failure(
           'The task is closed, its step index is out of range, or it has an owner update to read.',
         );
-      if (request.action === 'finish')
+      if (request.action === 'finish') {
+        const sessionId = current.session_id;
         afterCommit(client, () => {
           capture?.({
             event: 'task_finished',
             properties: { status: request.status, actor: 'agent' },
           });
           if (request.status === 'done') options.onTaskDone?.(id);
+          if (sessionId && sessionId !== turn.threadId)
+            void options.clearBrowser?.(sessionId).catch(() => {});
         });
+      }
     }
     const checkAt = 'nextCheck' in request ? request.nextCheck : undefined;
     if (checkAt) await wakeThreadAt(client, new Date(checkAt));
@@ -904,22 +914,25 @@ export function createTasks(options: {
         turn.turnId,
         async () => {
           const settled = result
-            ? await client.query<{ id: string }>(
+            ? await client.query<{ id: string; session_id: string }>(
                 `UPDATE tasks t SET state='done',result=$3,
                  finish_message_id=CASE WHEN $4::uuid IS DISTINCT FROM t.message_id THEN COALESCE($4,t.finish_message_id) ELSE t.finish_message_id END,
                  closed_at=now(),updated_at=now()
                  FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND t.id=u.task_id AND t.owner_id=u.owner_id
                    AND t.state='open' AND t.applied_revision=t.revision AND (t.waiting_for='[]'::jsonb OR t.session_id IS DISTINCT FROM t.id)
                    AND (t.next_check IS NULL OR t.next_check<=now())
-                 RETURNING t.id`,
+                 RETURNING t.id,t.session_id`,
                 [turn.turnId, ownerId, result, finishMessageId ?? null],
               )
-            : { rowCount: 0, rows: [] as Array<{ id: string }> };
+            : { rowCount: 0, rows: [] as Array<{ id: string; session_id: string }> };
           if (settled.rowCount) {
             const doneId = settled.rows[0]!.id;
+            const sessionId = settled.rows[0]!.session_id;
             afterCommit(client, () => {
               capture?.({ event: 'task_finished', properties: { status: 'done', actor: 'agent' } });
               options.onTaskDone?.(doneId);
+              if (sessionId && sessionId !== turn.threadId)
+                void options.clearBrowser?.(sessionId).catch(() => {});
             });
           } else if (finishMessageId) {
             await client.query(

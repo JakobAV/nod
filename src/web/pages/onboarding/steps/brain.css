@@ -313,11 +313,16 @@
 }
 .ob-brain-connected {
   display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
   gap: 16px;
   justify-items: start;
   padding: 16px 20px;
 }
+.ob-brain-connected > * {
+  grid-column: 2;
+}
 .ob-brain-connected > .ob-brain-status {
+  grid-column: 1 / -1;
   width: 100%;
 }
 .ob-brain-model {
@@ -325,7 +330,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding-left: 56px;
 }
 .ob-brain-model-label {
   color: var(--muted-foreground);
@@ -340,8 +344,12 @@
   border: 1px solid var(--border);
 }
 .ob-brain-another {
-  padding-left: 56px;
   font-size: var(--text-control);
+}
+.ob-brain-alternative {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
 }
 @media (prefers-reduced-motion: reduce) {
   .ob-brain-page {
@@ -361,8 +369,7 @@
   .ob-brain-body {
     padding: 16px;
   }
-  .ob-brain-model,
-  .ob-brain-another {
-    padding-left: 0;
+  .ob-brain-connected > * {
+    grid-column: 1 / -1;
   }
 }

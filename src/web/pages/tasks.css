@@ -236,6 +236,9 @@
     transition: none;
   }
 }
+.open-task-list {
+  margin-top: 24px;
+}
 .schedule-runs {
   display: grid;
   gap: 12px;

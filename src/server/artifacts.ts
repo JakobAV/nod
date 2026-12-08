@@ -18,6 +18,8 @@ import { z } from 'zod';
 import type { Pool, PoolClient } from 'pg';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
+import { html, parse, type DefaultTreeAdapterMap } from 'parse5';
+import { shorten } from '../shared/text.ts';
 
 const replyParser = unified().use(remarkParse);
 
@@ -86,18 +88,26 @@ function storedName(name: string) {
 function storedType(value: unknown): ArtifactType {
   return artifactTypes.find((type) => type === value) ?? 'docs';
 }
-function artifactTitle(bytes: Buffer, fallback: string, html: boolean) {
-  const title = html
-    ? /<title[^>]*>([^<]{1,300})<\/title>/i
-        .exec(bytes.subarray(0, 8192).toString('utf8'))?.[1]
-        ?.replace(/\s+/g, ' ')
-        .trim()
-    : '';
-  return (
-    title ||
-    storedName(fallback).replace(/(?:\.n8n\.json|\.tar\.gz|\.[a-z0-9]{1,10})$/i, '') ||
-    storedName(fallback)
-  ).slice(0, 200);
+function pageTitle(bytes: Buffer) {
+  const nodes: DefaultTreeAdapterMap['node'][] = [parse(bytes.subarray(0, 8192).toString('utf8'))];
+  for (const node of nodes) {
+    if (node.nodeName === 'title' && 'namespaceURI' in node && node.namespaceURI === html.NS.HTML)
+      return node.childNodes
+        .map((child) => ('value' in child ? child.value : ''))
+        .join('')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if ('childNodes' in node) nodes.push(...node.childNodes);
+  }
+  return '';
+}
+function artifactTitle(bytes: Buffer, fallback: string, page: boolean) {
+  return shorten(
+    (page && pageTitle(bytes)) ||
+      storedName(fallback).replace(/(?:\.n8n\.json|\.tar\.gz|\.[a-z0-9]{1,10})$/i, '') ||
+      storedName(fallback),
+    200,
+  );
 }
 async function readLocal(path: string, size: number) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);

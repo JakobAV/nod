@@ -52,7 +52,7 @@ import { createMemoryRecall } from '../src/server/memory-recall.ts';
 import { createMemoryService } from '../src/server/memory.ts';
 import type { Presentation } from '../src/shared/presentation.ts';
 import { appToolArgs, type AppTool } from '../src/server/app-reads.ts';
-import { withoutSchemaPatterns } from '../src/shared/json-schema.ts';
+import { providerToolSchema, withoutSchemaPatterns } from '../src/shared/json-schema.ts';
 import { sourceReadSchema } from '../src/shared/proactivity.ts';
 import { memoryObjectStore } from './fixtures/object-store.ts';
 import { createCommandRedactor, createErrorRedactor } from '../src/server/redaction.ts';
@@ -3833,6 +3833,56 @@ test('external regex removal keeps valid compound arguments and shared definitio
   });
   assert.equal(Compile(nested as never).Check({ value: { value: 'not-a-match' } }), true);
   assert.deepEqual(withoutSchemaPatterns(nested), nested);
+  const providerInput = {
+    properties: {
+      type: { const: 'items', type: 'string' },
+      const: { const: 'literal-property' },
+      action: {
+        enum: ['list', 'read'],
+        anyOf: [
+          { const: 'list', type: 'string' },
+          { const: 'read', type: 'string' },
+        ],
+      },
+      variant: {
+        oneOf: [
+          {
+            type: 'object',
+            properties: { version: { type: 'number', const: 1 }, payload: { type: 'string' } },
+            required: ['version', 'payload'],
+          },
+          {
+            type: 'object',
+            properties: { version: { type: 'number', const: 2 }, count: { type: 'number' } },
+            required: ['version', 'count'],
+          },
+        ],
+      },
+      tags: { items: { const: 'pinned' } },
+    },
+    required: ['type', 'action'],
+  };
+  const providerNormalized = providerToolSchema(providerInput);
+  assert.deepEqual(providerToolSchema(providerNormalized), providerNormalized);
+  for (const candidate of [
+    {
+      type: 'items',
+      const: 'literal-property',
+      action: 'list',
+      variant: { version: 1, payload: 'ok' },
+      tags: ['pinned'],
+    },
+    { type: 'items', action: 'other' },
+    { type: 'other', action: 'list' },
+    { type: 'items', action: 'read', variant: { version: 3, payload: 'bad' } },
+    { type: 'items', action: 'read', tags: ['unpinned'] },
+  ]) {
+    assert.equal(
+      Compile(providerNormalized as never).Check(candidate),
+      Compile(providerInput as never).Check(candidate),
+    );
+  }
+  assert.deepEqual(providerToolSchema({ const: undefined }), {});
 });
 
 test(
@@ -4179,6 +4229,20 @@ test('scheduled runs never drop substantive plain text and keep conditional watc
   );
   assert.equal(lowercaseQuietPrompts, 1);
   assert.deepEqual(lowercaseQuiet.replies, []);
+
+  const senderText = 'Synthetic storage alert from no_reply@example.test: free space by Friday.';
+  let senderPrompts = 0;
+  const sender = await fixture(
+    async (_tools, emit) => {
+      senderPrompts++;
+      emit({ type: 'message_start' });
+      emit({ type: 'final', text: senderText });
+      emit({ type: 'message_end', status: 'succeeded' });
+    },
+    { background: true, scheduledRun: true },
+  );
+  assert.equal(senderPrompts, 2);
+  assert.deepEqual(sender.replies, [senderText]);
 
   let watchNudgePrompts = 0;
   const watchConfirmedQuiet = await fixture(
@@ -4693,6 +4757,13 @@ describe('memory evidence resend through the runtime', () => {
     const retry = await turn({ ids: ['a', 'b', 'c'] });
     assert.deepEqual(ids(retry), ['c']);
     assert.equal(memory(retry)?.alreadyInConversation, 2);
+  });
+
+  test('a fresh session starts with an empty record even when its first turn fails', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a'], resumed: false });
+    await assert.rejects(turn({ ids: [], resumed: false, fail: true }));
+    assert.deepEqual(ids(await turn({ ids: ['a'] })), ['a']);
   });
 
   test('a turn that compacts and then fails forgets earlier evidence too', async (t) => {

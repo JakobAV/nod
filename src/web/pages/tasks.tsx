@@ -412,6 +412,15 @@ export function Scheduled({
   const schedules = usePageData<Schedule[]>('/api/schedules');
   const tasks = usePageData<Task[]>('/api/tasks');
   const finished = (tasks.data ?? []).filter(closed);
+  const running = new Set(activity.flatMap((item) => (item.taskId ? [item.taskId] : [])));
+  const open = (tasks.data ?? []).filter(
+    (task) =>
+      !closed(task) &&
+      !(
+        task.messageId &&
+        (task.status === 'queued' || task.status === 'working' || running.has(task.id))
+      ),
+  );
   const upcoming = (schedules.data ?? [])
     .filter((schedule) => schedule.enabled && schedule.nextRun)
     .sort((a, b) => a.nextRun!.localeCompare(b.nextRun!) || a.id.localeCompare(b.id));
@@ -507,6 +516,13 @@ export function Scheduled({
             </details>
           )}
         </>
+      )}
+      {open.length > 0 && (
+        <div className="saved-plan-list open-task-list">
+          {open.map((task) => (
+            <TaskCard key={task.id} task={task} />
+          ))}
+        </div>
       )}
       {finished.length > 0 && (
         <details className="schedule-inactive">

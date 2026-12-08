@@ -4014,12 +4014,16 @@ test(
         }
         assert.match(
           target,
-          /^https:\/\/api\.telegram\.org\/bot987:fixture-not-live\/send(?:Photo|Document|Video|Voice)$/,
+          /^https:\/\/api\.telegram\.org\/bot987:fixture-not-live\/send(?:Photo|Document|Video|Voice|Audio)$/,
         );
         assert.ok(init?.body instanceof FormData);
         const body = init.body;
         const media =
-          body.get('photo') ?? body.get('document') ?? body.get('video') ?? body.get('voice');
+          body.get('photo') ??
+          body.get('document') ??
+          body.get('video') ??
+          body.get('voice') ??
+          body.get('audio');
         assert.ok(media instanceof File);
         const method = target.split('/').at(-1)!;
         if (method === 'sendDocument' && refuseDocument)
@@ -4209,6 +4213,26 @@ test(
         ).rows[0].provider_message_ids.at(-1),
         '123456:103',
       );
+
+      const mp3Bytes = Buffer.from('synthetic mp3 audio fixture');
+      const mp3 = await storeArtifact(mp3Bytes, 'reply.mp3', 'audio/mpeg', threadId);
+      filePaths.push(join(artifactRoot, mp3.id));
+      const mp3Reply = await addReply(turnId, [mp3]);
+      await channels.drain();
+      assert.equal(sent.at(-1)!.method, 'sendVoice');
+      assert.equal(sent.at(-1)!.name, 'reply.mp3');
+      assert.deepEqual(Buffer.from(sent.at(-1)!.file), mp3Bytes);
+      assert.equal((await state(mp3Reply)).state, 'sent');
+
+      const aacBytes = Buffer.from('synthetic aac audio fixture');
+      const aac = await storeArtifact(aacBytes, 'clip.aac', 'audio/aac', threadId);
+      filePaths.push(join(artifactRoot, aac.id));
+      const aacReply = await addReply(turnId, [aac]);
+      await channels.drain();
+      assert.equal(sent.at(-1)!.method, 'sendAudio');
+      assert.equal(sent.at(-1)!.name, 'clip.aac');
+      assert.deepEqual(Buffer.from(sent.at(-1)!.file), aacBytes);
+      assert.equal((await state(aacReply)).state, 'sent');
 
       const contactText =
         'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Synthetic Contact\r\nTEL:+34600000000\r\nEND:VCARD';

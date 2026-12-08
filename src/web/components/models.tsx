@@ -1406,6 +1406,7 @@ export function ModelPicker({
         provider: choice.source.provider in modelProviderNames ? choice.source.provider : 'other',
         entry: surface,
         recommended: choice.recommended,
+        source: 'picker',
       });
       setOpen(false);
     } else {

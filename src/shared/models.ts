@@ -284,6 +284,8 @@ export interface ModelsResponse {
   connections: ModelConnection[];
   selection: ModelSelection | null;
   selectionIssue?: ModelIssue;
+  selectionChecking?: boolean;
+  selectionAlternative?: ModelSelection;
   routes: ModelRoutes;
   backups: ModelSelection[];
   light: ModelSelection | null;

@@ -130,6 +130,9 @@ importers:
       lottie-web:
         specifier: 5.13.0
         version: 5.13.0
+      opusscript:
+        specifier: 0.1.1
+        version: 0.1.1
       parse5:
         specifier: 8.1.1
         version: 8.1.1
@@ -3818,6 +3821,9 @@ packages:
 
   option@0.2.4:
     resolution: {integrity: sha512-pkEqbDyl8ou5cpq+VsnQbe/WlEy5qS7xPzMS1U55OCG9KPvwFD46zDbxQIj3egJSFc3D+XhYOPUzz49zQAVy7A==}
+
+  opusscript@0.1.1:
+    resolution: {integrity: sha512-mL0fZZOUnXdZ78woRXp18lApwpp0lF5tozJOD1Wut0dgrA9WuQTgSels/CSmFleaAZrJi/nci5KOVtbuxeWoQA==}
 
   orderedmap@2.1.1:
     resolution: {integrity: sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==}
@@ -8735,6 +8741,8 @@ snapshots:
       zod: 4.6.7
 
   option@0.2.4: {}
+
+  opusscript@0.1.1: {}
 
   orderedmap@2.1.1: {}
 

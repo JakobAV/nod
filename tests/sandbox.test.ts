@@ -609,7 +609,7 @@ function fakeDocker(
     workspacePath: '/synthetic/fixture',
     signal: new AbortController().signal,
   });
-  return { launches, workspace, session, exit };
+  return { launches, workspace, session, exit, launch };
 }
 
 test('workspace commands wait for the private computer and fail with its reason', async () => {
@@ -710,6 +710,161 @@ test('a command Nod stops at its output limit names the limit, and a Stop stays 
     });
   } finally {
     await docker.workspace.dispose();
+  }
+});
+
+test('workspace command failures keep supervisor reasons, transport stderr and grace windows', async () => {
+  const docker = fakeDocker(async () => ({ code: 0 }));
+  try {
+    const stopTimeout = docker.session.exec('stop-timeout');
+    await docker.launches[0]!.request;
+    docker.launches[0]!.child.stdout.emit(
+      'data',
+      `${JSON.stringify({ type: 'error', reason: 'stop_timeout' })}\n`,
+    );
+    await assert.rejects(stopTimeout, {
+      uncertain: true,
+      message:
+        'The workspace command did not stop safely: its command did not stop within 6 seconds after cancellation. Its processes are confirmed stopped and its result is unknown. The workspace is available.',
+    });
+
+    const invalidRequest = docker.session.exec('invalid-request');
+    await docker.launches[2]!.request;
+    docker.launches[2]!.child.stdout.emit(
+      'data',
+      `${JSON.stringify({ type: 'error', reason: 'invalid_request', detail: 'JSONDecodeError' })}\n`,
+    );
+    await assert.rejects(invalidRequest, {
+      uncertain: true,
+      message:
+        'The workspace command did not stop safely: its supervisor rejected the command request (invalid_request: JSONDecodeError). Its processes are confirmed stopped and its result is unknown. The workspace is available.',
+    });
+
+    const noisyStdout = docker.session.exec('noisy-stdout');
+    await docker.launches[4]!.request;
+    docker.launches[4]!.child.stderr.emit('data', 'wsl transport warning\n');
+    docker.launches[4]!.child.stdout.emit('data', 'not-json\n');
+    await assert.rejects(noisyStdout, {
+      uncertain: true,
+      message:
+        'The workspace command did not stop safely: its supervisor sent an invalid response (wsl transport warning). Its processes are confirmed stopped and its result is unknown. The workspace is available.',
+    });
+
+    const slowDrain = runWorkspaceCommand({
+      container: 'nod-workspace-fixture',
+      threadId: 'fixture',
+      args: ['slow'],
+      timeoutMs: 10,
+      transportGraceMs: 0,
+      drainTimeoutMs: 25,
+      spawn: docker.launch,
+    });
+    const slowIndex = docker.launches.length - 1;
+    await docker.launches[slowIndex]!.request;
+    docker.launches[slowIndex]!.child.stderr.emit('data', 'wsl bridge stalled\n');
+    await assert.rejects(slowDrain, {
+      uncertain: true,
+      message:
+        'The workspace command did not stop safely: it did not confirm it stopped within 0.025 seconds (wsl bridge stalled).',
+    });
+
+    const delayedStart = runWorkspaceCommand({
+      container: 'nod-workspace-fixture',
+      threadId: 'fixture',
+      args: ['delayed'],
+      timeoutMs: 20,
+      transportGraceMs: 200,
+      drainTimeoutMs: 25,
+      spawn: docker.launch,
+    });
+    const delayedIndex = docker.launches.length - 1;
+    await docker.launches[delayedIndex]!.request;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    docker.exit(delayedIndex, 0, null);
+    assert.equal((await delayedStart).exitCode, 0);
+  } finally {
+    await docker.workspace.dispose();
+  }
+});
+
+test('workspace command supervisor handles large requests and early cancellation cleanly', async () => {
+  const f = await local();
+  try {
+    const payload = 'x'.repeat(256 * 1024);
+    const result = await f.run(
+      ['/usr/bin/python3', '-c', 'import sys; print(len(sys.stdin.read()))'],
+      {
+        input: payload,
+      },
+    );
+    assert.equal(result.exitCode, 0);
+    assert.equal(result.stdout.toString().trim(), String(payload.length));
+
+    const stop = new AbortController();
+    const marker = join(f.directory, 'started');
+    const cancelled = f.run(
+      [
+        '/usr/bin/python3',
+        '-c',
+        `import pathlib, time; pathlib.Path(${JSON.stringify(marker)}).write_text("1"); time.sleep(10)`,
+      ],
+      {
+        signal: stop.signal,
+      },
+    );
+    stop.abort();
+    await assert.rejects(cancelled, { uncertain: false, message: 'Task cancelled.' });
+    assert.equal(await exists(marker), false);
+
+    const oversizedRequest = runWorkspaceCommand({
+      container: 'nod-workspace-fixture',
+      threadId: 'fixture',
+      args: ['/usr/bin/python3', '-c', 'print(1)'],
+      spawn: (_command, args, options) => {
+        const child = spawn('python3', ['-u', '-c', args.at(-1)!], {
+          ...options,
+          cwd: f.directory,
+          stdio: 'pipe',
+        });
+        const write = child.stdin.write.bind(child.stdin);
+        child.stdin.write = (() => {
+          write('x'.repeat(1024 * 1024 + 1024));
+          child.stdin.end();
+          return true;
+        }) as typeof child.stdin.write;
+        return child;
+      },
+    });
+    await assert.rejects(oversizedRequest, {
+      uncertain: true,
+      message:
+        'The workspace command did not stop safely: its supervisor rejected the command request (invalid_request: request_too_large).',
+    });
+
+    const emptyRequest = runWorkspaceCommand({
+      container: 'nod-workspace-fixture',
+      threadId: 'fixture',
+      args: ['/usr/bin/python3', '-c', 'print(1)'],
+      spawn: (_command, args, options) => {
+        const child = spawn('python3', ['-u', '-c', args.at(-1)!], {
+          ...options,
+          cwd: f.directory,
+          stdio: 'pipe',
+        });
+        child.stdin.write = (() => {
+          child.stdin.end();
+          return true;
+        }) as typeof child.stdin.write;
+        return child;
+      },
+    });
+    await assert.rejects(emptyRequest, {
+      uncertain: true,
+      message:
+        'The workspace command did not stop safely: its supervisor rejected the command request (invalid_request: empty_request).',
+    });
+  } finally {
+    await f.close();
   }
 });
 

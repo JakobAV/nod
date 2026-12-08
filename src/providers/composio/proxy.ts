@@ -81,7 +81,7 @@ export function createComposioProxy(options: {
   let refusals = 0;
   let generation = 0;
   let clockOffset = 0;
-  function observe(response: Response, started: number, path: string) {
+  function observe(response: Response, started: number, paused: boolean, path: string) {
     if (response.ok) {
       if (
         started !== generation ||
@@ -93,7 +93,7 @@ export function createComposioProxy(options: {
       return;
     }
     if (response.status !== 429 && response.status !== 503) return;
-    if (started === generation || !refusals) refusals++;
+    if ((started === generation && !paused) || !refusals) refusals++;
     generation++;
     const header = response.headers.get('retry-after')?.trim() ?? '';
     const requested = /^\d+$/.test(header)
@@ -163,6 +163,7 @@ export function createComposioProxy(options: {
       });
     };
     const started = generation;
+    const paused = (pause?.until ?? 0) > Date.now();
     let response = await send();
     const serviceTime = Date.parse(response.headers.get('date') ?? '');
     if (
@@ -176,7 +177,7 @@ export function createComposioProxy(options: {
       await response.body?.cancel();
       response = await send();
     }
-    observe(response, started, url.pathname);
+    observe(response, started, paused, url.pathname);
     return response;
   };
   const client = new Composio({

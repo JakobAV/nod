@@ -244,6 +244,14 @@ function connectionFailure(phase: IntegrationConnectionError['phase'], signal?: 
   };
 }
 
+function connectionRefusal(error: unknown, signal?: AbortSignal) {
+  const failure = proxyRequestFailure(error, signal);
+  const code = connectionCode(failure?.code);
+  return failure && code && (failure.status === 429 || failure.status === 503)
+    ? new IntegrationConnectionError(failure.reason, 'session', failure.status, code)
+    : undefined;
+}
+
 export function createComposioProvider(options: {
   proxy: ReturnType<typeof createComposioProxy>;
   fileDownload?: Parameters<typeof createComposioFiles>[0];
@@ -614,8 +622,14 @@ export function createComposioProvider(options: {
           };
         } catch (error) {
           signal?.throwIfAborted();
-          throw new Error(
-            `The app tool schemas could not be loaded: ${error instanceof Error ? error.message : String(error)}`,
+          const refusal = connectionRefusal(error, signal);
+          if (refusal) throw refusal;
+          const status = proxyRequestFailure(error, signal)?.status;
+          throw Object.assign(
+            new Error(
+              `The app tool schemas could not be loaded: ${error instanceof Error ? error.message : String(error)}`,
+            ),
+            status === undefined ? {} : { status },
           );
         }
       },
@@ -689,6 +703,8 @@ export function createComposioProvider(options: {
                 ),
                 { status: 404 },
               );
+            const refusal = connectionRefusal(error, signal);
+            if (refusal) throw refusal;
             const kind = error instanceof Error ? error.constructor.name : '';
             const reason =
               kind === 'APIConnectionTimeoutError'

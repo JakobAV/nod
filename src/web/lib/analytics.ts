@@ -132,6 +132,7 @@ type AnalyticsEvents = {
     provider: ModelProvider | 'other';
     entry: 'settings' | 'onboarding';
     recommended: boolean;
+    source?: 'picker' | 'alternative';
   };
   attachment_added: {
     method: 'picker' | 'drop' | 'paste';
@@ -329,6 +330,7 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
     provider: [...modelProviders, 'other'],
     entry: ['settings', 'onboarding'],
     recommended: [true, false],
+    source: ['picker', 'alternative'],
   },
   attachment_added: {
     method: ['picker', 'drop', 'paste'],

@@ -78,7 +78,17 @@ const workspaceCommandProgram = `import os,sys,json,base64,selectors,subprocess,
 import ctypes
 try: ctypes.CDLL(None,use_errno=True).prctl(36,1,0,0,0)
 except Exception: pass
-line=sys.stdin.buffer.raw.readline()
+def read_request():
+ buf=bytearray()
+ while True:
+  chunk=sys.stdin.buffer.raw.read(65536)
+  if not chunk: return bytes(buf),b''
+  nl=chunk.find(b'\\n')
+  if nl>=0:
+   buf.extend(chunk[:nl+1])
+   return bytes(buf),chunk[nl+1:]
+  buf.extend(chunk)
+  if len(buf)>1048576: raise ValueError('request_too_large')
 home=None
 def sealed(path):
  path=os.path.realpath(path)
@@ -89,6 +99,8 @@ def sealed(path):
   if part=='/': return path
   part=os.path.dirname(part)
 try:
+ line,control=read_request()
+ if not line: raise ValueError('empty_request')
  r=json.loads(line)
  if not isinstance(r['args'],list) or not all(isinstance(v,str) for v in r['args']): raise ValueError()
  env=r.get('environment',{})
@@ -109,9 +121,11 @@ try:
   system='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
   base={'HOME':home,'XDG_CONFIG_HOME':home+'/.config','LANG':'C.UTF-8'}
   steps=[([sys.executable,'-I','-c',${JSON.stringify(cliInstallProgram)},prefix,json.dumps(cli)],{**base,'PATH':system},install),([prefix+'/bin/'+cli['command'],*r['args']],{**base,'PATH':prefix+'/bin:'+system,**env},timeout)]
-except Exception:
+except Exception as error:
  if home: shutil.rmtree(home,ignore_errors=True)
- print(json.dumps({'type':'error'}),flush=True)
+ text=str(error)
+ detail=text if re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}',text) else type(error).__name__
+ print(json.dumps({'type':'error','reason':'invalid_request','detail':detail}),flush=True)
  sys.exit(1)
 sel=selectors.DefaultSelector()
 sel.register(sys.stdin.buffer.raw,selectors.EVENT_READ,'control')
@@ -119,9 +133,11 @@ reason=None
 stopping=None
 killed=False
 sent=0
-control=b''
 connected=True
 p=None
+code=-15
+last=True
+log=b''
 def send(value):
  global connected
  try:
@@ -185,7 +201,9 @@ def group_running():
  try: os.killpg(p.pid,0);return True
  except ProcessLookupError: return False
  except PermissionError: return True
+if len(control)>1024 or b'\\n' in control: cancel('cancelled')
 for index,(args,child_env,seconds) in enumerate(steps):
+ if reason: break
  last=index==len(steps)-1
  try:
   if cli is not None:
@@ -209,7 +227,7 @@ for index,(args,child_env,seconds) in enumerate(steps):
   if reason and not killed and now-stopping>=2:
    kill(signal.SIGKILL)
    killed=True
-  if reason and now-stopping>=6: finish({'type':'error'})
+  if reason and now-stopping>=6: finish({'type':'error','reason':'stop_timeout'})
   for key,_ in sel.select(0.05):
    try: chunk=os.read(key.fileobj.fileno(),16384)
    except OSError: chunk=b''
@@ -242,7 +260,7 @@ for index,(args,child_env,seconds) in enumerate(steps):
  p.wait()
  if reason or code: break
 if code and not last and not reason: output('stderr',log[-limit:])
-finish({'type':'exit','code':code,'reason':reason})
+finish({'type':'exit','code':code if p else -15,'reason':reason})
 `;
 
 const commandStopProgram = `import os,sys,signal,time
@@ -318,6 +336,7 @@ export async function runWorkspaceCommand(options: {
   onData?(chunk: Buffer): void;
   spawn?: WorkspaceCommandLauncher;
   drainTimeoutMs?: number;
+  transportGraceMs?: number;
 }): Promise<{ stdout: Buffer; stderr: Buffer; exitCode: number }> {
   if (!/^nod-workspace(?:-[a-zA-Z0-9_-]+)?$/.test(options.container))
     throw new Error('WORKSPACE_CONTAINER must identify a Nod workspace.');
@@ -379,7 +398,7 @@ function runSupervisedCommand(options: {
   launch(): CommandProcess;
 }): Promise<{ stdout: Buffer; stderr: Buffer; exitCode: number }> {
   options.signal?.throwIfAborted();
-  const transportGraceMs = options.transportGraceMs ?? 0;
+  const transportGraceMs = options.transportGraceMs ?? (process.platform === 'win32' ? 15_000 : 0);
   if (!Number.isInteger(transportGraceMs) || transportGraceMs < 0 || transportGraceMs > 300_000)
     throw new Error('The workspace transport grace period is invalid.');
   const timeoutMs = Math.max(1, options.timeoutMs ?? 30_000);
@@ -449,10 +468,12 @@ function runSupervisedCommand(options: {
       clearTimeout(timer);
       if (!response) child.stdin.write('{"type":"cancel"}\n');
       const drainMs = options.drainTimeoutMs ?? 8000;
-      drain = setTimeout(
-        () => unavailable(`it did not confirm it stopped within ${drainMs / 1000} seconds`),
-        drainMs,
-      );
+      drain = setTimeout(() => {
+        const detail = transportError.trim();
+        unavailable(
+          `it did not confirm it stopped within ${drainMs / 1000} seconds${detail ? ` (${detail})` : ''}`,
+        );
+      }, drainMs);
     }
     options.signal?.addEventListener('abort', cancel, { once: true });
     child.on('error', (error) => unavailable(`its command stream failed (${error.message})`));
@@ -471,6 +492,20 @@ function runSupervisedCommand(options: {
           const frame = JSON.parse(line);
           if (response) throw new Error();
           if (
+            frame.type === 'error' &&
+            typeof frame.reason === 'string' &&
+            ['invalid_request', 'stop_timeout'].includes(frame.reason)
+          ) {
+            const detail =
+              typeof frame.detail === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(frame.detail)
+                ? `: ${frame.detail}`
+                : '';
+            return unavailable(
+              frame.reason === 'stop_timeout'
+                ? 'its command did not stop within 6 seconds after cancellation'
+                : `its supervisor rejected the command request (${frame.reason}${detail})`,
+            );
+          } else if (
             frame.type === 'exit' &&
             Number.isInteger(frame.code) &&
             (frame.reason === null ||
@@ -492,7 +527,10 @@ function runSupervisedCommand(options: {
             else (frame.type === 'stdout' ? output : errors).push(bytes);
           } else throw new Error();
         } catch {
-          return unavailable('its supervisor sent an invalid response');
+          const detail = transportError.trim();
+          return unavailable(
+            `its supervisor sent an invalid response${detail ? ` (${detail})` : ''}`,
+          );
         }
       }
       if (Buffer.byteLength(incoming) > 32768)

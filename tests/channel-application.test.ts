@@ -1889,7 +1889,7 @@ test(
       assert.equal(disabled.statusCode, 200);
       assert.deepEqual(applied.at(-1), { TELEGRAM_ENABLED: 'false' });
       assert.equal((await send(3, 'New task')).statusCode, 404);
-      await t.test('WhatsApp links another phone by its code and replies to it', async () => {
+      await t.test('WhatsApp handles a pairing code and first request in one batch', async () => {
         const linked = await application.app.inject({
           method: 'PUT',
           url: '/api/channel-settings/whatsapp',
@@ -1915,20 +1915,23 @@ test(
         assert.equal(phone.statusCode, 200, phone.body);
         const code = new URL(phone.json().pairingUrl).searchParams.get('text')!;
         const lid = '77777777@lid';
-        const upsert = (id: string, text: string) =>
-          whatsapp.emit('messages.upsert', {
-            type: 'notify',
-            messages: [
-              {
-                key: { id, remoteJid: lid, fromMe: false, addressingMode: 'lid' },
-                messageTimestamp: Math.floor(Date.now() / 1000),
-                message: { conversation: text },
-              },
-            ],
-          });
+        const envelope = (id: string, text: string) => ({
+          key: { id, remoteJid: lid, fromMe: false, addressingMode: 'lid' },
+          messageTimestamp: Math.floor(Date.now() / 1000),
+          message: { conversation: text },
+        });
+        const text = 'A request from WhatsApp';
+        const wrongCode = (code[0] === 'A' ? 'B' : 'A') + code.slice(1);
         const appliedBefore = applied.length;
-        upsert('before-code', 'A request before linking');
-        upsert('code', code);
+        whatsapp.emit('messages.upsert', {
+          type: 'notify',
+          messages: [
+            envelope('wrong-code', wrongCode),
+            envelope('before-code', 'A request before linking'),
+            envelope('code', code),
+            envelope('private-request', text),
+          ],
+        });
         await channels.drain();
         await waitFor(
           async () =>
@@ -1938,16 +1941,15 @@ test(
               ?.pairedUser !== undefined,
         );
         assert.equal(applied.length, appliedBefore);
-        const text = 'A request from WhatsApp';
-        upsert('private-request', text);
-        await channels.drain();
         const history = await application.app.inject({ url: '/api/messages', headers });
         assert.equal(history.statusCode, 200);
         const messages: { role: string; text: string; id: string }[] = history.json().messages;
         const message = messages.find((item) => item.role === 'user' && item.text === text);
         assert.ok(message);
         assert.equal(
-          messages.some((item) => item.text.includes('before linking') || item.text.includes(code)),
+          messages.some((item) =>
+            [wrongCode, code, 'before linking'].some((value) => item.text.includes(value)),
+          ),
           false,
         );
         const reply = 'A reply from Nod';

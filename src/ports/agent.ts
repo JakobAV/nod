@@ -290,7 +290,8 @@ export interface RuntimeContext {
   currentLanguage?(): Promise<NonNullable<RuntimeContext['conversationLanguage']>>;
 }
 export interface RuntimeResult {
-  status: 'succeeded' | 'waiting_credentials' | 'waiting_user';
+  status: 'succeeded' | 'failed' | 'waiting_credentials' | 'waiting_user';
+  error?: string;
   waitingFor?: 'question' | 'approval' | 'credentials';
   message?: string;
   replyToMessageId?: string | null;

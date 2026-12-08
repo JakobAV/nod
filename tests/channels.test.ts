@@ -32,6 +32,7 @@ import {
 } from '../src/providers/elevenlabs/speech.ts';
 import { createLocalSpeechProvider } from '../src/providers/local-speech/index.ts';
 import { decodeLocalAudio } from '../src/providers/local-speech/audio.ts';
+import { encodeOggOpus } from '../src/providers/local-speech/ogg-opus.ts';
 import { phonemizeSpeech } from '../src/providers/local-speech/phonemizer.ts';
 import {
   createOpenRouterSpeechProvider,
@@ -1619,6 +1620,9 @@ test('Telegram voice, contact and location replies still send when the message t
     for (const [text, file] of [
       ['hello'],
       ['', attachment('reply.ogg', 'audio/ogg', 'OggS synthetic voice')],
+      ['short reply', attachment('reply.mp3', 'Audio/MPEG', 'ID3 synthetic mp3 voice')],
+      ['', attachment('clip.aac', 'audio/aac', 'synthetic aac audio')],
+      ['', attachment('mislabelled.ogg', 'audio/ogg', 'RIFF\x24\x00\x00\x00WAVEfmt ')],
       [
         '',
         attachment(
@@ -1645,7 +1649,7 @@ test('Telegram voice, contact and location replies still send when the message t
       ],
     ] as const) {
       const sent = await send(text, ...(file ? [file] : []));
-      assert.equal(sent.id, `123456:${nextId}`);
+      assert.equal(sent.ids?.at(-1) ?? sent.id, `123456:${nextId}`);
     }
   } finally {
     globalThis.fetch = original;
@@ -1653,6 +1657,10 @@ test('Telegram voice, contact and location replies still send when the message t
   assert.deepEqual(delivered, [
     'sendMessage',
     'sendVoice',
+    'sendMessage',
+    'sendVoice',
+    'sendAudio',
+    'sendAudio',
     'sendContact',
     'sendLocation',
     'sendVenue',
@@ -3839,7 +3847,9 @@ test('on-device speech starts only when enabled, isolates the worker environment
   await Promise.all([cancelled, queued, stopped]);
   assert.equal(children[0].signalCode, 'SIGKILL');
   assert.equal(children.length, 1);
-  assert.equal((await provider.synthesize('Synthetic new reply.')).mimeType, 'audio/wav');
+  const synthesized = await provider.synthesize('Synthetic new reply.');
+  assert.equal(synthesized.mimeType, 'audio/ogg');
+  assert.equal(synthesized.fileName, 'reply.ogg');
   assert.equal(children.length, 2);
   await assert.rejects(service.synthesize('Synthetic worker exit.'), (error: unknown) => {
     assert.equal((error as { statusCode?: number }).statusCode, 400);
@@ -3944,6 +3954,7 @@ const cache = process.argv[3];
 const require = createRequire(workerPath);
 const hf = await import(pathToFileURL(require.resolve('@huggingface/transformers')));
 const { phonemizeSpeech } = await import(new URL('./phonemizer.ts', pathToFileURL(workerPath)));
+const { encodeOggOpus } = await import(new URL('./ogg-opus.ts', pathToFileURL(workerPath)));
 const tokenizer = new hf.PreTrainedTokenizer({
   model: { type: 'WordLevel', vocab: { '[UNK]': 0 }, unk_token: '[UNK]' },
   added_tokens: [], normalizer: null, post_processor: null, decoder: null,
@@ -3966,7 +3977,7 @@ const modules = {
   'node:crypto': { createHash }, 'node:fs/promises': fs, 'node:path': path,
   '@huggingface/transformers': {
     env: { backends: { onnx: {} } }, pipeline: async () => ({}),
-    RawAudio: hf.RawAudio, Tensor: hf.Tensor,
+    Tensor: hf.Tensor,
     AutoTokenizer: { from_pretrained: async () => tokenizer },
     StyleTextToSpeech2Model: { from_pretrained: async () => async () => {
       inferenceCalls++;
@@ -3977,6 +3988,7 @@ const modules = {
   '@pedrobef/vozz/g2p': { phonemize: () => { throw new Error('unused language'); } },
   './phonemizer.ts': { phonemizeSpeech }, './models.ts': { localSpeechModels: [] },
   './audio.ts': { decodeLocalAudio: () => { throw new Error('unused decoder'); } },
+  './ogg-opus.ts': { encodeOggOpus },
   './cache.ts': { localSpeechCacheMarker: '{}', localTranscriptionCacheMarker: '{}', matchesSpeechFile: async () => true, verifySpeechCache: async () => true },
 };
 await worker.link(async (specifier) => {
@@ -4052,19 +4064,34 @@ try {
   assert.equal(result.exitCode, 0, result.stderr);
 });
 
-test('local speech exports chunked audio as WAV and finds the silence token without loading a model', async () => {
-  const { RawAudio, PreTrainedTokenizer } = await import('@huggingface/transformers');
+test('local speech encodes OGG/Opus audio and finds the silence token without loading a model', async () => {
+  const { PreTrainedTokenizer } = await import('@huggingface/transformers');
   const samples = Float32Array.from(
     { length: 24000 },
     (_, index) => Math.sin((index * 2 * Math.PI * 440) / 24000) * 0.25,
   );
-  const audio = new RawAudio([samples.subarray(0, 5000), samples.subarray(5000)], 24000);
-  assert.deepEqual(audio.data, samples);
-  const bytes = new Uint8Array(await audio.toBlob().arrayBuffer());
-  const decoded = await decodeLocalAudio(bytes, 'audio/wav');
-  assert.equal(decoded.length, 16000);
+  const bytes = encodeOggOpus(samples, 24000);
+  assert.equal(Buffer.from(bytes.subarray(0, 4)).toString('latin1'), 'OggS');
+  assert.equal(Buffer.from(bytes.subarray(28, 36)).toString('latin1'), 'OpusHead');
+  assert.equal(bytes[37], 1);
+  const decoded = await decodeLocalAudio(bytes, 'audio/ogg');
+  assert.ok(decoded.length >= 15000 && decoded.length <= 16500);
   const rms = Math.sqrt(decoded.reduce((sum, value) => sum + value * value, 0) / decoded.length);
-  assert.ok(rms > 0.17 && rms < 0.18);
+  assert.ok(rms > 0.15 && rms < 0.2);
+  assert.throws(() => encodeOggOpus(new Float32Array(0), 24000), RangeError);
+  const singleSample = encodeOggOpus(new Float32Array([0.5]), 24000);
+  assert.ok((await decodeLocalAudio(singleSample, 'audio/ogg')).length >= 1);
+  const nonFinite = encodeOggOpus(new Float32Array([Number.NaN, Infinity, -Infinity, 0.25]), 24000);
+  const decodedNonFinite = await decodeLocalAudio(nonFinite, 'audio/ogg');
+  assert.ok(decodedNonFinite.length >= 1);
+  assert.ok(decodedNonFinite.every((value) => Number.isFinite(value)));
+  const multiPageSamples = Float32Array.from(
+    { length: 24000 * 2 },
+    (_, index) => Math.sin((index * 2 * Math.PI * 330) / 24000) * 0.2,
+  );
+  const multiPage = encodeOggOpus(multiPageSamples, 24000);
+  const decodedMultiPage = await decodeLocalAudio(multiPage, 'audio/ogg');
+  assert.ok(decodedMultiPage.length >= 31000 && decodedMultiPage.length <= 33000);
   const tokenizer = new PreTrainedTokenizer(
     {
       model: {

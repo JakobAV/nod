@@ -14,7 +14,7 @@ export function createSleepNotice({
   async function pending() {
     try {
       const { rows } = await pool.query<{ due: boolean }>(
-        `SELECT EXISTS(SELECT 1 FROM schedules WHERE owner_id=$1 AND enabled AND next_run_at IS NOT NULL)
+        `SELECT EXISTS(SELECT 1 FROM schedules WHERE owner_id=$1 AND enabled AND next_run_at IS NOT NULL AND default_key IS DISTINCT FROM 'first-brief')
            AND NOT COALESCE((SELECT sleep_notice_seen FROM preferences WHERE owner_id=$1),false) AS due`,
         [ownerId],
       );

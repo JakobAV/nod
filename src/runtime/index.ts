@@ -38,6 +38,7 @@ import {
 } from '../ports/agent.ts';
 import type { Computer, Workspace, WorkspaceSession } from '../ports/computer.ts';
 import { BrowserActionError } from '../ports/computer.ts';
+import { ScheduledAppReadError } from '../ports/integrations.ts';
 import { threadIdentity } from '../ports/thread-identity.ts';
 import {
   compactHistory,
@@ -189,6 +190,7 @@ const handedOffTools = new Set([
   'react_to_message',
   'skills',
   'task',
+  'tool_search',
 ]);
 const dollars = (value: number) => `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
 const delimitedTools = new Set([
@@ -373,6 +375,9 @@ export function createAgentRuntime(dependencies: {
     let contextExhausted = false;
     let modelFailure: ModelFailure | undefined;
     let modelIncomplete: 'output' | 'context' | undefined;
+    let scheduledReadFailure: string | undefined;
+    let fallbackSucceeded = false;
+    let scheduleCompleted = false;
     const progress = toolProgress();
     let completed = false;
     let lastReply = '';
@@ -454,8 +459,8 @@ export function createAgentRuntime(dependencies: {
     let screened = false;
     const speaks = !context.proactivity && (!context.background || Boolean(context.taskContext));
     const isQuietScheduleSignal = (value: string) =>
-      /^\s*`?NO_REPLY`?(?:\b|$)/i.test(value) ||
-      (value.trim().length <= 200 && /\bNO_REPLY\b/i.test(value));
+      /^\s*`?NO_REPLY`?(?!@)(?:\b|$)/i.test(value) ||
+      (value.trim().length <= 200 && /\bNO_REPLY\b(?!@)/i.test(value));
     const isQuietNudgeReply = (value: string) => {
       if (isQuietScheduleSignal(value)) return true;
       const trimmed = value.trim();
@@ -785,17 +790,41 @@ export function createAgentRuntime(dependencies: {
           assertActive();
           await context.emit('tool_start', label, event({ command }));
           assertActive();
+          const reply =
+            name === 'send_message'
+              ? (params as { intent?: unknown; scheduleCompleted?: unknown } | null)
+              : null;
+          if (
+            reply?.scheduleCompleted &&
+            (!scheduledReadFailure || !fallbackSucceeded || reply.intent !== 'final')
+          )
+            throw new Error(
+              'scheduleCompleted is only for a final result after another tool in this run fulfilled the schedule despite a connection service refusal.',
+            );
+          if (scheduledReadFailure && reply?.intent === 'final' && !reply.scheduleCompleted)
+            throw new Error(
+              'A connection service refusal blocked this scheduled run. Send a final result only with scheduleCompleted true after another tool fulfilled the schedule. Otherwise end without a final reply: Nod reports the failure to the owner.',
+            );
           const output = await untilAborted(nestedCalls.run(nested, execute), signal);
           signal.throwIfAborted();
+          if (scheduledReadFailure && name !== 'send_message') fallbackSucceeded = true;
           if (name === 'computer') learnComputerApps(params, output);
           if (
-            name === 'send_message' &&
-            (params as { intent?: unknown } | null)?.intent === 'final'
+            reply?.intent === 'final' &&
+            (output as ReplyDelivery).delivered &&
+            revision === requestRevision
           ) {
-            const delivery = output as ReplyDelivery;
-            if (delivery.delivered && revision === requestRevision) finalDelivered = true;
+            finalDelivered = true;
+            scheduleCompleted = reply.scheduleCompleted === true;
           }
-          if (name === 'task' || name === 'share_file') taskRecorded = true;
+          if (
+            name === 'share_file' ||
+            (name === 'task' &&
+              ['finish', 'stop', 'update'].includes(
+                String((params as { action?: unknown } | null)?.action),
+              ))
+          )
+            taskRecorded = true;
           if (
             name === 'send_message' ||
             name === 'create_audio' ||
@@ -896,6 +925,12 @@ export function createAgentRuntime(dependencies: {
               ? { failure: error instanceof MessageRejectedError ? error.reason : 'delivery' }
               : {}),
           });
+          if (!signal.aborted && error instanceof ScheduledAppReadError) {
+            scheduledReadFailure ??= failure;
+            throw new Error(
+              `${failure}\nContinue with any available fallback. If you fulfill the schedule another way, use send_message with intent "final" and scheduleCompleted true. Use empty text if no reply is needed. If this refusal still prevents completion, end without a final reply: Nod marks the run failed, tells the owner why, and does not retry it.`,
+            );
+          }
           if (
             !signal.aborted &&
             !stopped &&
@@ -1061,7 +1096,9 @@ export function createAgentRuntime(dependencies: {
                     },
                     { additionalProperties: false },
                   )
-                : tool.parameters;
+                : name === 'send_message' && !context.background
+                  ? Type.Omit(tool.parameters, ['scheduleCompleted'])
+                  : tool.parameters;
             const deferredByRole = coordinator && (name === 'computer' || name === 'files');
             const eager = Boolean(tool.eager && !deferredByRole);
             const deferred = (tool as Partial<Pick<AgentTool, 'deferred'>>).deferred;
@@ -1725,7 +1762,7 @@ export function createAgentRuntime(dependencies: {
           : resumed
             ? 'reuse'
             : 'record';
-      if (compact) forgetSentMemory(sessionId, sentMemory);
+      if (compact || !resumed) forgetSentMemory(sessionId, sentMemory);
       const preparedMemory =
         !compact && context.memoryBrief
           ? prepareSentMemory(sessionId, context.memoryBrief, memoryMode, sentMemory)
@@ -1902,6 +1939,8 @@ export function createAgentRuntime(dependencies: {
           : '';
       waitingForUser = status !== 'succeeded';
       completed = true;
+      if (status === 'succeeded' && scheduledReadFailure && !scheduleCompleted)
+        return { status: 'failed', error: scheduledReadFailure };
       if (!compactedDuringTurn) preparedMemory?.commit();
       return {
         status,
@@ -1936,7 +1975,12 @@ export function createAgentRuntime(dependencies: {
               { execution },
             )
             .catch(() => {});
-        if (sessionId !== threadId && !waitingForUser && (browsed || context.resumed))
+        if (
+          sessionId !== threadId &&
+          !context.taskContext &&
+          !waitingForUser &&
+          (browsed || context.resumed)
+        )
           await computer.clear(browserId).catch(() => {});
         finished();
       }

@@ -402,6 +402,7 @@ export async function moveDatabase({ source, target, schema, signal, space }) {
   const [pre, post] = await Promise.all([schema('pre-data'), schema('post-data')]);
   const legacy = new pg.Client({ connectionString: source, connectionTimeoutMillis: 10_000 });
   const host = new pg.Client({ connectionString: target, connectionTimeoutMillis: 10_000 });
+  for (const client of [legacy, host]) client.on('error', () => {});
   await legacy.connect();
   try {
     await host.connect();
@@ -418,10 +419,9 @@ export async function moveDatabase({ source, target, schema, signal, space }) {
       );
       await legacy.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       await host.query('BEGIN');
-      try {
-        await host.query(pre.replace(restrictLine, ''));
-        const tables = (
-          await legacy.query(`
+      await host.query(pre.replace(restrictLine, ''));
+      const tables = (
+        await legacy.query(`
             SELECT format('%I.%I', n.nspname, c.relname) AS name,
               string_agg(format('%I', a.attname), ',' ORDER BY a.attnum) AS columns
             FROM pg_class c
@@ -436,47 +436,41 @@ export async function moveDatabase({ source, target, schema, signal, space }) {
                 WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e'
               )
             GROUP BY 1 ORDER BY 1`)
-        ).rows;
-        for (const { name, columns } of tables) {
-          signal?.throwIfAborted();
-          await pipeline(
-            legacy.query(copyTo(`COPY ${name} (${columns}) TO STDOUT (FORMAT binary)`)),
-            host.query(copyFrom(`COPY ${name} (${columns}) FROM STDIN (FORMAT binary)`)),
-            { signal },
+      ).rows;
+      for (const { name, columns } of tables) {
+        signal?.throwIfAborted();
+        await pipeline(
+          legacy.query(copyTo(`COPY ${name} (${columns}) TO STDOUT (FORMAT binary)`)),
+          host.query(copyFrom(`COPY ${name} (${columns}) FROM STDIN (FORMAT binary)`)),
+          { signal },
+        );
+        const [copied, original] = await Promise.all([
+          host.query(`SELECT count(*)::text AS count FROM ${name}`),
+          legacy.query(`SELECT count(*)::text AS count FROM ${name}`),
+        ]);
+        if (copied.rows[0].count !== original.rows[0].count)
+          throw new Error(
+            `The copy of ${name} has ${copied.rows[0].count} rows instead of ${original.rows[0].count}.`,
           );
-          const [copied, original] = await Promise.all([
-            host.query(`SELECT count(*)::text AS count FROM ${name}`),
-            legacy.query(`SELECT count(*)::text AS count FROM ${name}`),
-          ]);
-          if (copied.rows[0].count !== original.rows[0].count)
-            throw new Error(
-              `The copy of ${name} has ${copied.rows[0].count} rows instead of ${original.rows[0].count}.`,
-            );
-        }
-        const sequences = (
-          await legacy.query(`
+      }
+      const sequences = (
+        await legacy.query(`
             SELECT format('%I.%I', schemaname, sequencename) AS name
             FROM pg_sequences
             WHERE schemaname NOT IN ('pg_catalog', 'information_schema')`)
-        ).rows;
-        for (const { name } of sequences) {
-          const sequence = (
-            await legacy.query(`SELECT last_value::text AS value, is_called FROM ${name}`)
-          ).rows[0];
-          await host.query('SELECT pg_catalog.setval($1::regclass, $2::bigint, $3)', [
-            name,
-            sequence.value,
-            sequence.is_called,
-          ]);
-        }
-        await host.query(post.replace(restrictLine, ''));
-        await host.query('COMMIT');
-      } catch (error) {
-        await host.query('ROLLBACK').catch(() => {});
-        throw error;
-      } finally {
-        await legacy.query('ROLLBACK').catch(() => {});
+      ).rows;
+      for (const { name } of sequences) {
+        const sequence = (
+          await legacy.query(`SELECT last_value::text AS value, is_called FROM ${name}`)
+        ).rows[0];
+        await host.query('SELECT pg_catalog.setval($1::regclass, $2::bigint, $3)', [
+          name,
+          sequence.value,
+          sequence.is_called,
+        ]);
       }
+      await host.query(post.replace(restrictLine, ''));
+      await host.query('COMMIT');
     } finally {
       await host.end().catch(() => {});
     }

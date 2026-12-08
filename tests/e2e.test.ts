@@ -1,6 +1,90 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ScheduleRun } from '../src/shared/contracts.ts';
 import { startNod } from './e2e-harness.ts';
+
+test(
+  'a timed run reports a connection refusal unless it completes through a fallback',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 75_000 },
+  async (t) => {
+    for (const [outage, cases] of [
+      [
+        'session',
+        [
+          ['unresolved refusal fails the run', false, false],
+          ['browser fallback completes the run', true, false],
+          ['browser fallback can complete quietly', true, true],
+        ],
+      ],
+      ['search', [['a refused tool search fails the run', false, false]]],
+    ] as const) {
+      const nod = await startNod({ appOutage: outage, nodeEnv: 'development' });
+      t.after(() => nod.close());
+      for (const [name, fallback, quiet] of cases)
+        await t.test(name, async () => {
+          const { id } = await nod.api<{ id: string }>('POST', '/api/schedules', {
+            title: 'Synthetic Gmail',
+            prompt: [
+              'Check fixture Gmail.',
+              fallback && 'Use the fixture page if Gmail is unavailable.',
+              quiet && 'Keep the result quiet.',
+            ]
+              .filter(Boolean)
+              .join(' '),
+            kind: 'once',
+            runAt: new Date(Date.now() + 1_000).toISOString(),
+            timeZone: 'UTC',
+          });
+          const history = () =>
+            nod.api<{ runs: ScheduleRun[] }>('GET', `/api/schedule-runs?scheduleId=${id}`);
+          await nod.until(async () =>
+            (await history()).runs.some(
+              ({ status, messageText }) =>
+                status === 'succeeded' || (status === 'failed' && messageText),
+            ),
+          );
+          const { runs } = await history();
+          assert.equal(runs.length, 1);
+          const [run] = runs;
+          assert.equal(run!.status, fallback ? 'succeeded' : 'failed');
+          if (fallback) {
+            assert.equal(run!.error, null);
+            assert.equal(run!.messageText, quiet ? null : 'Checked the fallback page.');
+          } else {
+            assert.match(
+              run!.error ?? '',
+              /service_unavailable.*HTTP 503|HTTP 503.*service_unavailable/,
+            );
+            assert.match(run!.messageText ?? '', /Synthetic Gmail.*service_unavailable/);
+            const notices = await nod.query<{ count: number }>(
+              `SELECT count(*)::int AS count FROM messages m WHERE m.turn_id=$1 AND m.role='assistant'`,
+              [run!.turnId],
+            );
+            assert.deepEqual(notices, [{ count: 1 }]);
+          }
+          const [execution] = await nod.query<{
+            retry_count: number;
+            app_failures: number;
+            browser_completed: boolean;
+          }>(
+            `
+          SELECT u.retry_count,
+            (SELECT count(*)::int FROM turn_events e WHERE e.turn_id=u.id AND e.type='tool_failed' AND e.summary='apps') AS app_failures,
+            EXISTS(SELECT 1 FROM turn_events e WHERE e.turn_id=u.id AND e.type='tool_complete' AND e.summary='browser open') AS browser_completed
+          FROM turns u WHERE u.id=$1
+        `,
+            [run!.turnId],
+          );
+          assert.deepEqual(execution, {
+            retry_count: 0,
+            app_failures: 1,
+            browser_completed: fallback,
+          });
+        });
+      assert.deepEqual(await nod.violations({ failed: 1 }), []);
+    }
+  },
+);
 
 test(
   'end to end, every request keeps its own work through bursts, steering, stops and a crash',

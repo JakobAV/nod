@@ -1619,7 +1619,7 @@ test(
     const { createTasks } = await import('../src/server/tasks.ts');
     const artifacts = (await import('../src/server/artifacts.ts')).localArtifacts;
     const { createApp } = await import('../src/server/app.ts');
-    const { createApprovals } = await import('../src/server/approvals.ts');
+    const { createApprovals, turnStartedSideEffect } = await import('../src/server/approvals.ts');
     const { dataRoot, ownerId, port, configuration } = await import('../src/server/config.ts');
     assert.equal(dataRoot, join(fixtureRoot, '.local'));
     let messages: ReturnType<typeof thread.createUserMessageService>;
@@ -5819,11 +5819,14 @@ test(
         const share = (path: string, target?: string) =>
           artifacts.publishArtifact(id, path, undefined, read, undefined, undefined, target);
         assert.equal((await share('report.html')).id, published.id);
-        await writeFile(join(workspace, 'report.html'), '<title>Fixture  report</title><p>2</p>');
+        await writeFile(
+          join(workspace, 'report.html'),
+          '<title>Fixture  report &amp; notes</title><p>2</p>',
+        );
         const second = await share('report.html');
         assert.deepEqual(
           [second.version?.id, second.version?.version, second.version?.title],
-          [entry, 2, 'Fixture report'],
+          [entry, 2, 'Fixture report & notes'],
         );
         await writeFile(join(workspace, 'copy.html'), '<title>Fixture report</title><p>3</p>');
         const copy = await share('copy.html');
@@ -6205,6 +6208,49 @@ test(
           assert.equal((await stored(seen)).execution_turn_id, answered.turnId);
           delete replyAnswers[reply];
           await thread.stopThread();
+        },
+      );
+
+      await t.test(
+        'turnStartedSideEffect reports a delivered reply, a confirmed approval or an outside action, scoped to its own turn',
+        async () => {
+          const fresh = await begin('Synthetic side-effect check one', { source: 'schedule' });
+          assert.equal(await turnStartedSideEffect(fresh.turnId), false);
+          await db.pool.query(
+            "INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id) VALUES($1,$2,'assistant','Already replied.',$3,$4)",
+            [randomUUID(), ownerId, fresh.threadId, fresh.turnId],
+          );
+          assert.equal(await turnStartedSideEffect(fresh.turnId), true);
+
+          const outsideAction = await begin('Synthetic side-effect check two', {
+            source: 'schedule',
+          });
+          assert.equal(await turnStartedSideEffect(outsideAction.turnId), false);
+          await db.pool.query('UPDATE turns SET outside_action_at=now() WHERE id=$1', [
+            outsideAction.turnId,
+          ]);
+          assert.equal(await turnStartedSideEffect(outsideAction.turnId), true);
+
+          const confirmedApproval = await begin('Synthetic side-effect check three', {
+            source: 'schedule',
+          });
+          assert.equal(await turnStartedSideEffect(confirmedApproval.turnId), false);
+          await db.pool.query(
+            `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status)
+             VALUES($1,$2,$3,$4,'GMAIL_SEND_EMAIL','{}'::jsonb,'confirmed')`,
+            [randomUUID(), ownerId, confirmedApproval.threadId, confirmedApproval.turnId],
+          );
+          assert.equal(await turnStartedSideEffect(confirmedApproval.turnId), true);
+
+          const pendingApproval = await begin('Synthetic side-effect check four', {
+            source: 'schedule',
+          });
+          await db.pool.query(
+            `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status)
+             VALUES($1,$2,$3,$4,'GMAIL_SEND_EMAIL','{}'::jsonb,'pending')`,
+            [randomUUID(), ownerId, pendingApproval.threadId, pendingApproval.turnId],
+          );
+          assert.equal(await turnStartedSideEffect(pendingApproval.turnId), false);
         },
       );
     } finally {
