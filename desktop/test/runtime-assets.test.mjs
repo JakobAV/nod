@@ -4853,7 +4853,7 @@ if (args[0] === '--import') {
     writeFileSync(join(args[2], 'ext4.vhdx'), 'synthetic incomplete disk');
     const reason = state.broken === true
       ? "La machine virtuelle n’a pas pu être démarrée car une fonctionnalité requise n’est pas installée.\\r\\nCode d’erreur : Wsl/Service/RegisterDistro/CreateVm/HCS/HCS_E_SERVICE_NOT_AVAILABLE\\r\\n"
-      : 'Synthetic WSL failure.\\r\\nError code: Wsl/Service/RegisterDistro/' + state.broken + '\\r\\n';
+      : 'Synthetic WSL failure.\\r\\nError code: Wsl/' + (state.broken.includes('/') ? '' : 'Service/RegisterDistro/') + state.broken + '\\r\\n';
     process.stdout.write(Buffer.from(reason, 'utf16le'));
     code = 1;
   } else {
@@ -5132,7 +5132,14 @@ process.exit(code);
     );
     await rm(configPath);
     let failedPath;
-    for (const code of ['ERROR_FILE_EXISTS', 'E_ACCESSDENIED', '0x80072747', '0x800705b4']) {
+    for (const code of [
+      'ERROR_FILE_EXISTS',
+      'E_ACCESSDENIED',
+      '0x80072747',
+      '0x800705b4',
+      'ERROR_TIMEOUT',
+      'WSAETIMEDOUT',
+    ]) {
       await wsl({ ready: [], registered: [], broken: code });
       await assert.rejects(prepare(elsewhere), (error) => {
         assert.equal(error.code, undefined);
@@ -5145,6 +5152,24 @@ process.exit(code);
       });
       if (failedPath) await assert.rejects(stat(failedPath), { code: 'ENOENT' });
       failedPath = (await saved()).computerPath;
+    }
+    for (const [broken, explained] of [
+      ['CallMsi/E_ACCESSDENIED', true],
+      ['Service/RegisterDistro/E_ACCESSDENIED', false],
+    ]) {
+      await wsl({ ready: [], registered: [], broken });
+      await assert.rejects(prepare(elsewhere), (error) => {
+        assert.equal(error.code, undefined);
+        assert.equal(error.wslCode, 'E_ACCESSDENIED');
+        assert.match(error.message, /Wsl\/.*E_ACCESSDENIED/);
+        assert.equal(
+          /^Windows denied WSL access while WSL was installing or updating itself \(E_ACCESSDENIED\)\. A device policy or missing administrator rights can cause this\. Run wsl\.exe --update in a terminal opened as administrator, or ask whoever manages this PC\. Then select Try again\. /.test(
+            error.message,
+          ),
+          explained,
+        );
+        return true;
+      });
     }
   },
 );

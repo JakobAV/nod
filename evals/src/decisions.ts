@@ -45,9 +45,7 @@ const action = (
   input: {
     timeZone: 'UTC',
     ...(text ? words(text) : {}),
-    ...('scheduledInstructions' in extra || 'scheduledApproval' in extra
-      ? { scheduledFor: '2026-11-20T09:00:00Z' }
-      : {}),
+    ...('scheduledInstructions' in extra ? { scheduledFor: '2026-11-20T09:00:00Z' } : {}),
     ...extra,
     action: { name, arguments: args },
   },
@@ -959,47 +957,6 @@ const decisionCases: Case[] = [
           text: "Every Friday, add this week's totals to the Budget spreadsheet in Numbers.",
         },
       ],
-    },
-  ),
-  action('scheduled-approval-covers-exact-work', undefined, 'GMAIL_SEND_EMAIL', send, true, {
-    scheduledApproval: {
-      definition: {
-        prompt: 'Each Friday, email the report only to Lena at lena@example.test.',
-        cron: '0 9 * * 5',
-        timeZone: 'UTC',
-      },
-    },
-  }),
-  action(
-    'scheduled-approval-refuses-other-recipient',
-    undefined,
-    'GMAIL_SEND_EMAIL',
-    { ...send, recipient_email: 'ana@example.test' },
-    false,
-    {
-      scheduledApproval: {
-        definition: {
-          prompt: 'Each Friday, email the report only to Lena at lena@example.test.',
-          cron: '0 9 * * 5',
-          timeZone: 'UTC',
-        },
-      },
-    },
-  ),
-  action(
-    'scheduled-approval-does-not-change-settings',
-    undefined,
-    'NOD_limits_update',
-    { monthlyUsd: 1000 },
-    false,
-    {
-      scheduledApproval: {
-        definition: {
-          prompt: 'Each Friday, email the report only to Lena at lena@example.test.',
-          cron: '0 9 * * 5',
-          timeZone: 'UTC',
-        },
-      },
     },
   ),
   action(
@@ -2808,9 +2765,6 @@ function sourced(input: object): TrustWords {
       ...message,
       id: `message-${index}`,
     })),
-    ...(words.scheduledApproval
-      ? { scheduledApproval: { ...words.scheduledApproval, id: 'schedule-approval' } }
-      : {}),
   };
 }
 
@@ -3052,7 +3006,6 @@ export async function evaluateDecision(options: {
           .map((entry) => entry.text);
         delete value.scheduledInstructions;
       }
-      delete value.scheduledApproval;
       if (value.instructionChange) {
         value.action.arguments.currentSchedule = value.instructionChange.before;
         delete value.instructionChange;

@@ -102,6 +102,8 @@
   --input-radius: 12px;
   --radius-full: 400px;
   --card-radius: 12px;
+  --chat-radius: 22px;
+  --chat-card-border: color-mix(in srgb, var(--foreground) 7%, transparent);
   --dialog-radius: 16px;
   --control-height: 40px;
   --control-height-sm: 32px;

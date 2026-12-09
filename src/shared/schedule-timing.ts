@@ -61,6 +61,21 @@ export function scheduleLabel(
   const fields = cron.trim().split(/\s+/);
   if (fields.length !== 5) return 'Custom timing';
   const [minute, hour, day, month, weekday] = fields;
+  const days = weekdayLabel(weekday);
+  if (
+    day === '*' &&
+    month === '*' &&
+    days &&
+    /^\d{1,2}$/.test(minute) &&
+    Number(minute) < 60 &&
+    /^\d{1,2}(,\d{1,2})+$/.test(hour) &&
+    hour.split(',').every((value) => Number(value) < 24)
+  ) {
+    const times = [...new Set(hour.split(',').map(Number))]
+      .sort((a, b) => a - b)
+      .map((value) => formatClock(`${String(value).padStart(2, '0')}:${minute.padStart(2, '0')}`));
+    return `${days} at ${joinWords(times)}`;
+  }
   if (day === '*' && month === '*' && weekday === '*') {
     if (hour === '*') {
       const interval = minute === '*' ? 1 : Number(/^\*\/(\d{1,2})$/.exec(minute)?.[1]);
@@ -74,4 +89,22 @@ export function scheduleLabel(
       return interval === 1 ? 'Every hour' : `Every ${interval} hours`;
   }
   return 'Custom timing';
+}
+
+function joinWords(values: string[]) {
+  return values.length < 2
+    ? (values[0] ?? '')
+    : `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`;
+}
+
+function weekdayLabel(weekday: string) {
+  if (weekday === '*') return 'Every day';
+  if (weekday === '1-5') return 'Every weekday';
+  if (!/^[0-7](,[0-7])*$/.test(weekday)) return undefined;
+  const values = [...new Set(weekday.split(',').map((value) => Number(value) % 7))].sort(
+    (a, b) => ((a + 6) % 7) - ((b + 6) % 7),
+  );
+  if (values.length === 2 && values.includes(0) && values.includes(6))
+    return 'Every Saturday and Sunday';
+  return `Every ${joinWords(values.map((value) => scheduleWeekDays[value]!))}`;
 }

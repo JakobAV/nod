@@ -32,6 +32,7 @@ import { applyOpenRouterReportedCost } from '@earendil-works/pi-ai/utils/openrou
 import {
   appConfirmation,
   ContextLimitError,
+  ModelRequestError,
   type AgentEvent,
   type AgentSessionOptions,
   type RuntimeContext,
@@ -760,6 +761,60 @@ test('streamed content part arrays reach the answer as text', async (t) => {
       blocks,
     );
   }
+});
+
+test('Pi credential and sign-in failures reach the turn as model failures with their reason', async (t) => {
+  const { workspace } = await hostSandbox(t);
+  const directory = await mkdtemp(join(tmpdir(), 'nod-models-error-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { ModelsError } = await import('@earendil-works/pi-ai/models');
+  let thrown: unknown;
+  const agent = createPiAgent({
+    provider: 'compatible',
+    resolve: async () => smallContextAccess('compatible', 'fixture-small', 8192),
+    sessionRoot: directory,
+    createSession: async (options) => {
+      const created = await createAgentSession(options);
+      created.session.prompt = async () => {
+        throw thrown;
+      };
+      return created;
+    },
+  });
+  t.after(() => agent.dispose());
+  const session = await agent.open({
+    ...fakeExecution(randomUUID()),
+    systemPrompt: 'Synthetic fixture',
+    workspace,
+    runTool: async (_name, _params, run) => run(),
+    tools: [],
+    shouldStop: () => false,
+    onEvent: () => {},
+  });
+  for (const [error, kind] of [
+    [new ModelsError('oauth', 'OAuth refresh failed for synthetic'), 'authentication'],
+    [new ModelsError('auth', 'Credential store read failed for synthetic'), 'authentication'],
+    [
+      new ModelsError('oauth', 'OAuth refresh failed for synthetic', {
+        cause: new Error('fetch failed (UND_ERR_CONNECT_TIMEOUT)'),
+      }),
+      'timeout',
+    ],
+    [new ModelsError('provider', 'Unknown provider: synthetic'), 'invalid_request'],
+  ] as const) {
+    thrown = error;
+    await assert.rejects(session.prompt('Synthetic request', []), (failure: unknown) => {
+      assert.ok(failure instanceof ModelRequestError);
+      assert.equal(failure.failure?.kind, kind);
+      assert.ok(failure.message.includes(error.message));
+      return true;
+    });
+  }
+  thrown = new Error('Synthetic unrelated failure');
+  await assert.rejects(session.prompt('Synthetic request', []), (failure: unknown) => {
+    assert.equal(failure, thrown);
+    return true;
+  });
 });
 
 test('small Pi sessions save full output and keep nested results available to scripts', async (t) => {
@@ -5652,6 +5707,11 @@ test('each model call yields one chat-format trace without image data', async ()
     ['"auto" tool choice requires --enable-auto-tool-choice (HTTP 400)', 'tools_unsupported', 400],
     [
       'Quota exceeded: GenerateRequestsPerDayPerProjectPerModel-FreeTier (HTTP 429)',
+      'quota_exhausted',
+      429,
+    ],
+    [
+      'Quota exceeded: quotaId: GenerateContentInputTokensPerModelPerMinute-FreeTier, retryDelay: 57s (HTTP 429)',
       'quota_exhausted',
       429,
     ],

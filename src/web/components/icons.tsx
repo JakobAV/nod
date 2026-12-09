@@ -10,6 +10,7 @@ import {
   Heart as LucideHeart,
   Highlighter as LucideHighlighter,
   KeyRound as LucideKeyRound,
+  Keyboard as LucideKeyboard,
   Leaf as LucideLeaf,
   Merge as LucideMerge,
   ListOrdered as LucideListOrdered,
@@ -186,6 +187,7 @@ export const Hand = lucide(LucideHand);
 export const Heart = lucide(LucideHeart);
 export const Highlighter = lucide(LucideHighlighter);
 export const KeyRound = lucide(LucideKeyRound);
+export const Keyboard = lucide(LucideKeyboard);
 export const Leaf = lucide(LucideLeaf);
 export const ListOrdered = lucide(LucideListOrdered);
 export const MapPin = lucide(LucideMapPin);

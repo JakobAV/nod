@@ -401,6 +401,7 @@ function TaskCards({
 type MessageRowActions = {
   stopTask(taskId: string): Promise<void>;
   retry(message: Message): void;
+  recover(useAlternative: boolean): void;
   choose(message: Message, value: string): Promise<boolean>;
   answer(message: Message, value: string, answer: QuestionAnswer): Promise<boolean | 'unavailable'>;
   dismiss(message: Message): Promise<boolean>;
@@ -424,6 +425,7 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
   taskStopped,
   answersDisabled,
   canRetry,
+  recovery,
   chosenText,
   canChoose,
   canReply,
@@ -450,6 +452,7 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
   taskStopped: boolean;
   answersDisabled: boolean;
   canRetry: boolean;
+  recovery?: { tryAgain: boolean; alternative?: string; disabled: boolean };
   chosenText?: string;
   canChoose: boolean;
   canReply: boolean;
@@ -493,6 +496,22 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
       taskStopped={taskStopped}
       answersDisabled={answersDisabled}
       onRetry={canRetry ? () => actionsRef.current.retry(message) : undefined}
+      modelRecovery={
+        recovery
+          ? {
+              ...(recovery.tryAgain ? { tryAgain: () => actionsRef.current.recover(false) } : {}),
+              ...(recovery.alternative
+                ? {
+                    alternative: {
+                      label: recovery.alternative,
+                      use: () => actionsRef.current.recover(true),
+                    },
+                  }
+                : {}),
+              disabled: recovery.disabled,
+            }
+          : undefined
+      }
       chosenText={chosenText}
       onChoose={canChoose ? (value) => actionsRef.current.choose(message, value) : undefined}
       onAnswer={(value, answer) => actionsRef.current.answer(message, value, answer)}
@@ -1017,6 +1036,16 @@ export function Chat({
     !beforeLast.choiceAnswer &&
     !beforeLast.cardAnswer
       ? beforeLast.text
+      : undefined;
+  const cardRecovery =
+    modelFailed && !state.configuration.modelIssue && describeModelFailure(lastMessage.text)
+      ? {
+          tryAgain: Boolean(failedRequest),
+          ...(modelAdvice && state.configuration.modelAlternative
+            ? { alternative: state.configuration.modelAlternative.label }
+            : {}),
+          disabled: recovering || working || sending,
+        }
       : undefined;
   const chatWork = connected
     ? live.find((item) => !item.background && !item.taskId && !item.runId)
@@ -2467,6 +2496,9 @@ export function Chat({
       captureAnalytics('task_action', { action: 'stop' });
       await post(`/api/tasks/${taskId}/stop`);
     },
+    recover(useAlternative) {
+      void recover(useAlternative ? state.configuration.modelAlternative : undefined);
+    },
     retry(message) {
       void send(
         'Continue',
@@ -2713,6 +2745,7 @@ export function Chat({
                   ) &&
                   state.configuration.llmReady
                 }
+                recovery={cardRecovery && message.id === lastMessage?.id ? cardRecovery : undefined}
                 chosenText={cardChoices.get(message.id)}
                 canChoose={
                   message.presentation?.type !== 'draft' ||
@@ -3147,6 +3180,7 @@ export function Chat({
             )}
           {state.configuration.llmReady &&
             !state.chatRecovery &&
+            !cardRecovery &&
             (state.configuration.modelIssue ||
               (modelFailed &&
                 (failedRequest || (modelAdvice && state.configuration.modelAlternative)))) &&

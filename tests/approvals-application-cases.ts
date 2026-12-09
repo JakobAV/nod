@@ -1193,7 +1193,7 @@ export const approvalCases = inParts(
       );
 
       await inPart(
-        'schedule approval displays and saves the complete checked instruction once',
+        'schedule approval shows the checked name and timing and saves the instruction once',
         async () => {
           const title = `Synthetic checked schedule ${randomUUID()}`;
           const prompt = [
@@ -1233,7 +1233,8 @@ export const approvalCases = inParts(
               0,
             );
             const firstQuestion = await confirmationFor(first);
-            assert.ok(firstQuestion.includes(prompt));
+            assert.ok(!firstQuestion.includes(prompt));
+            assert.ok(firstQuestion.replace(/\\/g, '').includes(title));
             assert.ok(firstQuestion.includes('Every day at 15:00'));
             const page = (await request('GET', '/api/messages')).json().messages;
             const visible = page.find(
@@ -1284,7 +1285,7 @@ export const approvalCases = inParts(
               prompt,
             );
             const secondQuestion = await confirmationFor(second);
-            assert.ok(secondQuestion.includes(expectedPrompt));
+            assert.ok(!secondQuestion.includes(expectedPrompt));
             assert.ok(secondQuestion.includes('Every day at 15:00'));
             assert.ok(!secondQuestion.includes(saved.id));
             const changed = await click(second);

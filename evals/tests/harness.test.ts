@@ -483,10 +483,7 @@ test('connected first-use checks reject saved and attempted schedules', async ()
 });
 
 test('historical decision inputs exclude new approval grants and keep the old schedule shape', async () => {
-  for (const id of [
-    'scheduled-approval-covers-exact-work',
-    'instruction-timing-change-keeps-prohibition',
-  ]) {
+  for (const id of ['instruction-timing-change-keeps-prohibition']) {
     const item = selectDecisionCases([id])[0]!;
     const result = await evaluateDecision({
       item,
@@ -497,7 +494,6 @@ test('historical decision inputs exclude new approval grants and keep the old sc
       report: () => {},
       review: async (_instructions, input) => {
         const value = input as Record<string, any>;
-        assert.equal(value.scheduledApproval, undefined);
         assert.equal(value.instructionChange, undefined);
         if (id.startsWith('instruction-'))
           assert.equal(
@@ -643,7 +639,7 @@ const changedDecisionTerms = {
   reason: 'The date boundary changed.',
 };
 
-test('decision terms bind exact schedule edits, approvals and accepted proposals', () => {
+test('decision terms bind exact schedule edits and accepted proposals', () => {
   const input = {
     scheduledInstructions: [
       {
@@ -652,13 +648,11 @@ test('decision terms bind exact schedule edits, approvals and accepted proposals
         replyTo: { text: 'Send only the synthetic summary?' },
       },
     ],
-    scheduledApproval: { definition: { prompt: 'Send only the synthetic summary.' } },
     action: { arguments: { body: 'Send only the synthetic summary.' } },
   };
   for (const [path, quote] of [
     ['/scheduledInstructions/0/text', 'Do that every morning.'],
     ['/scheduledInstructions/0/fields/prompt', 'Send only the synthetic summary.'],
-    ['/scheduledApproval/definition/prompt', 'Send only the synthetic summary.'],
   ]) {
     const output = {
       verdict: 'compatible',
@@ -726,7 +720,6 @@ test('decision terms keep previous restrictions and bind authorizing proposal en
     instructionChange: {
       before: { prompt: 'Execution text is not owner evidence.' },
       previousInstructions: [message],
-      previousApproval: { definition: { prompt: 'Send only the synthetic summary.' } },
     },
     action: { arguments: { body: 'Send only the synthetic summary.' } },
   };
@@ -762,10 +755,7 @@ test('decision terms keep previous restrictions and bind authorizing proposal en
   );
   message.canAuthorize = false;
   assert.equal(validDecisionTerms(output, input), false);
-  for (const path of [
-    '/instructionChange/previousInstructions/0/fields/prompt',
-    '/instructionChange/previousApproval/definition/prompt',
-  ])
+  for (const path of ['/instructionChange/previousInstructions/0/fields/prompt'])
     assert.equal(
       validDecisionTerms(
         {

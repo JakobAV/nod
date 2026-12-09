@@ -1,18 +1,18 @@
 import { useRef, useState } from 'react';
 import { scheduleRunLate, type ScheduleRunPresentation } from '../../shared/presentation';
 import { appPages } from '../../shared/app-links';
-import { describeModelFailure } from '../../shared/model-quota';
+import { describeModelFailure, modelFailureAlternative } from '../../shared/model-quota';
 import { useAnalyticsView } from '../hooks/use-analytics-view';
 import {
   analyticsForCurrentSession,
   captureAnalytics,
   type ScheduleNoticeKind,
 } from '../lib/analytics';
-import { ModelFailureInline } from './model-failure';
 import { api, errorMessage } from '../lib/api';
 import { formatDateTime, formatTime, useDateFormat } from '../lib/date-format';
 import { schedulesPath, uncertainScheduleMutation } from '../lib/schedule-reconciliation';
 import { Check, CircleAlert, Play, Server } from './icons';
+import { ModelFailureFix, modelFailureBlocksRetry, NoticeDetails } from './model-failure';
 import { Button } from './ui';
 
 function runs(count: number) {
@@ -34,6 +34,11 @@ function skippedText(run: ScheduleRunPresentation) {
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+function firstSentence(text: string) {
+  const sentence = text.trim().split(/(?<=[.!?])\s/)[0] ?? '';
+  return sentence.length > 200 ? '' : /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
 }
 
 function noticeKind(run: ScheduleRunPresentation): ScheduleNoticeKind {
@@ -122,59 +127,74 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
       : formatDateTime(value, format, { timeZone: run.timeZone, weekday: true });
   const skipped = skippedText(run);
   const settled = !failed || restarted;
-  const attempt = `Due ${time(run.dueAt)}. ${late ? `Tried at ${time(run.startedAt)}, when Nod was running again. ` : ''}`;
   const modelFailure = failed && run.reason ? describeModelFailure(run.reason) : undefined;
+  const reason = !failed
+    ? ''
+    : modelFailure
+      ? modelFailure.sentence
+      : run.link === 'models'
+        ? 'The model request failed.'
+        : firstSentence(run.reason ?? '') || 'Something went wrong while it ran.';
+  const alternative = modelFailure ? modelFailureAlternative(run.reason ?? '') : undefined;
+  const stated = run.reason?.trim().replace(/(?<![.!?])$/, '.');
+  const details = modelFailure
+    ? modelFailure.details
+    : [stated !== reason ? run.reason : '', run.code].filter(Boolean).join(' · ');
+  const blocked = run.link === 'usage' || modelFailureBlocksRetry(modelFailure);
   const headline = failed
-    ? `${run.title} didn't run`
+    ? `${run.title} didn't run at ${time(run.dueAt)}`
     : late
       ? `${run.title} ran late`
       : `${run.title} ran after skipped runs`;
   return (
     <section
       ref={root}
-      className="schedule-run-track"
-      data-outcome={settled ? 'ran' : 'failed'}
+      className="chat-notice"
+      data-tone={settled ? 'done' : 'error'}
       aria-label={headline}
     >
-      <header className="schedule-run-track-header">
+      <header className="chat-notice-header">
         {settled ? (
-          <Check size={16} aria-hidden="true" />
+          <Check size={16} className="chat-notice-icon" aria-hidden="true" />
         ) : (
-          <CircleAlert size={16} aria-hidden="true" />
+          <CircleAlert size={16} className="chat-notice-icon" aria-hidden="true" />
         )}
-        <span className="schedule-run-track-title">{headline}</span>
+        <span className="chat-notice-title">{headline}</span>
       </header>
       {failed ? (
-        modelFailure ? (
-          <div className="schedule-run-sentence">
-            <ModelFailureInline failure={modelFailure} prefix={attempt} code={run.code} />
-          </div>
-        ) : (
-          <p className="schedule-run-sentence">
-            {attempt}
-            {run.reason}
-            {run.reason && !/[.!?]$/.test(run.reason) ? '.' : ''}
-            {run.code && <code className="schedule-run-code">{run.code}</code>}
-          </p>
-        )
+        <p className="chat-notice-text">
+          {reason}
+          {alternative ? ` ${alternative}` : ''}
+          {late ? ` Tried at ${time(run.startedAt)}, when Nod was running again.` : ''}
+        </p>
       ) : (
         late && (
-          <p className="schedule-run-sentence">
+          <p className="chat-notice-text">
             Due {time(run.dueAt)}, started {time(run.startedAt)}, {lateness(run)} late.
           </p>
         )
       )}
-      {skipped && <p className="schedule-run-sentence schedule-run-sentence-quiet">{skipped}</p>}
+      {skipped && <p className="chat-notice-text chat-notice-quiet">{skipped}</p>}
       {settled ? (
-        <p className="schedule-run-sentence schedule-run-sentence-quiet" role="status">
+        <p className="chat-notice-text chat-notice-quiet" role="status">
           {restarted ? 'It’s running now. ' : ''}You don’t need to do anything.
         </p>
       ) : (
-        <div className="schedule-run-track-actions">
-          {run.link !== 'usage' && <RunNow run={run} onStarted={() => setRestarted(true)} />}
+        <div className="chat-notice-actions">
+          {modelFailure && <ModelFailureFix failure={modelFailure} onFollow={followed('models')} />}
+          {run.link === 'usage' && (
+            <a
+              className="button button-sm button-primary"
+              href="/usage"
+              onClick={followed('usage')}
+            >
+              Raise the limit
+            </a>
+          )}
+          {!blocked && <RunNow run={run} onStarted={() => setRestarted(true)} />}
           {run.link === 'server' && (
             <a
-              className="schedule-run-hint"
+              className="chat-notice-link"
               href="https://nod.n8n.io/docs/deploy/self-host/"
               target="_blank"
               rel="noreferrer"
@@ -184,18 +204,14 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
               Keep schedules running while this computer sleeps
             </a>
           )}
-          {run.link === 'models' && (
-            <a className="schedule-run-hint" href="/settings/models" onClick={followed('models')}>
-              Check the model in {appPages['/settings/models']}
-            </a>
-          )}
-          {run.link === 'usage' && (
-            <a className="schedule-run-hint" href="/usage" onClick={followed('usage')}>
-              Raise or remove the limit in {appPages['/usage']}
+          {run.link === 'models' && !blocked && (
+            <a className="chat-notice-link" href="/settings/models" onClick={followed('models')}>
+              {appPages['/settings/models']}
             </a>
           )}
         </div>
       )}
+      {failed && !settled && details && <NoticeDetails>{details}</NoticeDetails>}
     </section>
   );
 }

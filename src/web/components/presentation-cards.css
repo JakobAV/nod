@@ -20,13 +20,18 @@
   font-variant-numeric: tabular-nums;
 }
 .card-status {
+  flex: none;
   margin-left: auto;
-  padding: 2px 8px;
+  max-width: 50%;
+  overflow: hidden;
+  padding: 2px 9px;
   border-radius: var(--radius-full);
   color: var(--text-secondary);
   background: var(--control);
   font-size: 12px;
+  font-weight: 500;
   font-style: normal;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .card-status[data-tone='done'] {
@@ -802,6 +807,27 @@ a.card-row {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+.card-facts > div[data-stacked] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+.card-facts > div[data-stacked] dt {
+  max-width: none;
+  font-size: 12px;
+  font-weight: 500;
+}
+.card-facts > div[data-stacked] dd {
+  text-align: left;
+  line-height: 1.5;
+}
+.card-facts:has(> [data-stacked]) {
+  gap: 10px;
+}
+.card-facts:has(> [data-stacked]) > div + div {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
 .card-facts > div[data-strong] :is(dt, dd) {
   color: var(--foreground);
   font-weight: 600;
@@ -845,6 +871,7 @@ a.card-row {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 10px 16px;
   background: color-mix(in srgb, var(--foreground) 3%, transparent);
 }
 .card-reference-meta {
@@ -859,9 +886,9 @@ a.card-row {
 }
 .card-reference-value {
   font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-size: 13.5px;
+  font-weight: 550;
+  letter-spacing: 0.015em;
   color: var(--foreground);
   overflow-wrap: anywhere;
 }
@@ -895,13 +922,17 @@ a.card-row {
   justify-content: space-between;
   gap: 12px;
 }
-.card-action-link {
+.card-action-link.button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
   max-width: 100%;
+  color: var(--control-foreground);
   text-decoration: none;
+}
+.card-action-link.button:hover {
+  color: var(--foreground);
 }
 .card-action-link svg {
   flex: none;
@@ -1157,6 +1188,13 @@ button.card-contender {
 }
 .card-draft-head strong {
   overflow-wrap: anywhere;
+}
+.card-draft-head .card-status {
+  flex: 0 1 auto;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }
 .card-band.card-draft-body {
   max-height: 360px;

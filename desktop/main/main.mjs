@@ -503,7 +503,9 @@ const lifecycle = createDesktopLifecycle({
           },
         }
       : { environment: value.environment };
+    runtimeFailureFacts = value.error ? startupErrorFacts(value.error) : undefined;
     sendComputerState();
+    captureWslFailure();
     preloadPendingUpdate();
     if (engineReady && computerState.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
     remindWslOnce();
@@ -533,9 +535,7 @@ async function readWslInstall() {
   return JSON.parse(await readFile(wslInstallMarker(), 'utf8'));
 }
 
-function showWslRestart() {
-  const message =
-    'Restart your PC to finish installing WSL. Nod’s browser and workspace start after that.';
+function showWslStep(message, needsWsl = false) {
   if (
     computerState?.error?.code === 'NOD_WSL_REQUIRED' &&
     computerState.error.message !== message
@@ -543,21 +543,58 @@ function showWslRestart() {
     computerState = { error: { ...computerState.error, message } };
     sendComputerState();
   }
-  if (engineReady)
-    update({ runtime: { ...status.runtime, phase: 'error', message, needsWsl: false } });
-  else update({ phase: 'error', message, error: message, needsWsl: false });
+  if (engineReady) update({ runtime: { ...status.runtime, phase: 'error', message, needsWsl } });
+  else
+    update({
+      phase: 'error',
+      message,
+      error: message,
+      needsWsl,
+      runtime: { ...status.runtime, needsWsl },
+    });
 }
+
+function showWslInstallFailed(exitCode) {
+  const message =
+    exitCode === 1223
+      ? 'WSL wasn’t installed because the Windows administrator prompt was cancelled. Select Install WSL to try again.'
+      : `Windows couldn’t install WSL${Number.isInteger(exitCode) ? ` (exit code ${exitCode})` : ''}. Select Install WSL to try again. If it fails again, run wsl.exe --install in Windows, then restart your PC.`;
+  computerState = { error: { code: 'NOD_WSL_REQUIRED', message } };
+  sendComputerState();
+  showWslStep(message, true);
+}
+
+const showWslRestart = () =>
+  showWslStep(
+    'Restart your PC to finish installing WSL. Nod’s browser and workspace start after that.',
+  );
+
+const wslHypervisorMissing = () =>
+  (status.runtime?.phase === 'error' ? status.runtime.failure : status.failure)?.wslCode ===
+  'HCS_E_HYPERV_NOT_INSTALLED';
+
+const showWslHypervisorMissing = () =>
+  showWslStep(
+    'WSL is installed, but Windows can’t start its virtual machine on this PC (HCS_E_HYPERV_NOT_INSTALLED), so installing WSL again won’t help. Turn on virtualization in your PC’s firmware (BIOS or UEFI) settings and check that the Virtual Machine Platform Windows feature is on. If Windows runs in a virtual machine, turn on nested virtualization for it. Then restart your PC.',
+  );
+
+let wslInstalledBeforeBoot = false;
 
 async function installWslOnce() {
   if (process.platform !== 'win32' || remoteConnection || quitting) return;
   if (!welcomePassed && !onboardingCompleted) return;
   if (wslInstalled) return showWslRestart();
+  if (wslInstalledBeforeBoot && wslHypervisorMissing()) return showWslHypervisorMissing();
   if (wslInstall) return;
   wslInstall = (async () => {
     const marker = await readWslInstall().catch(() => undefined);
     if (marker && !marker.readyAt && Date.parse(marker.installedAt) > bootedAt) {
       wslInstalled = true;
       return showWslRestart();
+    }
+    if (marker?.installedAt && !marker.readyAt) {
+      wslInstalledBeforeBoot = true;
+      if (wslHypervisorMissing()) return showWslHypervisorMissing();
     }
     if (marker) return;
     await installWslWith('automatic');
@@ -570,7 +607,8 @@ async function installWslWith(trigger) {
   const { installWsl } = await import(
     pathToFileURL(join(engineRoot, 'desktop/runtime/windows.mjs')).href
   );
-  await lifecycle.install(
+  let failed;
+  const installing = lifecycle.install(
     async (installOptions) => {
       const requestedAt = new Date().toISOString();
       const mark = (fields) =>
@@ -584,6 +622,7 @@ async function installWslWith(trigger) {
       try {
         await installWsl(installOptions);
       } catch (error) {
+        failed = { exitCode: error.exitCode };
         captureWslInstall(
           error.exitCode === 1223
             ? { status: 'not_started', trigger }
@@ -601,6 +640,10 @@ async function installWslWith(trigger) {
     },
     { warmup: false },
   );
+  await installing.catch((error) => {
+    if (failed && !quitting) showWslInstallFailed(failed.exitCode);
+    throw error;
+  });
   showWslRestart();
 }
 
@@ -670,14 +713,41 @@ function reportWslReady() {
   })().catch(() => {});
 }
 
-function captureWslInstall(properties) {
+let runtimeFailureFacts;
+const reportedWslFailures = new Set();
+
+function captureWslFailure() {
+  const failure = runtimeFailureFacts;
+  if (
+    process.platform !== 'win32' ||
+    remoteConnection ||
+    !engineReady ||
+    !(welcomePassed || onboardingCompleted) ||
+    !(failure?.wslCode || failure?.code === 'NOD_WSL_REQUIRED')
+  )
+    return;
+  const properties = {
+    ...(failure.code && { failure_code: failure.code }),
+    ...(failure.wslCode && { failure_wsl_code: failure.wslCode }),
+    ...(failure.exitCode !== undefined && { failure_exit_code: failure.exitCode }),
+    ...(failure.step && { failure_step: failure.step }),
+  };
+  const key = JSON.stringify(properties);
+  if (reportedWslFailures.has(key)) return;
+  reportedWslFailures.add(key);
+  captureWslEvent('wsl_failure_observed', properties);
+}
+
+const captureWslInstall = (properties) => captureWslEvent('wsl_install_changed', properties);
+
+function captureWslEvent(event, properties) {
   if (quitting) return;
   const openedAt = Date.now();
   void (async () => {
     const analytics = await analyticsConfiguration();
     if (!analytics.enabled || !analytics.distinctId || testInstall) return;
     await captureNativeAnalytics({
-      event: 'wsl_install_changed',
+      event,
       distinctId: analytics.distinctId,
       openedAt,
       uuid: randomUUID(),
@@ -2610,6 +2680,7 @@ async function finishEnginePreparation() {
   if (quitting || !engine) throw new Error(engineFailure || 'Nod is closing.');
   engineReady = true;
   sendComputerState();
+  captureWslFailure();
   if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
   remindWslOnce();
   reportWslReady();

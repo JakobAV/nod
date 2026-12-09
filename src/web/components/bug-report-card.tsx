@@ -8,7 +8,8 @@ import { sessionStore } from '../lib/session';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import { ActionCard } from './action-card';
 import { FeedbackDiagnostics, feedbackReportData } from './feedback-diagnostics';
-import { AlertCircle, Bug, Check, Send } from './icons';
+import { AlertCircle, Bug, Check, CircleAlert, Send } from './icons';
+import { NoticeDetails } from './model-failure';
 import { Button } from './ui';
 
 type Draft = {
@@ -273,5 +274,35 @@ export function BugReportCard({
         />
       )}
     </ActionCard>
+  );
+}
+
+export function BugReportNotice({
+  draftId,
+  title,
+  summary,
+  details,
+}: {
+  draftId: string;
+  title: string;
+  summary: string;
+  details: string;
+}) {
+  const [reporting, setReporting] = useState(false);
+  if (reporting) return <BugReportCard draftId={draftId} title={title} summary={summary} />;
+  return (
+    <section className="chat-notice" aria-label="Something broke on Nod's side">
+      <header className="chat-notice-header">
+        <CircleAlert size={16} className="chat-notice-icon" aria-hidden="true" />
+        <span className="chat-notice-title">Something broke on Nod's side.</span>
+      </header>
+      <p className="chat-notice-text">Ask again, or send us a report so we can fix it.</p>
+      <div className="chat-notice-actions">
+        <Button type="button" size="sm" variant="secondary" onClick={() => setReporting(true)}>
+          Send report
+        </Button>
+      </div>
+      {details.trim() && <NoticeDetails>{details.trim()}</NoticeDetails>}
+    </section>
   );
 }

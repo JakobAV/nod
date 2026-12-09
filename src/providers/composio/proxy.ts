@@ -39,6 +39,24 @@ const browserKeySchema = z
   })
   .strict();
 
+export function blockedRequest(
+  subject: string,
+  response: { status: number; headers?: Headers | null },
+) {
+  if (
+    response.status !== 403 ||
+    response.headers?.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'text/html'
+  )
+    return;
+  const ray = response.headers.get('cf-ray');
+  const rayId = ray && /^[0-9a-f]{16}-[A-Z]{3}$/i.test(ray) ? ray : undefined;
+  return Object.assign(
+    new Error(
+      `The ${subject} received HTTP 403 at ${new Date().toISOString()}${rayId ? ` (Cloudflare Ray ID 0x${rayId})` : ''}.`,
+    ),
+    { status: 403 },
+  );
+}
 export function createComposioProxy(options: {
   dataRoot: string;
   ownerId: string;
@@ -292,6 +310,12 @@ export function createComposioProxy(options: {
       signal,
     });
     if (!response.ok) {
+      const blocked =
+        path === '/v2/files/upload' ? blockedRequest('file upload', response) : undefined;
+      if (blocked) {
+        await response.body?.cancel();
+        throw blocked;
+      }
       const refusal = await read(response, signal)
         .then((text) => JSON.parse(text) as unknown)
         .catch(() => {

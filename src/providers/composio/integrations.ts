@@ -6,7 +6,7 @@ import { composioActivity } from './activity.ts';
 import { integrationServices, type IntegrationServiceInfo } from '../../shared/integrations.ts';
 import { shorten } from '../../shared/text.ts';
 import { createComposioFiles } from './downloads.ts';
-import type { createComposioProxy } from './proxy.ts';
+import { blockedRequest, type createComposioProxy } from './proxy.ts';
 import { readInboxSnippets, readInboxThreads, readSentEmails } from './sent-email.ts';
 import {
   connectionCode,
@@ -681,21 +681,9 @@ export function createComposioProvider(options: {
               !signal?.aborted && wrapped instanceof Error && wrapped.cause instanceof APIError
                 ? wrapped.cause
                 : wrapped;
-            if (
-              error instanceof APIError &&
-              error.status === 403 &&
-              error.headers?.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ===
-                'text/html'
-            ) {
-              const ray = error.headers?.get('cf-ray');
-              const rayId = ray && /^[0-9a-f]{16}-[A-Z]{3}$/i.test(ray) ? ray : undefined;
-              throw Object.assign(
-                new Error(
-                  `The app request received HTTP 403 at ${new Date().toISOString()}${rayId ? ` (Cloudflare Ray ID 0x${rayId})` : ''}.`,
-                ),
-                { status: 403 },
-              );
-            }
+            const blocked =
+              error instanceof APIError ? blockedRequest('app request', error) : undefined;
+            if (blocked) throw blocked;
             if (error instanceof APIError && error.status === 404)
               throw Object.assign(
                 new Error(

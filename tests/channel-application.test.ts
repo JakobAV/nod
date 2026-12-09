@@ -660,7 +660,6 @@ test(
           }
           assert.ok(card, 'The queued request did not produce its complete approval after startup.');
           assert.equal(card.status, 'pending');
-          assert.ok(card.text.includes(prompt));
           assert.ok(card.text.includes('Synthetic startup review'));
           assert.equal(calls, 1);
           assert.equal((await query('SELECT count(*)::int AS count FROM schedules')).rows[0].count, 0);

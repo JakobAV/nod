@@ -1,13 +1,13 @@
 .message-presentation {
   --presentation-actions-inset: 0px;
-  --border: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --border: var(--chat-card-border);
   position: relative;
   container-type: inline-size;
   width: 100%;
   margin: 14px 0 6px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: var(--chat-radius);
   color: var(--foreground);
   background: var(--surface);
   font-size: var(--text-body);
@@ -33,7 +33,7 @@
   width: fit-content;
   max-width: 100%;
   padding: 8px 16px;
-  border-radius: 22px;
+  border-radius: var(--chat-radius);
   background: var(--message-background);
 }
 @media (max-width: 640px) {

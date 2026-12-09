@@ -97,6 +97,8 @@ const unrepairableWslCodes = new Set([
   'WSL_E_IMPORT_FAILED',
   '0x80072747',
   '0x800705b4',
+  'ERROR_TIMEOUT',
+  'WSAETIMEDOUT',
 ]);
 
 async function runWsl(wsl, args, options, source = 'host') {
@@ -106,6 +108,8 @@ async function runWsl(wsl, args, options, source = 'host') {
     options.signal?.throwIfAborted();
     const wslCode = startupWslCode(error.details?.match(/\bWsl\/(?:\w+\/)*(\w+)\b/)?.[1]);
     if (wslCode) error.wslCode = wslCode;
+    if (wslCode === 'E_ACCESSDENIED' && /\bWsl\/CallMsi\//.test(error.details))
+      error.message = `Windows denied WSL access while WSL was installing or updating itself (E_ACCESSDENIED). A device policy or missing administrator rights can cause this. Run wsl.exe --update in a terminal opened as administrator, or ask whoever manages this PC. Then select Try again. ${error.message}`;
     if (
       unrepairableWslCodes.has(wslCode) ||
       (source === 'guest'

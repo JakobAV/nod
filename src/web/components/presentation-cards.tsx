@@ -810,15 +810,26 @@ function Facts({
 }) {
   return (
     <dl className="card-facts">
-      {items.map((item, index) => (
-        <div key={index} data-strong={item.strong || undefined}>
-          <dt>{item.label}</dt>
-          <dd className={item.copy ? 'card-fact-copy' : undefined}>
-            {item.copy ? <code>{item.value}</code> : item.value}
-            {item.copy && <CopyValueButton value={item.value} label={item.label} />}
-          </dd>
-        </div>
-      ))}
+      {items.map((item, index) => {
+        const stacked =
+          !item.copy &&
+          (item.value.length > 56 ||
+            item.label.length + item.value.length > 72 ||
+            item.value.includes('\n'));
+        return (
+          <div
+            key={index}
+            data-strong={item.strong || undefined}
+            data-stacked={stacked || undefined}
+          >
+            <dt>{item.label}</dt>
+            <dd className={item.copy ? 'card-fact-copy' : undefined}>
+              {item.copy ? <code>{item.value}</code> : item.value}
+              {item.copy && <CopyValueButton value={item.value} label={item.label} />}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }
@@ -891,7 +902,6 @@ export function FactAction({ action }: { action?: Visual<'facts'>['action'] }) {
         <a className="button button-outline button-sm card-action-link" href={appPath}>
           <span className="card-action-label">{action.label ?? `Open ${pageName}`}</span>
         </a>
-        <span className="card-action-host">{pageName}</span>
       </div>
     );
   }

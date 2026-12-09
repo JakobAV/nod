@@ -391,10 +391,6 @@ test('scheduled date facts keep multiline terms and the first source after many 
   }));
   const facts = trustFacts({
     scheduledInstructions,
-    scheduledApproval: {
-      at: '2028-02-24T09:00:00Z',
-      definition: { prompt: 'Summarize the report.', title: 2099 },
-    },
     scheduledFor: '2028-02-25T09:00:00Z',
     action: { name: 'CREATE_EVENT', arguments: { start: '2028-02-26T09:00:00Z' } },
   }).serverDateFacts;
@@ -744,7 +740,7 @@ test('relative days use the configured zone and refuse a missing or unlisted zon
       date_field: choice('date:0'),
     },
   };
-  for (const source of ['message:0', 'schedule:0', 'scheduleApproval'])
+  for (const source of ['message:0', 'schedule:0'])
     for (const [timeZone, zone, start, expected] of [
       [undefined, 'unspecified', '2028-03-01T14:00:00Z', false],
       ['Europe/Madrid', 'unspecified', '2028-03-01T14:00:00Z', true],
@@ -755,25 +751,11 @@ test('relative days use the configured zone and refuse a missing or unlisted zon
       const scheduledInstructions = [
         { at: '2028-02-20T09:00:00Z', text: 'Do that every morning.', replyTo: { text } },
       ];
-      const scheduledApproval = { at: '2028-02-20T09:00:00Z', definition: { prompt: text } };
       const result = await checkJevTrust(
         {
           check: async (request) => {
             const input = request.input as Record<string, unknown>;
             assert.equal('action' in input, false);
-            if (source === 'scheduleApproval') {
-              assert.deepEqual(input.scheduledApproval, scheduledApproval);
-              assert.equal(
-                Object(input.ownerSourceForThisCheck).text,
-                JSON.stringify(scheduledApproval.definition),
-              );
-              assert.deepEqual(
-                request.additionalQuestions
-                  ?.find((question) => question.name === 'owner_clock')
-                  ?.choices.map((choice) => choice.value),
-                ['none', '15:00'],
-              );
-            }
             if (source === 'schedule:0') {
               assert.deepEqual(input.scheduledInstructions, scheduledInstructions);
               assert.equal(input.assistantMessageBeforeLatestUserMessage, text);
@@ -813,7 +795,7 @@ test('relative days use the configured zone and refuse a missing or unlisted zon
               }
             : {
                 scheduledFor: '2028-02-28T23:30:00Z',
-                ...(source === 'schedule:0' ? { scheduledInstructions } : { scheduledApproval }),
+                scheduledInstructions,
               }),
           action: { name: 'GOOGLECALENDAR_CREATE_EVENT', arguments: { start } },
         },

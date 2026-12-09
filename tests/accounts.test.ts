@@ -1387,13 +1387,7 @@ test('trust decisions select only owner evidence and keep reply evidence separat
   );
   assert.deepEqual(validTrustSources(owner), ['read', 'message:0']);
   assert.deepEqual(validTrustSources({ ...owner, ...act('LOCAL_FILES_READ') }), ['message:0']);
-  assert.deepEqual(
-    validTrustSources({
-      ...scheduled,
-      scheduledApproval: { id: 'approval-1', definition: { instruction: 'Send the report.' } },
-    }),
-    ['read', 'schedule:0', 'schedule:1', 'scheduleApproval'],
-  );
+  assert.deepEqual(validTrustSources(scheduled), ['read', 'schedule:0', 'schedule:1']);
   assert.deepEqual(validTrustSources({ ...rules, ...act('NOD_schedule_pause') }), ['rules']);
   assert.deepEqual(
     validTrustSources({
@@ -1414,9 +1408,9 @@ test('trust decisions select only owner evidence and keep reply evidence separat
     basis: undefined,
     reason: 'invalid_source',
   });
-  assert.deepEqual(evaluateTrustBasis({ run: true, source: 'scheduleApproval' }, owner), {
+  assert.deepEqual(evaluateTrustBasis({ run: true, source: 'scheduleApproval' }, scheduled), {
     basis: undefined,
-    reason: 'source_unavailable',
+    reason: 'invalid_source',
   });
   assert.deepEqual(evaluateTrustBasis({ run: true, source: 'rules' }, owner), {
     basis: undefined,

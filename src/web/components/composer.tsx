@@ -214,6 +214,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     extensions,
     content: parseComposerMarkdown(text),
     immediatelyRender: false,
+    textDirection: 'auto',
     editorProps: {
       attributes: {
         role: 'textbox',

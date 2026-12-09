@@ -25,12 +25,7 @@ import {
 import { modelServiceError } from '../model-error.ts';
 import { errorCode } from '../../shared/error-code.ts';
 import { shorten } from '../../shared/text.ts';
-import {
-  canDeliverWhatsAppLiteral,
-  hasLiteralBlock,
-  telegramText,
-  whatsappText,
-} from './format.ts';
+import { telegramText, whatsappText } from './format.ts';
 import { contactCards, sharedLocation } from '../../shared/channel-content.ts';
 
 type Environment = Record<string, string | undefined>;
@@ -158,16 +153,6 @@ class Telegram extends TelegramAdapter {
     const fit = (part: string): string[] =>
       this.fits(part, 4096) ? [part] : chunks(part, Math.floor(part.length / 2)).flatMap(fit);
     return chunks(text).flatMap(fit);
-  }
-
-  canDeliverLiteral(text: string) {
-    return (
-      this.chunks(text).length === 1 &&
-      [
-        this.formatConverter.fromMarkdown(text),
-        this.renderPlainTextMessage({ markdown: text }, null),
-      ].every((value) => convertEmojiPlaceholders(value, 'gchat') === value)
-    );
   }
 
   async postApproval(
@@ -746,15 +731,6 @@ export function createChatSdkTransport(
   }
   const transport: MessagingTransport = {
     channels,
-    canDeliverLiteral({ channelId, text, literal }) {
-      if (channelId === 'telegram' && telegram) {
-        return hasLiteralBlock(text, literal) && telegram.canDeliverLiteral(text);
-      }
-      if (channelId === 'whatsapp' && whatsapp) {
-        return canDeliverWhatsAppLiteral(text, literal);
-      }
-      return false;
-    },
     onInput(listener) {
       inputListener = listener;
     },

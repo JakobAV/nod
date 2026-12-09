@@ -9,7 +9,7 @@ import {
   type Tool,
   type ToolResultMessage,
 } from '@earendil-works/pi-ai';
-import type { ModelFailure } from '../../ports/agent.ts';
+import { ModelRequestError, type ModelFailure } from '../../ports/agent.ts';
 import type { ModelCallTrace, ModelTrace, ModelTraces } from '../../ports/traces.ts';
 import { piUsageMetrics } from './usage.ts';
 import { memoryEvidenceSource, untrustedParts } from '../../shared/untrusted.ts';
@@ -62,7 +62,7 @@ function errorType(error: string, phase?: ModelRequestFacts['requestPhase']) {
   )
     return 'auth';
   if (quota?.kind === 'credits_depleted') return 'billing';
-  if (quota) return 'quota';
+  if (quota && quota.kind !== 'minute_quota') return 'quota';
   if (
     /positive balance|insufficient[_ -](?:credits?|funds|balance)|credit balance.*(?:low|exhausted|insufficient)|billing[_ -](?:hard[_ -]limit[_ -](?:reached|exceeded)|not[_ -]active)|billing (?:is )?(?:disabled|inactive)|payment required|requires more credits|(?:exhausted|insufficient|out of|not enough).*(?:credits?|funds)/i.test(
       error,
@@ -137,6 +137,26 @@ export function modelFailure(error: string, overflow = false): ModelFailure {
                     ? 'invalid_request'
                     : 'unknown'));
   return { kind, ...(status ? { status } : {}) };
+}
+
+const modelsErrorKinds: Record<string, ModelFailure['kind']> = {
+  auth: 'authentication',
+  oauth: 'authentication',
+  provider: 'invalid_request',
+  model_validation: 'invalid_request',
+  stream: 'invalid_request',
+  model_source: 'unavailable',
+};
+
+export function modelRequestError(error: unknown) {
+  if (!(error instanceof Error) || error.name !== 'ModelsError') return error;
+  const kind = modelsErrorKinds[String((error as { code?: unknown }).code)];
+  if (!kind) return error;
+  const detected = modelFailure(error.message);
+  return Object.assign(
+    new ModelRequestError(`The model request failed: ${error.message}`, { cause: error }),
+    { failure: detected.kind === 'unknown' ? { ...detected, kind } : detected },
+  );
 }
 
 function text(content: string | { type: string; text?: string }[]) {

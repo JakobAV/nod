@@ -2180,14 +2180,6 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
     drain,
     close,
     replaceTransport,
-    canDeliverLiteral(channel: string, text: string, literal: string) {
-      const channelId = channel.split(':')[0]!;
-      return (
-        !closed &&
-        !replacing &&
-        (transport.canDeliverLiteral?.({ channelId, text, literal }) ?? false)
-      );
-    },
     ownerChannel,
     status,
     react,

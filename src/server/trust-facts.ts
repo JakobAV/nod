@@ -130,8 +130,6 @@ export function trustFacts(input: TrustInput) {
     const facts = explain(message.at);
     if (facts) references.push({ field: ['scheduledInstructions', index, 'at'], ...facts });
   }
-  const approved = explain(input.scheduledApproval?.at);
-  if (approved) references.push({ field: ['scheduledApproval', 'at'], ...approved });
   const scheduled = explain(input.scheduledFor);
   if (scheduled) references.push({ field: ['scheduledFor'], ...scheduled });
   const comparisons: object[] = [];
