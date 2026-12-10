@@ -3,6 +3,7 @@ import { APIError } from '@composio/client';
 import type { Composio, ToolRouterSession } from '@composio/core';
 import { z } from 'zod';
 import { composioActivity } from './activity.ts';
+import { composioReconnectableServices, composioToolkits } from './metadata.ts';
 import { integrationServices, type IntegrationServiceInfo } from '../../shared/integrations.ts';
 import { shorten } from '../../shared/text.ts';
 import { createComposioFiles } from './downloads.ts';
@@ -22,15 +23,7 @@ import {
   type IntegrationSession,
 } from '../../ports/integrations.ts';
 
-const toolkits = [
-  'gmail',
-  'googlecalendar',
-  'googledrive',
-  'googlesheets',
-  'googledocs',
-  'slack',
-  'outlook',
-];
+const toolkits = composioToolkits;
 type ManagedSession = Awaited<ReturnType<Composio['sessions']['create']>> &
   Pick<InstanceType<typeof ToolRouterSession>, 'search' | 'execute'>;
 type AccountIdentity = { expiresAt: number; accountName?: string; accountEmail?: string };
@@ -232,6 +225,12 @@ function proxyRequestFailure(
 
 function connectionFailure(phase: IntegrationConnectionError['phase'], signal?: AbortSignal) {
   return (error: unknown): never => {
+    const cause =
+      !signal?.aborted && error instanceof Error && error.cause instanceof APIError
+        ? error.cause
+        : error;
+    const blocked = cause instanceof APIError ? blockedRequest(`app ${phase}`, cause) : undefined;
+    if (blocked) throw blocked;
     const failure = proxyRequestFailure(error, signal);
     if (failure)
       throw new IntegrationConnectionError(
@@ -499,6 +498,16 @@ export function createComposioProvider(options: {
     if (!pending) {
       pending = fetchIdentity(id, service, ownerId)
         .then((result) => {
+          if (identities.size >= 256) {
+            const now = Date.now();
+            for (const [entryKey, entry] of identities) {
+              if (entry.expiresAt <= now) identities.delete(entryKey);
+            }
+            if (identities.size >= 256) {
+              const firstKey = identities.keys().next().value;
+              if (firstKey !== undefined) identities.delete(firstKey);
+            }
+          }
           identities.set(key, result);
           return result;
         })
@@ -1145,6 +1154,9 @@ export function createComposioProvider(options: {
     },
     async deleteSession(id) {
       await client.sessions.delete(id, { signal: AbortSignal.timeout(5_000) });
+    },
+    supportsReconnect(service) {
+      return composioReconnectableServices.includes(service);
     },
     async reconnectAccount(ownerId, service, accountId, callbackUrl) {
       const slug = schemaToolkit.parse(service);

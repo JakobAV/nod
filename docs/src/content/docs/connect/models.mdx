@@ -25,7 +25,7 @@ Select **Add connection** (or **Add** when you already have a connection), then 
 | ---------------------------------- | --------------------------------------------------------- | ---------------------------------------- |
 | Google Gemini                      | [AI Studio API key](https://aistudio.google.com/api-keys) | Gemini 4 Argon, medium effort            |
 | OpenAI / ChatGPT                   | API key or existing ChatGPT sign-in                       | GPT-6.2 Sol, medium effort               |
-| Anthropic                          | API key                                                   | Claude Opus 5.5, medium effort           |
+| Anthropic                          | API key or Claude Code sign-in                            | Claude Opus 5.5, medium effort           |
 | OpenRouter                         | API key or browser sign-in                                | GPT-6.1 Sol, medium effort               |
 | Hostinger AI Router                | [hPanel API key](https://hpanel.hostinger.com/ai-router/) | Default Hostinger Model, medium effort   |
 | Google Vertex AI                   | Vertex API key                                            | Gemini 4 Argon, medium effort            |
@@ -48,7 +48,9 @@ New OpenAI and ChatGPT connections prefer GPT-6.2 Sol when OpenAI lists it for y
 Create a Gemini API key with your Google account in AI Studio. Nod recommends Gemini 4 Argon, which requires paid API access. Gemini 4 Carbon, Hydrogen and Neon are also in the picker when Google lists them for your key. Gemini 3.8 Flash is a lower-cost option with a [free tier](https://ai.google.dev/gemini-api/docs/pricing), subject to project quotas and availability. The model picker shows these access limits. The free tier has different data-use terms, so review Google's terms before sending private material.
 :::
 
-Google does not permit third-party assistants to reuse [Gemini CLI OAuth](https://geminicli.com/docs/resources/faq/). A Gemini app subscription is not a Nod sign-in option. Anthropic's [authentication conditions](https://code.claude.com/docs/en/legal-and-compliance) also require an API connection for Claude in Nod.
+Google does not permit third-party assistants to reuse [Gemini CLI OAuth](https://geminicli.com/docs/resources/faq/). A Gemini app subscription is not a Nod sign-in option.
+
+Claude plan sign-in is experimental. It runs through the person's own unmodified [Claude Code](https://code.claude.com/docs/en/setup) installation on the same computer, so the plan's included usage pays for the model. Nod never reads or stores the Claude login. Anthropic has not approved Claude subscriptions inside third-party products; review their [authentication conditions](https://code.claude.com/docs/en/legal-and-compliance) before connecting a plan.
 
 ## Connect a service
 
@@ -124,6 +126,23 @@ ChatGPT sign-in listens on port `1455` where Nod's server runs, or on another fr
 Nod uses keys limited to one workspace directly. For other keys, Nod connects automatically when it finds exactly one workspace that accepts the key. If it finds several, choose a named **Workspace** and save again.
 
 If the connection fails because workspace discovery isn't available, **Enter workspace ID manually** appears. Enter the **Workspace ID (optional)** from [Anthropic's workspace settings](https://platform.claude.com/settings/workspaces), then save again. Your API key stays in the form while you choose. No environment variable is needed when connecting in Nod.
+
+</TabItem>
+<TabItem label="Claude plan">
+
+<Steps>
+
+1. On the computer where you use the Nod desktop app, install Claude Code: `npm install -g @anthropic-ai/claude-code` (version 2.1.280 or newer).
+2. Sign in to your Claude plan in a terminal: `claude auth login`.
+3. In Nod, choose **Anthropic**, then **Sign in with Claude**. If Claude Code is already signed in, the connection completes without a browser window. Otherwise Claude Code opens Anthropic's sign-in page; finish there and return to Nod.
+
+</Steps>
+
+Nod sends each model step to your local `claude` program with its built-in tools disabled and Nod's own tools offered instead. Claude Code makes the request to Anthropic with your plan login, so the plan's included usage pays for it. Nod runs every tool itself after its normal safety check, and never sees, copies or refreshes the Claude credential. macOS, Linux and Windows are supported. Each step starts a fresh `claude` process, and Nod runs at most three of them at once. Sign-in with an Anthropic Console API key or a cloud backend is refused here because it bills API usage instead of the plan; use the API key connection for those.
+
+If the connection says Claude Code is too old, run `claude update` and connect again. If it says Claude Code is signed in to a different account, sign in to the original account in a terminal or reconnect the plan in Nod.
+
+This connection is available only in the Nod desktop app, on the computer where Claude Code is installed and signed in. Server and hosted deployments offer the Anthropic API key connection instead. Plan limits, extra-usage settings and model access stay with your Claude account; when the plan allowance is spent, requests draw paid extra usage only if your account enables it. Set `NOD_CLAUDE_PATH` to point Nod at a specific `claude` executable.
 
 </TabItem>
 <TabItem label="OpenRouter">
@@ -272,14 +291,14 @@ If your selected connection is removed or needs reconnecting, the next connectio
 
 | To                        | Do this                                                                                                      |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Switch model              | Open **Settings → Models**, then pick a model for chat, schedules or work Nod starts on its own.             |
+| Switch model              | Open **Settings → Models**, then pick a model for chat, or for schedules and work Nod starts on its own.     |
 | Load a missing model list | Select **Manage** beside the provider, then **Load models** or **Try again**.                                |
 | Fix a broken connection   | Open **Manage** and **Reconnect** a sign-in, or add the key or server details again.                         |
 | Remove a connection       | Open **Manage** and select **Remove connection** beside the account. If it was selected, choose a new model. |
 
 ## Models for each kind of work
 
-Nod uses your model when you talk to it, in the app, Telegram and WhatsApp, and for tasks you start unless you give one its own model. Schedules, and work Nod starts on its own, such as checking your apps and the tasks it starts from them, can each use another model. In **Settings > Models**, select the model after **Schedules use** or **Work Nod starts on its own uses**:
+Nod uses your model when you talk to it, in the app, Telegram and WhatsApp, and for tasks you start unless you give one its own model. Schedules and work Nod starts on its own, such as checking your apps and the tasks it starts from them, share one other model. In **Settings > Models**, select the model after **Schedules and work Nod starts on its own use**:
 
 - **The same model** uses your model.
 - **The light model** uses the smaller model on your model's connection, such as Claude Haiku 5.5 or GPT-6 Luna, when it costs no more than your model. Without one, Nod uses your model.
@@ -287,7 +306,7 @@ Nod uses your model when you talk to it, in the app, Telegram and WhatsApp, and 
 
 A lighter model costs much less, but in Nod's evals it read less and flagged fewer time-sensitive things for you than your main model.
 
-Subagents, the helpers Nod hands part of a turn to, use the light model in every kind of work, including chat, so they finish faster. Without a light model they use the turn's model. Subagents and task turns use lighter reasoning: low, else medium, else minimal, and never more than the model's own setting. Work you gave a model of its own, a task or schedule with its own model or work set to a connected model after **Schedules use** or **Work Nod starts on its own uses**, keeps that model and its effort for its turns and subagents.
+Subagents, the helpers Nod hands part of a turn to, use the light model in every kind of work, including chat, so they finish faster. Without a light model they use the turn's model. Subagents and task turns use lighter reasoning: low, else medium, else minimal, and never more than the model's own setting. Work you gave a model of its own, a task or schedule with its own model or work set to a connected model after **Schedules and work Nod starts on its own use**, keeps that model and its effort for its turns and subagents.
 
 A schedule or task can have its own model too: in **Scheduled**, select the model on a schedule's row, or open a task and select **Change** beside **Model**. **Settings > Models** lists the ones that differ from their default. When that work has priced usage in the last 30 days, each list shows what it cost, repriced on each model; otherwise it shows each model's token prices. Different models use different numbers of tokens for the same work, so the price is an estimate.
 
@@ -307,7 +326,7 @@ When a request fails before the model starts answering, it continues on the next
 
 The rest of the turn, including its helpers, continues on the backup, and the next turn starts on your model again. The status line names the backup that took over, such as "Gemini 3.8 Flash failed, so this used GPT-6 Luna". Usage shows each attempt with the model that ran and its cost, and backups count toward the same check-in and monthly limit. A backup billed through a plan counts at its API price estimate. When every model fails, the error names each one and the provider's reason. Audio requests that include a recording stay on the audio model. Recalling memory for your message uses the same backups and moves on after one failed request. Checks, such as the action checker, and other memory upkeep keep their own model.
 
-A backup that is the model a kind of work already uses is skipped for that work. **Settings > Models** marks a backup that is your chat model; it can still stand in for schedules or work Nod starts on its own when they use another model.
+A backup that is the model a kind of work already uses is skipped for that work. **Settings > Models** marks a backup that is your chat model; it can still stand in for schedules and work Nod starts on its own when they use another model.
 
 ## Models with a small context window
 

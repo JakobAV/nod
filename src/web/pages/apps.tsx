@@ -904,8 +904,8 @@ export function Apps({
             current && current === signIn ? { ...current, opened: true } : current,
           )
         }
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
+        finalFocus={false}
+        onClosed={() => {
           if (!managed?.accounts.length) restoreAppFocus();
         }}
       />

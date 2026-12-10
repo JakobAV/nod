@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { mapLocationUrl, type Presentation } from '../../shared/presentation';
 import { ExternalLink, MapPin } from './icons';
-import { Button } from './ui';
+import { Button, Toggle, ToggleGroup } from './ui';
 import { Tooltip } from './tooltip';
 
 type PlacesVisual = Extract<Presentation, { type: 'map' }>;
@@ -131,14 +131,19 @@ export function Places({ visual }: { visual: PlacesVisual }) {
           <MapPin size={16} aria-hidden="true" />
           {visual.places.length} {visual.places.length === 1 ? 'place' : 'places'}
         </span>
-        <div className="places-view" role="group" aria-label="Location view">
-          <Button variant="ghost" size="sm" aria-pressed={!map} onClick={() => setMap(false)}>
+        <ToggleGroup
+          className="places-view"
+          aria-label="Location view"
+          value={[map ? 'map' : 'overview']}
+          onValueChange={([value]) => value && setMap(value === 'map')}
+        >
+          <Toggle value="overview" render={<Button variant="ghost" size="sm" />}>
             Overview
-          </Button>
-          <Button variant="ghost" size="sm" aria-pressed={map} onClick={() => setMap(true)}>
+          </Toggle>
+          <Toggle value="map" render={<Button variant="ghost" size="sm" />}>
             Map
-          </Button>
-        </div>
+          </Toggle>
+        </ToggleGroup>
       </div>
       <div className="places-layout">
         <div className="places-map">

@@ -100,10 +100,20 @@ export function createDatabaseModelStore(options: {
         ALTER TABLE model_settings ADD COLUMN IF NOT EXISTS host_id uuid NOT NULL DEFAULT gen_random_uuid();
         ALTER TABLE model_settings ADD COLUMN IF NOT EXISTS routes jsonb NOT NULL DEFAULT '{}';
         ALTER TABLE model_settings ADD COLUMN IF NOT EXISTS backups jsonb NOT NULL DEFAULT '[]';`);
-      await database.query(
-        'INSERT INTO model_settings(owner_id) VALUES($1) ON CONFLICT DO NOTHING',
-        [ownerId],
-      );
+      await transaction(async (client) => {
+        await lockKey(client, `models:${ownerId}`);
+        await client.query(
+          'INSERT INTO model_settings(owner_id) VALUES($1) ON CONFLICT DO NOTHING',
+          [ownerId],
+        );
+        await client.query(
+          `UPDATE model_settings SET routes=(routes - 'background') || CASE
+            WHEN coalesce(routes->'schedule','null'::jsonb)='null'::jsonb AND routes->'background'<>'null'::jsonb
+            THEN jsonb_build_object('schedule',routes->'background') ELSE '{}'::jsonb END
+            WHERE owner_id=$1 AND routes ? 'background'`,
+          [ownerId],
+        );
+      }, database);
     },
     read,
     async change<T>(

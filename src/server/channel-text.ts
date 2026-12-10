@@ -51,7 +51,7 @@ export function channelText(text: string) {
       },
     )
     .replace(
-      /https?:\/\/[^\s)]+|\/(?:api\/artifacts|vault|trust|browser|credentials|payments|approvals)[^\s)]*/g,
+      /https?:\/\/[^\s)]+|(?<![\p{L}\p{N}_.~/-])\/(?:api\/artifacts|vault|trust|browser(?![\p{L}\p{N}_-])|credentials|payments|approvals)[^\s)]*/gu,
       (url) => (privateUrl(url) ? '' : url),
     );
   return { text: safe.trim(), secureAction, artifact };

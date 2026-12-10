@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Progress } from '@base-ui/react/progress';
 import { NodGlyph } from './motion';
 import { desktopRuntimeAvailable } from '../lib/desktop';
 
@@ -87,10 +88,10 @@ export function SetupProgress({
           </details>
         )}
         {fraction !== undefined && (
-          <progress
+          <Progress.Root
             className="setup-progress-download"
             aria-label="Download progress"
-            aria-valuetext={line}
+            getAriaValueText={line ? () => line : undefined}
             max={1}
             value={fraction}
           />

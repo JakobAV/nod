@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Presentation } from '../../shared/presentation';
 import { shorten } from '../../shared/text.ts';
+import { Toggle, ToggleGroup } from './ui';
 
 type ChartVisual = Extract<Presentation, { type: 'chart' }>;
 type Series = ChartVisual['series'][number];
@@ -133,34 +134,43 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
   return (
     <>
       <div className="chart-header">
-        <div className="chart-legend" aria-label="Chart series">
-          {visual.series.map((series, index) =>
-            visual.series.length > 1 ? (
-              <button
-                type="button"
+        {visual.series.length > 1 ? (
+          <ToggleGroup
+            multiple
+            className="chart-legend"
+            aria-label="Chart series"
+            value={visible.map((series) => series.id)}
+            onValueChange={(shown) =>
+              setHidden(
+                new Set(
+                  visual.series
+                    .filter((series) => !shown.includes(series.id))
+                    .map((series) => series.id),
+                ),
+              )
+            }
+          >
+            {visual.series.map((series, index) => (
+              <Toggle
                 key={series.id}
-                aria-pressed={!hidden.has(series.id)}
+                value={series.id}
                 disabled={visible.length === 1 && !hidden.has(series.id)}
-                onClick={() =>
-                  setHidden((current) => {
-                    const next = new Set(current);
-                    if (next.has(series.id)) next.delete(series.id);
-                    else next.add(series.id);
-                    return next;
-                  })
-                }
               >
                 <i style={{ background: colours[index] }} />
                 {series.label}
-              </button>
-            ) : (
+              </Toggle>
+            ))}
+          </ToggleGroup>
+        ) : (
+          <div className="chart-legend" aria-label="Chart series">
+            {visual.series.map((series, index) => (
               <span className="chart-series" key={series.id}>
                 <i style={{ background: colours[index] }} />
                 {series.label}
               </span>
-            ),
-          )}
-        </div>
+            ))}
+          </div>
+        )}
         {(visual.chart === 'line' ? measure(visual) : visual.xLabel) && (
           <span className="chart-measure">
             {visual.chart === 'line' ? measure(visual) : visual.xLabel}

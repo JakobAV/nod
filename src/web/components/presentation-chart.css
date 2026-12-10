@@ -61,14 +61,14 @@
   text-align: left;
   cursor: pointer;
 }
-.chart-legend button[aria-pressed='false'] {
+.chart-legend button:not([data-pressed]) {
   color: var(--muted-foreground);
   text-decoration: line-through;
 }
-.chart-legend button[aria-pressed='false'] i {
+.chart-legend button:not([data-pressed]) i {
   opacity: 0.3;
 }
-.chart-legend button:disabled {
+.chart-legend button[data-disabled] {
   cursor: default;
 }
 .chart-legend i,
@@ -293,7 +293,7 @@
   text-align: right;
 }
 @media (hover: hover) and (pointer: fine) {
-  .chart-legend button:hover:not(:disabled),
+  .chart-legend button:hover:not([data-disabled]),
   .chart-bar-row:hover,
   .chart-slice-option:hover {
     background: var(--control-hover);

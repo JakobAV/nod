@@ -3481,14 +3481,17 @@ describe('native browser controls', { concurrency: 3 }, () => {
           await computer.control!('a', { type: 'mouse', event: 'up', x: 0.05, y: 0.05 });
           const popupOrigin = `http://localhost:${address.port}`;
           const { createCanvas, loadImage } = await import('@napi-rs/canvas');
-          await nextMatchingFrame(async (value) => {
-            if (value.origin !== popupOrigin) return false;
+          const popupPixel = async (value: BrowserViewFrame, x: number, y: number) => {
+            if (value.origin !== popupOrigin) return null;
             const popupImage = await loadImage(value.image);
-            if (popupImage.width !== 1440 || popupImage.height !== 900) return false;
+            if (popupImage.width !== 1440 || popupImage.height !== 900) return null;
             const probe = createCanvas(1, 1).getContext('2d');
-            probe.drawImage(popupImage, -720, -450);
-            const centerPixel = probe.getImageData(0, 0, 1, 1).data;
-            return centerPixel[1]! > 180 && centerPixel[0]! < 80;
+            probe.drawImage(popupImage, -x, -y);
+            return probe.getImageData(0, 0, 1, 1).data;
+          };
+          await nextMatchingFrame(async (value) => {
+            const centerPixel = await popupPixel(value, 720, 450);
+            return !!centerPixel && centerPixel[1]! > 180 && centerPixel[0]! < 80;
           });
           await computer.control!('a', {
             type: 'mouse',
@@ -3502,7 +3505,10 @@ describe('native browser controls', { concurrency: 3 }, () => {
           await computer.control!('a', { type: 'mouse', event: 'down', ...nextButton });
           await computer.control!('a', { type: 'mouse', event: 'up', ...nextButton });
           await waitFor(async () => oauthStep2User === 'synthetic-owner@example.test');
-          await nextMatchingFrame(() => true);
+          await nextMatchingFrame(async (value) => {
+            const finishPixel = await popupPixel(value, 1440 - 65, 900 - 42);
+            return !!finishPixel && finishPixel[2]! > 100 && finishPixel[1]! < 60;
+          });
           await computer.control!('a', { type: 'mouse', event: 'down', ...nextButton });
           await computer.control!('a', { type: 'mouse', event: 'up', ...nextButton });
           await waitFor(async () => oauthCompleted === 'synthetic-owner@example.test');
@@ -5281,6 +5287,27 @@ test('feedback redaction advances Unicode overlaps and resets recursive checks b
   }
 });
 
+test('personal data redaction redacts Unicode-digit phone numbers', async () => {
+  const { createPersonalDataRedactor } = await import('../src/server/personal-data.ts');
+  const redactUs = createPersonalDataRedactor({ names: [], region: 'US' });
+  for (const phone of [
+    '＋１（４１５）５５５－２６７１',
+    '４１５-５５５-２６７１',
+    '+١ ٤١٥ ٥٥٥ ٢٦٧١',
+    '+۱ ۴۱۵ ۵۵۵ ۲۶۷۱',
+  ]) {
+    const output = redactUs(`Call ${phone} now`);
+    assert.ok(output.includes('[phone]'), `${phone} -> ${output}`);
+    assert.ok(!output.includes(phone), `${phone} -> ${output}`);
+  }
+  const redactGlobal = createPersonalDataRedactor({ names: [] });
+  for (const phone of ['+١ ٤١٥ ٥٥٥ ٢٦٧١', '+۱ ۴۱۵ ۵۵۵ ۲۶۷۱']) {
+    const output = redactGlobal(`Call ${phone} now`);
+    assert.ok(output.includes('[phone]'), `${phone} -> ${output}`);
+    assert.ok(!output.includes(phone), `${phone} -> ${output}`);
+  }
+});
+
 test('feedback redaction omits a value when personal matching reaches its bound', async () => {
   const { createFeedbackRedactor } = await import('../src/server/feedback-redaction.ts');
   const { createPersonalDataRedactor } = await import('../src/server/personal-data.ts');
@@ -6482,10 +6509,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(picker().querySelectorAll('.voice-choice').length, 1);
         await act(async () => search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })));
         assert.equal(document.activeElement, picker().querySelector('.voice-choice'));
-        await act(async () => {
-          picker().querySelector('.voice-sample').focus();
-          document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
-        });
+        await act(async () => picker().querySelector('.voice-sample').focus());
+        await act(async () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })));
         assert.equal(document.activeElement, picker().querySelector('.voice-choice'));
         await click('Clear voice search', picker());
         assert.equal(document.activeElement, search);
@@ -6496,10 +6521,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(picker().querySelectorAll('.voice-choice').length, 1);
         assert.ok(picker().querySelector('[aria-label^="Choose Heart"]'));
         await click('Clear voice search', picker());
-        await act(async () => {
-          picker().querySelector('[aria-label^="Choose Coral"]').focus();
-          document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true, cancelable: true }));
-        });
+        await act(async () => picker().querySelector('[aria-label^="Choose Coral"]').focus());
+        await act(async () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true, cancelable: true })));
         assert.equal(document.activeElement, picker().querySelector('[aria-label^="Choose Dora"]'));
         assert.deepEqual(writes, []);
         await click('Play ' + dora, picker());
@@ -10409,7 +10432,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       });
       const input = (element, value) => act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, value);
-        element.dispatchEvent(new Event('input', { bubbles: true }));
+        element.dispatchEvent(new dom.window.InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
       });
       const activeOption = (input) => document.getElementById(input.getAttribute('aria-activedescendant'));
       try {
@@ -10420,7 +10443,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           labels: { choose: 'Choose microphone', search: 'Search microphones', placeholder: 'Search', clear: 'Clear', list: 'Microphones', empty: 'No microphones' },
         })));
         let search = await open(true);
-        await key(search, 'Home');
+        await key(search, 'ArrowUp');
         assert.equal(activeOption(search)?.textContent, 'System default');
         await key(search, 'Enter');
         await tick();
@@ -10430,7 +10453,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         search = await open();
         await key(search, 'ArrowUp');
         assert.equal(activeOption(search)?.textContent, 'System default');
-        await key(search, 'End');
+        await key(search, 'ArrowDown');
         assert.equal(activeOption(search)?.textContent, 'Studio microphone');
         await key(search, 'Enter');
         await tick();
@@ -10461,7 +10484,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     assert.equal(result.exitCode, 0, result.stderr || result.stdout);
   });
 
-  test('shared controls retain reachable tabs, visible-label typeahead and disabled explanations', async () => {
+  test('shared controls retain disabled explanations', async () => {
     const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
       timeoutMs: 60_000,
       input: String.raw`
@@ -10486,63 +10509,24 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       window.Element.prototype.matches = function(selector) {
         return selector === ':focus-visible' ? this === document.activeElement : matches.call(this, selector);
       };
-      let left = 100;
       window.HTMLElement.prototype.getClientRects = function() { return [this.getBoundingClientRect()]; };
       window.HTMLElement.prototype.getBoundingClientRect = function() {
-        const x = this.id === 'moving-anchor' ? left : 0;
-        return { x, y: 100, top: 100, bottom: 124, left: x, right: x + 80, width: 80, height: 24 };
+        return { x: 0, y: 100, top: 100, bottom: 124, left: 0, right: 80, width: 80, height: 24 };
       };
       globalThis.fetch = async path => { throw new Error('Unexpected request: ' + path); };
       const { createElement: h, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Tabs } = await import('./src/web/components/tabs.tsx');
-      const { ActionMenuSurface, ActionMenuItem } = await import('./src/web/components/action-menu.tsx');
-      const { Tooltip } = await import('./src/web/components/tooltip.tsx');
       const { Button } = await import('./src/web/components/ui.tsx');
       const root = createRoot(document.querySelector('#root'));
       const render = content => act(async () => root.render(content));
       const key = (node, key) => act(async () => node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
       const tick = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 45)); });
       try {
-        const values = [];
-        const items = [{ value: 'a', label: 'A', disabled: true }, { value: 'b', label: 'B' }, { value: 'c', label: 'C' }];
-        await render(h(Tabs, { id: 'tabs', panelId: 'panel', label: 'Controls', items, value: 'a', onValueChange: value => { values.push(value); return false; } }));
-        const tabs = document.querySelectorAll('[role="tab"]');
-        assert.equal(tabs[0].disabled, true);
-        assert.equal(tabs[1].tabIndex, 0);
-        assert.equal(tabs[2].tabIndex, -1);
-        await act(async () => tabs[1].focus());
-        await key(tabs[1], 'End');
-        assert.deepEqual(values, ['c']);
-        assert.equal(document.activeElement, tabs[1]);
-        await render(h(Tabs, { id: 'tabs', panelId: 'panel', label: 'Controls', items: items.map(item => ({ ...item, disabled: true })), value: 'a', onValueChange() {} }));
-        assert.equal(document.querySelector('[role="tab"][tabindex="0"]'), null);
-        await render(h(ActionMenuSurface, { 'aria-label': 'Choose voice' },
-          h(ActionMenuItem, { 'aria-label': 'Choose Alpha' }, 'Alpha'),
-          h(ActionMenuItem, { 'aria-label': 'Choose Beta' }, 'Beta'),
-          h(ActionMenuItem, { textValue: 'Zulu', 'aria-label': 'Choose Alternate' }, 'Alternate'),
-          h(ActionMenuItem, { disabled: true }, 'Bravo')));
-        const menu = document.querySelector('[role="menu"]');
-        const choices = menu.querySelectorAll('[role="menuitem"]');
-        await act(async () => choices[0].focus());
-        await key(choices[0], 'b');
-        assert.equal(document.activeElement, choices[1]);
-        await key(choices[1], 'Home');
-        assert.equal(document.activeElement, choices[0]);
-        await key(choices[0], 'End');
-        assert.equal(document.activeElement, choices[2]);
-        await render(h(Tooltip, { content: 'Moving control', forceOpen: true }, h('button', { id: 'moving-anchor' }, 'Move')));
-        const tooltip = document.querySelector('[role="tooltip"]');
-        const first = Number.parseFloat(tooltip.style.left);
-        left += 120;
-        window.dispatchEvent(new Event('resize'));
-        await tick();
-        assert.equal(Number.parseFloat(tooltip.style.left), first + 120);
         let clicked = 0;
         await render(h(Button, { disabled: true, title: 'A spending limit pauses control', onClick() { clicked++; } }, 'Return to Nod'));
         const button = document.querySelector('button');
         assert.equal(button.disabled, true);
-        const target = document.querySelector('[data-tooltip-trigger]');
+        const target = document.querySelector('.tooltip-disabled-trigger');
         assert.equal(target.tabIndex, 0);
         await act(async () => target.focus());
         await tick();

@@ -1,3 +1,13 @@
+body:has(> .dialog-portal > .dialog-content[data-open]) {
+  pointer-events: none;
+}
+.dialog-portal {
+  pointer-events: auto;
+}
+.dialog-portal:has(~ .dialog-portal > .dialog-content[data-open]) > .dialog-content,
+.dialog-content[data-nested-dialog-open] {
+  pointer-events: none;
+}
 .dialog-overlay {
   position: fixed;
   inset: 0;

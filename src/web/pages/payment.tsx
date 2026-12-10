@@ -36,18 +36,21 @@ function PrivateFormFrame({
 
 function BackToChat({ onClose }: { onClose?(): void }) {
   return (
-    <Button variant="outline" asChild>
-      <a
-        href="/"
-        onClick={(event) => {
-          if (onClose) {
-            event.preventDefault();
-            onClose();
-          } else returnToChat(event);
-        }}
-      >
-        Back to chat
-      </a>
+    <Button
+      variant="outline"
+      render={
+        <a
+          href="/"
+          onClick={(event) => {
+            if (onClose) {
+              event.preventDefault();
+              onClose();
+            } else returnToChat(event);
+          }}
+        />
+      }
+    >
+      Back to chat
     </Button>
   );
 }

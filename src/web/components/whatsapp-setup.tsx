@@ -302,12 +302,7 @@ export function WhatsAppSetup({
             you want notifications, link a second number instead.
           </p>
           <label className="channel-policy whatsapp-consent">
-            <Checkbox
-              checked={policy}
-              required
-              disabled={busy}
-              onChange={(event) => setPolicy(event.target.checked)}
-            />
+            <Checkbox checked={policy} required disabled={busy} onCheckedChange={setPolicy} />
             <span>
               WhatsApp doesn’t officially support this kind of link, so there’s a small risk your
               account gets restricted. I accept this and the{' '}

@@ -94,7 +94,7 @@ export function createLocalSpeechProvider(options: {
     if (!job) {
       idle = setTimeout(() => {
         stop(new SpeechProviderError('Local speech stopped.'));
-      }, options.idleMs ?? 300_000);
+      }, options.idleMs ?? 90_000);
       idle.unref();
       return;
     }

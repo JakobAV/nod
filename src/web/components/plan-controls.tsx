@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Toast } from '@base-ui/react/toast';
 import { LoaderCircle, Pencil, Plus } from './icons';
 import type { PhoneOffer, Schedule } from '../../shared/contracts';
 import {
@@ -48,80 +49,64 @@ async function patchSchedule(id: string, body: Record<string, unknown>) {
   return saved;
 }
 
-type Toast = {
-  id: number;
+type PlanNote = {
   text: string;
   kind?: 'info' | 'error';
   undo?(): void;
   phoneOffer?: PhoneOffer;
 };
-let toast: Toast | null = null;
-const toastListeners = new Set<() => void>();
-function showToast(value: Toast | null) {
-  toast = value;
-  for (const listener of toastListeners) listener();
+const planToasts = Toast.createToastManager<PlanNote>();
+function showToast(value: PlanNote | null) {
+  planToasts.close();
+  if (value)
+    planToasts.add({
+      description: value.text,
+      type: value.kind ?? 'success',
+      priority: value.kind === 'error' ? 'high' : 'low',
+      timeout: value.phoneOffer ? 0 : 6000,
+      data: value,
+    });
 }
 
-export function PlanToast() {
-  const [held, setHeld] = useState(false);
-  const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
-  useEffect(() => {
-    const change = () => setVisible(document.visibilityState === 'visible');
-    document.addEventListener('visibilitychange', change);
-    return () => document.removeEventListener('visibilitychange', change);
-  }, []);
-  const value = useSyncExternalStore(
-    (listener) => {
-      toastListeners.add(listener);
-      return () => toastListeners.delete(listener);
-    },
-    () => toast,
-    () => null,
-  );
-  useEffect(() => {
-    if (!value || held || !visible || value.phoneOffer) return;
-    const timer = setTimeout(() => {
-      if (toast?.id === value.id) showToast(null);
-    }, 6000);
-    return () => clearTimeout(timer);
-  }, [value, held, visible]);
-  useEffect(() => () => showToast(null), []);
-  return (
-    <div
-      className="plan-toast"
-      onPointerEnter={() => setHeld(true)}
-      onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setHeld(false);
-      }}
-    >
-      {value && (
-        <Notice kind={value.kind ?? 'success'}>
-          <span>{value.text}</span>
-          {value.undo && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                showToast(null);
-                value.undo!();
-              }}
-            >
-              Undo
-            </Button>
-          )}
-        </Notice>
-      )}
-      {value?.phoneOffer && (
+function PlanToasts() {
+  const { toasts } = Toast.useToastManager<PlanNote>();
+  return toasts.map((toast) => (
+    <Toast.Root key={toast.id} toast={toast}>
+      <div className={`notice notice-${toast.type}`}>
+        <Toast.Description render={<span />} />
+        {toast.data?.undo && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              showToast(null);
+              toast.data?.undo?.();
+            }}
+          >
+            Undo
+          </Button>
+        )}
+      </div>
+      {toast.data?.phoneOffer && (
         <PhoneOfferCard
-          offer={value.phoneOffer}
+          offer={toast.data.phoneOffer}
           path="form"
-          viewKey={String(value.id)}
+          viewKey={toast.id}
           onAnswered={() => showToast(null)}
         />
       )}
-    </div>
+    </Toast.Root>
+  ));
+}
+
+export function PlanToast() {
+  useEffect(() => () => showToast(null), []);
+  return (
+    <Toast.Provider toastManager={planToasts}>
+      <Toast.Viewport className="plan-toast">
+        <PlanToasts />
+      </Toast.Viewport>
+    </Toast.Provider>
   );
 }
 
@@ -145,7 +130,6 @@ export function useDirectChange(id: string) {
     setUncertain(false);
     setRetryable(false);
     showToast({
-      id: Date.now(),
       text: note,
       ...(undo
         ? {
@@ -179,14 +163,14 @@ export function useDirectChange(id: string) {
       pending.current = null;
       setUncertain(false);
       setRetryable(false);
-      showToast({ id: Date.now(), text: conflict, kind: 'info' });
+      showToast({ text: conflict, kind: 'info' });
       return conflict;
     }
     const canRetry = checked && current?.revision === expectedRevision;
     pending.current = change;
     setUncertain(true);
     setRetryable(canRetry);
-    showToast({ id: Date.now(), text: canRetry ? retryText : unknownText, kind: 'info' });
+    showToast({ text: canRetry ? retryText : unknownText, kind: 'info' });
     return canRetry ? retryText : unknownText;
   }
   async function apply(
@@ -209,7 +193,7 @@ export function useDirectChange(id: string) {
       if (cause instanceof ApiError && cause.status === 409)
         void pageDataCache.refresh(schedulesPath, true);
       const error = errorMessage(cause);
-      showToast({ id: Date.now(), text: error, kind: 'error' });
+      showToast({ text: error, kind: 'error' });
       return error;
     } finally {
       working.current = false;
@@ -344,24 +328,22 @@ export function ScheduleEditor({
         if (!change.busy) setEditing(open ? { ...schedule } : null);
       }}
     >
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={change.busy}
-          aria-label={`Edit schedule ${schedule.title}`}
-        >
-          <Pencil size={16} aria-hidden="true" />
-          Edit schedule
-        </Button>
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={change.busy}
+            aria-label={`Edit schedule ${schedule.title}`}
+          />
+        }
+      >
+        <Pencil size={16} aria-hidden="true" />
+        Edit schedule
       </DialogTrigger>
       {editing && (
-        <DialogContent
-          className="schedule-editor-dialog"
-          aria-describedby={undefined}
-          aria-busy={change.busy}
-        >
+        <DialogContent className="schedule-editor-dialog" aria-busy={change.busy}>
           <DialogTitle>Edit schedule</DialogTitle>
           <ScheduleEditorForm schedule={editing} change={change} onClose={() => setEditing(null)} />
         </DialogContent>
@@ -768,7 +750,7 @@ function TaskScheduleForm({
       pageDataCache.update<Schedule[]>('/api/schedules', (items) => [saved, ...(items ?? [])]);
       void pageDataCache.refresh('/api/schedules', true);
       if (mounted.current) {
-        showToast({ id: Date.now(), text: `Scheduled ${saved.title}.`, phoneOffer });
+        showToast({ text: `Scheduled ${saved.title}.`, phoneOffer });
         onCreated();
       }
     } catch (cause) {

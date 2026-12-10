@@ -1,7 +1,11 @@
-.chat-emoji-popover {
-  position: fixed;
+.chat-emoji-positioner {
   z-index: 100;
+}
+
+.chat-emoji-popover {
   display: flex;
+  width: min(328px, calc(100vw - 16px));
+  height: min(360px, var(--available-height));
   max-width: calc(100vw - 16px);
   padding: 0;
   border: 1px solid var(--border);
@@ -13,6 +17,8 @@
 
 .chat-emoji-popover.is-compact {
   display: block;
+  width: min(312px, calc(100vw - 16px));
+  height: auto;
   padding: 4px;
   border-radius: var(--radius-full);
 }
@@ -45,7 +51,7 @@
 }
 
 .chat-reaction-strip button:hover,
-.chat-reaction-strip button[aria-pressed='true'] {
+.chat-reaction-strip button[data-pressed] {
   background: var(--control);
 }
 

@@ -18,8 +18,8 @@ import {
 } from './vault-item-form';
 import { VaultBackButton, VaultEntryIcon, VaultSurface, VaultTitle } from './vault-surface';
 import {
+  AlertDialog,
   Button,
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -632,7 +632,7 @@ export function VaultDetails({
           Delete {item}
         </button>
       )}
-      <Dialog
+      <AlertDialog
         open={deleting}
         onOpenChange={(open) => {
           if (!open && !saving) {
@@ -643,11 +643,8 @@ export function VaultDetails({
       >
         <DialogContent
           className="vault-confirm"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            footer.current?.querySelector<HTMLButtonElement>('button')?.focus();
-          }}
-          onCloseAutoFocus={(event) => event.preventDefault()}
+          initialFocus={() => footer.current?.querySelector<HTMLButtonElement>('button') ?? true}
+          finalFocus={false}
         >
           <DialogTitle>Delete this {item}?</DialogTitle>
           <DialogDescription>{removal}</DialogDescription>
@@ -668,7 +665,7 @@ export function VaultDetails({
             </Button>
           </div>
         </DialogContent>
-      </Dialog>
+      </AlertDialog>
     </VaultSurface>
   );
 }

@@ -31,6 +31,8 @@ function quote(value: string) {
   return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
+const windowsHostPath = /^(?:[a-z]:[\\/]|\\\\)/i;
+
 function workspacePath(path: string) {
   return process.platform === 'win32' ? path.replace(/^[a-z]:/i, '').replaceAll('\\', '/') : path;
 }
@@ -308,6 +310,17 @@ export function createSandbox(workspace: WorkspaceSession, timeZone?: string) {
         }
       : {}),
     execute: async (id, params, signal, onUpdate, context) => {
+      if (
+        ['read', 'write', 'edit'].includes(definition.name) &&
+        params &&
+        typeof params === 'object' &&
+        'path' in params &&
+        typeof params.path === 'string' &&
+        windowsHostPath.test(params.path.trim().replace(/^@/, ''))
+      )
+        throw new Error(
+          `That path (${params.path.trim()}) is on the Windows host, not in the private Linux workspace. Use the files tool to access files on the owner's computer.`,
+        );
       const result = await workspaceOutputs(
         () => definition.execute(id, params, signal, onUpdate, { ...context, cwd }),
         workspace,

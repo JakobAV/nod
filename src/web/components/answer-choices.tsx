@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Radio } from '@base-ui/react/radio';
+import { RadioGroup } from '@base-ui/react/radio-group';
 import {
   choiceAnswerText,
   type AnswerChoices as AnswerChoicesValue,
@@ -200,44 +202,64 @@ export function AnswerChoices({
       )}
       <div
         className="choice-card-list"
-        role={multiple ? 'group' : 'radiogroup'}
-        aria-labelledby={title ? `${id}-question` : undefined}
+        role={multiple ? 'group' : undefined}
+        aria-labelledby={multiple && title ? `${id}-question` : undefined}
       >
-        {options.map((option) => {
-          const on = picked.includes(option);
-          return (
-            <button
-              key={option.id}
-              type="button"
-              className="answer-choice choice-card-row"
-              data-chosen={on || undefined}
-              {...(multiple ? { 'aria-pressed': on } : { role: 'radio', 'aria-checked': on })}
-              aria-disabled={locked}
-              onClick={() => {
-                if (unavailable.current || pending.current) return;
-                setError('');
-                if (!multiple) setText('');
-                setSelected((current) =>
-                  !multiple
-                    ? [option.id]
-                    : on
-                      ? current.filter((value) => value !== option.id)
-                      : [...current, option.id],
-                );
-              }}
-            >
-              <span
-                className="card-radio"
-                data-multiple={multiple || undefined}
-                data-on={on || undefined}
-                aria-hidden="true"
+        {multiple ? (
+          options.map((option) => {
+            const on = picked.includes(option);
+            return (
+              <button
+                key={option.id}
+                type="button"
+                className="answer-choice choice-card-row"
+                data-chosen={on || undefined}
+                aria-pressed={on}
+                aria-disabled={locked}
+                onClick={() => {
+                  if (unavailable.current || pending.current) return;
+                  setError('');
+                  setSelected((current) =>
+                    on ? current.filter((value) => value !== option.id) : [...current, option.id],
+                  );
+                }}
               >
-                {on && <Check size={11} />}
-              </span>
-              <ChoiceCopy label={choiceAnswerText([option])} />
-            </button>
-          );
-        })}
+                <ChoiceMark multiple on={on} />
+                <ChoiceCopy label={choiceAnswerText([option])} />
+              </button>
+            );
+          })
+        ) : (
+          <RadioGroup
+            className="choice-card-options"
+            aria-labelledby={title ? `${id}-question` : undefined}
+            value={picked[0]?.id ?? null}
+            readOnly={locked}
+            onValueChange={(value: string | null) => {
+              if (!value || unavailable.current || pending.current) return;
+              setError('');
+              setText('');
+              setSelected([value]);
+            }}
+          >
+            {options.map((option) => {
+              const on = picked.includes(option);
+              return (
+                <Radio.Root
+                  key={option.id}
+                  value={option.id}
+                  nativeButton
+                  render={<button type="button" />}
+                  className="answer-choice choice-card-row"
+                  data-chosen={on || undefined}
+                >
+                  <ChoiceMark on={on} />
+                  <ChoiceCopy label={choiceAnswerText([option])} />
+                </Radio.Root>
+              );
+            })}
+          </RadioGroup>
+        )}
         <div className="choice-card-row choice-card-input">
           <span
             className="choice-card-pen"
@@ -289,6 +311,19 @@ export function AnswerChoices({
         </button>
       </div>
     </section>
+  );
+}
+
+function ChoiceMark({ multiple, on }: { multiple?: boolean; on: boolean }) {
+  return (
+    <span
+      className="card-radio"
+      data-multiple={multiple || undefined}
+      data-on={on || undefined}
+      aria-hidden="true"
+    >
+      {on && <Check size={11} />}
+    </span>
   );
 }
 

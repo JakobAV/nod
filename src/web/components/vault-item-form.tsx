@@ -86,7 +86,7 @@ function AuthenticatorKeyField({ saved, disabled }: { saved: boolean; disabled: 
             name="removeAuthenticator"
             checked={removing}
             disabled={disabled}
-            onChange={(event) => setRemoving(event.target.checked)}
+            onCheckedChange={setRemoving}
           />
           <span>Remove saved key</span>
         </label>

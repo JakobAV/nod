@@ -288,6 +288,8 @@ app.whenReady().then(async () => {
     });
     await mkdir(join(application, 'resources/engine/windows-runtime'), { recursive: true });
     await writeFile(join(application, 'resources/engine/windows-runtime/manifest.json'), '{}');
+    await mkdir(join(application, 'resources/engine/src/shared'), { recursive: true });
+    await writeFile(join(application, 'resources/engine/src/shared/app-pages.json'), '{}');
     const stage = join(root, `stage-${version}`);
     await mkdir(stage);
     installers[version] = join(stage, 'nod-Setup-x64.exe');

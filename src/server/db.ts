@@ -14,6 +14,7 @@ export function poolSize(value: string | undefined, fallback: number) {
 export function createPool(config: pg.PoolConfig) {
   const created = new pg.Pool({
     connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 15_000,
     query_timeout: 30_000,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
@@ -25,7 +26,7 @@ export function createPool(config: pg.PoolConfig) {
 
 export const pool = createPool({
   connectionString: databaseUrl,
-  max: poolSize(process.env.DATABASE_POOL_MAX, 12),
+  max: poolSize(process.env.DATABASE_POOL_MAX, 6),
 });
 
 const cancellationQueues = new WeakMap<pg.Pool, Promise<void>>();

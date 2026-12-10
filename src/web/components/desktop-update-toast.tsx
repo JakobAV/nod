@@ -105,20 +105,24 @@ export function DesktopUpdateToast() {
                 : 'Restart to update'}
           </Button>
           {failure && (
-            <Button asChild variant="outline" size="sm">
-              <a
-                href="https://nod.n8n.io/docs/get-started/install-desktop/"
-                target="_blank"
-                rel="noreferrer"
-                onClick={(event) => {
-                  event.preventDefault();
-                  void downloadDesktopUpdate()
-                    .then((opened) => (opened ? dismissDesktopUpdate(failure.id) : undefined))
-                    .catch((error) => setFailed({ key: statusKey, message: error.message }));
-                }}
-              >
-                Download Nod
-              </a>
+            <Button
+              variant="outline"
+              size="sm"
+              render={
+                <a
+                  href="https://nod.n8n.io/docs/get-started/install-desktop/"
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void downloadDesktopUpdate()
+                      .then((opened) => (opened ? dismissDesktopUpdate(failure.id) : undefined))
+                      .catch((error) => setFailed({ key: statusKey, message: error.message }));
+                  }}
+                />
+              }
+            >
+              Download Nod
             </Button>
           )}
           <Button

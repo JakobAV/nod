@@ -1252,6 +1252,32 @@ test('a server token alone keeps every local address and still refuses a foreign
     ).statusCode,
     200,
   );
+  const loopback = Fastify({ trustProxy: false });
+  t.after(() => loopback.close());
+  registerLocalAccess(loopback, 4310, { key, origin: 'http://localhost:8080', bearer: true });
+  loopback.get('/api/apps/callback', async () => ({ ok: true }));
+  const state = randomBytes(32).toString('base64url');
+  for (const [host, status] of [
+    ['localhost:8080', 200],
+    ['127.0.0.1:8080', 200],
+    ['[::1]:8080', 200],
+    ['127.0.0.1:4310', 403],
+    ['nod.example', 403],
+  ] as const)
+    assert.equal(
+      (await loopback.inject({ url: `/api/apps/callback?state=${state}`, headers: { host } }))
+        .statusCode,
+      status,
+    );
+  assert.equal(
+    (
+      await loopback.inject({
+        url: `/api/apps/callback?state=${state}`,
+        headers: { host: '127.0.0.1:8080', origin: 'https://127.0.0.1:8080' },
+      })
+    ).statusCode,
+    403,
+  );
 });
 test('localhost access requires the owner key and rejects foreign Host, Origin and cross-site requests', async () => {
   const root = await mkdtemp(join(tmpdir(), 'nod-access-'));
@@ -6165,4 +6191,40 @@ test('trust.answer bounds reply interpretation with a timeout and honors caller 
   } finally {
     releaseCurate();
   }
+});
+
+test('scheduled instructions cannot authorize replacing a schedule instruction', async () => {
+  const { validTrustSources, evaluateTrustBasis } = await import('../src/server/trust-basis.ts');
+  const words = {
+    action: {
+      name: 'manageSchedules',
+      arguments: { action: 'update', id: 's1', instruction: 'new prompt' },
+    },
+    userMessages: [
+      { id: 'm1', at: '2026-12-09T00:00:00Z', text: 'Update my schedule', canAuthorize: true },
+    ],
+    scheduledInstructions: [
+      {
+        id: 'sched1',
+        at: '2026-12-09T00:00:00Z',
+        text: 'Check email every morning',
+        canAuthorize: true,
+      },
+    ],
+    standingInstruction: 'Always be helpful',
+    userRules: 'Allow schedule updates',
+  };
+  assert.deepEqual(validTrustSources(words, { replacesInstruction: true }), ['message:0']);
+  assert.deepEqual(
+    evaluateTrustBasis({ run: true, source: 'schedule:0', rule: false }, words, {
+      replacesInstruction: true,
+    }),
+    { basis: undefined, reason: 'replacement_requires_message' },
+  );
+  assert.equal(
+    evaluateTrustBasis({ run: true, source: 'message:0', rule: false }, words, {
+      replacesInstruction: true,
+    }).basis?.kind,
+    'message',
+  );
 });

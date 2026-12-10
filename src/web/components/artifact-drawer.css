@@ -132,7 +132,7 @@
 
 :root[data-desktop='true']
   .artifact-drawer-header
-  :is(button, a, select, summary, input, [draggable], .artifact-drawer-nav span) {
+  :is(button, a, summary, input, [draggable], .artifact-drawer-nav span) {
   -webkit-app-region: no-drag;
 }
 
@@ -167,13 +167,15 @@
 }
 
 .artifact-drawer-picker {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   max-width: 100%;
-  padding-block: 2px;
+  padding: 2px 0;
+  border: 0;
   border-radius: var(--control-radius);
+  background: transparent;
+  color: inherit;
   vertical-align: top;
 }
 
@@ -191,20 +193,9 @@
   background: var(--control-hover);
 }
 
-.artifact-drawer-picker:focus-within {
+.artifact-drawer-picker:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
-}
-
-.artifact-drawer-picker select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  font: inherit;
-  cursor: pointer;
 }
 
 .artifact-drawer-actions {
@@ -266,7 +257,7 @@
   color: var(--foreground);
 }
 
-.artifact-segmented button[aria-pressed='true'] {
+.artifact-segmented button[data-pressed] {
   background: var(--surface);
   color: var(--foreground);
   box-shadow: var(--shadow-sm);
@@ -860,7 +851,11 @@
   padding: 0 12px;
 }
 
-.artifact-zoom [aria-pressed='true'] {
+.artifact-zoom-fit {
+  display: contents;
+}
+
+.artifact-zoom [data-pressed] {
   background: var(--control-active);
   color: var(--foreground);
 }

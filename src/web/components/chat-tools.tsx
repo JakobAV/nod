@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Autocomplete } from '@base-ui/react/autocomplete';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import { visit } from 'unist-util-visit';
@@ -58,9 +59,6 @@ export function ChatTools({ files, tasks = [] }: { files: ImagePreview[]; tasks?
     loading: boolean;
   }>({ query: '', items: [], error: '', loading: false });
   const [attempt, setAttempt] = useState(0);
-  const [selectedIndex, setSelectedIndex] = useState(-1);
-  const list = useRef<HTMLDivElement>(null);
-  const revealSelection = useRef(false);
   const id = useId();
   const trimmedQuery = query.trim();
   const currentSearch = search.query === trimmedQuery;
@@ -75,7 +73,6 @@ export function ChatTools({ files, tasks = [] }: { files: ImagePreview[]; tasks?
     previousFocus.current = document.activeElement as HTMLElement | null;
     pendingAction.current = null;
     setQuery('');
-    setSelectedIndex(-1);
     setMode(mode);
     setOpened(true);
   }
@@ -92,7 +89,7 @@ export function ChatTools({ files, tasks = [] }: { files: ImagePreview[]; tasks?
         isEditingTarget(event.target)
       )
         return;
-      if (document.querySelector('[role="dialog"],dialog[open]')) return;
+      if (document.querySelector('[role="dialog"],[role="alertdialog"],dialog[open]')) return;
       if (
         event.key.toLowerCase() === 'k' ||
         (desktopSettingsAvailable() && event.key.toLowerCase() === 'f')
@@ -187,18 +184,6 @@ export function ChatTools({ files, tasks = [] }: { files: ImagePreview[]; tasks?
             ),
         }))
       : commands;
-  const selected = selectedIndex >= 0 && selectedIndex < entries.length ? selectedIndex : -1;
-  const optionId = (index: number) => `${id}-option-${index}`;
-  useEffect(() => {
-    if (!revealSelection.current || selected < 0) return;
-    const item = document.getElementById(optionId(selected));
-    const container = list.current;
-    if (!item || !container) return;
-    const bounds = container.getBoundingClientRect();
-    const target = item.getBoundingClientRect();
-    if (target.top < bounds.top) container.scrollTop -= bounds.top - target.top;
-    else if (target.bottom > bounds.bottom) container.scrollTop += target.bottom - bounds.bottom;
-  }, [selected, query, entries.length]);
   function choose(index: number) {
     const entry = entries[index];
     if (!entry) return;
@@ -208,11 +193,6 @@ export function ChatTools({ files, tasks = [] }: { files: ImagePreview[]; tasks?
       if (account === requestAccountVersion()) entry.action(capture);
     };
     setOpened(false);
-  }
-  function changeQuery(value: string) {
-    setQuery(value);
-    setSelectedIndex(-1);
-    if (list.current) list.current.scrollTop = 0;
   }
   return (
     <>
@@ -229,164 +209,148 @@ export function ChatTools({ files, tasks = [] }: { files: ImagePreview[]; tasks?
           <Search size={16} />
         </Button>
       </span>
-      <Dialog open={opened} onOpenChange={setOpened}>
+      <Dialog
+        open={opened}
+        onOpenChange={setOpened}
+        onOpenChangeComplete={(next) => {
+          if (next) return;
+          const action = pendingAction.current;
+          pendingAction.current = null;
+          if (action) action();
+          else if (previousFocus.current?.isConnected)
+            previousFocus.current.focus({ preventScroll: true });
+        }}
+      >
         <DialogContent
           className="chat-search-dialog"
-          aria-describedby={undefined}
           data-analytics-private
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            input.current?.focus();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const action = pendingAction.current;
-            pendingAction.current = null;
-            if (action) action();
-            else if (previousFocus.current?.isConnected)
-              previousFocus.current.focus({ preventScroll: true });
-          }}
+          initialFocus={input}
+          finalFocus={false}
         >
           <DialogTitle>{mode === 'find' ? 'Search chat' : 'Commands'}</DialogTitle>
-          <SearchField
-            inputRef={input}
-            role="combobox"
-            aria-label={mode === 'find' ? 'Search messages' : 'Search commands'}
-            aria-autocomplete="list"
-            aria-expanded={entries.length > 0}
-            aria-controls={`${id}-results`}
-            aria-activedescendant={selected >= 0 ? optionId(selected) : undefined}
-            aria-describedby={`${id}-keys`}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={mode === 'find' ? 'Search messages' : 'Go to a page, file, or task'}
+          <Autocomplete.Root
+            inline
+            open={opened}
+            filter={null}
             value={query}
-            onClear={() => {
-              changeQuery('');
-              input.current?.focus();
-            }}
-            maxLength={200}
-            onChange={(event) => changeQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (
-                event.nativeEvent.isComposing ||
-                event.nativeEvent.keyCode === 229 ||
-                event.altKey ||
-                event.ctrlKey ||
-                event.metaKey
-              )
-                return;
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                choose(selected < 0 ? 0 : selected);
-              } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault();
-                if (!entries.length) return;
-                revealSelection.current = true;
-                setSelectedIndex(
-                  event.key === 'ArrowDown'
-                    ? (selected + 1) % entries.length
-                    : selected < 0
-                      ? entries.length - 1
-                      : (selected - 1 + entries.length) % entries.length,
-                );
+            onValueChange={setQuery}
+          >
+            <Autocomplete.Input
+              ref={input}
+              render={
+                <SearchField
+                  onClear={() => {
+                    setQuery('');
+                    input.current?.focus();
+                  }}
+                />
               }
-            }}
-          />
-          <div ref={list} className="chat-tool-results" aria-busy={loading}>
-            <div
-              id={`${id}-results`}
-              role="listbox"
-              aria-label={mode === 'find' ? 'Search results' : 'Commands'}
-            >
-              {entries.map((entry, index) => {
-                const message = 'message' in entry ? entry.message : undefined;
-                let snippet = '';
-                if (message) {
-                  const text = searchText(message.audioCaption ?? message.text);
-                  const match = text.toLocaleLowerCase().indexOf(trimmedQuery.toLocaleLowerCase());
-                  const start = Math.max(0, match - 60);
-                  snippet =
-                    match < 0 && message.snippet
-                      ? searchText(message.snippet)
-                      : text
-                        ? `${start > 0 ? '…' : ''}${text.slice(start, start + 220)}${text.length > start + 220 ? '…' : ''}`
-                        : message.attachments.map((item) => item.name).join(', ') ||
-                          'Audio message';
-                }
-                return (
-                  <button
-                    key={entry.id}
-                    id={optionId(index)}
-                    type="button"
-                    role="option"
-                    aria-selected={selected === index}
-                    tabIndex={-1}
-                    onPointerMove={(event) => {
-                      if (event.pointerType === 'mouse') {
-                        revealSelection.current = false;
-                        setSelectedIndex(index);
-                      }
-                    }}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => choose(index)}
+              aria-label={mode === 'find' ? 'Search messages' : 'Search commands'}
+              aria-describedby={`${id}-keys`}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={mode === 'find' ? 'Search messages' : 'Go to a page, file, or task'}
+              maxLength={200}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== 'Enter' ||
+                  event.nativeEvent.isComposing ||
+                  event.altKey ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.currentTarget.hasAttribute('aria-activedescendant')
+                )
+                  return;
+                event.preventDefault();
+                event.preventBaseUIHandler();
+                choose(0);
+              }}
+            />
+            <div className="chat-tool-results" aria-busy={loading}>
+              <Autocomplete.List aria-label={mode === 'find' ? 'Search results' : 'Commands'}>
+                {entries.map((entry, index) => {
+                  const message = 'message' in entry ? entry.message : undefined;
+                  let snippet = '';
+                  if (message) {
+                    const text = searchText(message.audioCaption ?? message.text);
+                    const match = text
+                      .toLocaleLowerCase()
+                      .indexOf(trimmedQuery.toLocaleLowerCase());
+                    const start = Math.max(0, match - 60);
+                    snippet =
+                      match < 0 && message.snippet
+                        ? searchText(message.snippet)
+                        : text
+                          ? `${start > 0 ? '…' : ''}${text.slice(start, start + 220)}${text.length > start + 220 ? '…' : ''}`
+                          : message.attachments.map((item) => item.name).join(', ') ||
+                            'Audio message';
+                  }
+                  return (
+                    <Autocomplete.Item
+                      key={entry.id}
+                      value={entry.id}
+                      index={index}
+                      nativeButton
+                      render={<button type="button" />}
+                      onClick={() => choose(index)}
+                    >
+                      {message ? (
+                        <>
+                          <span className="chat-search-meta">
+                            <strong>{message.role === 'user' ? 'You' : 'Nod'}</strong>
+                            <time dateTime={message.createdAt}>
+                              {formatDateTime(message.createdAt, dateFormat)}
+                            </time>
+                            <ArrowUpRight size={14} aria-hidden="true" />
+                          </span>
+                          <span className="chat-search-excerpt">
+                            {highlighted(snippet, trimmedQuery)}
+                          </span>
+                        </>
+                      ) : 'label' in entry ? (
+                        entry.label
+                      ) : null}
+                    </Autocomplete.Item>
+                  );
+                })}
+              </Autocomplete.List>
+              {loading ? (
+                <div className="chat-search-loading" role="status" aria-label="Searching messages">
+                  {[0, 1, 2].map((item) => (
+                    <div className="chat-search-skeleton" key={item} aria-hidden="true">
+                      <Skeleton style={{ width: '28%' }} />
+                      <Skeleton style={{ width: '92%' }} />
+                      <Skeleton style={{ width: '68%' }} />
+                    </div>
+                  ))}
+                </div>
+              ) : error ? (
+                <div className="chat-search-state">
+                  <p role="alert">{error}</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAttempt((value) => value + 1)}
                   >
-                    {message ? (
-                      <>
-                        <span className="chat-search-meta">
-                          <strong>{message.role === 'user' ? 'You' : 'Nod'}</strong>
-                          <time dateTime={message.createdAt}>
-                            {formatDateTime(message.createdAt, dateFormat)}
-                          </time>
-                          <ArrowUpRight size={14} aria-hidden="true" />
-                        </span>
-                        <span className="chat-search-excerpt">
-                          {highlighted(snippet, trimmedQuery)}
-                        </span>
-                      </>
-                    ) : 'label' in entry ? (
-                      entry.label
-                    ) : null}
-                  </button>
-                );
-              })}
+                    Try again
+                  </Button>
+                </div>
+              ) : !entries.length ? (
+                <div className="chat-search-state" role={trimmedQuery ? 'status' : undefined}>
+                  {mode === 'commands' ? (
+                    <p>No commands found.</p>
+                  ) : trimmedQuery ? (
+                    <>
+                      <strong>No matching messages</strong>
+                      <p>Try another word or phrase.</p>
+                    </>
+                  ) : (
+                    <p>Search by word, name, or phrase.</p>
+                  )}
+                </div>
+              ) : null}
             </div>
-            {loading ? (
-              <div className="chat-search-loading" role="status" aria-label="Searching messages">
-                {[0, 1, 2].map((item) => (
-                  <div className="chat-search-skeleton" key={item} aria-hidden="true">
-                    <Skeleton style={{ width: '28%' }} />
-                    <Skeleton style={{ width: '92%' }} />
-                    <Skeleton style={{ width: '68%' }} />
-                  </div>
-                ))}
-              </div>
-            ) : error ? (
-              <div className="chat-search-state">
-                <p role="alert">{error}</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAttempt((value) => value + 1)}
-                >
-                  Try again
-                </Button>
-              </div>
-            ) : !entries.length ? (
-              <div className="chat-search-state" role={trimmedQuery ? 'status' : undefined}>
-                {mode === 'commands' ? (
-                  <p>No commands found.</p>
-                ) : trimmedQuery ? (
-                  <>
-                    <strong>No matching messages</strong>
-                    <p>Try another word or phrase.</p>
-                  </>
-                ) : (
-                  <p>Search by word, name, or phrase.</p>
-                )}
-              </div>
-            ) : null}
-          </div>
+          </Autocomplete.Root>
           <footer className="chat-search-help">
             <span className="chat-search-count" role="status">
               {loading

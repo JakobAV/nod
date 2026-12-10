@@ -47,6 +47,7 @@ export type ModelProvider = (typeof apiKeyConnectionProviders)[number] | 'bifros
 export const usesServerAddress = (provider: ModelProvider) =>
   provider === 'compatible' || provider === 'bifrost';
 export type ModelMethod = 'api_key' | 'subscription' | 'oauth';
+export type SignInModelProvider = 'openai' | 'anthropic' | 'openrouter';
 export type ModelEffort = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export const openAIRegions = {
@@ -111,10 +112,10 @@ export interface ModelSelection {
   effort: ModelEffort;
 }
 
-export type ModelLane = 'schedule' | 'background';
+export type ModelLane = 'schedule';
 export type ModelRoute = ModelSelection | 'light';
 export type ModelRoutes = Partial<Record<ModelLane, ModelRoute | null>>;
-export type WorkKind = 'chat' | ModelLane;
+export type WorkKind = 'chat' | 'schedule' | 'background';
 
 export interface WorkModel {
   selection: ModelSelection;
@@ -168,7 +169,7 @@ export function routeModel(
   if (task) return { selection: task, follows: 'task' };
   const schedule = kind === 'schedule' ? present(own.schedule) : undefined;
   if (schedule) return { selection: schedule, follows: 'schedule' };
-  const route = kind === 'chat' ? undefined : models.routes?.[kind];
+  const route = kind === 'chat' ? undefined : models.routes?.schedule;
   if (route === 'light' && models.light) return { selection: models.light, follows: 'light' };
   const lane = route === 'light' ? undefined : present(route);
   if (lane) return { selection: lane, follows: 'lane' };
@@ -213,6 +214,49 @@ export function modelPricingSignature(
     return undefined;
   const longCacheWrites = pricing.longCacheWrites ?? supportsLongCacheWrites(api);
   return JSON.stringify([...rates(pricing), ...tiers, ...(longCacheWrites ? ['1h'] : [])]);
+}
+
+export const emptyWorkUsage = (): WorkUsage => ({
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  cacheWrite1h: 0,
+  agentUsd: 0,
+  otherUsd: 0,
+  models: [],
+  pricingSignatures: [],
+  tokensAbove: [],
+});
+export function addWorkUsage(target: WorkUsage, usage: WorkUsage) {
+  for (const key of ['input', 'output', 'cacheRead', 'cacheWrite', 'agentUsd', 'otherUsd'] as const)
+    target[key] += Number(usage[key]);
+  target.cacheWrite1h = (target.cacheWrite1h ?? 0) + (usage.cacheWrite1h ?? 0);
+  target.models = [...new Set([...target.models, ...usage.models])].sort();
+  target.pricingSignatures = [
+    ...new Set([...(target.pricingSignatures ?? []), ...(usage.pricingSignatures ?? [])]),
+  ];
+  const bands = (target.tokensAbove ??= []);
+  for (const [index, band] of (usage.tokensAbove ?? []).entries()) {
+    const previous = bands[index];
+    const [threshold, input, output, cacheRead, cacheWrite, cacheWrite1h] = band;
+    bands[index] = previous
+      ? [
+          threshold,
+          input + previous[1],
+          output + previous[2],
+          cacheRead + previous[3],
+          cacheWrite + previous[4],
+          cacheWrite1h + previous[5],
+        ]
+      : band;
+  }
+}
+
+export function sumWorkUsage(...usages: Array<WorkUsage | undefined>) {
+  const total = emptyWorkUsage();
+  for (const usage of usages) if (usage) addWorkUsage(total, usage);
+  return total;
 }
 
 export function canReuseWorkCost(
@@ -503,7 +547,9 @@ export const cloudflareGatewayPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 export function modelSource(connection: Pick<ModelConnection, 'provider' | 'method'>) {
   return connection.method === 'subscription'
-    ? 'ChatGPT plan'
+    ? connection.provider === 'anthropic'
+      ? 'Claude plan'
+      : 'ChatGPT plan'
     : connection.provider === 'openai' || connection.provider === 'anthropic'
       ? `${modelProviderNames[connection.provider]} API`
       : modelProviderNames[connection.provider];

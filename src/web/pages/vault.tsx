@@ -255,13 +255,12 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
             <ActionMenu
               label="Add to Vault"
               open={menu}
-              onOpenChange={setMenu}
-              contentClassName="vault-new-menu"
-              onCloseAutoFocus={(event) => {
-                if (!openingDialog.current) return;
-                openingDialog.current = false;
-                event.preventDefault();
+              onOpenChange={(next) => {
+                if (next) openingDialog.current = false;
+                setMenu(next);
               }}
+              contentClassName="vault-new-menu"
+              finalFocus={() => !openingDialog.current}
               trigger={
                 <button ref={newTrigger} type="button" className="button button-primary button-sm">
                   <Plus size={16} aria-hidden="true" />

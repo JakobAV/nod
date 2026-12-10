@@ -164,8 +164,22 @@ Section "nod"
       SetErrorLevel 1
       Abort
   resources_moved:
+  ClearErrors
   File /r "${APP_DIR}\*"
+  IfErrors install_failed
+  IfFileExists "$INSTDIR\resources\engine\src\shared\app-pages.json" install_verified
+  install_failed:
+    IfFileExists "$INSTDIR\previous-resources\*.*" 0 install_abort
+      RMDir /r "$INSTDIR\resources"
+      Rename "$INSTDIR\previous-resources" "$INSTDIR\resources"
+    install_abort:
+    MessageBox MB_ICONSTOP "Nod could not finish extracting its files. Check free disk space and close any program using the Nod folder, then run this installer again." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  install_verified:
+  ClearErrors
   Rename "$INSTDIR\previous-resources\engine\windows-runtime\guest.tar.gz" "$INSTDIR\resources\engine\windows-runtime\guest.tar.gz"
+  ClearErrors
   RMDir /r "$INSTDIR\previous-resources"
   IfFileExists "$EXEDIR\nod-Runtime-win32-x64.tar.gz" 0 runtime_copied
     ClearErrors

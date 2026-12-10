@@ -52,12 +52,6 @@
 .usage-limit-input .input {
   width: 96px;
   min-height: var(--control-height-sm);
-  appearance: textfield;
-}
-.usage-limit-input .input::-webkit-inner-spin-button,
-.usage-limit-input .input::-webkit-outer-spin-button {
-  appearance: none;
-  margin: 0;
 }
 .usage-row-cost {
   display: grid;

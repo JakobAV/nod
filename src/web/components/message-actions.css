@@ -193,8 +193,8 @@
   cursor: default;
 }
 
-.chat-message-menu {
-  position: fixed;
+.action-menu-surface.chat-message-menu {
+  width: min(188px, calc(100vw - 16px));
 }
 
 @keyframes reaction-pin-in {

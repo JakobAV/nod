@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { FileText, Minus, Plus } from './icons';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
-import { Button } from './ui';
+import { Button, Toggle, ToggleGroup } from './ui';
 import { PreviewLoading } from './attachment-status';
 
 export type PreviewPdfDocument = Pick<PDFDocumentProxy, 'numPages' | 'getPage'>;
@@ -280,22 +280,19 @@ export default function PdfPreview({
             </div>
           </div>
           <div className="artifact-zoom" role="group" aria-label="PDF view">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={fit === 'page' && zoom === 1}
-              onClick={() => fitTo('page')}
+            <ToggleGroup
+              className="artifact-zoom-fit"
+              aria-label="Fit"
+              value={zoom === 1 ? [fit] : []}
+              onValueChange={([value]) => fitTo(value ?? fit)}
             >
-              Fit page
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={fit === 'width' && zoom === 1}
-              onClick={() => fitTo('width')}
-            >
-              Fit width
-            </Button>
+              <Toggle value="page" render={<Button variant="ghost" size="sm" />}>
+                Fit page
+              </Toggle>
+              <Toggle value="width" render={<Button variant="ghost" size="sm" />}>
+                Fit width
+              </Toggle>
+            </ToggleGroup>
             <span className="artifact-zoom-divider" aria-hidden="true" />
             <Button
               variant="ghost"

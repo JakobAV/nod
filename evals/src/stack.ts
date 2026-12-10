@@ -434,16 +434,25 @@ export async function startStack(options: {
         throw new Error(
           `${model.provider} has no light model that costs no more than ${model.name}, so --background-model light would run ${model.name}.`,
         );
-      await models.setRoute(
-        'background',
+      const route =
         options.backgroundModel === 'light'
-          ? 'light'
+          ? ('light' as const)
           : {
               connectionId: connection!.id,
               modelId: choice!.id,
               effort: choice!.efforts.includes('high') ? 'high' : choice!.efforts[0]!,
-            },
-      );
+            };
+      await models.setRoute('schedule', route);
+      const work = () => models.workModel({ kind: 'background' }).selection;
+      if (
+        JSON.stringify(work()) !== JSON.stringify(models.workModel({ kind: 'schedule' }).selection)
+      ) {
+        await models.setRoute('schedule', null);
+        await (models.setRoute as (lane: string, value: typeof route) => Promise<void>)(
+          'background',
+          route,
+        );
+      }
     }
     const computer = createContainerBrowserComputer({
       dataRoot: join(directory, '.local'),

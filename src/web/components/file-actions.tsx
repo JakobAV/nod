@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import * as Popover from '@radix-ui/react-popover';
+import { Popover } from '@base-ui/react/popover';
 import { Copy, Download, List, Plus } from './icons';
 import type { Artifact } from '../../shared/contracts';
 import type { ImagePreview } from './attachment-images';
@@ -7,7 +7,7 @@ import { ownedArtifactUrl } from '../lib/attachment-url';
 import { copyImage, selectedText } from '../lib/clipboard';
 import { desktopFileAction, desktopFilesAvailable, nativeFileMenu } from '../lib/desktop';
 import { errorMessage } from '../lib/api';
-import { Button } from './ui';
+import { Button, PopoverPositioner, PopoverRoot } from './ui';
 import { analyticsForCurrentSession } from '../lib/analytics';
 import { attachmentKind, textPreviewBytes } from '../lib/attachment-kind';
 import { ActionMenu, ActionMenuItem, actionMenuTabTarget } from './action-menu';
@@ -116,6 +116,24 @@ export function FileActions({
     const timer = setTimeout(() => setNotice(''), 5000);
     return () => clearTimeout(timer);
   }, [notice]);
+  useEffect(() => {
+    if (!notice) return;
+    const leave = (event: FocusEvent) => {
+      if (noticePanel.current?.contains(event.target as Node)) return;
+      returnFocus.current = false;
+      noticeTabTarget.current = null;
+      setNotice('');
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing) event.preventDefault();
+    };
+    document.addEventListener('focusin', leave);
+    document.addEventListener('keydown', escape, true);
+    return () => {
+      document.removeEventListener('focusin', leave);
+      document.removeEventListener('keydown', escape, true);
+    };
+  }, [notice]);
   const converted =
     location === 'drawer' && kind !== 'file' && (kind === 'html' || item.size <= textPreviewBytes)
       ? exportFormats[kind]
@@ -185,192 +203,199 @@ export function FileActions({
     }
   }
   return (
-    <Popover.Root
+    <PopoverRoot
       open={Boolean(notice)}
-      onOpenChange={(open) => {
-        if (!open) setNotice('');
+      onOpenChange={(open, details) => {
+        if (open) return;
+        if (['outside-press', 'focus-out'].includes(details.reason)) {
+          returnFocus.current = false;
+          noticeTabTarget.current = null;
+        }
+        setNotice('');
       }}
     >
-      <Popover.Anchor asChild>
-        <span className="file-actions" ref={actions}>
+      <span className="file-actions" ref={actions}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Use ${item.name} in message`}
+          title="Add to message"
+          onClick={() => reuseFile(item, location)}
+        >
+          <Plus size={15} />
+        </Button>
+        {image && (
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Use ${item.name} in message`}
-            title="Add to message"
-            onClick={() => reuseFile(item, location)}
+            disabled={busy}
+            aria-label={`Copy image ${item.name}`}
+            title="Copy image"
+            onClick={() => void run('copy')}
           >
-            <Plus size={15} />
+            <Copy size={15} />
           </Button>
-          {image && (
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={busy}
-              aria-label={`Copy image ${item.name}`}
-              title="Copy image"
-              onClick={() => void run('copy')}
-            >
-              <Copy size={15} />
-            </Button>
-          )}
-          {converted ? (
-            <ActionMenu
-              label={`Download ${item.name}`}
-              disabled={busy}
-              trigger={
-                <Button variant="ghost" size="icon" title="Download">
-                  <Download size={15} />
-                </Button>
-              }
-            >
-              {(close) => (
-                <>
-                  <ActionMenuItem
-                    onClick={() => {
-                      close();
-                      if (desktopFilesAvailable()) void run('save');
-                      else {
-                        const link = document.createElement('a');
-                        link.href = artifact.url;
-                        link.download = item.name;
-                        link.click();
-                        analyticsForCurrentSession()('artifact_action', {
-                          kind,
-                          location,
-                          action: 'download_requested',
-                        });
-                      }
-                    }}
-                  >
-                    {original}
-                  </ActionMenuItem>
-                  <ActionMenuItem
-                    onClick={() => {
-                      close();
-                      void run('export');
-                    }}
-                  >
-                    {converted.label}
-                  </ActionMenuItem>
-                </>
-              )}
-            </ActionMenu>
-          ) : desktopFilesAvailable() ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={busy}
-              aria-label={`Save ${item.name}`}
-              title="Save to Downloads"
-              onClick={(event) =>
-                void run('save', event.detail === 0 ? event.currentTarget : undefined)
-              }
-            >
-              <Download size={15} />
-            </Button>
-          ) : (
-            <Button variant="ghost" size="icon" title="Download file" asChild>
-              <a href={artifact.url} download={item.name} aria-label={`Download ${item.name}`}>
+        )}
+        {converted ? (
+          <ActionMenu
+            label={`Download ${item.name}`}
+            disabled={busy}
+            trigger={
+              <Button variant="ghost" size="icon" title="Download">
                 <Download size={15} />
-              </a>
-            </Button>
-          )}
-          {desktopFilesAvailable() && (
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={busy}
-              aria-label={`File actions for ${item.name}`}
-              title="More file actions"
-              onClick={() => void menu()}
-            >
-              <List size={15} />
-            </Button>
-          )}
-        </span>
-      </Popover.Anchor>
+              </Button>
+            }
+          >
+            {(close) => (
+              <>
+                <ActionMenuItem
+                  onClick={() => {
+                    close();
+                    if (desktopFilesAvailable()) void run('save');
+                    else {
+                      const link = document.createElement('a');
+                      link.href = artifact.url;
+                      link.download = item.name;
+                      link.click();
+                      analyticsForCurrentSession()('artifact_action', {
+                        kind,
+                        location,
+                        action: 'download_requested',
+                      });
+                    }
+                  }}
+                >
+                  {original}
+                </ActionMenuItem>
+                <ActionMenuItem
+                  onClick={() => {
+                    close();
+                    void run('export');
+                  }}
+                >
+                  {converted.label}
+                </ActionMenuItem>
+              </>
+            )}
+          </ActionMenu>
+        ) : desktopFilesAvailable() ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={busy}
+            aria-label={`Save ${item.name}`}
+            title="Save to Downloads"
+            onClick={(event) =>
+              void run('save', event.detail === 0 ? event.currentTarget : undefined)
+            }
+          >
+            <Download size={15} />
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Download file"
+            render={
+              <a href={artifact.url} download={item.name} aria-label={`Download ${item.name}`} />
+            }
+          >
+            <Download size={15} />
+          </Button>
+        )}
+        {desktopFilesAvailable() && (
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={busy}
+            aria-label={`File actions for ${item.name}`}
+            title="More file actions"
+            onClick={() => void menu()}
+          >
+            <List size={15} />
+          </Button>
+        )}
+      </span>
       <Popover.Portal>
-        <Popover.Content
-          ref={noticePanel}
-          role="status"
-          className="file-action-notice"
-          data-analytics-private
+        <PopoverPositioner
+          className="file-action-notice-positioner"
+          anchor={actions}
           side="bottom"
           align="end"
           sideOffset={4}
           collisionPadding={12}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            noticeTabTarget.current = null;
-            returnFocus.current = true;
-            const origin = focusOrigin.current;
-            if (
-              focusNotice.current &&
-              (document.activeElement === origin ||
-                (document.activeElement === document.body && origin && !origin.isConnected))
-            )
-              (
-                noticePanel.current?.querySelector<HTMLElement>('button') ?? noticePanel.current
-              )?.focus({ preventScroll: true });
-            focusNotice.current = false;
-            focusOrigin.current = null;
-          }}
-          onInteractOutside={() => {
-            returnFocus.current = false;
-            noticeTabTarget.current = null;
-          }}
-          onKeyDownCapture={(event) => {
-            if (
-              event.key !== 'Tab' ||
-              event.altKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.nativeEvent.isComposing
-            )
-              return;
-            const items = Array.from(
-              noticePanel.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a') ?? [],
-            );
-            if (document.activeElement !== (event.shiftKey ? items[0] : items.at(-1))) return;
-            event.preventDefault();
-            event.stopPropagation();
-            const controls = Array.from(
-              actions.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a') ?? [],
-            );
-            noticeTabTarget.current = actionMenuTabTarget(
-              event.shiftKey ? controls[0] : controls.at(-1),
-              event.shiftKey,
-              noticePanel.current,
-            );
-            setNotice('');
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const target = noticeTabTarget.current;
-            noticeTabTarget.current = null;
-            if (!returnFocus.current) return;
-            if (target?.isConnected) target.focus({ preventScroll: true });
-            else if (document.activeElement === document.body)
-              actions.current
-                ?.querySelector<HTMLElement>('button:not(:disabled),a')
-                ?.focus({ preventScroll: true });
-          }}
         >
-          {notice}
-          {notice === 'Saved to Downloads' && (
-            <>
-              <Button type="button" variant="ghost" size="sm" onClick={() => void run('open')}>
-                Open
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => void run('show')}>
-                Show in folder
-              </Button>
-            </>
-          )}
-        </Popover.Content>
+          <Popover.Popup
+            ref={noticePanel}
+            role="status"
+            className="file-action-notice"
+            data-analytics-private
+            initialFocus={() => {
+              noticeTabTarget.current = null;
+              returnFocus.current = true;
+              const origin = focusOrigin.current;
+              const focus =
+                focusNotice.current &&
+                (document.activeElement === origin ||
+                  (document.activeElement === document.body && origin && !origin.isConnected));
+              focusNotice.current = false;
+              focusOrigin.current = null;
+              return focus
+                ? (noticePanel.current?.querySelector<HTMLElement>('button') ?? noticePanel.current)
+                : false;
+            }}
+            onKeyDownCapture={(event) => {
+              if (
+                event.key !== 'Tab' ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.nativeEvent.isComposing
+              )
+                return;
+              const items = Array.from(
+                noticePanel.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a') ?? [],
+              );
+              if (document.activeElement !== (event.shiftKey ? items[0] : items.at(-1))) return;
+              event.preventDefault();
+              event.stopPropagation();
+              const controls = Array.from(
+                actions.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a') ?? [],
+              );
+              noticeTabTarget.current = actionMenuTabTarget(
+                event.shiftKey ? controls[0] : controls.at(-1),
+                event.shiftKey,
+                noticePanel.current,
+              );
+              setNotice('');
+            }}
+            finalFocus={() => {
+              if (!returnFocus.current) return false;
+              const target = noticeTabTarget.current;
+              if (target?.isConnected) return target;
+              const focused = document.activeElement;
+              if (focused !== document.body && !focused?.closest('.file-action-notice'))
+                return false;
+              return (
+                actions.current?.querySelector<HTMLElement>('button:not(:disabled),a') ?? false
+              );
+            }}
+          >
+            {notice}
+            {notice === 'Saved to Downloads' && (
+              <>
+                <Button type="button" variant="ghost" size="sm" onClick={() => void run('open')}>
+                  Open
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => void run('show')}>
+                  Show in folder
+                </Button>
+              </>
+            )}
+          </Popover.Popup>
+        </PopoverPositioner>
       </Popover.Portal>
-    </Popover.Root>
+    </PopoverRoot>
   );
 }
 

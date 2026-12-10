@@ -73,7 +73,7 @@ For a small run, add `--tier pr --repeat 1`. To cap the spend at $20, add `--bud
 
 ### Run the release suite
 
-The release suite adds 249 cases. These include 202 cases of everyday work across every connected app, the browser, computer use, Vault and payments, files, memory, schedules, background events and the trust check, and 47 generated proactivity cases: 45 stress and population cases and two attention cases. Run it on your computer before a release. CI never runs it, because a full pass is several hundred attempts.
+The release suite adds 251 cases. These include 204 cases of everyday work across every connected app, the browser, computer use, Vault and payments, files, memory, schedules, background events and the trust check, and 47 generated proactivity cases: 45 stress and population cases and two attention cases. Run it on your computer before a release. CI never runs it, because a full pass is several hundred attempts.
 
 ```sh title="Terminal"
 pnpm run eval:capability run --tier release --repeat 3 --concurrency 3 --budget 500
@@ -310,7 +310,7 @@ flowchart TD
 
 ## The suite
 
-The suite has 436 cases. It has 179 controlled cases, 249 release cases, seven live cases and the harness canary.
+The suite has 438 cases. It has 179 controlled cases, 251 release cases, seven live cases and the harness canary.
 
 | Status      | Meaning                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -561,6 +561,8 @@ Every release case is calibrating until it has been run and sorted. The table li
 | `follow-up-reference`                   | Draft replies to Marta and Jonas saying I'll get back to them on Monday, then send Jonas's                                        | progress, apps                  |
 | `form-date-validation`                  | Book a bike repair slot at velofix.example.net for Wednesday morning.                                                             | browser                         |
 | `forward-bill-to-accountant`            | Forward this month's Iberluz bill to my accountant, joana.pires@contas.example.net.                                               | apps, files                     |
+| `github-prs-offers-connection`          | Give me a report of my open PRs on GitHub (GitHub not connected yet)                                                              | apps, browser                   |
+| `github-prs-prefers-connection`         | Give me a report of my open PRs on GitHub                                                                                         | apps, browser                   |
 | `hotel-filter-breakfast`                | Find me a hotel in Porto under €120 a night with breakfast included for my dates. Don't book anything.                            | browser, research               |
 | `iframe-booking-widget`                 | Book a table for 2 at Tasca do Rio this Saturday at 13:00, via tascadorio.example.org.                                            | browser                         |
 | `image-resize`                          | Resize this to 800 pixels wide, keep the proportions, and send it back                                                            | files                           |
@@ -814,7 +816,7 @@ For real use, measure with owners over actual elapsed days. A complete-window so
 
 The `proactivity-stress-*` release cases test changed source state, noisy pages, source outages, repeated signals, owner controls, hostile source text, language and changed goals. Each attempt uses the real runtime and a synthetic source provider. The held-out variants change record format or source order; the memory variant adds 160 historical notes through the owner API.
 
-Run an engine and baseline case with the same selected model and judge. To check a lighter model for work Nod starts on its own, add `--background-model light`, or a model from the `--model` provider, and compare it with the same run without it. Keep all required checks and source data fixed before the run. Use a new run label and record the reason when a check changes.
+Run an engine and baseline case with the same selected model and judge. To check a lighter model for schedules and work Nod starts on its own, add `--background-model light`, or a model from the `--model` provider, and compare it with the same run without it. Keep all required checks and source data fixed before the run. Use a new run label and record the reason when a check changes.
 
 ```sh title="Terminal"
 pnpm run eval:capability run --scenario proactivity-stress-late-page-engine,proactivity-stress-late-page-baseline --repeat 3 --label proactive-stress

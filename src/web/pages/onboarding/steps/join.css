@@ -37,15 +37,10 @@
   font-size: 12px;
   line-height: 1.45;
 }
-.ob-join-consent > input {
-  flex: none;
-  width: 16px;
-  height: 16px;
+.ob-join-consent > .checkbox {
   margin: 1px 0 0;
-  accent-color: var(--accent);
-  cursor: pointer;
 }
-.ob-join-consent > input[aria-invalid='true'] {
+.ob-join-consent > .checkbox[aria-invalid='true'] {
   outline: 2px solid var(--error);
   outline-offset: 2px;
 }

@@ -150,7 +150,7 @@
   font-size: 12px;
   cursor: pointer;
 }
-.booking-photo-picker button[aria-pressed='true'] {
+.booking-photo-picker button[data-pressed] {
   border-color: var(--accent);
 }
 .booking-photo-picker img {
@@ -293,9 +293,6 @@
 .booking-more:focus-visible {
   background: var(--control-hover);
   color: var(--foreground);
-}
-.booking-details[hidden] {
-  display: none;
 }
 .booking-more[aria-expanded='true'] > svg {
   transform: rotate(180deg);

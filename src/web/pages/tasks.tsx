@@ -33,6 +33,7 @@ import { Button, Loading, Notice } from '../components/ui';
 import { MessageText } from '../components/message';
 import { usePageData } from '../hooks/use-page-data';
 import { captureAnalytics } from '../lib/analytics';
+import { desktopRuntimeAvailable } from '../lib/desktop';
 import { formatDateTime, useDateFormat } from '../lib/date-format';
 import { post, errorMessage } from '../lib/api';
 import { ScheduleRow } from './schedule';
@@ -446,9 +447,11 @@ export function Scheduled({
           {!empty && <NewPlan onAsk={onAsk} />}
         </div>
       </header>
-      <p className="schedule-computer-note">
-        Scheduled tasks don't run while your computer is off or asleep.
-      </p>
+      {desktopRuntimeAvailable() && (
+        <p className="schedule-computer-note">
+          Scheduled tasks don't run while your computer is off or asleep.
+        </p>
+      )}
       {schedules.error && (
         <LoadError
           what="schedules"

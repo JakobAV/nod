@@ -1,3 +1,6 @@
+.tabs-root {
+  display: contents;
+}
 .tabs {
   display: flex;
   align-items: center;
@@ -22,11 +25,11 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.tabs-tab:hover:not(:disabled) {
+.tabs-tab:hover:not([data-disabled]) {
   background: var(--nav-hover);
   color: var(--foreground);
 }
-.tabs-tab[aria-selected='true'] {
+.tabs-tab[data-active] {
   background: var(--accent-soft);
   color: var(--foreground);
   font-weight: 500;
@@ -35,7 +38,7 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-.tabs-tab:disabled {
+.tabs-tab[data-disabled] {
   opacity: 0.5;
   cursor: default;
 }
@@ -51,7 +54,7 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.tabs-tab[aria-selected='true'] .tabs-count {
+.tabs-tab[data-active] .tabs-count {
   background: var(--surface);
   color: var(--accent);
 }
@@ -65,11 +68,11 @@
   padding: 8px 0 12px;
   border-radius: 0;
 }
-.tabs-underline .tabs-tab:hover:not(:disabled),
-.tabs-underline .tabs-tab[aria-selected='true'] {
+.tabs-underline .tabs-tab:hover:not([data-disabled]),
+.tabs-underline .tabs-tab[data-active] {
   background: transparent;
 }
-.tabs-underline .tabs-tab[aria-selected='true']::after {
+.tabs-underline .tabs-tab[data-active]::after {
   position: absolute;
   inset-inline: 0;
   bottom: -1px;

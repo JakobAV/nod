@@ -67,31 +67,35 @@ export function SignInActions({ signIn, onRestart }: { signIn: SignIn; onRestart
         signIn.signInUrl &&
         !signIn.pairingConfirmed &&
         !signIn.signInOpened ? (
-        <Button variant="secondary" size="sm" asChild>
-          <a
-            href={signIn.signInUrl}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(event) => {
-              if (
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              if (desktopLinksAvailable()) {
-                signIn.setSignInOpened(true);
-                return;
-              }
-              event.preventDefault();
-              signIn.openSignIn();
-            }}
-          >
-            Open sign-in
-          </a>
+        <Button
+          variant="secondary"
+          size="sm"
+          render={
+            <a
+              href={signIn.signInUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => {
+                if (
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                if (desktopLinksAvailable()) {
+                  signIn.setSignInOpened(true);
+                  return;
+                }
+                event.preventDefault();
+                signIn.openSignIn();
+              }}
+            />
+          }
+        >
+          Open sign-in
         </Button>
       ) : (
         <Button variant="secondary" size="sm" disabled>

@@ -694,6 +694,7 @@ test('Join sends fixed answers only with a matching confirmed share', async (t) 
   const { act, createElement } = await import('react');
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
     url: 'https://nod.example.test/onboarding',
+    pretendToBeVisual: true,
   });
   const globals = {
     window: dom.window,
@@ -703,6 +704,8 @@ test('Join sends fixed answers only with a matching confirmed share', async (t) 
     Element: dom.window.Element,
     Node: dom.window.Node,
     Event: dom.window.Event,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const originals = new Map(
@@ -4097,6 +4100,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
       selectedBackend = backend,
       bootstrap?: Parameters<typeof createModelService>[0]['bootstrap'],
       changed?: () => void,
+      desktop?: boolean,
     ) => {
       const service = createModelService({
         database,
@@ -4106,6 +4110,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
         origin: 'http://127.0.0.1:4310',
         bootstrap,
         changed,
+        desktop,
       });
       await service.initialize();
       services.push(service);
@@ -5267,7 +5272,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     assert.equal((await owner.resolve()).definition.choice.images, false);
   });
 
-  test('work models follow own choices and lanes while checks keep the owner model', async (t) => {
+  test('work models follow own choices and the schedules lane while checks keep the owner model', async (t) => {
     const f = await fixture(t);
     const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
     let listed = ['gpt-6.1-sol', 'gpt-6-luna', 'gpt-audio-1.5'];
@@ -5289,12 +5294,10 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     for (const kind of ['chat', 'schedule', 'background'] as const)
       assert.deepEqual(owner.workModel({ kind }), { selection: main, follows: 'chat' });
 
-    assert.equal((await route('background', 'light')).statusCode, 200);
-    assert.deepEqual(owner.workModel({ kind: 'background' }), {
-      selection: light,
-      follows: 'light',
-    });
-    assert.deepEqual(owner.workModel({ kind: 'schedule' }).selection, main);
+    assert.equal((await route('background', 'light')).statusCode, 400);
+    assert.equal((await route('schedule', 'light')).statusCode, 200);
+    for (const kind of ['schedule', 'background'] as const)
+      assert.deepEqual(owner.workModel({ kind }), { selection: light, follows: 'light' });
     assert.equal((await owner.resolve()).definition.choice.id, 'gpt-6.1-sol');
     assert.equal(
       (await owner.resolve(false, owner.workModel({ kind: 'background' }).selection)).definition
@@ -5325,52 +5328,76 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
       'heavy',
     ])
       assert.equal((await route('schedule', invalid)).statusCode, 400, JSON.stringify(invalid));
-    assert.deepEqual(owner.view().routes, { background: 'light' });
+    assert.deepEqual(owner.view().routes, { schedule: 'light' });
 
     assert.equal((await route('schedule', light)).statusCode, 200);
-    assert.deepEqual(owner.workModel({ kind: 'schedule' }), { selection: light, follows: 'lane' });
+    for (const kind of ['schedule', 'background'] as const)
+      assert.deepEqual(owner.workModel({ kind }), { selection: light, follows: 'lane' });
 
     listed = ['gpt-6.1-sol'];
     await owner.refreshCatalog(connectionId);
     assert.equal(owner.view().light, null);
-    assert.deepEqual(owner.workModel({ kind: 'background' }), { selection: main, follows: 'chat' });
+    assert.throws(() => owner.workModel({ kind: 'background' }), /gpt-6-luna/);
     assert.throws(() => owner.workModel({ kind: 'schedule' }), /gpt-6-luna/);
     assert.throws(() => owner.workModel({ kind: 'chat', task: light }), /gpt-6-luna/);
-    assert.equal(await owner.automaticRequestsAllowed({ kind: 'background' }, true), true);
+    assert.equal(await owner.automaticRequestsAllowed({ kind: 'background' }, false), false);
     listed = ['gpt-6.1-sol', 'gpt-6-luna'];
     await owner.refreshCatalog(connectionId);
 
-    await f.database.query('UPDATE model_settings SET routes=$2 WHERE owner_id=$1', [
-      'fixture-work-model-owner',
-      JSON.stringify({ background: 'light', schedule: { ...main, effort: 'off' } }),
-    ]);
-    const restarted = await f.create('fixture-work-model-owner', backend);
-    assert.deepEqual(restarted.workModel({ kind: 'schedule' }).selection, {
+    await f.database.query(
+      `INSERT INTO model_settings(owner_id,routes) VALUES('foreign-work-model-owner','{"background":"light"}')`,
+    );
+    const saved = async (routes: Record<string, unknown>) => {
+      await f.database.query('UPDATE model_settings SET routes=$2 WHERE owner_id=$1', [
+        'fixture-work-model-owner',
+        JSON.stringify(routes),
+      ]);
+      return f.create('fixture-work-model-owner', backend);
+    };
+    const kept = await saved({ background: 'light', schedule: { ...main, effort: 'off' } });
+    assert.deepEqual(kept.view().routes, { schedule: { ...main, effort: 'off' } });
+    assert.deepEqual(kept.workModel({ kind: 'background' }).selection, {
       ...main,
       effort: 'medium',
     });
+    for (const unset of [{}, { schedule: null }]) {
+      const carried = await saved({ ...unset, background: 'light' });
+      assert.deepEqual(carried.view().routes, { schedule: 'light' });
+      assert.deepEqual(carried.workModel({ kind: 'background' }).selection, light);
+    }
+    assert.deepEqual((await saved({ background: null })).view().routes, {});
+    assert.deepEqual(
+      (
+        await f.database.query<{ routes: unknown }>(
+          "SELECT routes FROM model_settings WHERE owner_id='foreign-work-model-owner'",
+        )
+      ).rows[0]?.routes,
+      { background: 'light' },
+    );
 
     const second = await owner.addKey('openai', 'fixture-work-model-second');
     assert.equal((await route('schedule', { ...main, connectionId: second })).statusCode, 200);
     await owner.remove(second);
-    assert.deepEqual(owner.view().routes, { background: 'light' });
+    assert.deepEqual(owner.view().routes, {});
     assert.deepEqual(
       owner.workModel({ kind: 'schedule', schedule: { ...main, connectionId: second } }),
       { selection: main, follows: 'chat' },
     );
 
-    assert.equal((await route('background', null)).statusCode, 200);
-    assert.deepEqual(owner.view().routes, { background: null });
+    assert.equal((await route('schedule', 'light')).statusCode, 200);
+    assert.equal((await route('schedule', null)).statusCode, 200);
+    assert.deepEqual(owner.view().routes, { schedule: null });
     assert.deepEqual(owner.workModel({ kind: 'background' }).selection, main);
     const routeEvents = events
       .filter(({ event }) => event === 'setting_changed')
       .map(({ properties }) => properties)
       .filter((properties) => String(properties?.setting).startsWith('model_route'));
     assert.deepEqual(routeEvents, [
-      { setting: 'model_route_background', actor: 'owner', state: 'light' },
+      { setting: 'model_route_schedule', actor: 'owner', state: 'light' },
       { setting: 'model_route_schedule', actor: 'owner', state: 'configured' },
       { setting: 'model_route_schedule', actor: 'owner', state: 'configured' },
-      { setting: 'model_route_background', actor: 'owner', state: 'default' },
+      { setting: 'model_route_schedule', actor: 'owner', state: 'light' },
+      { setting: 'model_route_schedule', actor: 'owner', state: 'default' },
     ]);
     assert.doesNotMatch(JSON.stringify(routeEvents), /gpt-|[0-9a-f]{8}-/);
   });
@@ -5539,7 +5566,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     assert.equal(owner.unpricedPreparationModel(), unpriced.choice.name);
     assert.equal(owner.view().unpricedPreparationModel, unpriced.choice.name);
     const priced = original.find((definition) => definition.choice.id === 'gpt-6-luna')!;
-    await owner.setRoute('background', {
+    await owner.setRoute('schedule', {
       connectionId,
       modelId: priced.choice.id,
       effort: priced.choice.efforts[0]!,
@@ -5573,6 +5600,72 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     assert.ok(credential?.type === 'oauth');
     assert.deepEqual(credential, subscriptionCredential(credential.expires));
     assert.deepEqual(owner.view().selection, selection);
+  });
+
+  test('Claude sign-in stores a subscription connection and finishes without a callback', async (t) => {
+    const f = await fixture(t);
+    const definitions = (await f.backend.catalog('anthropic', 'api_key')).filter(
+      (model) => model.choice.id === 'claude-opus-5-5',
+    );
+    let finishSignIn!: (value: import('../src/ports/models.ts').ModelCredential) => void;
+    const owner = await f.create(
+      'fixture-claude-signin',
+      {
+        ...f.backend,
+        catalog: async () => definitions,
+        signIn: async () => ({
+          state: 'fixture-claude-state',
+          result: new Promise<import('../src/ports/models.ts').ModelCredential>((resolve) => {
+            finishSignIn = resolve;
+          }),
+        }),
+      },
+      undefined,
+      undefined,
+      true,
+    );
+    const app = Fastify();
+    owner.register(app);
+    t.after(() => app.close());
+    const started = await app.inject({
+      method: 'POST',
+      url: '/api/models/oauth',
+      payload: { provider: 'anthropic' },
+    });
+    assert.equal(started.statusCode, 200, started.body);
+    const signIn = started.json();
+    assert.equal(signIn.url, undefined);
+    assert.equal(owner.signInStatus(signIn.attempt).status, 'waiting');
+    await assert.rejects(
+      owner.complete(
+        new URL(`http://127.0.0.1:4310/api/models/oauth/callback?state=${signIn.attempt}`),
+      ),
+      /Claude Code window/,
+    );
+    finishSignIn({
+      type: 'claude_cli',
+      accountId: 'fixture-claude-account',
+      email: 'fixture-claude@example.com',
+      plan: 'max',
+      checkedAt: Date.now(),
+    });
+    for (
+      let attempt = 0;
+      attempt < 200 && owner.signInStatus(signIn.attempt).status !== 'connected';
+      attempt++
+    )
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(owner.signInStatus(signIn.attempt).status, 'connected');
+    const row = owner.view().connections.find((connection) => connection.provider === 'anthropic');
+    assert.equal(row?.method, 'subscription');
+    assert.equal(row?.label, 'fixture-claude@example.com');
+    assert.equal(row?.status, 'connected');
+  });
+
+  test('Claude sign-in is refused outside the desktop app', async (t) => {
+    const f = await fixture(t);
+    const owner = await f.create('fixture-claude-desktop-gate');
+    await assert.rejects(owner.start('anthropic'), /desktop app/);
   });
 
   test('classification uses the same Anthropic workspace and refuses unsupported connection types', async (t) => {
@@ -6675,7 +6768,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     owner.register(app);
     t.after(() => app.close());
     for (const payload of [
-      { provider: 'anthropic' },
+      { provider: 'google' },
       { provider: 'openrouter', connectionId: randomUUID() },
     ]) {
       const rejected = await app.inject({ method: 'POST', url: '/api/models/oauth', payload });
@@ -6731,7 +6824,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     assert.equal(refreshes, 1);
     const id = owner.view().connections[0].id;
     const reconnectSignIn = await owner.start('openai', id);
-    const reconnect = new URL(reconnectSignIn.url);
+    const reconnect = new URL(reconnectSignIn.url!);
     await restored.remove(id);
     await assert.rejects(
       owner.complete(

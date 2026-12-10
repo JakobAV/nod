@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from './icons';
 import {
+  AlertDialog,
+  AlertDialogTrigger,
   Button,
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
-  DialogTrigger,
   Notice,
 } from './ui';
 import type { Schedule } from '../../shared/contracts';
@@ -113,7 +113,7 @@ export function DeletePlan({ id, title }: { id: string; title: string }) {
     setRetryable(false);
   }
   return (
-    <Dialog
+    <AlertDialog
       open={open}
       onOpenChange={(value) => {
         if (busy) return;
@@ -121,23 +121,22 @@ export function DeletePlan({ id, title }: { id: string; title: string }) {
         else close();
       }}
     >
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Delete schedule ${title}`}
-          title="Delete"
-          onClick={() => !uncertain && setError('')}
-        >
-          <Trash2 size={16} aria-hidden="true" />
-        </Button>
-      </DialogTrigger>
+      <AlertDialogTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Delete schedule ${title}`}
+            title="Delete"
+            onClick={() => !uncertain && setError('')}
+          />
+        }
+      >
+        <Trash2 size={16} aria-hidden="true" />
+      </AlertDialogTrigger>
       <DialogContent
         className="delete-plan-dialog"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          document.querySelector<HTMLButtonElement>('[data-keep-plan]')?.focus();
-        }}
+        initialFocus={() => document.querySelector<HTMLButtonElement>('[data-keep-plan]')}
       >
         <DialogTitle>Delete schedule?</DialogTitle>
         <DialogDescription>
@@ -166,6 +165,6 @@ export function DeletePlan({ id, title }: { id: string; title: string }) {
           </Button>
         </div>
       </DialogContent>
-    </Dialog>
+    </AlertDialog>
   );
 }

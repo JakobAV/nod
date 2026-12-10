@@ -11,6 +11,7 @@ import {
   type SimpleStreamOptions,
 } from '@earendil-works/pi-ai';
 import { estimateTokens } from '@earendil-works/pi-coding-agent';
+import { ModelRequestError, type ModelFailure } from '../../ports/agent.ts';
 import type { ModelAccess } from '../../ports/models.ts';
 import type { createPiModelRuntime } from './models.ts';
 import { hasNativeAudio, readsNativeAudio } from './audio.ts';
@@ -82,6 +83,7 @@ export function createTurnFallback(options: {
     ...options.backups.map((access) => ({ access })),
   ];
   const ready = new Map<number, Connection>([[0, options.primary.connection]]);
+  const failedRequests = new WeakMap<AssistantMessage, ModelFailure>();
   const ranOn = new WeakMap<object, Model<Api>>();
   const tried: string[] = [];
   let at = Math.min(options.start, candidates.length - 1);
@@ -195,6 +197,8 @@ export function createTurnFallback(options: {
                 error,
                 stopped(),
               );
+              if (error instanceof ModelRequestError && error.failure)
+                failedRequests.set(result, error.failure);
               out.push({
                 type: 'error',
                 reason: result.stopReason === 'aborted' ? 'aborted' : 'error',
@@ -239,6 +243,16 @@ export function createTurnFallback(options: {
         if (found) return found;
       }
       return undefined;
+    },
+    requestFacts(message: AssistantMessage) {
+      for (const connection of [ready.get(at), ...ready.values()]) {
+        const facts = connection?.requestFacts?.(message);
+        if (facts) return facts;
+      }
+      const failure = failedRequests.get(message);
+      return failure
+        ? { requestPhase: 'prepare' as const, requestKind: 'regular' as const, failure }
+        : undefined;
     },
     current: () => candidates[at]!.access.definition.choice.name,
     switched: () => at > 0,

@@ -1,68 +1,18 @@
 import {
-  useCallback,
   useEffect,
-  useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
-  type Ref,
 } from 'react';
-import * as Popover from '@radix-ui/react-popover';
+import { Menu } from '@base-ui/react/menu';
 import { cn } from '../lib/utils';
+import { useUnmountOnClose } from './unmount-on-close';
 
-function menuItems(element: HTMLElement) {
-  return Array.from(
-    element.querySelectorAll<HTMLElement>(
-      '[role^="menuitem"]:not(:disabled):not([aria-disabled="true"])',
-    ),
-  ).filter((item) => item.closest('[role="menu"]') === element && item.getClientRects().length);
-}
-
-function revealMenuItem(item: HTMLElement) {
-  const menu = item.closest<HTMLElement>('[role="menu"]');
-  if (!menu) return;
-  const bounds = menu.getBoundingClientRect();
-  const row = item.getBoundingClientRect();
-  const top = bounds.top + menu.clientTop;
-  const bottom = top + menu.clientHeight;
-  if (row.top < top) menu.scrollTop -= top - row.top;
-  else if (row.bottom > bottom) menu.scrollTop += row.bottom - bottom;
-}
-
-export function focusActionMenuItem(item: HTMLElement | null | undefined) {
-  if (!item) return;
-  item.focus({ preventScroll: true });
-  revealMenuItem(item);
-}
-
-export function useActionMenuViewport(ref: Ref<HTMLDivElement> | undefined) {
-  return useCallback(
-    (node: HTMLDivElement | null) => {
-      const cleanup = typeof ref === 'function' ? ref(node) : undefined;
-      if (ref && typeof ref !== 'function') ref.current = node;
-      if (!node) return;
-      const observer =
-        typeof ResizeObserver === 'undefined'
-          ? null
-          : new ResizeObserver(() => {
-              const item = document.activeElement;
-              if (item instanceof HTMLElement && item.closest('[role="menu"]') === node)
-                revealMenuItem(item);
-            });
-      observer?.observe(node);
-      return () => {
-        observer?.disconnect();
-        if (typeof cleanup === 'function') cleanup();
-        else if (typeof ref === 'function') ref(null);
-        else if (ref) ref.current = null;
-      };
-    },
-    [ref],
-  );
-}
+const collisionAvoidance = { fallbackAxisSide: 'none' } as const;
 
 export function actionMenuTabTarget(
   trigger: HTMLElement | null | undefined,
@@ -70,14 +20,14 @@ export function actionMenuTabTarget(
   menu: HTMLElement | null | undefined,
 ) {
   if (!trigger) return null;
-  const scope = trigger.closest('[role="dialog"]') ?? document.body;
+  const scope = trigger.closest('[role="dialog"],[role="alertdialog"]') ?? document.body;
   const items = Array.from(
     scope.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea,[tabindex]'),
   ).filter(
     (item) =>
       item.tabIndex >= 0 &&
       !item.matches(':disabled') &&
-      !item.hasAttribute('data-radix-focus-guard') &&
+      !item.hasAttribute('data-base-ui-focus-guard') &&
       !item.closest('[hidden],[inert]') &&
       !menu?.contains(item) &&
       item.getClientRects().length > 0 &&
@@ -87,84 +37,125 @@ export function actionMenuTabTarget(
   return items[index + (backward ? -1 : 1)] ?? trigger;
 }
 
-export function useActionMenuNavigation(active = true) {
-  const search = useRef({ text: '', time: 0 });
-  useEffect(() => {
-    search.current = { text: '', time: 0 };
-  }, [active]);
-  return (event: KeyboardEvent<HTMLElement>) => {
-    if (
-      !active ||
-      event.defaultPrevented ||
-      event.nativeEvent.isComposing ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      (event.target instanceof Element &&
-        event.target.closest('input,textarea,[contenteditable="true"]'))
-    )
-      return;
-    const items = menuItems(event.currentTarget);
-    if (!items.length) return;
-    const index = items.indexOf(document.activeElement as HTMLElement);
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? items.length - 1
-          : event.key === 'ArrowDown'
-            ? (index + 1) % items.length
-            : event.key === 'ArrowUp'
-              ? index < 0
-                ? items.length - 1
-                : (index - 1 + items.length) % items.length
-              : -1;
-    if (next >= 0) {
-      event.preventDefault();
-      focusActionMenuItem(items[next]);
-      return;
-    }
-    if (event.key.length !== 1 || event.key === ' ') return;
-    const now = performance.now();
-    const text = `${now - search.current.time < 700 ? search.current.text : ''}${event.key}`;
-    search.current = { text, time: now };
-    const query = (new Set(text.toLocaleLowerCase()).size === 1 ? text[0] : text)
-      .normalize('NFKD')
-      .replace(/\p{M}/gu, '')
-      .toLocaleLowerCase();
-    const ordered = [...items.slice(index + 1), ...items.slice(0, index + 1)];
-    const match = ordered.find((item) =>
-      (
-        item.dataset.textValue ??
-        (item.textContent?.trim() || item.getAttribute('aria-label') || '')
-      )
-        .trim()
-        .normalize('NFKD')
-        .replace(/\p{M}/gu, '')
-        .toLocaleLowerCase()
-        .startsWith(query),
-    );
-    if (match) {
-      event.preventDefault();
-      focusActionMenuItem(match);
-    }
+export function focusMenuItem(item: HTMLElement | null | undefined) {
+  item?.focus({ preventScroll: true });
+  item?.scrollIntoView?.({ block: 'nearest' });
+}
+
+export function useActionMenu({
+  open,
+  onOpenChange,
+  control,
+  restoreFocus,
+  onOpened,
+}: {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  control(): HTMLElement | null | undefined;
+  restoreFocus?(): boolean;
+  onOpened?(popup: HTMLDivElement): void;
+}) {
+  const popup = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef(true);
+  const tabTarget = useRef<HTMLElement | null>(null);
+  const change = useRef(onOpenChange);
+  change.current = onOpenChange;
+  const actions = useUnmountOnClose(open);
+  useLayoutEffect(() => {
+    if (!open) return;
+    returnFocus.current = true;
+    tabTarget.current = null;
+    const blur = () => {
+      returnFocus.current = false;
+      change.current(false);
+    };
+    window.addEventListener('blur', blur);
+    return () => window.removeEventListener('blur', blur);
+  }, [open]);
+  return {
+    root: {
+      open,
+      modal: false,
+      actionsRef: actions,
+      onOpenChange(next: boolean, details: Menu.Root.ChangeEventDetails) {
+        if (!next && (details.reason === 'outside-press' || details.reason === 'focus-out'))
+          returnFocus.current = false;
+        change.current(next);
+        if (!next) actions.current?.unmount();
+      },
+      onOpenChangeComplete(next: boolean) {
+        if (next && popup.current) onOpened?.(popup.current);
+      },
+    },
+    popup: {
+      ref: popup,
+      finalFocus() {
+        if (!returnFocus.current || restoreFocus?.() === false) return false;
+        const active = document.activeElement;
+        if (active && active !== document.body && !popup.current?.contains(active)) return false;
+        const target = tabTarget.current;
+        return target?.isConnected ? target : (control() ?? false);
+      },
+      onKeyDownCapture(event: KeyboardEvent<HTMLDivElement>) {
+        if (
+          event.key !== 'Tab' ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.nativeEvent.isComposing
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        tabTarget.current = actionMenuTabTarget(control(), event.shiftKey, popup.current);
+        change.current(false);
+      },
+    },
   };
 }
 
-export function ActionMenuSurface({ className, onKeyDown, ref, ...props }: ComponentProps<'div'>) {
-  const navigate = useActionMenuNavigation();
-  const observe = useActionMenuViewport(ref);
+export function ActionMenuPopup({
+  menu,
+  label,
+  className,
+  positionerClassName,
+  align = 'end',
+  side = 'bottom',
+  sideOffset = 8,
+  anchor,
+  children,
+  ...props
+}: Omit<Menu.Popup.Props, 'className' | 'finalFocus' | 'ref' | 'onKeyDownCapture'> & {
+  menu: ReturnType<typeof useActionMenu>;
+  label: string;
+  className?: string;
+  positionerClassName?: string;
+  align?: Menu.Positioner.Props['align'];
+  side?: Menu.Positioner.Props['side'];
+  sideOffset?: number;
+  anchor?: Menu.Positioner.Props['anchor'];
+}) {
   return (
-    <div
-      {...props}
-      ref={observe}
-      role="menu"
-      className={cn('menu action-menu-surface', className)}
-      onKeyDown={(event) => {
-        onKeyDown?.(event);
-        navigate(event);
-      }}
-    />
+    <Menu.Portal>
+      <Menu.Positioner
+        className={cn('action-menu-positioner', positionerClassName)}
+        align={align}
+        side={side}
+        sideOffset={sideOffset}
+        collisionPadding={12}
+        collisionAvoidance={collisionAvoidance}
+        anchor={anchor}
+      >
+        <Menu.Popup
+          {...props}
+          {...menu.popup}
+          aria-label={label}
+          className={cn('menu action-menu-surface', className)}
+        >
+          {children}
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
   );
 }
 
@@ -173,7 +164,8 @@ export function ActionMenuItem({
   checked,
   destructive,
   textValue,
-  onClick,
+  disabled,
+  'aria-disabled': ariaDisabled,
   ...props
 }: ComponentProps<'button'> & {
   checked?: boolean;
@@ -181,25 +173,21 @@ export function ActionMenuItem({
   textValue?: string;
 }) {
   return (
-    <button
-      {...props}
-      type="button"
-      role={checked === undefined ? 'menuitem' : 'menuitemradio'}
-      aria-checked={checked}
-      data-destructive={destructive || undefined}
-      data-text-value={textValue}
-      className={cn('action-menu-item', className)}
-      onClick={(event) => {
-        if (
-          props.disabled ||
-          props['aria-disabled'] === true ||
-          props['aria-disabled'] === 'true'
-        ) {
-          event.preventDefault();
-          return;
-        }
-        onClick?.(event);
-      }}
+    <Menu.Item
+      nativeButton
+      disabled={Boolean(disabled) || ariaDisabled === true || ariaDisabled === 'true'}
+      label={textValue}
+      closeOnClick={false}
+      render={
+        <button
+          type="button"
+          {...props}
+          role={checked === undefined ? 'menuitem' : 'menuitemradio'}
+          aria-checked={checked}
+          data-destructive={destructive || undefined}
+          className={cn('action-menu-item', className)}
+        />
+      }
     />
   );
 }
@@ -216,7 +204,7 @@ export function ActionMenu({
   matchTriggerWidth = false,
   className,
   contentClassName,
-  onCloseAutoFocus,
+  finalFocus,
 }: {
   label: string;
   trigger: ReactElement;
@@ -229,22 +217,30 @@ export function ActionMenu({
   matchTriggerWidth?: boolean;
   className?: string;
   contentClassName?: string;
-  onCloseAutoFocus?: ComponentProps<typeof Popover.Content>['onCloseAutoFocus'];
+  finalFocus?(): boolean;
 }) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
-  const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef(true);
   const pendingFocus = useRef(false);
-  const tabTarget = useRef<HTMLElement | null>(null);
-  const initialFocus = useRef<'first' | 'last'>('first');
   const changeOpen = (next: boolean) => {
     if (next && disabled) return;
     if (controlledOpen === undefined) setLocalOpen(next);
     onOpenChange?.(next);
   };
+  const menu = useActionMenu({
+    open,
+    onOpenChange: changeOpen,
+    control: () => triggerRef.current,
+    restoreFocus() {
+      if (finalFocus?.() === false) return false;
+      if (!triggerRef.current?.disabled) return true;
+      pendingFocus.current = true;
+      return false;
+    },
+    onOpened: (popup) =>
+      focusMenuItem(popup.querySelector<HTMLElement>('[aria-checked="true"]:not([data-disabled])')),
+  });
   useEffect(() => {
     if (disabled && open) changeOpen(false);
     if (!disabled && pendingFocus.current) {
@@ -253,110 +249,24 @@ export function ActionMenu({
         triggerRef.current?.focus({ preventScroll: true });
     }
   }, [disabled, open]);
-  useEffect(() => {
-    if (!open) return;
-    const blur = () => {
-      returnFocus.current = false;
-      changeOpen(false);
-    };
-    window.addEventListener('blur', blur);
-    return () => window.removeEventListener('blur', blur);
-  }, [open]);
   return (
-    <Popover.Root open={open} onOpenChange={changeOpen}>
+    <Menu.Root {...menu.root} disabled={disabled}>
       <span
         className={cn('action-menu-root', className)}
         data-match-trigger={matchTriggerWidth || undefined}
       >
-        <Popover.Trigger
-          asChild
-          ref={triggerRef}
-          disabled={disabled}
-          aria-label={label}
-          aria-haspopup="menu"
-          aria-controls={open ? id : undefined}
-          onKeyDown={(event) => {
-            if (
-              open ||
-              event.defaultPrevented ||
-              event.nativeEvent.isComposing ||
-              event.altKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.shiftKey ||
-              !['ArrowDown', 'ArrowUp'].includes(event.key)
-            )
-              return;
-            event.preventDefault();
-            initialFocus.current = event.key === 'ArrowUp' ? 'last' : 'first';
-            changeOpen(true);
-          }}
-        >
-          {trigger}
-        </Popover.Trigger>
+        <Menu.Trigger render={trigger} ref={triggerRef} aria-label={label} />
       </span>
-      <Popover.Portal>
-        <Popover.Content
-          asChild
-          align={align}
-          side={side}
-          sideOffset={8}
-          collisionPadding={12}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            returnFocus.current = true;
-            tabTarget.current = null;
-            const items = content.current ? menuItems(content.current) : [];
-            const selected = items.find((item) => item.getAttribute('aria-checked') === 'true');
-            focusActionMenuItem(
-              selected ?? (initialFocus.current === 'last' ? items.at(-1) : items[0]),
-            );
-            initialFocus.current = 'first';
-          }}
-          onInteractOutside={() => {
-            returnFocus.current = false;
-          }}
-          onCloseAutoFocus={(event) => {
-            onCloseAutoFocus?.(event);
-            if (event.defaultPrevented) return;
-            event.preventDefault();
-            const target = tabTarget.current;
-            tabTarget.current = null;
-            if (!returnFocus.current) return;
-            if (target?.isConnected) target.focus({ preventScroll: true });
-            else if (triggerRef.current?.disabled) pendingFocus.current = true;
-            else triggerRef.current?.focus({ preventScroll: true });
-          }}
-        >
-          <ActionMenuSurface
-            ref={content}
-            id={id}
-            aria-label={label}
-            className={contentClassName}
-            data-match-trigger={matchTriggerWidth || undefined}
-            onKeyDownCapture={(event) => {
-              if (
-                event.key !== 'Tab' ||
-                event.altKey ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.nativeEvent.isComposing
-              )
-                return;
-              event.preventDefault();
-              event.stopPropagation();
-              tabTarget.current = actionMenuTabTarget(
-                triggerRef.current,
-                event.shiftKey,
-                content.current,
-              );
-              changeOpen(false);
-            }}
-          >
-            {typeof children === 'function' ? children(() => changeOpen(false)) : children}
-          </ActionMenuSurface>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+      <ActionMenuPopup
+        menu={menu}
+        label={label}
+        align={align}
+        side={side}
+        className={contentClassName}
+        data-match-trigger={matchTriggerWidth || undefined}
+      >
+        {typeof children === 'function' ? children(() => changeOpen(false)) : children}
+      </ActionMenuPopup>
+    </Menu.Root>
   );
 }

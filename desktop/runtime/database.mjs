@@ -274,7 +274,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
             '--timeout',
             '300',
             '--options',
-            `-p ${port}`,
+            `-p ${port} -c shared_buffers=32MB -c work_mem=2MB -c maintenance_work_mem=32MB -c effective_cache_size=128MB -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=128MB -c min_wal_size=32MB -c max_connections=32`,
           ],
           { env, stdio: ['ignore', output.fd, output.fd], windowsHide: true },
         );

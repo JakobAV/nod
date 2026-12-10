@@ -15,7 +15,7 @@ import {
   type IntegrationFile,
   type IntegrationConnectionBrowser,
 } from '../../ports/integrations.ts';
-import { defaultConnectionService } from '../../shared/integrations.ts';
+import { parseComposioProxyOrigin } from './metadata.ts';
 import type { CredentialKeyStore } from '../../ports/key-store.ts';
 import type { IntegrationIdentityCheckpoint } from '../../ports/integration-identity.ts';
 import { loadIntegrationIdentity } from './identity.ts';
@@ -43,12 +43,11 @@ export function blockedRequest(
   subject: string,
   response: { status: number; headers?: Headers | null },
 ) {
-  if (
-    response.status !== 403 ||
-    response.headers?.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'text/html'
-  )
-    return;
-  const ray = response.headers.get('cf-ray');
+  if (response.status !== 403) return;
+  const contentType = response.headers?.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+  const mitigated = response.headers?.get('cf-mitigated')?.trim().toLowerCase();
+  if (contentType !== 'text/html' && mitigated !== 'challenge') return;
+  const ray = response.headers?.get('cf-ray');
   const rayId = ray && /^[0-9a-f]{16}-[A-Z]{3}$/i.test(ray) ? ray : undefined;
   return Object.assign(
     new Error(
@@ -66,21 +65,7 @@ export function createComposioProxy(options: {
   url?: string;
   request?: typeof fetch;
 }) {
-  const endpoint = new URL(options.url || defaultConnectionService);
-  if (
-    (endpoint.protocol !== 'https:' &&
-      !(
-        endpoint.protocol === 'http:' &&
-        ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)
-      )) ||
-    endpoint.pathname !== '/' ||
-    endpoint.search ||
-    endpoint.hash ||
-    endpoint.username ||
-    endpoint.password
-  )
-    throw new Error('The integration proxy address must be an HTTPS origin or local test server.');
-  const origin = endpoint.origin;
+  const origin = parseComposioProxyOrigin(options.url);
   let identity: Awaited<ReturnType<typeof loadIntegrationIdentity>> | undefined;
   let initializing: Promise<void> | undefined;
   async function initialize() {

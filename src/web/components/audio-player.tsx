@@ -1,5 +1,6 @@
 import { Tooltip } from './tooltip';
 import { useEffect, useId, useRef, useState } from 'react';
+import { Slider } from '@base-ui/react/slider';
 import { Download, LoaderCircle, Pause, Play, RotateCcw } from './icons';
 import { loadAudioWaveform } from '../lib/audio-waveform';
 import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
@@ -177,36 +178,39 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
           )}
         </button>
       </Tooltip>
-      <div className="audio-player-track" data-waveform-ready={Boolean(peaks)}>
-        <svg viewBox="0 0 320 48" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <clipPath id={clip}>
-              <rect width={320 * progress} height="48" />
-            </clipPath>
-          </defs>
-          <g className="audio-player-bars">{bars}</g>
-          <g className="audio-player-progress" clipPath={`url(#${clip})`}>
-            {bars}
-          </g>
-        </svg>
-        <span className="audio-player-position" style={{ left: `${progress * 100}%` }} />
-        <input
-          type="range"
-          min="0"
-          max={duration || 1}
-          step="0.1"
-          value={Math.min(current, duration)}
-          disabled={!duration || failed}
-          aria-label="Seek audio"
-          aria-valuetext={`${audioTime(current)} of ${audioTime(duration)}`}
-          onChange={(event) => seek(Number(event.target.value))}
-          onKeyDown={(event) => {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-            event.preventDefault();
-            seek(current + (event.key === 'ArrowLeft' ? -5 : 5));
-          }}
-        />
-      </div>
+      <Slider.Root
+        className="audio-player-track"
+        data-waveform-ready={Boolean(peaks)}
+        value={Math.min(current, duration)}
+        max={duration || 1}
+        step={0.1}
+        disabled={!duration || failed}
+        onValueChange={seek}
+      >
+        <Slider.Control className="audio-player-seek">
+          <svg viewBox="0 0 320 48" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <clipPath id={clip}>
+                <rect width={320 * progress} height="48" />
+              </clipPath>
+            </defs>
+            <g className="audio-player-bars">{bars}</g>
+            <g className="audio-player-progress" clipPath={`url(#${clip})`}>
+              {bars}
+            </g>
+          </svg>
+          <Slider.Thumb
+            className="audio-player-position"
+            aria-label="Seek audio"
+            getAriaValueText={() => `${audioTime(current)} of ${audioTime(duration)}`}
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+              event.preventDefault();
+              seek(current + (event.key === 'ArrowLeft' ? -5 : 5));
+            }}
+          />
+        </Slider.Control>
+      </Slider.Root>
       <div className="audio-player-info">
         <span
           className="audio-player-time"
@@ -236,11 +240,9 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
           size="icon"
           className="audio-player-download"
           title="Download audio"
-          asChild
+          render={<a href={item.url} download={item.name} aria-label={`Download ${item.name}`} />}
         >
-          <a href={item.url} download={item.name} aria-label={`Download ${item.name}`}>
-            <Download size={16} aria-hidden="true" />
-          </a>
+          <Download size={16} aria-hidden="true" />
         </Button>
       </div>
       {failed && (

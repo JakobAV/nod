@@ -1,5 +1,6 @@
 import { posix, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { ConnectedCli, Workspace } from '../../ports/computer.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
 import {
@@ -24,6 +25,14 @@ const artifactReadFailures = new Map([
   ['missing', 'No file exists at that workspace path.'],
   ['not_file', 'That workspace path is not a regular file.'],
   ['too_large', 'The workspace file is larger than the allowed size.'],
+  ['no_space', 'The workspace file operation failed (out of disk space).'],
+  ['permission', 'The workspace file operation failed (permission denied).'],
+  ['read_only', 'The workspace file operation failed (read-only filesystem).'],
+  ['name_too_long', 'The workspace file operation failed (filename too long).'],
+  ['is_directory', 'The workspace file operation failed (path is a directory).'],
+  ['not_directory', 'The workspace file operation failed (parent path is not a directory).'],
+  ['symlink', 'The workspace file operation failed (symlink blocked).'],
+  ['missing_base', 'The workspace file operation failed (workspace directory missing).'],
 ]);
 
 export const artifactReadProgram = `import os,sys,json,stat
@@ -66,15 +75,19 @@ finally:
  for fd in reversed(fds): os.close(fd)
 `;
 
-export const artifactWriteProgram = `import os,sys,json,stat,base64
+export const artifactWriteProgram = `import os,sys,json,stat,base64,errno
 r=json.load(sys.stdin)
 fds=[]
+def fail(reason):
+ sys.stderr.write(reason)
+ sys.exit(1)
 try:
  parts=r['path'].split('/')
  if not parts or any(p in ['', '.', '..'] for p in parts): raise ValueError()
  temporary=r['temporary']
  if not temporary.startswith('.nod-upload-') or '/' in temporary: raise ValueError()
- fd=os.open(r['base'],os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+ try: fd=os.open(r['base'],os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+ except FileNotFoundError: fail('missing_base')
  fds.append(fd)
  for part in parts[:-1]:
   try: os.mkdir(part,mode=0o700,dir_fd=fd)
@@ -102,11 +115,21 @@ try:
    os.fsync(file)
    os.replace(temporary,parts[-1],src_dir_fd=fd,dst_dir_fd=fd)
    os.fsync(fd)
+except OSError as e:
+ codes={errno.ENOSPC:'no_space',errno.EDQUOT:'no_space',errno.EROFS:'read_only',errno.EACCES:'permission',errno.EPERM:'permission',errno.ENAMETOOLONG:'name_too_long',errno.EISDIR:'is_directory',errno.ENOTDIR:'not_directory',errno.ELOOP:'symlink'}
+ code=codes.get(e.errno)
+ if code: fail(code)
+ sys.exit(1)
 except Exception:
  sys.exit(1)
 finally:
  for fd in reversed(fds): os.close(fd)
 `;
+
+const daemonUnavailable =
+  /cannot connect to the docker daemon|is the docker daemon running|error during connect|write eof|connection refused|container .* is not running|no such container|container .* is restarting/i;
+const daemonRecoveryTimeoutMs = 15_000;
+const daemonRecoveryIntervalMs = 250;
 
 export function createDockerWorkspace(options: {
   container: string;
@@ -114,16 +137,51 @@ export function createDockerWorkspace(options: {
   spawn?: WorkspaceCommandLauncher;
   ready?(signal?: AbortSignal): Promise<void>;
   available?(): boolean;
+  recoveryTimeoutMs?: number;
+  recoveryIntervalMs?: number;
 }): Workspace {
-  const command = (threadId: string, args: string[], input: CommandInput) =>
-    runWorkspaceCommand({
-      container: options.container,
-      threadId,
-      args,
-      ...input,
-      spawn: options.spawn,
-    });
   const ready = options.ready;
+  const recoveryTimeoutMs = options.recoveryTimeoutMs ?? daemonRecoveryTimeoutMs;
+  const recoveryIntervalMs = options.recoveryIntervalMs ?? daemonRecoveryIntervalMs;
+  const command = async (threadId: string, args: string[], input: CommandInput) => {
+    try {
+      return await runWorkspaceCommand({
+        container: options.container,
+        threadId,
+        args,
+        ...input,
+        spawn: options.spawn,
+      });
+    } catch (error) {
+      if (error instanceof WorkspaceCommandError && error.uncertain && error.stop) {
+        const stop = error.stop;
+        error.stop = async (signal) => {
+          const deadline = Date.now() + recoveryTimeoutMs;
+          let waitMs = recoveryIntervalMs;
+          while (true) {
+            signal?.throwIfAborted();
+            try {
+              await stop(signal);
+              return;
+            } catch (cause) {
+              const remaining = deadline - Date.now();
+              if (
+                signal?.aborted ||
+                remaining <= 0 ||
+                !daemonUnavailable.test(cause instanceof Error ? cause.message : String(cause))
+              )
+                throw cause;
+              if (ready) await ready(signal);
+              const wait = Math.min(waitMs, deadline - Date.now());
+              waitMs = Math.min(waitMs * 2, Math.max(recoveryIntervalMs, 1000));
+              if (wait > 0) await delay(wait, undefined, { signal });
+            }
+          }
+        };
+      }
+      throw error;
+    }
+  };
   const run = ready
     ? async (threadId: string, args: string[], input: CommandInput) => {
         await ready(input.signal);
@@ -165,15 +223,18 @@ export function createCommandWorkspace(options: {
   let unavailable: string | undefined;
   let disposed = false;
   let lifecycle = new AbortController();
+  const shutdown = new AbortController();
   let recovery: Promise<string | undefined> | undefined;
   const pending = new Set<Promise<unknown>>();
   function recover(error: WorkspaceCommandError) {
+    if (unavailable) return Promise.resolve(unavailable);
     const current = (async (previous) => {
       lifecycle.abort();
       await Promise.allSettled([previous, ...pending]);
+      if (unavailable) return unavailable;
       try {
         if (!error.stop) throw new Error('Its processes cannot be checked.');
-        await error.stop();
+        await error.stop(shutdown.signal);
         lifecycle = new AbortController();
       } catch (cause) {
         unavailable ??= `${error.message} Nod could not confirm that its processes stopped: ${cause instanceof Error ? cause.message : String(cause)} Restart Nod before continuing.`;
@@ -228,6 +289,7 @@ export function createCommandWorkspace(options: {
     available,
     dispose: async () => {
       disposed = true;
+      shutdown.abort();
       lifecycle.abort();
       await Promise.allSettled([...pending]);
     },

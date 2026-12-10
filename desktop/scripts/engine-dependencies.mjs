@@ -24,15 +24,19 @@ async function packageJson(directory) {
   return metadata && JSON.parse(metadata);
 }
 
+const excludedEnginePackages = new Set(['onnxruntime-web']);
+
 async function productionPackages(root) {
   const packages = new Map();
   const visit = async (from, name) => {
+    if (excludedEnginePackages.has(name)) return;
     for (let directory = from; ; directory = dirname(directory)) {
       const candidate = join(directory, 'node_modules', name);
       const item = await packageJson(candidate);
       if (item) {
         if (packages.has(candidate)) return;
         packages.set(candidate, item);
+        if (name === '@pedrobef/vozz') return;
         for (const dependency of Object.keys({
           ...item.dependencies,
           ...item.optionalDependencies,
@@ -141,7 +145,13 @@ export async function copyEngineDependencies({
       const item = packages.get(path);
       if (item && (!supports(item.os, platform) || !supports(item.cpu, arch))) return false;
     }
-    if (/\/node_modules\/@agent-browser(?:\/|$)/.test(normalized)) return false;
+    if (/\/node_modules\/(?:@agent-browser|onnxruntime-web)(?:\/|$)/.test(normalized)) return false;
+    if (
+      /\/node_modules\/@pedrobef\/vozz\/(?:node_modules|pages|exemplos|assets)(?:\/|$)/.test(
+        normalized,
+      )
+    )
+      return false;
     const browserBinary = normalized.match(/\/agent-browser\/bin\/agent-browser-([^/]+)$/);
     if (browserBinary)
       return browserBinary[1] === `${platform}-${arch}${platform === 'win32' ? '.exe' : ''}`;

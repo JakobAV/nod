@@ -435,7 +435,7 @@
 .seat-section-controls button small {
   font-size: 11px;
 }
-.seat-section-controls button[aria-pressed='true'] {
+.seat-section-controls button[data-pressed] {
   border-color: var(--accent-border);
   background: var(--accent-soft);
   color: var(--accent);

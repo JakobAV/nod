@@ -4,7 +4,7 @@ import {
   estimateTokens,
   type FileEntry,
 } from '@earendil-works/pi-coding-agent';
-import type { AssistantMessage } from '@earendil-works/pi-ai';
+import { getCurrentSystemMessage, type AssistantMessage } from '@earendil-works/pi-ai';
 import { existsSync, statSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -154,6 +154,18 @@ export function openLocalSession(directory: string, contextRestart?: string) {
   return session;
 }
 
+function preCompactionSystemMessage(source: SessionManager, compactionId: string) {
+  const branch = source.getBranch();
+  const stopAt = branch.findIndex((entry) => entry.id === compactionId);
+  if (stopAt <= 0) return undefined;
+  return getCurrentSystemMessage(
+    branch
+      .slice(0, stopAt)
+      .filter((entry) => entry.type === 'message')
+      .map((entry) => entry.message as Parameters<typeof getCurrentSystemMessage>[0][number]),
+  );
+}
+
 function rebaseSession(source: SessionManager, next: SessionManager) {
   const context = source.buildContextEntries();
   const audio = audioEntries(source);
@@ -167,6 +179,13 @@ function rebaseSession(source: SessionManager, next: SessionManager) {
   for (const entry of audio.slice(-2)) if (!current.has(entry.id)) copyRecording(entry);
   const started = requestStart(source);
   if (started) next.appendCustomEntry(requestEntry, { at: started });
+  const preCompactionSystem =
+    context[0]?.type === 'compaction'
+      ? (context[0].systemMessage ?? preCompactionSystemMessage(source, context[0].id))
+      : undefined;
+  if (preCompactionSystem) {
+    next.appendMessage(preCompactionSystem as Parameters<typeof next.appendMessage>[0]);
+  }
   let images = [...projected.values()]
     .flat()
     .reduce(

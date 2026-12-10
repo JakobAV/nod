@@ -30,7 +30,7 @@
   padding: 4px 10px;
   font-size: 12px;
 }
-.places-view .button[aria-pressed='true'] {
+.places-view .button[data-pressed] {
   background: var(--surface);
   color: var(--foreground);
   box-shadow: var(--shadow-sm);

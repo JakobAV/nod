@@ -730,11 +730,13 @@ function Canvas({ workflow }: { workflow: Workflow }) {
           <Scan size={16} />
         </Button>
         {workflow.url && (
-          <Button variant="outline" size="sm" asChild>
-            <a href={workflow.url} target="_blank" rel="noopener noreferrer">
-              <ExternalLink size={16} aria-hidden="true" />
-              Open in n8n
-            </a>
+          <Button
+            variant="outline"
+            size="sm"
+            render={<a href={workflow.url} target="_blank" rel="noopener noreferrer" />}
+          >
+            <ExternalLink size={16} aria-hidden="true" />
+            Open in n8n
           </Button>
         )}
       </div>

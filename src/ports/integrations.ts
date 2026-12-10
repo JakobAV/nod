@@ -339,6 +339,7 @@ export interface IntegrationProvider {
     signal?: AbortSignal,
   ): Promise<IntegrationSession>;
   deleteSession(id: string): Promise<void>;
+  supportsReconnect?(service: IntegrationService): boolean;
   reconnectAccount?(
     ownerId: string,
     service: IntegrationService,

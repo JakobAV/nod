@@ -15,13 +15,20 @@ export function addRedactionSpan(
   spans.push({ start, end, replacement });
 }
 
+const compiledGlobal = new WeakMap<RegExp, RegExp>();
+
 export function redactionMatches(
   input: string,
   pattern: RegExp,
   visit: (match: RegExpExecArray) => void,
   overlapping = false,
 ) {
-  const expression = new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, '') + 'g');
+  let expression = pattern.global && !pattern.sticky ? pattern : compiledGlobal.get(pattern);
+  if (!expression) {
+    expression = new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, '') + 'g');
+    compiledGlobal.set(pattern, expression);
+  }
+  expression.lastIndex = 0;
   let count = 0;
   for (let match = expression.exec(input); match; match = expression.exec(input)) {
     if (++count > 8192) throw new Error('Redaction match limit exceeded.');
@@ -34,6 +41,7 @@ export function redactionMatches(
 }
 
 export function renderRedactionSpans(input: string, spans: RedactionSpan[]) {
+  if (!spans.length) return input;
   const merged: RedactionSpan[] = [];
   for (const span of [...spans].sort((a, b) => a.start - b.start || b.end - a.end)) {
     const previous = merged.at(-1);

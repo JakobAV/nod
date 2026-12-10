@@ -612,13 +612,14 @@ export async function createDiscoveredConnections(
       if (
         cause instanceof DiscoveredConnectionError &&
         cause.statusCode < 500 &&
-        cause.statusCode !== 409
+        cause.statusCode !== 409 &&
+        cause.statusCode !== 422
       )
         throw cause;
       const detail = cause instanceof Error ? cause.message : 'The MCP setup failed.';
       throw error(
         `${unreachable} ${parsed.token ? String(redact(detail, parsed.token)) : detail}`,
-        502,
+        422,
       );
     }
   }
@@ -982,7 +983,7 @@ export async function createDiscoveredConnections(
           (cause instanceof Error && (cause.message || Object(cause).errorCode)) || String(cause);
         throw error(
           `The service sign-in could not start: ${redactSecretText(String(reason)).slice(0, 500)}`,
-          502,
+          422,
         );
       }
       const result = await transaction(async (client) => {

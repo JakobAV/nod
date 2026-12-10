@@ -146,9 +146,10 @@ export function validTrustSources(
     if (entry.id && entry.canAuthorize !== false && entry.text.trim())
       sources.push(`message:${index}`);
   });
-  words.scheduledInstructions?.forEach((entry, index) => {
-    if (entry.canAuthorize !== false && entry.text.trim()) sources.push(`schedule:${index}`);
-  });
+  if (!replaces)
+    words.scheduledInstructions?.forEach((entry, index) => {
+      if (entry.canAuthorize !== false && entry.text.trim()) sources.push(`schedule:${index}`);
+    });
   if (!replaces && !settings && words.standingInstruction) sources.push('standing');
   if (!replaces && words.userRules && rulesAllowed(name, args)) sources.push('rules');
   return sources;
@@ -205,6 +206,7 @@ export function evaluateTrustBasis(
   }
   const scheduled = /^schedule:(0|[1-9]\d*)$/.exec(cited);
   if (scheduled) {
+    if (replaces) return { basis: undefined, reason: 'replacement_requires_message' };
     const entry = words.scheduledInstructions?.[Number(scheduled[1])];
     if (!entry) return { basis: undefined, reason: 'out_of_range' };
     return entry.canAuthorize !== false && entry.text.trim()

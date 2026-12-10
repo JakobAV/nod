@@ -55,6 +55,7 @@ export function ScheduleCost({ schedule }: { schedule: Schedule }) {
         {schedule.monthlyUsd !== null ? (
           <>
             <strong>≈{money(schedule.monthlyUsd)} a month</strong>
+            {schedule.runUsd !== null && ` (≈${money(schedule.runUsd)} a run)`}
             {name && ` on ${name}`}
             {recent > 0 && ` · ${money(recent)} in the last 30 days`}
           </>

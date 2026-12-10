@@ -1,7 +1,9 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { reviewCount, type Presentation } from '../../shared/presentation';
 import { useArtifactDrawer } from './artifact-context';
 import { ArrowUpRight, CalendarClock, ChevronDown, ExternalLink, Maximize2 } from './icons';
+import { Toggle, ToggleGroup } from './ui';
 
 const priceLabel = /price|fare|cost|total|cena|preis|prix|precio|prezzo/i;
 
@@ -68,14 +70,17 @@ function VenuePhotos({
         {action}
       </div>
       {photos.length > 1 && (
-        <div className="booking-photo-picker" role="group" aria-label={`Photos of ${name}`}>
+        <ToggleGroup
+          className="booking-photo-picker"
+          aria-label={`Photos of ${name}`}
+          value={[String(active)]}
+          onValueChange={([value]) => value && setActive(Number(value))}
+        >
           {photos.map((item, index) => (
-            <button
-              type="button"
+            <Toggle
               key={`${item.artifactId}-${index}`}
+              value={String(index)}
               aria-label={`Photo ${index + 1}: ${item.alt}`}
-              aria-pressed={active === index}
-              onClick={() => setActive(index)}
             >
               {failed.has(item.artifactId) ? (
                 <span>{index + 1}</span>
@@ -87,16 +92,15 @@ function VenuePhotos({
                   onError={() => setFailed((current) => new Set([...current, item.artifactId]))}
                 />
               )}
-            </button>
+            </Toggle>
           ))}
-        </div>
+        </ToggleGroup>
       )}
     </div>
   );
 }
 
 function VenueCard({ venue, action }: { venue: Venue; action?: ReactNode }) {
-  const detailsId = useId();
   const [open, setOpen] = useState(false);
   const hasPhotos = Boolean(venue.photos?.length);
   const first = venue.facts.findIndex((fact) => priceLabel.test(fact.label));
@@ -112,7 +116,12 @@ function VenueCard({ venue, action }: { venue: Venue; action?: ReactNode }) {
     cancelled: 'Cancelled',
   };
   return (
-    <section className="booking-summary" aria-label={venue.name}>
+    <Collapsible.Root
+      className="booking-summary"
+      render={<section aria-label={venue.name} />}
+      open={open}
+      onOpenChange={setOpen}
+    >
       <div className="booking-content">
         <div className="booking-name">
           <div className="booking-title">
@@ -145,7 +154,7 @@ function VenueCard({ venue, action }: { venue: Venue; action?: ReactNode }) {
           )}
         </div>
         {more && (
-          <div className="booking-details" id={detailsId} hidden={!open}>
+          <Collapsible.Panel className="booking-details">
             {rest.length > 0 && (
               <dl className="booking-facts">
                 {rest.map((fact, index) => (
@@ -166,7 +175,7 @@ function VenueCard({ venue, action }: { venue: Venue; action?: ReactNode }) {
                 </ul>
               </div>
             )}
-          </div>
+          </Collapsible.Panel>
         )}
         {(venue.url || more) && (
           <div className="booking-actions">
@@ -188,23 +197,17 @@ function VenueCard({ venue, action }: { venue: Venue; action?: ReactNode }) {
                 </a>
               )}
               {more && (
-                <button
-                  type="button"
-                  className="booking-more"
-                  aria-expanded={open}
-                  aria-controls={detailsId}
-                  onClick={() => setOpen(!open)}
-                >
+                <Collapsible.Trigger className="booking-more">
                   {open ? 'Hide details' : 'See details'}
                   <ChevronDown size={14} aria-hidden="true" />
-                </button>
+                </Collapsible.Trigger>
               )}
             </div>
             {venue.url && action}
           </div>
         )}
       </div>
-    </section>
+    </Collapsible.Root>
   );
 }
 

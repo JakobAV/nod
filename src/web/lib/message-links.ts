@@ -136,7 +136,17 @@ export function messageLinkText(children: RootContent[]): string {
     .join('');
 }
 
+const setupLinksCache = new Map<
+  string,
+  readonly { href: string; setup: SetupKind; label: string }[]
+>();
+const setupLinkCandidate = /\]\(|\]\s*:|:\/\/|<a\b/i;
+
 export function messageSetupLinks(text: string, origin: string) {
+  if (!setupLinkCandidate.test(text)) return [];
+  const cacheKey = `${origin}\0${text}`;
+  const cached = setupLinksCache.get(cacheKey);
+  if (cached) return cached.slice();
   const actions = new Map<string, { href: string; setup: SetupKind; label: string }>();
   const tree = setupParser.runSync(setupParser.parse(text)) as Root;
   visit(tree, 'element', (node) => {
@@ -146,5 +156,8 @@ export function messageSetupLinks(text: string, origin: string) {
     const setup = link && setupLink(link, messageLinkText(node.children));
     if (setup && !actions.has(setup.href)) actions.set(setup.href, setup);
   });
-  return [...actions.values()];
+  const result = Object.freeze([...actions.values()]);
+  if (setupLinksCache.size >= 256) setupLinksCache.clear();
+  setupLinksCache.set(cacheKey, result);
+  return result.slice();
 }

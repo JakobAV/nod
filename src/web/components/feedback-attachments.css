@@ -146,7 +146,7 @@
   color: var(--muted-foreground);
   border-radius: 5px;
 }
-.feedback-image-tools [aria-pressed='true'] {
+.feedback-image-tools [data-pressed] {
   background: var(--surface-overlay);
   color: var(--foreground);
   box-shadow: 0 1px 3px rgb(0 0 0 / 9%);
@@ -166,11 +166,11 @@
   border-radius: 50%;
   cursor: pointer;
 }
-.feedback-image-colors [aria-pressed='true'] {
+.feedback-image-colors [data-pressed] {
   outline: 1px solid var(--foreground);
   outline-offset: 2px;
 }
-.feedback-image-colors button:disabled {
+.feedback-image-colors button[data-disabled] {
   cursor: default;
   opacity: 0.4;
 }
@@ -365,7 +365,7 @@
   padding: 4px 7px;
   font-size: 12px;
 }
-.feedback-image-zoom [aria-pressed='true'] {
+.feedback-image-zoom [data-pressed] {
   background: var(--surface-subtle);
   color: var(--foreground);
 }

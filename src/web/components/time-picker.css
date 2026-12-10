@@ -119,13 +119,13 @@
   opacity: 1;
 }
 .settings-time-control .settings-time-toggle.button:focus-visible,
-.settings-time-control .settings-time-toggle.button[data-state='open'] {
+.settings-time-control .settings-time-toggle.button[data-popup-open] {
   background: var(--hover);
 }
 .settings-time-menu.action-menu-surface {
   width: 144px;
   min-width: 144px;
-  max-height: min(280px, var(--radix-popover-content-available-height, calc(100dvh - 24px)));
+  max-height: min(280px, var(--available-height, calc(100dvh - 24px)));
   font-variant-numeric: tabular-nums;
 }
 .settings-time-menu .action-menu-item {

@@ -127,7 +127,7 @@
   pointer-events: none;
 }
 
-.composer-file-progress > span {
+.composer-file-progress-bar {
   display: block;
   width: 35%;
   height: 100%;
@@ -135,7 +135,7 @@
   animation: composer-file-upload 1.4s ease-in-out infinite;
 }
 
-.composer-file-progress.is-queued > span {
+.composer-file-progress.is-queued > .composer-file-progress-bar {
   width: 100%;
   opacity: 0.25;
   animation: none;
@@ -157,7 +157,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .composer-file-progress > span {
+  .composer-file-progress-bar {
     width: 100%;
     opacity: 0.5;
     animation: none;

@@ -1401,6 +1401,17 @@ test(
           const leapDay = await create({ cron: '0 0 29 2 *' });
           const yearly = await projection(leapDay.id);
           assert.ok(yearly !== null && yearly > 0 && yearly < dailyUsd / 100);
+          for (const cost of [0.1, 0.2, 3]) {
+            const turnId = (await runNow(await saved(daily.id))).json().turnId as string;
+            await db.pool.query("UPDATE turns SET status='succeeded' WHERE id=$1", [turnId]);
+            await db.pool.query(
+              'INSERT INTO model_usage(id,owner_id,turn_id,cost_usd) VALUES($1,$2,$3,$4)',
+              [randomUUID(), ownerId, turnId, cost],
+            );
+          }
+          const own = (await priced.listSchedules()).find((item) => item.id === daily.id)!;
+          assert.equal(own.runUsd, 0.2);
+          assert.ok(Math.abs(own.monthlyUsd! / own.runUsd! - 30) < 0.01);
         },
       );
       await t.test(
@@ -2964,6 +2975,8 @@ test('scheduled controls reconcile pause and delete after a client timeout', asy
     CustomEvent: dom.window.CustomEvent,
     MutationObserver: dom.window.MutationObserver,
     getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const originals = new Map(
@@ -2996,6 +3009,7 @@ test('scheduled controls reconcile pause and delete after a client timeout', asy
     watch: null,
     model: null,
     monthlyUsd: null,
+    runUsd: null,
   };
   let current: Schedule | null = schedule;
   const mutations: string[] = [];
@@ -3397,6 +3411,7 @@ test('waiting scheduled runs open their pending question without starting anothe
     baselineObservation: null,
     watch: null,
     monthlyUsd: null,
+    runUsd: null,
     model: null,
   };
   const historyPath = `/api/schedule-runs?scheduleId=${schedule.id}&limit=10`;

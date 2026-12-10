@@ -48,10 +48,11 @@ import { pageDataCache } from '../../../lib/page-data-cache';
 import type { StepProps } from '..';
 import { Rise } from '../../../components/motion';
 import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion';
+import { desktopLinksAvailable } from '../../../lib/desktop';
 
 const sequence: RevealStep[] = [{ typing: 450 }, { wait: 200 }, { wait: 300 }];
 
-type SignInProvider = 'openai' | 'openrouter';
+type SignInProvider = 'openai' | 'anthropic' | 'openrouter';
 
 const providers = modelProviders.map((provider) => ({
   provider,
@@ -63,6 +64,7 @@ const common = providers.filter((item) => item.common);
 
 const hints: Partial<Record<ModelProvider, string>> = {
   openai: 'Sign in with your ChatGPT Plus or Pro plan, no extra cost',
+  anthropic: 'Use your Claude Pro or Max plan through Claude Code',
 };
 
 const placeholders: Partial<Record<ModelProvider, string>> = {
@@ -78,7 +80,11 @@ const checkWaitMs = 20_000;
 type View = keyof typeof depth;
 
 function signsIn(provider: ModelProvider): provider is SignInProvider {
-  return provider === 'openai' || provider === 'openrouter';
+  return (
+    provider === 'openai' ||
+    (provider === 'anthropic' && desktopLinksAvailable()) ||
+    provider === 'openrouter'
+  );
 }
 
 function ownerChooses(source: ModelConnection) {
@@ -268,7 +274,11 @@ function Waiting({ c }: { c: Connect }) {
   return (
     <div className="ob-brain-status">
       <Spinner />
-      <p className="ob-brain-wait">Finish signing in, then come back here.</p>
+      <p className="ob-brain-wait">
+        {c.flow.signIn && !c.flow.signIn.url
+          ? 'Connecting through Claude Code. If it opens a sign-in page in your browser, finish there, then come back here.'
+          : 'Finish signing in, then come back here.'}
+      </p>
       <Button
         variant="ghost"
         size="sm"
@@ -277,7 +287,7 @@ function Waiting({ c }: { c: Connect }) {
       >
         Cancel
       </Button>
-      {c.flow.signIn && (
+      {c.flow.signIn?.url && c.flow.signIn.provider !== 'anthropic' && (
         <details className="ob-brain-fallback">
           <summary>Sign-in page didn’t open?</summary>
           <p>
@@ -481,12 +491,18 @@ function SignInFirst({ c, provider }: { c: Connect; provider: SignInProvider }) 
       <div className="ob-brain-oauth">
         <Button disabled={c.locked} autoFocus onClick={() => c.signIn(provider)}>
           <Logo provider={provider} size={18} />
-          {provider === 'openai' ? 'Sign in with ChatGPT' : 'Sign in to OpenRouter'}
+          {provider === 'openai'
+            ? 'Sign in with ChatGPT'
+            : provider === 'anthropic'
+              ? 'Sign in with Claude'
+              : 'Sign in to OpenRouter'}
         </Button>
         <p className="ob-brain-note">
           {provider === 'openai'
             ? 'Uses your ChatGPT Plus or Pro plan.'
-            : 'Creates a key for me and uses your OpenRouter credits.'}
+            : provider === 'anthropic'
+              ? 'Uses your Claude Pro or Max plan through Claude Code on this computer.'
+              : 'Creates a key for me and uses your OpenRouter credits.'}
         </p>
       </div>
       <Problem>{c.models.error}</Problem>

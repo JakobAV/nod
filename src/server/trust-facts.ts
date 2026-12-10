@@ -4,6 +4,7 @@ import type { TrustWords } from './trust-basis.ts';
 type TrustInput = TrustWords & { action?: { name: string; arguments?: unknown } };
 const zones = ['UTC', ...Intl.supportedValuesOf('timeZone')];
 const formatters = new Map<string, Intl.DateTimeFormat>();
+const resolvedZones = new Map<string, string | undefined>();
 const date = (value: Date) => value.toISOString().slice(0, 10);
 const normalize = (value: string) =>
   value
@@ -12,14 +13,20 @@ const normalize = (value: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ');
 const dateText = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+const weekdayText = new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' });
 
 export function trustTimeZone(value?: string) {
   if (!value) return undefined;
+  if (resolvedZones.has(value)) return resolvedZones.get(value);
+  let resolved: string | undefined;
   try {
-    return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
+    resolved = new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
   } catch {
-    return undefined;
+    resolved = undefined;
   }
+  if (resolvedZones.size >= 128) resolvedZones.clear();
+  resolvedZones.set(value, resolved);
+  return resolved;
 }
 
 function calendar(text: string) {
@@ -33,7 +40,7 @@ function calendar(text: string) {
     date: text,
     dateText: dateText.format(value),
     tomorrowText: dateText.format(tomorrow),
-    weekday: new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(value),
+    weekday: weekdayText.format(value),
     tomorrow: date(tomorrow),
     lastDayOfMonth: date(end),
     lastDayOfNextMonth: date(nextEnd),
@@ -55,6 +62,7 @@ function local(value: Date, zone: string) {
       hourCycle: 'h23',
       timeZoneName: 'longOffset',
     });
+    if (formatters.size >= 64) formatters.clear();
     formatters.set(zone, formatter);
   }
   const parts = Object.fromEntries(formatter.formatToParts(value).map((x) => [x.type, x.value]));

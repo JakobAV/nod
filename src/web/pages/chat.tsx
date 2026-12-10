@@ -126,6 +126,15 @@ function restoreScrollPosition(element: HTMLElement, position: ReturnType<typeof
       anchor.getBoundingClientRect().top - element.getBoundingClientRect().top - position.offset;
   else element.scrollTop = position.top;
 }
+function positionInView(element: HTMLElement, position: ReturnType<typeof scrollPosition>) {
+  const anchor = Array.from(element.querySelectorAll<HTMLElement>('[data-message-id]')).find(
+    (message) => message.dataset.messageId === position.id,
+  );
+  if (!anchor) return Math.abs(element.scrollTop - position.top) < element.clientHeight / 2;
+  const viewport = element.getBoundingClientRect();
+  const rect = anchor.getBoundingClientRect();
+  return rect.bottom > viewport.top && rect.top < viewport.bottom;
+}
 function atOrBefore(
   message: Pick<Message, 'id' | 'createdAt'>,
   boundary: Pick<Message, 'id' | 'createdAt'>,
@@ -615,8 +624,8 @@ export function Chat({
           ? 'Reconnect your model to keep chatting'
           : 'Choose a model to start chatting'}
       </h2>
-      <Button variant="outline" asChild>
-        <a href="/settings/models">Open {appPages['/settings/models']}</a>
+      <Button variant="outline" render={<a href="/settings/models" />}>
+        Open {appPages['/settings/models']}
       </Button>
     </div>
   );
@@ -1465,11 +1474,12 @@ export function Chat({
       const detail = (event as CustomEvent<{ messageId?: unknown; taskId?: unknown }>).detail;
       if (typeof detail?.messageId === 'string') {
         unreadPositioned.current = 'target';
-        returnPosition.current = scrollPosition(scroll.current);
+        const shown = Boolean(scroll.current?.getClientRects().length);
+        returnPosition.current = shown ? scrollPosition(scroll.current) : null;
         cancelHistory();
         setFocusTarget(null);
         focusLoading.current = true;
-        setCanReturn(true);
+        setCanReturn(shown);
         const expectedThread = threadRef.current;
         const expectedEpoch = hiddenHistory.current.epoch;
         const version = ++focusRequest.current;
@@ -1539,6 +1549,14 @@ export function Chat({
       requestAnimationFrame(() => {
         if (version !== focusRequest.current || !target.isConnected) return;
         target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        if (
+          scroll.current &&
+          returnPosition.current &&
+          positionInView(scroll.current, returnPosition.current)
+        ) {
+          returnPosition.current = null;
+          setCanReturn(false);
+        }
         target.focus({ preventScroll: true });
         target.classList.add('message-focused');
         setTimeout(() => target.classList.remove('message-focused'), 1600);

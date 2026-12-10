@@ -9,6 +9,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Menu } from '@base-ui/react/menu';
+import { Popover } from '@base-ui/react/popover';
 import { TaskMark } from './task-mark';
 import { createPortal } from 'react-dom';
 import { Copy, Check, CornerUpLeft, Ellipsis, SmilePlus } from './icons';
@@ -29,8 +31,8 @@ import {
   presentationText,
   scheduleRunText,
 } from '../../shared/presentation';
-import { Button, Checkbox, Loading, Notice } from './ui';
-import { ActionMenuItem, ActionMenuSurface, actionMenuTabTarget } from './action-menu';
+import { Button, Loading, Notice, PopoverPositioner, PopoverRoot } from './ui';
+import { ActionMenuItem, ActionMenuPopup, focusMenuItem, useActionMenu } from './action-menu';
 import { errorMessage, post } from '../lib/api';
 import {
   analyticsForCurrentSession,
@@ -61,7 +63,11 @@ const BrowserHandoff = lazy(() =>
 import { AudioPlayer } from './audio-player';
 import { AnswerChoices, ChoiceAnswer, type AnswerChoicesProps } from './answer-choices';
 import { ApprovalCard, ApprovalChoiceCard, ApprovalFields, CodeRequestCard } from './action-card';
-import { MessageLinkTooltip } from './message-link-tooltip';
+import {
+  MessageExternalLink,
+  MessageLinkTooltip,
+  useMessageLinkPreview,
+} from './message-link-tooltip';
 import { Tooltip } from './tooltip';
 import type { ImagePreview } from './attachment-images';
 import { MessagePresentation } from './message-presentation';
@@ -243,7 +249,7 @@ export const MessageText = memo(function MessageText({
   handoffPaused?: boolean;
   handoffTurnId?: string;
 }) {
-  const content = useRef<HTMLDivElement>(null);
+  const preview = useMessageLinkPreview();
   const [kept, setKept] = useState(false);
   const telegramUrl = useTelegramChatUrl(text);
   const origin = typeof window === 'undefined' ? 'http://localhost:4310' : window.location.origin;
@@ -253,7 +259,7 @@ export const MessageText = memo(function MessageText({
     Boolean(connectedAppIds?.has(href.slice('/apps?connect='.length)));
   return (
     <>
-      <div className="message-text" ref={content}>
+      <div className="message-text">
         <Markdown
           remarkPlugins={[remarkGfm, remarkLinkDestinations]}
           rehypePlugins={[
@@ -287,24 +293,27 @@ export const MessageText = memo(function MessageText({
                 if (!connected(setup.href) && (bare || phrase === setup.label)) return null;
                 return <strong className="setup-phrase">{bare ? setup.label : children}</strong>;
               }
-              return (
-                <a
-                  href={link.kind === 'external' ? href : link.href}
-                  target={
-                    link.kind === 'navigation' ||
-                    setup?.href.startsWith('/apps?connect=') ||
-                    link.href.startsWith('/e2e/connect/')
-                      ? undefined
-                      : '_blank'
-                  }
-                  rel={
-                    setup?.setup === 'vault' && link.href.startsWith('/payments/')
-                      ? 'opener'
-                      : 'noopener noreferrer'
-                  }
-                  referrerPolicy="no-referrer"
-                >
-                  {setup ? setup.label : children}
+              const anchor = {
+                target:
+                  link.kind === 'navigation' ||
+                  setup?.href.startsWith('/apps?connect=') ||
+                  link.href.startsWith('/e2e/connect/')
+                    ? undefined
+                    : '_blank',
+                rel:
+                  setup?.setup === 'vault' && link.href.startsWith('/payments/')
+                    ? 'opener'
+                    : 'noopener noreferrer',
+                referrerPolicy: 'no-referrer',
+              } as const;
+              const label = setup ? setup.label : children;
+              return link.kind === 'external' && href ? (
+                <MessageExternalLink preview={preview} href={href} {...anchor}>
+                  {label}
+                </MessageExternalLink>
+              ) : (
+                <a href={link.href} {...anchor}>
+                  {label}
                 </a>
               );
             },
@@ -314,7 +323,15 @@ export const MessageText = memo(function MessageText({
               ) : (
                 <span>{alt || 'Image'}</span>
               ),
-            input: ({ checked }) => <Checkbox checked={checked ?? false} readOnly disabled />,
+            input: ({ checked }) => (
+              <input
+                type="checkbox"
+                className="message-task-checkbox"
+                checked={checked ?? false}
+                readOnly
+                disabled
+              />
+            ),
           }}
         >
           {text}
@@ -331,14 +348,35 @@ export const MessageText = memo(function MessageText({
           </Suspense>
         )}
       </div>
-      <MessageLinkTooltip content={content} text={text} />
+      <MessageLinkTooltip preview={preview} />
     </>
   );
 });
 
 type MessagePanel =
-  | { kind: 'menu'; point?: { x: number; y: number }; compact: boolean }
-  | { kind: 'reactions'; expanded: boolean; fromMenu?: boolean; point?: { x: number; y: number } };
+  | { kind: 'menu'; anchor?: PointAnchor; compact: boolean }
+  | {
+      kind: 'reactions';
+      expanded: boolean;
+      keyboard: boolean;
+      fromMenu?: boolean;
+      anchor?: PointAnchor;
+    };
+type PointAnchor = ReturnType<typeof pointAnchor>;
+
+function pointAnchor(element: HTMLElement, point: { x: number; y: number }) {
+  const start = element.getBoundingClientRect();
+  const offset = { x: point.x - start.left, y: point.y - start.top };
+  return {
+    contextElement: element,
+    getBoundingClientRect() {
+      const box = element.getBoundingClientRect();
+      const x = box.left + offset.x;
+      const y = box.top + offset.y;
+      return { x, y, left: x, top: y, right: x, bottom: y, width: 0, height: 0 };
+    },
+  };
+}
 
 export interface MessageWork {
   title: string;
@@ -712,12 +750,12 @@ export const MessageBubble = memo(function MessageBubble({
   const [reacting, setReacting] = useState(false);
   const [selectedName, setSelectedName] = useState('');
   const [panel, setPanel] = useState<MessagePanel | null>(null);
-  const [position, setPosition] = useState({ left: 8, top: 8, width: 180, maxHeight: 360 });
   const articleElement = useRef<HTMLElement>(null);
   const messageBody = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const pickerTrigger = useRef<HTMLButtonElement>(null);
-  const panelElement = useRef<HTMLDivElement>(null);
+  const switchingPanel = useRef(false);
+  const reactionFocus = useRef<HTMLElement | null>(null);
   const copyTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hold = useRef<{
     timer: ReturnType<typeof setTimeout>;
@@ -747,21 +785,42 @@ export const MessageBubble = memo(function MessageBubble({
   }, [cancelHold]);
   function openMenu(point?: { x: number; y: number }) {
     cancelHold();
+    const body = messageBody.current;
+    switchingPanel.current = false;
     setPanel({
       kind: 'menu',
-      point,
+      anchor: body && point ? pointAnchor(body, point) : undefined,
       compact:
-        Boolean(messageBody.current) &&
-        getComputedStyle(messageBody.current!)
-          .getPropertyValue('--compact-message-actions')
-          .trim() === '1',
+        Boolean(body) &&
+        getComputedStyle(body!).getPropertyValue('--compact-message-actions').trim() === '1',
     });
   }
-  function panelTrigger() {
-    return panel?.kind === 'menu' || (panel?.kind === 'reactions' && panel.fromMenu)
-      ? menuTrigger.current
-      : pickerTrigger.current;
+  function openReactions(fromMenu: boolean, keyboard: boolean) {
+    const body = messageBody.current;
+    const menuBox = menu.popup.ref.current?.getBoundingClientRect();
+    switchingPanel.current = fromMenu;
+    reactionFocus.current = fromMenu ? menuTrigger.current : pickerTrigger.current;
+    setPanel({
+      kind: 'reactions',
+      expanded: false,
+      keyboard,
+      fromMenu,
+      anchor:
+        fromMenu && body && menuBox
+          ? pointAnchor(body, { x: menuBox.left, y: menuBox.top })
+          : undefined,
+    });
   }
+  const menu = useActionMenu({
+    open: panel?.kind === 'menu',
+    onOpenChange(next) {
+      if (!next) setPanel((current) => (current?.kind === 'menu' ? null : current));
+    },
+    control: () => menuTrigger.current,
+    restoreFocus: () => !switchingPanel.current,
+    onOpened: (popup) =>
+      focusMenuItem(popup.querySelector<HTMLElement>('[role^="menuitem"]:not([data-disabled])')),
+  });
   const agentReaction =
     message.role === 'user'
       ? reactionEmoji(message.reactions?.find((item) => item.actor === 'assistant')?.reaction ?? '')
@@ -785,109 +844,6 @@ export const MessageBubble = memo(function MessageBubble({
     [],
   );
   useEffect(() => () => cancelHold(), [cancelHold]);
-  useLayoutEffect(() => {
-    if (!panel || !panelElement.current) return;
-    const element = panelElement.current;
-    const place = () => {
-      const trigger = panelTrigger();
-      if (!trigger) return;
-      const bounds = trigger.getBoundingClientRect();
-      let next;
-      if (panel.kind === 'menu') {
-        const point = panel.point ?? { x: bounds.left, y: bounds.bottom };
-        next = {
-          left: Math.max(8, Math.min(point.x, window.innerWidth - element.offsetWidth - 8)),
-          top: Math.max(8, Math.min(point.y, window.innerHeight - element.offsetHeight - 8)),
-          width: Math.min(188, window.innerWidth - 16),
-          maxHeight: window.innerHeight - 16,
-        };
-      } else {
-        const width = Math.min(panel.expanded ? 328 : 312, window.innerWidth - 16);
-        const bottom = panel.point?.y ?? bounds.bottom;
-        const top = panel.point?.y ?? bounds.top;
-        const below = window.innerHeight - bottom - 12;
-        const above = top - 12;
-        const desired = panel.expanded ? 360 : element.offsetHeight;
-        const down = below >= desired || below >= above;
-        const maxHeight = Math.max(0, Math.min(360, down ? below : above));
-        const height = Math.min(desired, maxHeight);
-        next = {
-          left: Math.max(
-            8,
-            Math.min(panel.point?.x ?? bounds.right - width, window.innerWidth - width - 8),
-          ),
-          top: Math.max(
-            8,
-            Math.min(down ? bottom + 4 : top - height - 4, window.innerHeight - height - 8),
-          ),
-          width,
-          maxHeight,
-        };
-      }
-      setPosition((current) =>
-        current.left === next.left &&
-        current.top === next.top &&
-        current.width === next.width &&
-        current.maxHeight === next.maxHeight
-          ? current
-          : next,
-      );
-    };
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [panel]);
-  useEffect(() => {
-    if (!panel) return;
-    const trigger = panelTrigger();
-    const outside = (event: PointerEvent) => {
-      if (panelElement.current?.contains(event.target as Node)) return;
-      if (
-        panel.kind === 'reactions' &&
-        !panel.fromMenu &&
-        event.button === 0 &&
-        trigger?.contains(event.target as Node)
-      )
-        return;
-      setPanel(null);
-    };
-    const focusChanged = (event: FocusEvent) => {
-      if (
-        !panelElement.current?.contains(event.target as Node) &&
-        !trigger?.contains(event.target as Node)
-      )
-        setPanel(null);
-    };
-    const keydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setPanel(null);
-        trigger?.focus({ preventScroll: true });
-        return;
-      }
-    };
-    const moved = (event: Event) => {
-      if (!(event.target instanceof Node) || !panelElement.current?.contains(event.target))
-        setPanel(null);
-    };
-    if (panel.kind === 'menu')
-      panelElement.current
-        ?.querySelector<HTMLButtonElement>('button')
-        ?.focus({ preventScroll: true });
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('focusin', focusChanged);
-    document.addEventListener('keydown', keydown);
-    document.addEventListener('scroll', moved, true);
-    window.addEventListener('resize', moved);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('focusin', focusChanged);
-      document.removeEventListener('keydown', keydown);
-      document.removeEventListener('scroll', moved, true);
-      window.removeEventListener('resize', moved);
-    };
-  }, [panel?.kind]);
   async function leave(value: string, method: ReactionAnalytics['method']) {
     if (reacting || leaving) return;
     setLeaving(true);
@@ -910,7 +866,7 @@ export const MessageBubble = memo(function MessageBubble({
     const next = nextReaction(reaction, value);
     setReacting(true);
     setPanel(null);
-    if (panel?.kind === 'reactions') panelTrigger()?.focus({ preventScroll: true });
+    if (panel?.kind === 'reactions') reactionFocus.current?.focus({ preventScroll: true });
     setError('');
     try {
       if (delay) await new Promise((done) => setTimeout(done, delay));
@@ -933,7 +889,6 @@ export const MessageBubble = memo(function MessageBubble({
     if (!canCopy) return;
     const capture = analyticsForCurrentSession();
     setPanel(null);
-    if (panel) panelTrigger()?.focus({ preventScroll: true });
     try {
       const visual = presentationSchema.safeParse(message.presentation);
       const content = message.audioCaption ?? message.text;
@@ -1209,26 +1164,76 @@ export const MessageBubble = memo(function MessageBubble({
                     </Tooltip>
                   )}
                   {message.role === 'assistant' && (
-                    <Tooltip content="React">
-                      <button
-                        type="button"
-                        className="message-trigger message-react-trigger"
-                        ref={pickerTrigger}
-                        aria-label="React to message"
-                        aria-haspopup="dialog"
-                        aria-expanded={panel?.kind === 'reactions'}
-                        disabled={reacting}
-                        onClick={() =>
-                          setPanel(
-                            panel?.kind === 'reactions'
-                              ? null
-                              : { kind: 'reactions', expanded: false },
-                          )
+                    <PopoverRoot
+                      open={panel?.kind === 'reactions'}
+                      onOpenChange={(next, details) => {
+                        if (next)
+                          openReactions(
+                            false,
+                            !(details.event instanceof MouseEvent) || details.event.detail === 0,
+                          );
+                        else {
+                          if (details.reason === 'outside-press' || details.reason === 'focus-out')
+                            reactionFocus.current = null;
+                          setPanel(null);
                         }
-                      >
-                        <SmilePlus size={17} aria-hidden="true" />
-                      </button>
-                    </Tooltip>
+                      }}
+                    >
+                      <Tooltip content="React">
+                        <Popover.Trigger
+                          render={
+                            <button
+                              type="button"
+                              className="message-trigger message-react-trigger"
+                              ref={pickerTrigger}
+                              aria-label="React to message"
+                              disabled={reacting}
+                            />
+                          }
+                        >
+                          <SmilePlus size={17} aria-hidden="true" />
+                        </Popover.Trigger>
+                      </Tooltip>
+                      <Popover.Portal>
+                        <PopoverPositioner
+                          className="chat-emoji-positioner"
+                          anchor={panel?.kind === 'reactions' ? panel.anchor : undefined}
+                          align={panel?.kind === 'reactions' && panel.fromMenu ? 'start' : 'end'}
+                          sideOffset={4}
+                          collisionPadding={8}
+                        >
+                          <Popover.Popup
+                            className={`chat-emoji-popover${panel?.kind === 'reactions' && panel.expanded ? '' : ' is-compact'}`}
+                            aria-label="Choose a reaction"
+                            finalFocus={() => reactionFocus.current ?? false}
+                          >
+                            <Suspense fallback={<Loading label="Loading emoji…" />}>
+                              <ReactionPicker
+                                expanded={panel?.kind === 'reactions' && panel.expanded}
+                                keyboard={panel?.kind === 'reactions' && panel.keyboard}
+                                selected={reaction}
+                                onExpand={() =>
+                                  setPanel((current) =>
+                                    current?.kind === 'reactions'
+                                      ? { ...current, expanded: true }
+                                      : current,
+                                  )
+                                }
+                                onSelect={(emoji, name) =>
+                                  void react(
+                                    emoji,
+                                    panel?.kind === 'reactions' && panel.expanded
+                                      ? 'picker'
+                                      : 'quick',
+                                    name,
+                                  )
+                                }
+                              />
+                            </Suspense>
+                          </Popover.Popup>
+                        </PopoverPositioner>
+                      </Popover.Portal>
+                    </PopoverRoot>
                   )}
                   {canCopy && (
                     <Tooltip content={copied ? 'Copied' : 'Copy message'}>
@@ -1343,98 +1348,52 @@ export const MessageBubble = memo(function MessageBubble({
           </span>
         )}
       </div>
-      {panel &&
-        createPortal(
-          panel.kind === 'menu' ? (
-            <ActionMenuSurface
-              className="chat-message-menu"
-              ref={panelElement}
-              aria-label="Message actions"
-              style={position}
-              onKeyDownCapture={(event) => {
-                if (
-                  event.key !== 'Tab' ||
-                  event.altKey ||
-                  event.ctrlKey ||
-                  event.metaKey ||
-                  event.nativeEvent.isComposing
-                )
-                  return;
-                event.preventDefault();
-                event.stopPropagation();
-                const target = actionMenuTabTarget(
-                  menuTrigger.current,
-                  event.shiftKey,
-                  panelElement.current,
-                );
-                setPanel(null);
-                target?.focus({ preventScroll: true });
-              }}
-            >
-              {onReply && (
-                <ActionMenuItem onClick={() => reply('context_menu')}>
-                  <CornerUpLeft size={16} aria-hidden="true" />
-                  Reply
-                </ActionMenuItem>
-              )}
-              {message.role === 'assistant' && (
-                <ActionMenuItem
-                  disabled={reacting}
-                  onClick={() =>
-                    setPanel({
-                      kind: 'reactions',
-                      expanded: false,
-                      fromMenu: true,
-                      point: { x: position.left, y: position.top },
-                    })
-                  }
-                >
-                  <SmilePlus size={16} aria-hidden="true" />
-                  React
-                </ActionMenuItem>
-              )}
-              {canCopy && (
-                <>
-                  <ActionMenuItem onClick={() => void copy('context_menu')}>
-                    {copied ? (
-                      <Check size={16} aria-hidden="true" />
-                    ) : (
-                      <Copy size={16} aria-hidden="true" />
-                    )}
-                    Copy
-                  </ActionMenuItem>
-                  {!panel.compact && (
-                    <ActionMenuItem onClick={() => void copy('context_menu', true)}>
-                      <Copy size={16} aria-hidden="true" />
-                      Copy Markdown
-                    </ActionMenuItem>
+      {canOpenMenu && (
+        <Menu.Root {...menu.root}>
+          <ActionMenuPopup
+            menu={menu}
+            label="Message actions"
+            className="chat-message-menu"
+            anchor={(panel?.kind === 'menu' && panel.anchor) || menuTrigger}
+            align="start"
+            sideOffset={0}
+          >
+            {onReply && (
+              <ActionMenuItem onClick={() => reply('context_menu')}>
+                <CornerUpLeft size={16} aria-hidden="true" />
+                Reply
+              </ActionMenuItem>
+            )}
+            {message.role === 'assistant' && (
+              <ActionMenuItem
+                disabled={reacting}
+                onClick={(event) => openReactions(true, event.detail === 0)}
+              >
+                <SmilePlus size={16} aria-hidden="true" />
+                React
+              </ActionMenuItem>
+            )}
+            {canCopy && (
+              <>
+                <ActionMenuItem onClick={() => void copy('context_menu')}>
+                  {copied ? (
+                    <Check size={16} aria-hidden="true" />
+                  ) : (
+                    <Copy size={16} aria-hidden="true" />
                   )}
-                </>
-              )}
-            </ActionMenuSurface>
-          ) : (
-            <div
-              className={`chat-emoji-popover${panel.expanded ? '' : ' is-compact'}`}
-              role="dialog"
-              aria-label="Choose a reaction"
-              aria-modal="false"
-              ref={panelElement}
-              style={{ ...position, height: panel.expanded ? position.maxHeight : undefined }}
-            >
-              <Suspense fallback={<Loading label="Loading emoji…" />}>
-                <ReactionPicker
-                  expanded={panel.expanded}
-                  selected={reaction}
-                  onExpand={() => setPanel({ ...panel, expanded: true })}
-                  onSelect={(emoji, name) =>
-                    void react(emoji, panel.expanded ? 'picker' : 'quick', name)
-                  }
-                />
-              </Suspense>
-            </div>
-          ),
-          document.body,
-        )}
+                  Copy
+                </ActionMenuItem>
+                {!(panel?.kind === 'menu' && panel.compact) && (
+                  <ActionMenuItem onClick={() => void copy('context_menu', true)}>
+                    <Copy size={16} aria-hidden="true" />
+                    Copy Markdown
+                  </ActionMenuItem>
+                )}
+              </>
+            )}
+          </ActionMenuPopup>
+        </Menu.Root>
+      )}
     </article>
   );
 });

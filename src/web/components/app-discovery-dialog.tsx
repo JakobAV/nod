@@ -429,12 +429,9 @@ export function AppDiscoveryDialog({
           if (pending.current) show({ ...pending.current, opened: true });
         }}
         onRetry={unavailable ? undefined : retry}
-        onCloseAutoFocus={(event) => {
+        finalFocus={() => {
           const target = returnFocus?.();
-          if (target?.isConnected) {
-            event.preventDefault();
-            target.focus();
-          }
+          return target?.isConnected ? target : true;
         }}
       />
     );
@@ -445,20 +442,15 @@ export function AppDiscoveryDialog({
       onOpenChange={(open) => {
         if (!open && !saving) onClose();
       }}
+      disablePointerDismissal
     >
       <DialogContent
         className="app-discovery-dialog"
         aria-busy={saving}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          title.current?.focus();
-        }}
-        onCloseAutoFocus={(event) => {
+        initialFocus={title}
+        finalFocus={() => {
           const target = returnFocus?.();
-          if (target?.isConnected) {
-            event.preventDefault();
-            target.focus({ preventScroll: true });
-          }
+          return target?.isConnected ? target : true;
         }}
       >
         <div className="app-discovery-heading">
@@ -524,10 +516,13 @@ export function AppDiscoveryDialog({
               </div>
             ))}
             {discovery.setupUrl && (
-              <Button asChild variant="ghost" size="sm" className="app-discovery-setup">
-                <a href={discovery.setupUrl} target="_blank" rel="noopener noreferrer">
-                  Open setup guide <ExternalLink size={16} aria-hidden="true" />
-                </a>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="app-discovery-setup"
+                render={<a href={discovery.setupUrl} target="_blank" rel="noopener noreferrer" />}
+              >
+                Open setup guide <ExternalLink size={16} aria-hidden="true" />
               </Button>
             )}
           </details>

@@ -14,6 +14,14 @@ export type ModelCredential =
   | { type: 'cloudflare'; key: string; accountId: string; gatewayId?: string }
   | { type: 'azure'; url: string; key: string; model: string; deployment: string }
   | {
+      type: 'claude_cli';
+      accountId: string;
+      email?: string;
+      plan?: string;
+      configDir?: string;
+      checkedAt?: number;
+    }
+  | {
       type: 'oauth';
       access: string;
       refresh: string;
@@ -90,11 +98,16 @@ export interface ModelBackend {
     provider: ModelProvider,
     credential: ModelCredential,
   ): Promise<{ credential: ModelCredential; models: ModelDefinition[] }>;
-  signIn(input: { signal: AbortSignal; hostId: string; previous?: ModelCredential }): Promise<{
-    url: string;
+  signIn(input: {
+    provider?: 'openai' | 'anthropic';
+    signal: AbortSignal;
+    hostId: string;
+    previous?: ModelCredential;
+  }): Promise<{
+    url?: string;
     state: string;
     result: Promise<ModelCredential>;
-    complete(callback: URL): void;
+    complete?(callback: URL): void;
   }>;
   catalog(
     provider: ModelProvider,

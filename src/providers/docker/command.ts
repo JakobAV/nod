@@ -131,7 +131,7 @@ sel=selectors.DefaultSelector()
 sel.register(sys.stdin.buffer.raw,selectors.EVENT_READ,'control')
 reason=None
 stopping=None
-killed=False
+last_kill=0.0
 sent=0
 connected=True
 p=None
@@ -224,9 +224,9 @@ for index,(args,child_env,seconds) in enumerate(steps):
  while True:
   now=time.monotonic()
   if now>=deadline: cancel('timeout' if last else 'install')
-  if reason and not killed and now-stopping>=2:
+  if reason and now-stopping>=2 and now-last_kill>=0.25:
    kill(signal.SIGKILL)
-   killed=True
+   last_kill=now
   if reason and now-stopping>=6: finish({'type':'error','reason':'stop_timeout'})
   for key,_ in sel.select(0.05):
    try: chunk=os.read(key.fileobj.fileno(),16384)
@@ -287,12 +287,16 @@ def scan():
  except Exception as error: sys.exit('Nod could not read the workspace init process: %s.'%error)
  children=sorted((started,pid) for pid,(_,_,parent,started) in table.items() if parent==1)
  main=children[0][1] if init and children else None
- return {pid for pid,(owner,state,_,_) in table.items() if owner==user and state not in ['Z','X'] and pid not in ancestors and pid not in [1,main]}
+ return {pid:state for pid,(owner,state,_,_) in table.items() if owner==user and state not in ['Z','X'] and pid not in ancestors and pid not in [1,main]}
 deadline=time.monotonic()+10
 while True:
  found=scan()
  if not found: sys.exit(0)
- if time.monotonic()>deadline: sys.exit('%d workspace processes are still running after SIGKILL.'%len(found))
+ if time.monotonic()>deadline:
+  counts={}
+  for state in found.values(): counts[state]=counts.get(state,0)+1
+  states=','.join('%s=%d'%(state,counts[state]) for state in sorted(counts))
+  sys.exit('%d workspace processes are still running after SIGKILL (states: %s).'%(len(found),states))
  for pid in found:
   try: os.kill(pid,signal.SIGKILL)
   except ProcessLookupError: pass
@@ -308,7 +312,7 @@ const byteSize = (bytes: number) =>
       : `${bytes}-byte`;
 
 export class WorkspaceCommandError extends Error {
-  stop?: () => Promise<void>;
+  stop?: (signal?: AbortSignal) => Promise<void>;
   constructor(
     readonly uncertain: boolean,
     message: string,
@@ -367,9 +371,10 @@ export async function runWorkspaceCommand(options: {
     });
   } catch (error) {
     if (error instanceof WorkspaceCommandError && error.uncertain)
-      error.stop = async () => {
+      error.stop = async (signal) => {
         const result = await runSupervisedCommand({
           args: ['/usr/bin/python3', '-I', '-c', commandStopProgram, '/proc'],
+          signal,
           timeoutMs: 30_000,
           maxBytes: 4096,
           launch: launch('/var/tmp'),

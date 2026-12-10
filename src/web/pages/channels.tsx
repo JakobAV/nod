@@ -1,6 +1,7 @@
 import { PageTitle } from '../components/page-title';
 import { useEffect, useId, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { Collapsible } from '@base-ui/react/collapsible';
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,6 +24,7 @@ import { telegramState, useChannelSettings } from '../hooks/use-channel-settings
 import { channelSetupBody, telegramBotUrl } from '../lib/secondary-pages';
 import { formatDateTime } from '../lib/date-format';
 import {
+  AlertDialog,
   Button,
   Checkbox,
   Dialog,
@@ -71,28 +73,20 @@ function ExternalLinkText({ href, children }: { href: string; children: React.Re
 }
 
 function TelegramChat({ url }: { url: string }) {
-  const [phone, setPhone] = useState(false);
   const id = useId();
   return (
-    <section className="channel-chat" aria-labelledby={`${id}-title`}>
+    <Collapsible.Root className="channel-chat" render={<section aria-labelledby={`${id}-title`} />}>
       <h3 id={`${id}-title`}>Chat from Telegram</h3>
       <div className="channel-chat-actions">
-        <Button asChild>
-          <a href={url} target="_blank" rel="noopener noreferrer">
-            Open on this computer
-            <ExternalLink size={16} aria-hidden="true" />
-          </a>
+        <Button render={<a href={url} target="_blank" rel="noopener noreferrer" />}>
+          Open on this computer
+          <ExternalLink size={16} aria-hidden="true" />
         </Button>
-        <Button
-          variant="outline"
-          aria-expanded={phone}
-          aria-controls={`${id}-phone`}
-          onClick={() => setPhone((value) => !value)}
-        >
+        <Collapsible.Trigger render={<Button variant="outline" />}>
           Scan on phone
-        </Button>
+        </Collapsible.Trigger>
       </div>
-      <div className="channel-chat-phone" id={`${id}-phone`} hidden={!phone}>
+      <Collapsible.Panel className="channel-chat-phone">
         <div className="channel-chat-qr" data-analytics-private>
           <QRCodeSVG
             value={url}
@@ -104,8 +98,8 @@ function TelegramChat({ url }: { url: string }) {
           />
         </div>
         <p>Scan with your phone camera to open this bot in Telegram.</p>
-      </div>
-    </section>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
 }
 
@@ -143,11 +137,7 @@ function ChannelSetupStep({
           supported.
         </p>
         <label className="channel-policy">
-          <Checkbox
-            checked={policy}
-            required
-            onChange={(event) => onPolicy(event.target.checked)}
-          />
+          <Checkbox checked={policy} required onCheckedChange={onPolicy} />
           <span>
             I have checked that my use is allowed under the{' '}
             <ExternalLinkText href="https://www.whatsapp.com/legal/business-solution-terms">
@@ -338,11 +328,9 @@ function ChannelCard({
               </Button>
             ) : needsDelivery ? (
               <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" disabled={busy}>
-                    Finish setup
-                    <ArrowRight size={16} />
-                  </Button>
+                <DialogTrigger render={<Button variant="outline" size="sm" disabled={busy} />}>
+                  Finish setup
+                  <ArrowRight size={16} />
                 </DialogTrigger>
                 <DialogContent>
                   <DialogTitle>Finish {provider.name} setup</DialogTitle>
@@ -428,6 +416,7 @@ export function Channels() {
   const removeTrigger = useRef<HTMLButtonElement | null>(null);
   const setupTrigger = useRef<HTMLButtonElement | null>(null);
   const manageTitle = useRef<HTMLHeadingElement>(null);
+  const returnToDisconnect = useRef(false);
   const removeProvider = useRef<ChannelProvider | null>(null);
   const channels = providers.map((provider) => {
     const setup = settings?.channels.find((item) => item.provider === provider.id);
@@ -468,6 +457,7 @@ export function Channels() {
         ?.focus({ preventScroll: true });
   }, [telegramStage]);
   function close() {
+    returnToDisconnect.current = false;
     setEditing(null);
     setFields({});
     setPolicy(false);
@@ -554,6 +544,7 @@ export function Channels() {
     removeTrigger.current =
       document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     removeProvider.current = provider;
+    returnToDisconnect.current = true;
     setRemoveError('');
     setRemoving(provider);
   }
@@ -625,34 +616,30 @@ export function Channels() {
           )}
         </>
       )}
-      <Dialog
+      <AlertDialog
         open={Boolean(removing)}
         onOpenChange={(value) => {
           if (!value && !busy) setRemoving(null);
+        }}
+        onOpenChangeComplete={(open) => {
+          if (open || editing) return;
+          const trigger = removeTrigger.current;
+          if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+          else
+            (
+              document.querySelector<HTMLButtonElement>('[data-channel-disconnect]') ??
+              page.current?.querySelector<HTMLButtonElement>(
+                `[data-connect-channel="${removeProvider.current}"]`,
+              ) ??
+              document.querySelector<HTMLElement>('#workspace')
+            )?.focus({ preventScroll: true });
         }}
       >
         <DialogContent
           className="channel-remove-dialog"
           aria-busy={busy}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            document
-              .querySelector<HTMLButtonElement>('[data-keep-channel]')
-              ?.focus({ preventScroll: true });
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const trigger = removeTrigger.current;
-            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-            else
-              (
-                document.querySelector<HTMLButtonElement>('[data-channel-disconnect]') ??
-                page.current?.querySelector<HTMLButtonElement>(
-                  `[data-connect-channel="${removeProvider.current}"]`,
-                ) ??
-                document.querySelector<HTMLElement>('#workspace')
-              )?.focus({ preventScroll: true });
-          }}
+          initialFocus={() => document.querySelector<HTMLButtonElement>('[data-keep-channel]')}
+          finalFocus={false}
         >
           <DialogTitle>Disconnect {removing === 'whatsapp' ? 'WhatsApp' : 'Telegram'}?</DialogTitle>
           <DialogDescription>
@@ -673,35 +660,37 @@ export function Channels() {
             </Button>
           </div>
         </DialogContent>
-      </Dialog>
+      </AlertDialog>
       <Dialog
         open={Boolean(editing) && !removing}
         onOpenChange={(value) => {
           if (!value && !busy && !resuming) close();
+        }}
+        onOpenChangeComplete={(open) => {
+          if (open || removing) return;
+          const trigger = setupTrigger.current;
+          if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+          else
+            (
+              page.current?.querySelector<HTMLElement>(
+                '[data-manage-channel], [data-connect-channel]',
+              ) ?? document.querySelector<HTMLElement>('#workspace')
+            )?.focus({ preventScroll: true });
         }}
       >
         <DialogContent
           className={
             managing ? 'channel-wizard app-manage-dialog channel-manage-dialog' : 'channel-wizard'
           }
-          {...(managing ? { 'aria-describedby': undefined } : {})}
-          onOpenAutoFocus={(event) => {
-            if (!managing) return;
-            event.preventDefault();
-            manageTitle.current?.focus({ preventScroll: true });
+          initialFocus={() => {
+            const back = returnToDisconnect.current;
+            returnToDisconnect.current = false;
+            const disconnect = back
+              ? document.querySelector<HTMLButtonElement>('[data-channel-disconnect]')
+              : null;
+            return disconnect ?? (managing ? manageTitle.current : true);
           }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            if (removing) return;
-            const trigger = setupTrigger.current;
-            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-            else
-              (
-                page.current?.querySelector<HTMLElement>(
-                  '[data-manage-channel], [data-connect-channel]',
-                ) ?? document.querySelector<HTMLElement>('#workspace')
-              )?.focus({ preventScroll: true });
-          }}
+          finalFocus={false}
         >
           {managing ? (
             <>

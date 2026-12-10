@@ -27,6 +27,7 @@ const assignmentPrefix = new RegExp(
 const assignmentValue = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[^\s,;}&]+/y;
 
 const privateKeyStart = '-----BEGIN [^-]*PRIVATE KEY-----';
+const privateKeyPattern = new RegExp(privateKeyStart, 'g');
 const bearerToken = /\bBearer\s+[A-Za-z0-9+/_.=:~-]+/gi;
 const basicToken = /\bBasic\s+([A-Za-z0-9+/_.=:-]+)/gi;
 const privateHeader =
@@ -39,31 +40,37 @@ const base64Data = /\bdata:[^,\s]+;base64,[A-Za-z0-9+/=]+/g;
 
 const tokenShapes = String.raw`\b(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|glpat-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b|${privateKeyStart}`;
 export const secretToken = new RegExp(tokenShapes);
+const tokenShapesGlobal = new RegExp(tokenShapes, 'g');
+const secretFieldCache = new Map<string, boolean>();
 
 export function secretField(key: string) {
-  if (secretKey.test(key.replace(/[^a-z0-9]/gi, ''))) return true;
-  return (
-    fieldIdentifier.test(key) &&
-    secretSuffix.test(
-      key
-        .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1_$2')
-        .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1_$2')
-        .replace(/[^a-z0-9]/gi, '_'),
-    )
-  );
+  const cached = secretFieldCache.get(key);
+  if (cached !== undefined) return cached;
+  const result =
+    secretKey.test(key.replace(/[^a-z0-9]/gi, '')) ||
+    (fieldIdentifier.test(key) &&
+      secretSuffix.test(
+        key
+          .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1_$2')
+          .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1_$2')
+          .replace(/[^a-z0-9]/gi, '_'),
+      ));
+  if (secretFieldCache.size >= 1024) secretFieldCache.clear();
+  secretFieldCache.set(key, result);
+  return result;
 }
 
 function secretAssignmentSpans(input: string) {
+  if (!input.includes(':') && !input.includes('=')) return [];
   const spans: RedactionSpan[] = [];
-  const prefix = new RegExp(assignmentPrefix);
-  const value = new RegExp(assignmentValue);
-  for (let match = prefix.exec(input); match; match = prefix.exec(input)) {
+  assignmentPrefix.lastIndex = 0;
+  for (let match = assignmentPrefix.exec(input); match; match = assignmentPrefix.exec(input)) {
     if (!secretField(match[3])) continue;
-    value.lastIndex = prefix.lastIndex;
-    const found = value.exec(input);
+    assignmentValue.lastIndex = assignmentPrefix.lastIndex;
+    const found = assignmentValue.exec(input);
     if (!found) continue;
-    addRedactionSpan(spans, found.index, value.lastIndex, hidden);
-    prefix.lastIndex = value.lastIndex;
+    addRedactionSpan(spans, found.index, assignmentValue.lastIndex, hidden);
+    assignmentPrefix.lastIndex = assignmentValue.lastIndex;
   }
   return spans;
 }
@@ -96,16 +103,18 @@ export function secretTextSpans(input: string) {
         ),
       true,
     );
-  let keyEnd = 0;
-  redactionMatches(input, new RegExp(privateKeyStart, 'g'), (match) => {
-    if (match.index < keyEnd) return;
-    const bodyStart = match.index + match[0].length;
-    const endMarker = match[0].replace('-----BEGIN ', '-----END ');
-    const end = input.indexOf(endMarker, bodyStart);
-    const nested = input.indexOf('-----BEGIN ', bodyStart);
-    keyEnd = end >= 0 && (nested < 0 || nested > end) ? end + endMarker.length : input.length;
-    addRedactionSpan(spans, match.index, keyEnd, hidden);
-  });
+  if (input.includes('-----BEGIN ')) {
+    let keyEnd = 0;
+    redactionMatches(input, privateKeyPattern, (match) => {
+      if (match.index < keyEnd) return;
+      const bodyStart = match.index + match[0].length;
+      const endMarker = match[0].replace('-----BEGIN ', '-----END ');
+      const end = input.indexOf(endMarker, bodyStart);
+      const nested = input.indexOf('-----BEGIN ', bodyStart);
+      keyEnd = end >= 0 && (nested < 0 || nested > end) ? end + endMarker.length : input.length;
+      addRedactionSpan(spans, match.index, keyEnd, hidden);
+    });
+  }
   whole(bearerToken);
   redactionMatches(
     input,
@@ -116,14 +125,14 @@ export function secretTextSpans(input: string) {
     },
     true,
   );
-  whole(privateHeader);
-  whole(new RegExp(tokenShapes, 'g'));
-  suffix(privateRoute);
-  suffix(privateQuery);
-  suffix(privateUserInfo, 1);
+  if (input.includes(':')) whole(privateHeader);
+  whole(tokenShapesGlobal);
+  if (input.includes('/')) suffix(privateRoute);
+  if (input.includes('=')) suffix(privateQuery);
+  if (input.includes('://')) suffix(privateUserInfo, 1);
   for (const span of secretAssignmentSpans(input))
     addRedactionSpan(spans, span.start, span.end, span.replacement);
-  whole(base64Data, '[binary omitted]');
+  if (input.includes('data:')) whole(base64Data, '[binary omitted]');
   return spans;
 }
 

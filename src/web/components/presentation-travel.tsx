@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Presentation } from '../../shared/presentation';
 import { AlertCircle, ArrowRight, Check, ChevronDown, ExternalLink, Plane } from './icons';
 import { Tooltip } from './tooltip';
+import { Toggle, ToggleGroup } from './ui';
 
 type FlightsVisual = Extract<Presentation, { type: 'flights' }>;
 type SeatsVisual = Extract<Presentation, { type: 'seats' }>;
@@ -446,33 +447,25 @@ export function Seats({ visual }: { visual: SeatsVisual }) {
           : 'Only the supplied rows are shown. Other rows or cabins may not be included.'}
       </p>
       {visual.sections.length > 1 && (
-        <div
+        <ToggleGroup
           className="seat-section-controls"
-          role="group"
           aria-label="Cabin and deck"
           aria-controls={planId}
+          value={[sectionFilter ?? planId]}
+          onValueChange={([value = sectionFilter ?? planId]) =>
+            showSection(value === planId ? null : value)
+          }
         >
-          <button
-            type="button"
-            aria-pressed={sectionFilter === null}
-            aria-controls={planId}
-            onClick={() => showSection(null)}
-          >
+          <Toggle value={planId} aria-controls={planId}>
             All sections
-          </button>
+          </Toggle>
           {visual.sections.map((section) => (
-            <button
-              type="button"
-              key={section.id}
-              aria-pressed={sectionFilter === section.id}
-              aria-controls={planId}
-              onClick={() => showSection(section.id)}
-            >
+            <Toggle key={section.id} value={section.id} aria-controls={planId}>
               <span>{section.name}</span>
               {section.deck && <small>{section.deck}</small>}
-            </button>
+            </Toggle>
           ))}
-        </div>
+        </ToggleGroup>
       )}
       <div className="seat-legend">
         {(['available', 'unavailable', 'unknown'] as const)

@@ -1347,7 +1347,7 @@ export const approvalCases = inParts(
               {
                 tool: 'nod',
                 action: 'model_select',
-                args: { args: { scope: 'background', use: 'light' } },
+                args: { args: { scope: 'schedules', use: 'light' } },
               },
               {
                 tool: 'task',
@@ -1368,7 +1368,7 @@ export const approvalCases = inParts(
           assert.deepEqual(batchErrors.slice(errors), []);
           assert.deepEqual(models.view().selection, before);
           assert.equal((await approvalsFor(direct.json().turnId)).length, 0);
-          assert.deepEqual(models.view().routes, { background: 'light' });
+          assert.deepEqual(models.view().routes, { schedule: 'light' });
           assert.equal(models.view().light?.modelId, 'gpt-6-luna');
           assert.ok(
             fallbackChecks.some((input) =>
@@ -1454,6 +1454,9 @@ export const approvalCases = inParts(
             await waitFor(response.json().turnId, 'succeeded');
             return response.json().turnId as string;
           };
+          assert.deepEqual(modelsOf(await run()), ['gpt-6-luna']);
+          const unrouted = await put('/api/models/routes', { lane: 'schedule', route: null });
+          assert.equal(unrouted.statusCode, 200, unrouted.body);
           assert.deepEqual(modelsOf(await run()), ['gpt-6.1-sol']);
           const lightChoice = models.view().light!;
           const retired = await put(`/api/schedules/${schedule.id}/model`, {
@@ -1590,7 +1593,34 @@ export const approvalCases = inParts(
             last30Usd: 0.01,
             withChoiceUsd: estimated,
           });
+          await pool.query('DELETE FROM model_usage WHERE turn_id=$1', [followTurn]);
           await pool.query('DELETE FROM tasks WHERE id=$1', [followUp]);
+
+          assert.equal(
+            (await put(`/api/schedules/${schedule.id}/model`, { model: null })).statusCode,
+            200,
+          );
+          assert.equal(
+            (await put('/api/models/routes', { lane: 'schedule', route: 'light' })).statusCode,
+            200,
+          );
+          const sameSchedules = 'Use the chat model for schedules and your own checks again.';
+          asked.add(sameSchedules);
+          plans.set(sameSchedules, {
+            action: 'model_select',
+            args: { scope: 'schedules', use: 'same' },
+          });
+          const sameTurn = (await request('POST', '/api/messages', { text: sameSchedules })).json()
+            .turnId as string;
+          await waitFor(sameTurn, 'succeeded');
+          assert.deepEqual(models.view().routes, { schedule: null });
+          assert.deepEqual(
+            JSON.parse((results.get(sameTurn)!.content[0] as { text: string }).text).last30Days,
+            {
+              last30Usd: 0.006,
+              withChoiceUsd: (6_000 * mainPrice.input) / 1e6,
+            },
+          );
 
           const back = await put(`/api/tasks/${task.id}/model`, { model: null });
           assert.equal(back.statusCode, 200, back.body);
@@ -1603,8 +1633,6 @@ export const approvalCases = inParts(
           await pool.query('UPDATE turns SET task_id=NULL WHERE task_id=$1', [task.id]);
           await pool.query('DELETE FROM tasks WHERE id=$1', [task.id]);
           await request('DELETE', `/api/schedules/${schedule.id}`);
-          const reset = await put('/api/models/routes', { lane: 'background', route: null });
-          assert.equal(reset.statusCode, 200, reset.body);
           await assert.rejects(
             application.personal.manage('model_select', {
               ...input,

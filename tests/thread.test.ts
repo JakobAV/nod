@@ -612,9 +612,11 @@ test(
     let beforeRuntimeFailure = async (_context: RuntimeContext) => {};
     let presentInterruption: NonNullable<ThreadDependencies['present']> = async () =>
       interruptedText;
+    let shouldSkipTurn: (sourceId: string) => Promise<boolean> | boolean = () => false;
     const dependencies: ThreadDependencies = {
       browserStep: async () => 'run',
       taskChecks: (threadId) => tasks.resumeDue(threadId),
+      skipTurn: async (sourceId) => Boolean(await shouldSkipTurn(sourceId)),
       analytics: captureAnalytics,
       currentModel: () => ({
         provider: 'compatible',
@@ -4498,6 +4500,22 @@ test(
               throw Object.assign(new ModelRequestError('Synthetic quota exhausted'), {
                 failure: { kind: 'quota_exhausted', status: 429 },
               });
+            if (context.prompt === 'unknown-schedule-no-retry-fixture')
+              throw new ModelRequestError('Automatic requests to this model are paused.');
+            if (context.prompt === 'skipped-event-no-retry-fixture') {
+              shouldSkipTurn = (sourceId) => sourceId.startsWith('proactivity:');
+              throw Object.assign(new ModelRequestError('Synthetic upstream 429'), {
+                failure: { kind: 'rate_limited', status: 429 },
+              });
+            }
+            if (context.prompt === 'skip-turn-error-event-fixture') {
+              shouldSkipTurn = async () => {
+                throw new Error('Synthetic skipTurn read failure');
+              };
+              throw Object.assign(new ModelRequestError('Synthetic upstream 429'), {
+                failure: { kind: 'rate_limited', status: 429 },
+              });
+            }
             if (context.prompt === 'sleep-wake-schedule-fixture') {
               sleepEntered();
               await releaseSleep;
@@ -4614,6 +4632,106 @@ test(
               .rows[0]?.retry_count,
             0,
           );
+
+          const unknownFailure = await enqueueScheduled(
+            'Unknown failure schedule',
+            'unknown-schedule-no-retry-fixture',
+          );
+          await waitFor(settled(unknownFailure.turnId));
+          await waitFor(() =>
+            analyticsEvents.some(
+              (event) =>
+                event.event === 'turn_completed' &&
+                event.properties.run_id === analyticsRuns.get(unknownFailure.turnId),
+            ),
+          );
+          assert.equal(await turnStatus(unknownFailure.turnId), 'failed');
+          assert.equal(
+            (
+              await db.pool.query('SELECT retry_count FROM turns WHERE id=$1', [
+                unknownFailure.turnId,
+              ])
+            ).rows[0]?.retry_count,
+            0,
+          );
+          assert.deepEqual(
+            analyticsEvents
+              .filter(
+                (event) =>
+                  event.event === 'turn_completed' &&
+                  event.properties.run_id === analyticsRuns.get(unknownFailure.turnId),
+              )
+              .map((event) => event.properties.outcome),
+            ['failed'],
+          );
+
+          try {
+            const proactiveTurnId = await thread.enqueueTurn('skipped-event-no-retry-fixture', {
+              source: 'event',
+              sourceId: `proactivity:${randomUUID()}`,
+              background: true,
+            });
+            await waitFor(settled(proactiveTurnId));
+            await waitFor(() =>
+              analyticsEvents.some(
+                (event) =>
+                  event.event === 'turn_completed' &&
+                  event.properties.run_id === analyticsRuns.get(proactiveTurnId),
+              ),
+            );
+            assert.equal(await turnStatus(proactiveTurnId), 'failed');
+            assert.equal(
+              (await db.pool.query('SELECT retry_count FROM turns WHERE id=$1', [proactiveTurnId]))
+                .rows[0]?.retry_count,
+              0,
+            );
+            assert.deepEqual(
+              analyticsEvents
+                .filter(
+                  (event) =>
+                    event.event === 'turn_completed' &&
+                    event.properties.run_id === analyticsRuns.get(proactiveTurnId),
+                )
+                .map((event) => event.properties.outcome),
+              ['failed'],
+            );
+          } finally {
+            shouldSkipTurn = () => false;
+          }
+
+          try {
+            const skipErrorTurnId = await thread.enqueueTurn('skip-turn-error-event-fixture', {
+              source: 'event',
+              sourceId: `proactivity:${randomUUID()}`,
+              background: true,
+            });
+            await waitFor(settled(skipErrorTurnId));
+            await waitFor(() =>
+              analyticsEvents.some(
+                (event) =>
+                  event.event === 'turn_completed' &&
+                  event.properties.run_id === analyticsRuns.get(skipErrorTurnId),
+              ),
+            );
+            assert.equal(await turnStatus(skipErrorTurnId), 'failed');
+            assert.equal(
+              (await db.pool.query('SELECT retry_count FROM turns WHERE id=$1', [skipErrorTurnId]))
+                .rows[0]?.retry_count,
+              0,
+            );
+            assert.deepEqual(
+              analyticsEvents
+                .filter(
+                  (event) =>
+                    event.event === 'turn_completed' &&
+                    event.properties.run_id === analyticsRuns.get(skipErrorTurnId),
+                )
+                .map((event) => event.properties.outcome),
+              ['failed'],
+            );
+          } finally {
+            shouldSkipTurn = () => false;
+          }
 
           const sleeping = await enqueueScheduled(
             'Sleep wake schedule',
@@ -14873,7 +14991,7 @@ test(
           ]),
         ],
       );
-      await f.pool.query(`INSERT INTO model_settings VALUES($1,$2,'{"background":"light"}')`, [
+      await f.pool.query(`INSERT INTO model_settings VALUES($1,$2,'{"schedule":"light"}')`, [
         owner,
         { connectionId: modelConnection, modelId: 'qwen2.5-coder:7b', effort: 'low' },
       ]);
@@ -15206,8 +15324,7 @@ test(
           model: 'qwen2.5-coder:7b',
           effort: 'low',
         },
-        schedule: null,
-        background: 'light',
+        schedule: 'light',
       },
     ]);
     assert.deepEqual(report.modelConnections[0].models, [

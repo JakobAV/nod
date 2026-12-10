@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Popover } from '@base-ui/react/popover';
 import { Bell, Check, X } from './icons';
 import { Tooltip } from './tooltip';
-import { Button } from './ui';
+import { Button, PopoverPositioner, PopoverRoot } from './ui';
 import { captureAnalytics } from '../lib/analytics';
 import { useAnalyticsView } from '../hooks/use-analytics-view';
 import { errorMessage } from '../lib/api';
@@ -137,33 +138,10 @@ export function SidebarTeamBots({
   onDismiss(): Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(true);
   useEffect(() => {
     setOpen(false);
   }, [collapsed]);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    const resize = () => {
-      if (wrap.current && window.getComputedStyle(wrap.current).display === 'none') setOpen(false);
-    };
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', escape);
-    window.addEventListener('resize', resize);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('keydown', escape);
-      window.removeEventListener('resize', resize);
-    };
-  }, [open]);
   if (dismissed) return null;
   const dismiss = async () => {
     await onDismiss();
@@ -179,35 +157,51 @@ export function SidebarTeamBots({
           onDismiss={dismiss}
         />
       </div>
-      <div className="team-bots-rail" ref={wrap}>
-        <Tooltip
-          content={
-            notified ? 'More assistants · We’ll let you know' : 'More assistants · Coming soon'
-          }
-          side="right"
+      <div className="team-bots-rail">
+        <PopoverRoot
+          open={open}
+          onOpenChange={(next, details) => {
+            returnFocus.current =
+              details.reason !== 'outside-press' && details.reason !== 'focus-out';
+            setOpen(next);
+          }}
         >
-          <button
-            type="button"
-            ref={trigger}
-            className="team-bots-rail-button"
-            aria-label="More assistants coming soon"
-            aria-expanded={open}
-            aria-haspopup="dialog"
-            onClick={() => setOpen((value) => !value)}
+          <Tooltip
+            content={
+              notified ? 'More assistants · We’ll let you know' : 'More assistants · Coming soon'
+            }
+            side="right"
           >
-            <MoreNodsMark className="team-bots-mark-rail" />
-          </button>
-        </Tooltip>
-        {open && (
-          <div className="team-bots-popover" role="dialog" aria-label="More assistants coming soon">
-            <TeamBotsCard
-              notified={notified}
-              location="sidebar_popover"
-              onNotify={onNotify}
-              onDismiss={dismiss}
-            />
-          </div>
-        )}
+            <Popover.Trigger
+              className="team-bots-rail-button"
+              aria-label="More assistants coming soon"
+            >
+              <MoreNodsMark className="team-bots-mark-rail" />
+            </Popover.Trigger>
+          </Tooltip>
+          <Popover.Portal>
+            <PopoverPositioner
+              className="team-bots-positioner"
+              side="right"
+              align="end"
+              sideOffset={10}
+            >
+              <Popover.Popup
+                className="team-bots-popover"
+                aria-label="More assistants coming soon"
+                initialFocus={false}
+                finalFocus={() => returnFocus.current}
+              >
+                <TeamBotsCard
+                  notified={notified}
+                  location="sidebar_popover"
+                  onNotify={onNotify}
+                  onDismiss={dismiss}
+                />
+              </Popover.Popup>
+            </PopoverPositioner>
+          </Popover.Portal>
+        </PopoverRoot>
       </div>
     </>
   );

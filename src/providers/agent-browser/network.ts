@@ -28,19 +28,23 @@ export function isPublicAddress(address: string): boolean {
   );
 }
 
-const systemResolver: AddressResolver = (host) => lookup(host, { all: true, verbatim: true });
+const systemResolver: AddressResolver = (host) => lookup(host, { all: true, order: 'ipv4first' });
+
+function preferIpv4(addresses: Array<{ address: string; family: number }>) {
+  return [...addresses].sort((left, right) => left.family - right.family);
+}
 
 async function publicAddress(hostname: string, resolver: AddressResolver) {
   const host = hostname.replace(/^\[|\]$/g, '');
   const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await resolver(host);
   if (!addresses.length || addresses.some((item) => !isPublicAddress(item.address)))
     throw new Error('Private network destinations are blocked.');
-  return addresses[0].address;
+  return preferIpv4(addresses)[0].address;
 }
 
 const connectResolver: AddressResolver = (host) =>
   new Promise((resolve, reject) =>
-    dns.lookup(host, { all: true, verbatim: true }, (error, addresses) =>
+    dns.lookup(host, { all: true, order: 'ipv4first' }, (error, addresses) =>
       error ? reject(error) : resolve(addresses),
     ),
   );
@@ -49,8 +53,8 @@ export function publicLookup(resolver: AddressResolver = connectResolver): Looku
   return (hostname, options, callback) => {
     resolver(hostname).then(
       (answers) => {
-        const addresses = answers.filter(
-          (item) => !options.family || item.family === options.family,
+        const addresses = preferIpv4(
+          answers.filter((item) => !options.family || item.family === options.family),
         );
         if (!addresses.length || answers.some((item) => !isPublicAddress(item.address)))
           return callback(new Error('Private network destinations are blocked.'), '');

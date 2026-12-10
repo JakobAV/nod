@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Menu } from '@base-ui/react/menu';
+import { Toolbar } from '@base-ui/react/toolbar';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -18,6 +20,7 @@ import {
 import { formatSelectedText } from '../lib/editor-formatting';
 import { safeMessageLink } from '../lib/message-links';
 import { Tooltip } from './tooltip';
+import { useUnmountOnClose } from './unmount-on-close';
 import { isPrimaryModifier, shortcutLabel } from '../lib/navigation';
 
 const styles = [
@@ -79,7 +82,9 @@ function FormattingMenu({
   const [linkError, setLinkError] = useState(false);
   const dismissed = useRef(false);
   const toolbar = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
+  const styleMenu = useUnmountOnClose(panel === 'styles');
   const actions = useRef({
     keyDown: (_event: KeyboardEvent): boolean => false,
     escape: () => {},
@@ -107,7 +112,8 @@ function FormattingMenu({
     [editor],
   );
   const appendTo = useCallback(
-    () => editor.view.dom.closest<HTMLElement>('[role="dialog"]') ?? document.body,
+    () =>
+      editor.view.dom.closest<HTMLElement>('[role="dialog"],[role="alertdialog"]') ?? document.body,
     [editor],
   );
   const shouldShow = useCallback(
@@ -280,11 +286,6 @@ function FormattingMenu({
   }, [active, editor, pluginKey]);
   useEffect(() => {
     if (panel === 'link') urlInput.current?.focus();
-    if (panel === 'styles')
-      (
-        toolbar.current?.querySelector<HTMLElement>('[aria-checked="true"]') ??
-        toolbar.current?.querySelector<HTMLElement>('[role="menuitemradio"]')
-      )?.focus();
     const frame = requestAnimationFrame(() => {
       if (!editor.isDestroyed)
         editor.view.dispatch(editor.state.tr.setMeta(pluginKey, 'updatePosition'));
@@ -320,29 +321,18 @@ function FormattingMenu({
       event.stopPropagation();
       applyLink();
     } else if (event.key === 'Tab') {
-      if (panel === 'styles') setKeyboardFocus(true);
       const controls = [
         ...(toolbar.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input') ?? []),
       ];
-      if (document.activeElement === (event.shiftKey ? controls[0] : controls.at(-1))) {
+      if (
+        panel !== 'link' ||
+        document.activeElement === (event.shiftKey ? controls[0] : controls.at(-1))
+      ) {
         event.preventDefault();
         closePanel();
       }
-    } else if (panel === 'styles' && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-      event.preventDefault();
+    } else if (panel === 'styles' && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key))
       setKeyboardFocus(true);
-      const items = [
-        ...(toolbar.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []),
-      ];
-      const index = items.indexOf(document.activeElement as HTMLElement);
-      const next =
-        event.key === 'Home'
-          ? 0
-          : event.key === 'End'
-            ? items.length - 1
-            : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-      items[next]?.focus();
-    }
   }
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   return (
@@ -357,32 +347,6 @@ function FormattingMenu({
       className="editor-formatting"
       onKeyDown={(event) => menuKeyDown(event.nativeEvent ?? event)}
     >
-      {panel === 'styles' && (
-        <div
-          role="menu"
-          aria-label="Text style"
-          className="editor-style-menu"
-          data-keyboard-focus={keyboardFocus}
-          onPointerMove={() => setKeyboardFocus(false)}
-        >
-          {styles.map(([value, label, Icon]) => (
-            <button
-              type="button"
-              key={value}
-              role="menuitemradio"
-              aria-checked={state.block === value}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => applyStyle(value)}
-            >
-              <span className="editor-style-icon">
-                {typeof Icon === 'string' ? Icon : <Icon size={17} />}
-              </span>
-              <span>{label}</span>
-              {state.block === value && <Check size={14} />}
-            </button>
-          ))}
-        </div>
-      )}
       {panel === 'link' ? (
         <div className="editor-link-panel">
           <Link2 size={16} />
@@ -436,10 +400,9 @@ function FormattingMenu({
           )}
         </div>
       ) : (
-        <div className="editor-format-bar" role="toolbar" aria-label="Text formatting">
+        <Toolbar.Root ref={bar} className="editor-format-bar" aria-label="Text formatting">
           <Tooltip content="Link" shortcut={shortcutLabel('k', mac)}>
-            <button
-              type="button"
+            <Toolbar.Button
               className="editor-format-tool"
               aria-label="Link"
               aria-pressed={state.link}
@@ -447,7 +410,7 @@ function FormattingMenu({
               onClick={openLink}
             >
               <Link2 size={17} />
-            </button>
+            </Toolbar.Button>
           </Tooltip>
           {(
             [
@@ -463,8 +426,7 @@ function FormattingMenu({
                 mark === 'underline' && !underlineShortcut ? undefined : shortcutLabel(key, mac)
               }
             >
-              <button
-                type="button"
+              <Toolbar.Button
                 className="editor-format-tool"
                 aria-label={label}
                 aria-pressed={state[mark]}
@@ -472,26 +434,72 @@ function FormattingMenu({
                 onClick={() => editor.chain().focus()[command]().run()}
               >
                 <Icon size={17} />
-              </button>
+              </Toolbar.Button>
             </Tooltip>
           ))}
-          <span className="editor-format-separator" />
-          <button
-            type="button"
-            className="editor-style-trigger"
-            aria-label="Text style"
-            aria-haspopup="menu"
-            aria-expanded={panel === 'styles'}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={(event) => {
-              setKeyboardFocus(event.detail === 0);
-              setPanel(panel === 'styles' ? null : 'styles');
+          <Toolbar.Separator className="editor-format-separator" />
+          <Menu.Root
+            open={panel === 'styles'}
+            modal={false}
+            actionsRef={styleMenu}
+            onOpenChange={(next, details) => {
+              if (next) {
+                setKeyboardFocus(
+                  details.event instanceof KeyboardEvent ||
+                    (details.event instanceof MouseEvent && details.event.detail === 0),
+                );
+                setPanel('styles');
+              } else if (details.reason === 'outside-press' || details.reason === 'focus-out')
+                setPanel(null);
+              else closePanel();
+            }}
+            onOpenChangeComplete={(next) => {
+              if (next)
+                toolbar.current
+                  ?.querySelector<HTMLElement>('.editor-style-menu [aria-checked="true"]')
+                  ?.focus();
             }}
           >
-            {styles.find(([value]) => value === state.block)?.[1] ?? 'Text'}
-            <ChevronDown size={13} />
-          </button>
-        </div>
+            <Toolbar.Button
+              render={<Menu.Trigger />}
+              className="editor-style-trigger"
+              aria-label="Text style"
+              onMouseDown={(event) => event.preventDefault()}
+            >
+              {styles.find(([value]) => value === state.block)?.[1] ?? 'Text'}
+              <ChevronDown size={13} />
+            </Toolbar.Button>
+            <Menu.Portal container={toolbar}>
+              <Menu.Positioner anchor={bar} side="top" align="end" sideOffset={6}>
+                <Menu.Popup
+                  aria-label="Text style"
+                  className="editor-style-menu"
+                  data-keyboard-focus={keyboardFocus}
+                  finalFocus={false}
+                  onPointerMove={() => setKeyboardFocus(false)}
+                >
+                  <Menu.RadioGroup value={state.block}>
+                    {styles.map(([value, label, Icon]) => (
+                      <Menu.RadioItem
+                        key={value}
+                        value={value}
+                        nativeButton
+                        render={<button type="button" />}
+                        onClick={() => applyStyle(value)}
+                      >
+                        <span className="editor-style-icon">
+                          {typeof Icon === 'string' ? Icon : <Icon size={17} />}
+                        </span>
+                        <span>{label}</span>
+                        {state.block === value && <Check size={14} />}
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Toolbar.Root>
       )}
     </BubbleMenu>
   );

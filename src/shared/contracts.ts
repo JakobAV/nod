@@ -368,6 +368,7 @@ export interface Schedule {
   watch: string[] | null;
   model: ModelSelection | null;
   monthlyUsd: number | null;
+  runUsd: number | null;
 }
 export type ScheduleObservation = {
   sourceUrl: string;

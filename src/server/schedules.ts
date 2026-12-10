@@ -926,7 +926,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
 
   async function monthlyCosts(rows: ScheduleRow[], turnId?: string, shared?: Pick<Pool, 'query'>) {
     const recurring = rows.filter((row) => row.kind === 'recurring' && row.enabled && row.cron);
-    const monthly = new Map<string, number>();
+    const monthly = new Map<string, { monthlyUsd: number; runUsd: number }>();
     if (!recurring.length || !dependencies.sessionCosts) return monthly;
     const connection = shared ?? pool;
     const runs = (
@@ -980,12 +980,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
         return hasPrice(cost) ? [{ cost, work: sample.work }] : [];
       });
       const work = priced.filter((sample) => sample.work);
-      const samples = (work.length ? work : priced)
-        .map((sample) => sample.cost)
-        .sort((a, b) => a - b);
-      if (!samples.length) return [];
-      const middle = Math.floor(samples.length / 2);
-      return [(samples[middle]! + samples[Math.ceil(samples.length / 2) - 1]!) / 2];
+      return (work.length ? work : priced).map((sample) => sample.cost);
     };
     const from = now();
     const month = 30 * 86_400_000;
@@ -1032,14 +1027,22 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       if (!priced.some((cost) => cost > 0)) continue;
       const count = runsPerMonth(row);
       if (count === null) continue;
-      monthly.set(row.id, (priced.reduce((sum, cost) => sum + cost, 0) / priced.length) * count);
+      const sorted = priced.toSorted((a, b) => a - b);
+      const runUsd =
+        (sorted[Math.floor(sorted.length / 2)]! + sorted[Math.ceil(sorted.length / 2) - 1]!) / 2;
+      monthly.set(row.id, { monthlyUsd: runUsd * count, runUsd });
     }
     return monthly;
   }
 
+  const estimate = (cost: { monthlyUsd: number; runUsd: number } | undefined) => ({
+    monthlyUsd: cost?.monthlyUsd ?? null,
+    runUsd: cost?.runUsd ?? null,
+  });
+
   async function value(
     row: ScheduleRow,
-    monthly?: Map<string, number>,
+    monthly?: Awaited<ReturnType<typeof monthlyCosts>>,
     turnId?: string,
     shared?: Pick<Pool, 'query'>,
   ): Promise<Schedule> {
@@ -1060,7 +1063,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       baselineObservation: row.baselineObservation,
       watch: row.watch,
       model: row.model,
-      monthlyUsd: (monthly ?? (await monthlyCosts([row], turnId, connection))).get(row.id) ?? null,
+      ...estimate((monthly ?? (await monthlyCosts([row], turnId, connection))).get(row.id)),
     };
   }
 
@@ -1138,7 +1141,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       baselineObservation: row.baselineObservation,
       watch: row.watch,
       model: row.model,
-      monthlyUsd: monthly.get(row.id) ?? null,
+      ...estimate(monthly.get(row.id)),
     }));
   }
 

@@ -122,6 +122,7 @@ const [application] = await packager({
 });
 console.log('Windows application packaged.');
 await rename(engine, join(application, 'resources/engine'));
+await cp(dirname(visualRuntime), application, { recursive: true });
 await hardenElectron(join(application, 'nod.exe'));
 await copyAgentDesktop(application, 'win32', 'x64');
 if (signed) await signWindowsFiles(await windowsCodeFiles(application));

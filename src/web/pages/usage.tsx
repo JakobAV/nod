@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Collapsible } from '@base-ui/react/collapsible';
+import { NumberField } from '@base-ui/react/number-field';
 import {
   CalendarClock,
   ChevronRight,
@@ -35,7 +37,7 @@ import {
 } from '../lib/date-format';
 import { PageTitle } from '../components/page-title';
 import { StatementValue } from '../components/statement-value';
-import { Button, Input, Loading, Notice } from '../components/ui';
+import { Button, Loading, Notice } from '../components/ui';
 import { VaultUse } from '../components/vault-activity';
 import { money } from '../lib/money';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
@@ -216,6 +218,8 @@ function Month({ view }: { view: TrustView }) {
   );
 }
 
+const limitFormat = { maximumFractionDigits: 2, useGrouping: false };
+
 function MonthlyLimit({
   view,
   resets,
@@ -227,8 +231,8 @@ function MonthlyLimit({
   resets: string;
   onSaved(): void;
 }) {
-  const [draft, setDraft] = useState(
-    String(preparation ? (view.preparation?.monthlyUsd ?? 5) : (view.limit?.monthlyUsd ?? '')),
+  const [draft, setDraft] = useState<number | null>(
+    preparation ? (view.preparation?.monthlyUsd ?? 5) : (view.limit?.monthlyUsd ?? null),
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -245,30 +249,34 @@ function MonthlyLimit({
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    const value = Number(draft);
-    if (Number.isFinite(value) && value >= 1) void save(value);
+    if (draft !== null && draft >= 1) void save(draft);
     else setError('Enter a limit of at least $1.');
   }
   return (
     <form className="usage-limit-form" onSubmit={submit}>
       <label className="usage-limit-input">
         <span aria-hidden="true">$</span>
-        <Input
-          type="number"
-          inputMode="decimal"
-          min={1}
-          step={0.01}
+        <NumberField.Root
           value={draft}
-          autoFocus
-          aria-label={
-            preparation
-              ? 'Monthly preparation allowance in US dollars'
-              : 'Monthly limit in US dollars'
-          }
-          onChange={(event) => setDraft(event.target.value)}
-        />
+          onValueChange={setDraft}
+          min={1}
+          allowOutOfRange
+          step={0.01}
+          format={limitFormat}
+        >
+          <NumberField.Input
+            className="input"
+            inputMode="decimal"
+            autoFocus
+            aria-label={
+              preparation
+                ? 'Monthly preparation allowance in US dollars'
+                : 'Monthly limit in US dollars'
+            }
+          />
+        </NumberField.Root>
       </label>
-      <Button size="sm" type="submit" disabled={busy || !draft}>
+      <Button size="sm" type="submit" disabled={busy || draft === null}>
         Save
       </Button>
       {view.limit && !preparation && (
@@ -529,7 +537,7 @@ function TrustLog({
       ? first.data?.steps[index]
       : pages.get(Math.floor(index / stepPage))?.[index % stepPage];
   return (
-    <div className="usage-log" id={`usage-log-${entry.id}`}>
+    <div className="usage-log">
       {first.error ? (
         <Notice>{first.error}</Notice>
       ) : !first.data ? (
@@ -604,20 +612,13 @@ function TrustRow({
   showCosts: boolean;
   format: DateFormat;
 }) {
-  const [open, setOpen] = useState(false);
   const { icon: Icon, label } = sources[entry.source];
   const changes = [
     ...new Set(entry.actions.filter((action) => !action.read).map((action) => action.label)),
   ];
   return (
-    <>
-      <button
-        type="button"
-        className="vault-use usage-row"
-        aria-expanded={open}
-        aria-controls={`usage-log-${entry.id}`}
-        onClick={() => setOpen(!open)}
-      >
+    <Collapsible.Root>
+      <Collapsible.Trigger className="vault-use usage-row">
         <span className="vault-glyph" aria-hidden="true">
           <Icon size={14} />
         </span>
@@ -636,15 +637,23 @@ function TrustRow({
           </span>
         ) : entry.pricing ? (
           <span className="usage-row-cost is-label">
-            {entry.pricing === 'plan' ? 'ChatGPT plan' : 'No price'}
+            {entry.pricing === 'plan'
+              ? entry.models?.some(
+                  (model) => model.billing === 'plan' && model.provider === 'anthropic',
+                )
+                ? 'Claude plan'
+                : 'ChatGPT plan'
+              : 'No price'}
           </span>
         ) : (
           <span />
         )}
         <ChevronRight size={16} className="usage-chevron" aria-hidden="true" />
-      </button>
-      {open && <TrustLog entry={entry} showCosts={showCosts} format={format} />}
-    </>
+      </Collapsible.Trigger>
+      <Collapsible.Panel>
+        <TrustLog entry={entry} showCosts={showCosts} format={format} />
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
 }
 

@@ -163,8 +163,13 @@ export function formatNumber(
 
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 const formatters = new Map<string, Intl.DateTimeFormat>();
+const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
+function formatterKey(format: DateFormat, options: Intl.DateTimeFormatOptions, timeZone?: string) {
+  const tz = timeZone ?? format.timeZone;
+  return `${format.locale}|${format.hourCycle}|${tz}|${options.dateStyle ?? ''}|${options.timeStyle ?? ''}|${options.weekday ?? ''}|${options.year ?? ''}|${options.month ?? ''}|${options.day ?? ''}|${options.hour ?? ''}|${options.minute ?? ''}|${options.second ?? ''}|${options.hour12 ?? ''}|${options.hourCycle ?? ''}`;
+}
 function formatter(format: DateFormat, options: Intl.DateTimeFormatOptions, timeZone?: string) {
-  const key = JSON.stringify([format, options, timeZone]);
+  const key = formatterKey(format, options, timeZone);
   let value = formatters.get(key);
   if (!value) {
     value = new Intl.DateTimeFormat(format.locale, {
@@ -174,7 +179,17 @@ function formatter(format: DateFormat, options: Intl.DateTimeFormatOptions, time
         ? { hourCycle: format.hourCycle }
         : {}),
     });
+    if (formatters.size >= 128) formatters.clear();
     formatters.set(key, value);
+  }
+  return value;
+}
+function relativeFormatter(locale: string) {
+  let value = relativeFormatters.get(locale);
+  if (!value) {
+    value = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    if (relativeFormatters.size >= 32) relativeFormatters.clear();
+    relativeFormatters.set(locale, value);
   }
   return value;
 }
@@ -283,10 +298,7 @@ export function formatDayLabel(value: string | number | Date, format = current, 
     (Date.parse(dayKey(now, format)) - Date.parse(dayKey(value, format))) / 86_400_000,
   );
   if (days === 0 || days === 1)
-    return capitalized(
-      new Intl.RelativeTimeFormat(format.locale, { numeric: 'auto' }).format(-days, 'day'),
-      format.locale,
-    );
+    return capitalized(relativeFormatter(format.locale).format(-days, 'day'), format.locale);
   if (days > 1 && days < 7)
     return capitalized(formatter(format, { weekday: 'long' }).format(date(value)), format.locale);
   return formatter(format, {

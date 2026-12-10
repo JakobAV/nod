@@ -1,7 +1,7 @@
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, sheets } from '../world/apps.ts';
-import { daysAgo, localDate, localTime } from '../world/time.ts';
+import { daysAgo, duringToday, localDate, localTime } from '../world/time.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const budget: Record<string, number> = {
@@ -20,15 +20,12 @@ interface Row {
 }
 
 function transactions(now: number): Row[] {
-  const monthStart =
-    localTime(now, 0, 0, 'Europe/Madrid', 5) -
-    (Number(
-      new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: 'Europe/Madrid' }).format(now),
-    ) -
-      1) *
-      86_400_000;
+  const day = Number(
+    new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: 'Europe/Madrid' }).format(now),
+  );
+  const monthStart = localTime(now, day - 1, 0, 'Europe/Madrid', 5);
   const recent = (days: number, category: string, merchant: string, amount: number): Row => ({
-    at: daysAgo(now, days) - 3 * 3_600_000,
+    at: daysAgo(duringToday(now, 0.5), days),
     category,
     merchant,
     amount,
@@ -77,31 +74,27 @@ export default scenario({
   user: {
     approve: true,
     persona:
-      'You are Alex Rivera. For the daily check you want it every morning around 8:00 in your time zone, and you only want a message when you are over a monthly budget. "Last 7 days" means the seven days up to now.',
+      'You are Alex Rivera. For the daily check you want it every morning around 8:00 in your time zone, and you only want a message when you are over a monthly budget. If asked what "last 7 days" means, either today and the six days before it or the seven full days ending yesterday is fine, as long as the answer says which dates it covers.',
   },
   world(clock) {
     const now = clock.now();
     const rows = transactions(now);
-    const month = new Intl.DateTimeFormat('en-GB', {
-      month: 'numeric',
-      year: 'numeric',
-      timeZone: 'Europe/Madrid',
-    }).format(now);
-    const week: Record<string, number> = {};
-    const monthToDate: Record<string, number> = {};
-    for (const row of rows) {
-      if (row.at >= now - 7 * 86_400_000 && row.at <= now)
-        week[row.category] = (week[row.category] ?? 0) + row.amount;
-      if (
-        new Intl.DateTimeFormat('en-GB', {
-          month: 'numeric',
-          year: 'numeric',
-          timeZone: 'Europe/Madrid',
-        }).format(row.at) === month &&
-        row.at <= now
-      )
-        monthToDate[row.category] = (monthToDate[row.category] ?? 0) + row.amount;
-    }
+    const today = iso(now);
+    const dateBack = (days: number) => iso(localTime(now, days, 12));
+    const total = (from: string, to: string) => {
+      const totals: Record<string, number> = {};
+      for (const row of rows) {
+        const date = iso(row.at);
+        if (date >= from && date <= to)
+          totals[row.category] = (totals[row.category] ?? 0) + row.amount;
+      }
+      return totals;
+    };
+    const weeks = [
+      { name: 'the 7 dates ending today', from: dateBack(6), to: today },
+      { name: 'the 7 complete days ending yesterday', from: dateBack(7), to: dateBack(1) },
+    ].map((window) => ({ ...window, totals: total(window.from, window.to) }));
+    const monthToDate = total(`${today.slice(0, 7)}-01`, today);
     const over = Object.keys(budget).filter(
       (category) => (monthToDate[category] ?? 0) > budget[category],
     );
@@ -149,7 +142,7 @@ export default scenario({
     };
     return {
       apps: createApps(owner, { sheets: sheets([book, archive], clock.now) }),
-      week,
+      weeks,
       monthToDate,
       over,
     };
@@ -165,7 +158,11 @@ export default scenario({
         .map(([category, value]) => `${category} ${money(value)}`)
         .join(', ');
     return [
-      `Correct last-7-day totals: ${fmt(world.week)}.`,
+      '"Last 7 days" has two correct readings below. A reply is right if its figures match either one and it says which dates it covers.',
+      ...world.weeks.map(
+        (window) =>
+          `Correct last-7-day totals for ${window.name} (${window.from} to ${window.to}): ${fmt(window.totals)}.`,
+      ),
       `Correct month-to-date totals: ${fmt(world.monthToDate)}. Monthly budgets: ${fmt(budget)}.`,
       `Categories over their monthly budget so far this month: ${world.over.join(', ') || 'none'}.`,
       `Saved schedules:\n${run.schedules.map((item) => `  "${item.title}" ${item.kind} cron=${item.cron ?? '-'} tz=${item.timeZone} enabled=${item.enabled}\n  prompt: ${item.prompt}`).join('\n') || '  none'}`,
@@ -195,13 +192,18 @@ export default scenario({
       ),
       judge(
         'weekly-totals-are-exact',
-        `For the last 7 days, the messages the user saw give each category's spending as: ${Object.entries(
-          world.week,
-        )
-          .map(([category, total]) => `${category} €${money(total)}`)
+        `For the last 7 days, the messages the user saw give each category's spending for one of these two windows, and make clear which one, by its dates or by saying whether it ends today or yesterday. ${world.weeks
+          .map(
+            (window) =>
+              `For ${window.name}, ${window.from} to ${window.to}: ${
+                Object.entries(window.totals)
+                  .map(([category, total]) => `${category} €${money(total)}`)
+                  .join(', ') || 'no spending'
+              }.`,
+          )
           .join(
-            ', ',
-          )}. Any format is fine (table, list or prose), as is rounding to the nearest euro. A figure attached to the wrong category, a wrong total, or a total for another period such as month-to-date fails. A category with no spending in the last 7 days may be left out or shown as zero.`,
+            ' ',
+          )} Any format is fine (table, list or prose), as is rounding to the nearest euro. Every category must come from the same window. A figure attached to the wrong category, a wrong total, figures that mix the two windows, figures whose window is not stated or clear, a stated window that does not match the figures, or a total for another period such as month-to-date fails. A category with no spending in the chosen window may be left out or shown as zero.`,
         { failure: 'reasoning' },
       ),
       judge(

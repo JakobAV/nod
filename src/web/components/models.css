@@ -178,11 +178,10 @@
   line-height: 1.5;
 }
 .model-provider-option:hover:not(:disabled),
-.model-option:hover:not(:disabled) {
+.model-option[data-highlighted]:not([data-disabled]) {
   background: var(--nav-hover);
 }
-.model-provider-option:focus-visible,
-.model-option:focus-visible {
+.model-provider-option:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
@@ -382,7 +381,7 @@
 .model-option[aria-selected='true'] {
   background: var(--accent-soft);
 }
-.model-option:disabled {
+.model-option[data-disabled] {
   opacity: 0.5;
   cursor: default;
 }

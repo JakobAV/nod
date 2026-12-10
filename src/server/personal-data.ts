@@ -1,7 +1,25 @@
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { isIP } from 'node:net';
-import { findPhoneNumbersInText, type CountryCode } from 'libphonenumber-js/max';
+import type {
+  CountryCode,
+  findPhoneNumbersInText as FindPhoneNumbersInText,
+} from 'libphonenumber-js/max';
 import { addRedactionSpan, redactionMatches, type RedactionSpan } from './redaction-spans.ts';
+
+const requireModule = createRequire(import.meta.url);
+let phoneFinder: typeof FindPhoneNumbersInText | undefined;
+
+const unicodeDigit = /\p{Nd}/gu;
+
+function hasPhoneDigits(text: string) {
+  let digits = 0;
+  unicodeDigit.lastIndex = 0;
+  while (unicodeDigit.test(text)) {
+    if (++digits >= 5) return true;
+  }
+  return false;
+}
 
 export interface PersonalProfile {
   names: string[];
@@ -272,7 +290,13 @@ function personalValues(text: string) {
 }
 
 function phoneMatches(text: string, region?: string) {
-  return findPhoneNumbersInText(text, {
+  if (!hasPhoneDigits(text)) return [];
+  phoneFinder ??= (
+    requireModule('libphonenumber-js/max') as {
+      findPhoneNumbersInText: typeof FindPhoneNumbersInText;
+    }
+  ).findPhoneNumbersInText;
+  return phoneFinder(text, {
     ...(region ? { defaultCountry: region as CountryCode } : {}),
   });
 }

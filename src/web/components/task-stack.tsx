@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Collapsible } from '@base-ui/react/collapsible';
 import {
   ArrowDown,
   ArrowUpRight,
@@ -408,7 +409,15 @@ export function TaskStackCard({
           ? task.messageId
           : null;
   return (
-    <article className="task-stack-panel" data-status={task.status}>
+    <Collapsible.Root
+      className="task-stack-panel"
+      render={<article data-status={task.status} />}
+      open={details}
+      onOpenChange={(open) => {
+        if (open) captureAnalytics('task_action', { action: 'expand' });
+        setDetails(open);
+      }}
+    >
       <header className="task-stack-panel-head">
         {onBack && (
           <button
@@ -468,11 +477,11 @@ export function TaskStackCard({
         !closed &&
         task.now && <p className="task-stack-now">{task.now}</p>
       )}
-      {details && task.doneWhen && (
-        <div className="task-stack-details" id={`task-details-${task.id}`}>
+      {task.doneWhen && (
+        <Collapsible.Panel className="task-stack-details">
           <span className="task-stack-details-head">Done when</span>
           <p>{task.doneWhen}</p>
-        </div>
+        </Collapsible.Panel>
       )}
       <footer className="task-stack-panel-foot">
         {steps.length > 0 && (
@@ -482,17 +491,7 @@ export function TaskStackCard({
         )}
         <span className="task-stack-actions">
           {task.doneWhen && (
-            <button
-              type="button"
-              aria-expanded={details}
-              aria-controls={details ? `task-details-${task.id}` : undefined}
-              onClick={() => {
-                if (!details) captureAnalytics('task_action', { action: 'expand' });
-                setDetails(!details);
-              }}
-            >
-              {details ? 'Less' : 'Details'}
-            </button>
+            <Collapsible.Trigger>{details ? 'Less' : 'Details'}</Collapsible.Trigger>
           )}
           {handoff ? (
             <button
@@ -559,7 +558,7 @@ export function TaskStackCard({
           {error}
         </p>
       )}
-    </article>
+    </Collapsible.Root>
   );
 }
 

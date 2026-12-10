@@ -1,16 +1,26 @@
-import { PostHog } from 'posthog-node';
+import type { PostHog } from 'posthog-node';
 import type { ProductAnalytics } from '../../ports/analytics.ts';
 import { posthogConfig } from '../../shared/analytics.ts';
+
+let posthogModule: Promise<typeof import('posthog-node')> | undefined;
+
+function loadPostHog() {
+  return (posthogModule ??= import('posthog-node').catch((error) => {
+    posthogModule = undefined;
+    throw error;
+  }));
+}
 
 export function createPostHogAnalytics(): ProductAnalytics {
   const clients = new Map<
     AbortSignal,
-    { distinctId: string; revision?: string; client: PostHog }
+    { distinctId: string; revision?: string; client: Promise<PostHog>; resolved?: PostHog }
   >();
+  const captures = new Set<Promise<unknown>>();
   const pending = new Set<Promise<unknown>>();
   let closing: Promise<void> | undefined;
-  function shutdown(client: PostHog) {
-    const operation = client.shutdown(3_000).catch(() => {});
+  function shutdown(clientPromise: Promise<PostHog>) {
+    const operation = clientPromise.then((client) => client.shutdown(3_000)).catch(() => {});
     pending.add(operation);
     void operation.finally(() => pending.delete(operation));
     return operation;
@@ -25,41 +35,73 @@ export function createPostHogAnalytics(): ProductAnalytics {
       )
         return;
       if (!binding) {
-        const client = new PostHog(posthogConfig.key, {
-          host: posthogConfig.host,
-          disableGeoip: true,
-          enableExceptionAutocapture: false,
-          enableLocalEvaluation: false,
-          fetchRetryCount: 0,
-          requestTimeout: 3_000,
-          flushInterval: 10_000,
-          before_send: (event) => (signal.aborted ? null : event),
-          fetch: async (url, request) => {
-            if (signal.aborted) return Response.json({ status: 1 });
-            return fetch(url, {
-              ...request,
-              signal: request.signal ? AbortSignal.any([signal, request.signal]) : signal,
+        const entry: {
+          distinctId: string;
+          revision?: string;
+          client: Promise<PostHog>;
+          resolved?: PostHog;
+        } = {
+          distinctId: input.distinctId,
+          revision: input.consentRevision,
+          client: Promise.resolve(undefined as unknown as PostHog),
+        };
+        const clientPromise = loadPostHog()
+          .then(({ PostHog }) => {
+            const client = new PostHog(posthogConfig.key, {
+              host: posthogConfig.host,
+              disableGeoip: true,
+              enableExceptionAutocapture: false,
+              enableLocalEvaluation: false,
+              fetchRetryCount: 0,
+              requestTimeout: 3_000,
+              flushInterval: 10_000,
+              before_send: (event) => (signal.aborted ? null : event),
+              fetch: async (url, request) => {
+                if (signal.aborted) return Response.json({ status: 1 });
+                return fetch(url, {
+                  ...request,
+                  signal: request.signal ? AbortSignal.any([signal, request.signal]) : signal,
+                });
+              },
             });
-          },
-        });
-        client.on('error', () => {});
-        binding = { distinctId: input.distinctId, revision: input.consentRevision, client };
+            client.on('error', () => {});
+            entry.resolved = client;
+            return client;
+          })
+          .catch((error) => {
+            if (clients.get(signal) === entry) clients.delete(signal);
+            throw error;
+          });
+        entry.client = clientPromise;
+        binding = entry;
         clients.set(signal, binding);
         signal.addEventListener(
           'abort',
           () => {
-            clients.delete(signal);
-            void shutdown(client);
+            if (clients.get(signal) === entry) clients.delete(signal);
+            void shutdown(clientPromise);
           },
           { once: true },
         );
       }
       const { consentRevision: _revision, ...event } = input;
-      binding.client.capture({
+      const payload = {
         ...event,
         properties: { ...input.properties, $process_person_profile: false },
         sendFeatureFlags: false,
-      });
+      };
+      if (binding.resolved) {
+        binding.resolved.capture(payload);
+        return;
+      }
+      const send = binding.client
+        .then((client) => {
+          if (signal.aborted) return;
+          client.capture(payload);
+        })
+        .catch(() => {});
+      captures.add(send);
+      void send.finally(() => captures.delete(send));
     },
     setPersonProperties(input, signal) {
       if (closing || signal.aborted || !input.distinctId || !Object.keys(input.properties).length)
@@ -105,7 +147,8 @@ export function createPostHogAnalytics(): ProductAnalytics {
       return operation;
     },
     shutdown: () =>
-      (closing ??= Promise.all([...clients.values()].map(({ client }) => shutdown(client)))
+      (closing ??= Promise.all([...captures])
+        .then(() => Promise.all([...clients.values()].map(({ client }) => shutdown(client))))
         .then(() => Promise.all([...pending]))
         .then(() => {
           clients.clear();

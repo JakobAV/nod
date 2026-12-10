@@ -306,7 +306,7 @@
   gap: 8px;
 }
 
-.channel-chat-phone:not([hidden]) {
+.channel-chat-phone {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

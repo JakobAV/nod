@@ -21,11 +21,13 @@ export function TelegramLink({
       </div>
       <div>
         <p>{children}</p>
-        <Button asChild variant="outline" size="sm">
-          <a data-telegram-primary href={url} target="_blank" rel="noopener noreferrer">
-            Open Telegram
-            <ExternalLink size={14} />
-          </a>
+        <Button
+          variant="outline"
+          size="sm"
+          render={<a data-telegram-primary href={url} target="_blank" rel="noopener noreferrer" />}
+        >
+          Open Telegram
+          <ExternalLink size={14} />
         </Button>
       </div>
     </div>

@@ -59,7 +59,7 @@ export function laneTarget(
 ): ModelTarget {
   const value = data.routes?.[lane] ?? null;
   return {
-    title: lane === 'schedule' ? 'Model for schedules' : 'Model for work Nod starts on its own',
+    title: 'Model for schedules and work Nod starts on its own',
     value: value === 'light' ? value : kept(data, value),
     defaults: [
       { value: null, label: 'The same model', model: data.selection },

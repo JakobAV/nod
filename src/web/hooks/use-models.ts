@@ -5,6 +5,7 @@ import type {
   ModelSelection,
   ModelsResponse,
   ModelWorkspace,
+  SignInModelProvider,
 } from '../../shared/models';
 import { usePageData } from './use-page-data';
 import { defaultEffort, defaultModel } from '../../shared/model-defaults';
@@ -149,13 +150,13 @@ export function recommendedModel(source: ModelConnection) {
 
 export function useModelSignIn(
   models: Models,
-  connected?: (provider: 'openai' | 'openrouter') => void,
+  connected?: (provider: SignInModelProvider) => void,
 ) {
   const [pending, setPending] = useState(false);
   const [signIn, setSignIn] = useState<{
-    url: string;
+    url?: string;
     attempt: string;
-    provider: 'openai' | 'openrouter';
+    provider: SignInModelProvider;
   } | null>(null);
   const activeAttempt = useRef<string | null>(null);
   const mounted = useRef(true);
@@ -233,15 +234,15 @@ export function useModelSignIn(
       if (mounted.current) setPending(false);
     }
   }
-  async function connect(provider: 'openai' | 'openrouter', connectionId?: string) {
+  async function connect(provider: SignInModelProvider, connectionId?: string) {
     if (pending || signIn) return;
     const desktop = desktopLinksAvailable();
-    const popup = desktop ? null : window.open('about:blank', '_blank');
+    const popup = desktop || provider === 'anthropic' ? null : window.open('about:blank', '_blank');
     if (popup) popup.opener = null;
     setPending(true);
     models.setError('');
     try {
-      const response = await post<{ url: string; attempt: string }>('/api/models/oauth', {
+      const response = await post<{ url?: string; attempt: string }>('/api/models/oauth', {
         provider,
         connectionId,
       });
@@ -252,10 +253,12 @@ export function useModelSignIn(
         popup?.close();
         return;
       }
-      const url = connectionUrl(response.url, window.location.origin);
-      setSignIn({ url, attempt: response.attempt, provider });
-      if (desktop) await openConnection(url);
-      else if (popup) popup.location.replace(url);
+      const url = response.url ? connectionUrl(response.url, window.location.origin) : undefined;
+      setSignIn({ ...(url ? { url } : {}), attempt: response.attempt, provider });
+      if (url) {
+        if (desktop) await openConnection(url);
+        else if (popup) popup.location.replace(url);
+      }
     } catch (cause) {
       popup?.close();
       if (activeAttempt.current) {
@@ -273,7 +276,7 @@ export function useModelSignIn(
     }
   }
   function reopen() {
-    if (!signIn) return;
+    if (!signIn?.url) return;
     if (desktopLinksAvailable())
       void openConnection(signIn.url).catch((cause) => models.setError(errorMessage(cause)));
     else window.open(signIn.url, '_blank', 'noopener,noreferrer');

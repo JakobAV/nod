@@ -8,7 +8,7 @@ import {
 import { onboardingPersonProperties } from '../../../../shared/onboarding-analytics';
 import { ArrowUpRight } from '../../../components/icons';
 import { ServiceLogo } from '../../../components/service-logo';
-import { Input } from '../../../components/ui';
+import { Checkbox, Input } from '../../../components/ui';
 import { api, errorMessage } from '../../../lib/api';
 import { analyticsForCurrentSession, captureAnalytics } from '../../../lib/analytics';
 import type { StepProps } from '..';
@@ -102,7 +102,11 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
               void advance();
             }}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+              if (
+                event.key !== 'Enter' ||
+                !(event.target as Element).matches('input, [role="checkbox"]')
+              )
+                return;
               event.preventDefault();
               void advance();
             }}
@@ -125,14 +129,13 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
               }}
             />
             <label className="ob-join-consent">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={consent}
                 disabled={saving}
                 aria-invalid={error?.field === 'consent'}
                 aria-describedby={error?.field === 'consent' ? 'ob-join-error' : undefined}
-                onChange={(event) => {
-                  setConsent(event.target.checked);
+                onCheckedChange={(checked) => {
+                  setConsent(checked);
                   setError(null);
                 }}
               />

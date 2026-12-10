@@ -16,7 +16,7 @@ import { modelSelectionInput, type createModelService } from './models.ts';
 import { defaultEffort } from '../shared/model-defaults.ts';
 import type { ModelRoute, ModelSelection } from '../shared/models.ts';
 
-type ModelScope = 'chat' | 'schedules' | 'background' | 'schedule' | 'task';
+type ModelScope = 'chat' | 'schedules' | 'schedule' | 'task';
 
 type PersonalDependencies = ScheduleDependencies & {
   memory?: MemoryService;
@@ -38,7 +38,7 @@ type PersonalDependencies = ScheduleDependencies & {
 
 const modelScopeInput = z
   .object({
-    scope: z.enum(['chat', 'schedules', 'background', 'schedule', 'task']).default('chat'),
+    scope: z.enum(['chat', 'schedules', 'schedule', 'task']).default('chat'),
     id: z.uuid().optional(),
     connectionId: z.uuid().optional(),
     modelId: z.string().min(1).max(200).optional(),
@@ -80,8 +80,8 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     const named = Boolean(input.connectionId || input.modelId || input.effort);
     if (named === Boolean(input.use))
       throw new Error('Choose a model with connectionId and modelId, or use light or same.');
-    if (input.use === 'light' && input.scope !== 'schedules' && input.scope !== 'background')
-      throw new Error('The light model is a choice for schedules or background work.');
+    if (input.use === 'light' && input.scope !== 'schedules')
+      throw new Error('The light model is a choice for schedules and background work.');
     if (input.use === 'same' && input.scope === 'chat')
       throw new Error('Choose a model for chat with connectionId and modelId.');
     if (input.scope === 'schedule') await schedules.get(input.id!, client);
@@ -220,13 +220,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
             ? null
             : { connectionId: input.connectionId!, modelId: input.modelId!, effort: input.effort! };
       if (input.scope === 'chat') await models.select(model as ModelSelection, 'agent', client);
-      if (input.scope === 'schedules' || input.scope === 'background')
-        await models.setRoute(
-          input.scope === 'schedules' ? 'schedule' : 'background',
-          model,
-          'agent',
-          client,
-        );
+      if (input.scope === 'schedules') await models.setRoute('schedule', model, 'agent', client);
       const schedule =
         input.scope === 'schedule'
           ? await schedules.setModel(input.id!, model as ModelSelection | null, 'agent', client)
@@ -246,7 +240,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
         ...(input.id ? { id: input.id } : {}),
         model: model ?? 'same',
         ...(projection ? { last30Days: projection } : {}),
-        ...(schedule ? { monthlyUsd: schedule.monthlyUsd } : {}),
+        ...(schedule ? { monthlyUsd: schedule.monthlyUsd, runUsd: schedule.runUsd } : {}),
       };
     }
     if (action === 'notification_preferences_update') {

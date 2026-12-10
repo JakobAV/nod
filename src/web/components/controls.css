@@ -96,13 +96,13 @@
   background: var(--switch-thumb);
   transition: transform 160ms ease;
 }
-.switch[aria-checked='true'] {
+.switch[data-checked] {
   background: var(--accent);
 }
-.switch[aria-checked='true'] > span {
+.switch[data-checked] > span {
   transform: translateX(16px);
 }
-.switch:disabled {
+.switch[data-disabled] {
   opacity: 0.45;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -111,13 +111,36 @@
   }
 }
 
-:root[data-focus-input='pointer']
-  :focus-visible:not(input, textarea, select, [contenteditable='true']) {
+.checkbox {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--input);
+  border-radius: 5px;
+  background: var(--input-background);
+  color: var(--background);
+  cursor: pointer;
+}
+.checkbox > span {
+  display: flex;
+}
+.checkbox[data-checked] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.checkbox[data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:root[data-focus-input='pointer'] :focus-visible:not(input, textarea, [contenteditable='true']) {
   outline: none;
 }
 
 :root[data-focus-input='pointer']
-  button.input:focus-visible:not([data-state='open'], [aria-invalid='true']) {
+  button.input:focus-visible:not([data-popup-open], [aria-invalid='true']) {
   border-color: var(--input);
   box-shadow: none;
 }

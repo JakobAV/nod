@@ -482,11 +482,7 @@ export function SetupActions({
           opened.current.add(signIn.url);
           setSignIn((value) => (value === signIn ? { ...value, opened: true } : value));
         }}
-        onCloseAutoFocus={(event) => {
-          if (!trigger.current?.isConnected) return;
-          event.preventDefault();
-          trigger.current.focus();
-        }}
+        finalFocus={() => (trigger.current?.isConnected ? trigger.current : true)}
       />
     </>
   );

@@ -120,15 +120,13 @@ export function VaultImportDialog({
                 void submit();
               }}
             >
-              <Button asChild variant="outline">
-                <label className="vault-import-file">
-                  {file ? file.name : 'Choose file'}
-                  <input
-                    type="file"
-                    accept=".csv,text/csv"
-                    onChange={(event) => void choose(event.target.files?.[0])}
-                  />
-                </label>
+              <Button variant="outline" render={<label className="vault-import-file" />}>
+                {file ? file.name : 'Choose file'}
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(event) => void choose(event.target.files?.[0])}
+                />
               </Button>
               {file && (
                 <p>

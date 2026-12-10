@@ -36,12 +36,24 @@ export function registerLocalAccess(
 ) {
   const desktop = access.desktop === true;
   const origin = access.origin ? new URL(access.origin) : undefined;
+  const loopbackOrigin =
+    !desktop &&
+    origin?.protocol === 'http:' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
   const hosts = new Set(
     desktop
       ? [`127.0.0.1:${port}`]
-      : origin
-        ? [origin.host]
-        : ['localhost', '127.0.0.1', '[::1]'].map((name) => new URL(`http://${name}:${port}`).host),
+      : loopbackOrigin
+        ? ['localhost', '127.0.0.1', '[::1]'].map((name) => {
+            const url = new URL(origin.origin);
+            url.hostname = name;
+            return url.host;
+          })
+        : origin
+          ? [origin.host]
+          : ['localhost', '127.0.0.1', '[::1]'].map(
+              (name) => new URL(`http://${name}:${port}`).host,
+            ),
   );
   const expected = Buffer.from(access.key);
   const cookie = accessCookie(port);
@@ -103,7 +115,7 @@ export function registerLocalAccess(
         return reply.code(403).send({ error: 'Invalid origin.' });
       }
       if (
-        (origin
+        (origin && !loopbackOrigin
           ? request.headers.origin !== origin.origin
           : requested.protocol !== 'http:' ||
             request.headers.origin !== requested.origin ||

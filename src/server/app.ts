@@ -421,7 +421,9 @@ export async function createApp(dependencies: AppDependencies = {}) {
       withFailureLog(dependencies.failureLog!, done),
     );
   if (dependencies.analytics) registerAnalyticsRoutes(app, dependencies.analytics);
+  let stopEventFanout = () => {};
   app.addHook('preClose', async () => {
+    stopEventFanout();
     for (const stream of streams) stream.end();
   });
   registerLocalAccess(
@@ -1027,50 +1029,80 @@ export async function createApp(dependencies: AppDependencies = {}) {
       return { ok: true };
     });
   });
+  const serializeEvent = (event: ServerEvent) => {
+    const payload =
+      event.type === 'refresh'
+        ? { type: 'refresh' }
+        : event.type === 'activity' && event.ownerId === ownerId
+          ? { type: 'activity', items: event.items }
+          : event.type === 'delta' && event.ownerId === ownerId && event.channel === 'web'
+            ? {
+                type: 'delta',
+                threadId: event.threadId,
+                turnId: event.turnId,
+                text: event.text,
+                streamId: event.streamId,
+                done: event.done,
+              }
+            : event.type === 'trace' && event.ownerId === ownerId
+              ? { type: 'trace', turnId: event.turnId }
+              : undefined;
+    return payload ? `data: ${JSON.stringify(payload)}\n\n` : undefined;
+  };
+  const eventStreams = new Set<ServerResponse>();
+  let keepalive: ReturnType<typeof setInterval> | undefined;
+  const writable = (stream: ServerResponse) => !stream.destroyed && !stream.writableEnded;
+  const broadcast = (event: ServerEvent) => {
+    if (!eventStreams.size) return;
+    const frame = serializeEvent(event);
+    if (!frame) return;
+    for (const stream of eventStreams) {
+      if (writable(stream)) stream.write(frame);
+    }
+  };
+  stopEventFanout = () => {
+    events.off('event', broadcast);
+    if (keepalive) {
+      clearInterval(keepalive);
+      keepalive = undefined;
+    }
+    eventStreams.clear();
+  };
+  const refreshFrame = 'data: {"type":"refresh"}\n\n';
   app.get('/api/events', async (_request, reply) => {
     reply.hijack();
-    if (reply.raw.destroyed || reply.raw.writableEnded) return;
-    streams.add(reply.raw);
-    reply.raw.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-store, no-transform',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-    reply.raw.flushHeaders();
-    const send = (event: ServerEvent) => {
-      const payload =
-        event.type === 'refresh'
-          ? { type: 'refresh' }
-          : event.type === 'activity' && event.ownerId === ownerId
-            ? { type: 'activity', items: event.items }
-            : event.type === 'delta' && event.ownerId === ownerId && event.channel === 'web'
-              ? {
-                  type: 'delta',
-                  threadId: event.threadId,
-                  turnId: event.turnId,
-                  text: event.text,
-                  streamId: event.streamId,
-                  done: event.done,
-                }
-              : event.type === 'trace' && event.ownerId === ownerId
-                ? { type: 'trace', turnId: event.turnId }
-                : undefined;
-      if (payload && !reply.raw.destroyed) reply.raw.write(`data: ${JSON.stringify(payload)}\n\n`);
-    };
-    send({ type: 'refresh' });
-    events.on('event', send);
-    const timer = setInterval(() => {
-      if (!reply.raw.destroyed) reply.raw.write(': keepalive\n\n');
-    }, 15000);
-    timer.unref();
+    if (!writable(reply.raw)) return;
     const cleanup = () => {
       streams.delete(reply.raw);
-      clearInterval(timer);
-      events.off('event', send);
+      eventStreams.delete(reply.raw);
+      if (!eventStreams.size) stopEventFanout();
     };
     reply.raw.on('close', cleanup);
-    if (reply.raw.destroyed) cleanup();
+    if (!eventStreams.size) {
+      events.on('event', broadcast);
+      keepalive = setInterval(() => {
+        for (const stream of eventStreams) {
+          if (writable(stream)) stream.write(': keepalive\n\n');
+        }
+      }, 15000);
+      keepalive.unref();
+    }
+    streams.add(reply.raw);
+    eventStreams.add(reply.raw);
+    try {
+      reply.raw.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-store, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      reply.raw.flushHeaders();
+      if (writable(reply.raw)) reply.raw.write(refreshFrame);
+    } catch (error) {
+      cleanup();
+      throw error;
+    }
+    if (!writable(reply.raw)) cleanup();
   });
   app.post('/api/uploads', async (request) => {
     const file = await request.file();

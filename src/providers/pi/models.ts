@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { authorizeOpenRouter } from './authorize.ts';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
@@ -47,7 +48,11 @@ import {
 } from '../../shared/models.ts';
 import { signInPage } from '../../shared/sign-in-page.ts';
 import type { PiModelCall, ModelRequestFacts } from './traces.ts';
-import type { AgentSessionOptions } from '../../ports/agent.ts';
+import {
+  ModelRequestError,
+  type AgentSessionOptions,
+  type ModelFailure,
+} from '../../ports/agent.ts';
 import type { ProviderUsageEvent } from '../../ports/provider-usage.ts';
 import { piUsageMetrics } from './usage.ts';
 import { audioUsage, nativeAudioRequest, readsNativeAudio } from './audio.ts';
@@ -64,8 +69,18 @@ import {
   discoveryCause,
   nativeCatalog,
 } from './model-catalog.ts';
+import {
+  claudeCliCredential,
+  claudeCliCredentialSchema,
+  claudeCliRefresh,
+  claudePickerModels,
+  claudeSignIn,
+  createClaudeCodeFetch,
+  type ClaudeCliCredential,
+} from './claude-cli.ts';
 
 const reconnectChatGpt = `Reconnect your ChatGPT account in ${appPages['/settings/models']}.`;
+const reconnectClaude = `Reconnect your Claude plan in ${appPages['/settings/models']}.`;
 
 export const localModelSilenceMs = 30 * 60_000;
 export const modelFirstEventMs = 90_000;
@@ -630,7 +645,9 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
     return [definition({ ...model, baseUrl: credential.url })];
   }
   return {
-    async signIn({ signal: requestedSignal, hostId, previous }) {
+    async signIn({ provider: signInProvider, signal: requestedSignal, hostId, previous }) {
+      if (signInProvider === 'anthropic')
+        return claudeSignIn({ signal: requestedSignal, previous });
       const controller = new AbortController();
       const signal = AbortSignal.any([requestedSignal, controller.signal]);
       const refused = (message: string, reason: string) =>
@@ -827,6 +844,14 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       return { url: url.toString(), state, result, complete };
     },
     async connectKey(provider, credential) {
+      if (
+        provider === 'anthropic' &&
+        credential.type === 'api_key' &&
+        credential.key.trim().startsWith('sk-ant-oat')
+      )
+        throw new ModelAuthError(
+          'Nod does not use Claude setup tokens. Connect your Claude plan through Claude Code, or paste an Anthropic API key.',
+        );
       try {
         return { credential, models: await this.catalog(provider, 'api_key', credential) };
       } catch (error) {
@@ -929,6 +954,14 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
         local = [...local, nativeAudioModel].map((model) => ({ ...model, baseUrl }));
       }
       if (!credential) return local.map(definition);
+      if (provider === 'anthropic' && method === 'subscription') {
+        const current = claudeCliCredential(credential);
+        const offered = await claudePickerModels(current.configDir);
+        if (!offered?.length) return local.map(definition);
+        const ids = new Set(offered.flatMap((model) => [model.value, model.resolvedModel ?? '']));
+        const matched = local.filter((model) => ids.has(model.id));
+        return (matched.length ? matched : local).map(definition);
+      }
       if (provider === 'amazon-bedrock') return bedrockCatalog(local, credential);
       if (provider === 'google-vertex') return vertexCatalog(local, credential);
       if (provider === 'azure') return azureCatalog(local, credential);
@@ -1105,20 +1138,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
           } as Model<Api>);
         });
     },
-    authorize({ redirectUri }) {
-      const state = random();
-      const verifier = random();
-      const challenge = createHash('sha256').update(verifier).digest('base64url');
-      const url = new URL('https://openrouter.ai/auth');
-      url.search = new URLSearchParams({
-        callback_url: redirectUri,
-        state,
-        code_challenge: challenge,
-        code_challenge_method: 'S256',
-        key_label: 'Nod',
-      }).toString();
-      return { url: url.toString(), state, secret: { state, verifier, redirectUri } };
-    },
+    authorize: authorizeOpenRouter,
     async exchange(_provider, secret, callback) {
       const s = z
         .object({ state: z.string(), verifier: z.string(), redirectUri: z.string() })
@@ -1147,6 +1167,8 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       return { type: 'api_key', key: result.key };
     },
     async refresh(credential) {
+      if (credential.type === 'claude_cli')
+        return claudeCliRefresh(claudeCliCredential(credential));
       if (credential.type !== 'oauth') return credential;
       const current = chatgptCredential(credential);
       try {
@@ -1249,30 +1271,50 @@ export async function createPiModelRuntime(
   const provider = access.provider;
   const reconnect = async (credential?: ModelCredential) => {
     await access.needsReconnect?.(credential);
-    return new ModelAuthError(reconnectChatGpt, true);
+    return new ModelAuthError(provider === 'anthropic' ? reconnectClaude : reconnectChatGpt, true);
   };
-  if (
-    subscription &&
-    (provider !== 'openai' ||
-      access.definition.spec.provider !== provider ||
-      access.definition.spec.api !== 'openai-responses' ||
-      access.definition.spec.baseUrl !== resource)
-  )
-    throw await reconnect();
+  let claudeCli: ClaudeCliCredential | undefined;
+  if (subscription && provider === 'anthropic') {
+    const value = await access.read();
+    const parsed = claudeCliCredentialSchema.safeParse(value);
+    if (!parsed.success) throw await reconnect(value);
+    claudeCli = parsed.data;
+  }
+  const validSubscription =
+    (provider === 'openai' &&
+      access.definition.spec.provider === provider &&
+      access.definition.spec.api === 'openai-responses' &&
+      access.definition.spec.baseUrl === resource) ||
+    (provider === 'anthropic' &&
+      Boolean(claudeCli) &&
+      access.definition.spec.provider === provider &&
+      access.definition.spec.api === 'anthropic-messages' &&
+      access.definition.spec.baseUrl === 'https://api.anthropic.com');
+  if (subscription && !validSubscription) throw await reconnect();
   const secrets = new Set<string>();
+  let credentialFailure: { message: string; failure: ModelFailure } | undefined;
   const credentials: CredentialStore = {
     async read(providerId): ReturnType<CredentialStore['read']> {
       if (providerId !== provider) return undefined;
-      const credential = await access.read();
+      let credential: ModelCredential | undefined;
+      try {
+        credential = await access.read();
+        credentialFailure = undefined;
+      } catch (error) {
+        if (error instanceof ModelRequestError && error.failure)
+          credentialFailure = { message: error.message, failure: error.failure };
+        throw error;
+      }
       if (!credential) throw new Error('The selected model connection is unavailable.');
       if (subscription) {
+        if (claudeCli) return { type: 'api_key', key: keyless };
         const parsed = chatgptCredentialSchema.safeParse(credential);
         if (!parsed.success) throw await reconnect(credential);
         const value = parsed.data;
         for (const secret of [value.access, value.refresh, value.idToken]) secrets.add(secret);
         return { type: 'oauth', access: value.access, refresh: '', expires: value.expires };
       }
-      if (credential.type === 'oauth')
+      if (credential.type === 'oauth' || credential.type === 'claude_cli')
         throw new Error('The selected model connection is unavailable.');
       if (credential.key) secrets.add(credential.key);
       if (provider === 'anthropic' && credential.type === 'api_key')
@@ -1346,7 +1388,23 @@ export async function createPiModelRuntime(
   ).model;
   runtime.registerProvider(provider, {
     models: [access.definition, ...(access.textModel ? [access.textModel.definition] : [])].map(
-      ({ spec }) => modelContext(supportedModel(spec as unknown as Model<Api>), limits).model,
+      ({ spec }) => {
+        const model = supportedModel(spec as unknown as Model<Api>);
+        const shaped = claudeCli
+          ? {
+              ...model,
+              compat: {
+                ...model.compat,
+                supportsMessageThreads: false,
+                supportsMidConvoSystemMessages: false,
+                supportsMidConvoToolChanges: false,
+                supportsMidConvoEffort: false,
+                supportsStrictTools: false,
+              },
+            }
+          : model;
+        return modelContext(shaped, limits).model;
+      },
     ) as unknown as ProviderModelConfig[],
   });
   await runtime.refresh({ allowNetwork: false });
@@ -1372,6 +1430,7 @@ export async function createPiModelRuntime(
     let phase: ModelRequestFacts['requestPhase'] = 'prepare';
     let status: number | undefined;
     let transportCause: string | undefined;
+    let requestFailure: ModelFailure | undefined;
     let completeRequest: ((error?: string, status?: number) => Promise<void>) | undefined;
     let settleBudget: ((spentUsd: number | null) => Promise<void>) | undefined;
     const silence = new AbortController();
@@ -1390,6 +1449,16 @@ export async function createPiModelRuntime(
       silenceTimer = setTimeout(() => silence.abort(), quiet.ms);
       silenceTimer.unref?.();
     };
+    const claudeTransport = claudeCli
+      ? createClaudeCodeFetch({
+          configDir: claudeCli.configDir,
+          nativeModel: (id) => {
+            const known = runtime.getModel(provider, id);
+            return known && known.contextWindow >= 1_000_000 ? `${id}[1m]` : id;
+          },
+          onRequest: () => armSilence(false),
+        })
+      : undefined;
     const guardedFetch =
       usesServerAddress(access.provider) ||
       access.provider === 'radius' ||
@@ -1404,7 +1473,7 @@ export async function createPiModelRuntime(
     const output = Math.min(options?.maxTokens ?? target.maxTokens, target.maxTokens);
     const upstream = stream(target, replay, {
       ...options,
-      identity: nodIdentity,
+      ...(claudeCli ? {} : { identity: nodIdentity }),
       signal: options?.signal ? AbortSignal.any([options.signal, silence.signal]) : silence.signal,
       maxTokens: output,
       maxRetries: 0,
@@ -1445,7 +1514,7 @@ export async function createPiModelRuntime(
               if (headers.get('authorization') === `Bearer ${keyless}`)
                 headers.delete('authorization');
               phase = 'request';
-              const response = await (options?.fetch ?? nodFetch)(input, {
+              const response = await (claudeTransport ?? options?.fetch ?? nodFetch)(input, {
                 ...init,
                 ...(guardedFetch ? { headers, redirect: 'error' } : {}),
                 ...(access.provider === 'compatible'
@@ -1475,7 +1544,12 @@ export async function createPiModelRuntime(
           }
         : {}),
       onPayload: async (payload, target) => {
-        completeRequest = await access.prepareRequest?.(target.id, automatic || cacheWarm);
+        try {
+          completeRequest = await access.prepareRequest?.(target.id, automatic || cacheWarm);
+        } catch (error) {
+          if (error instanceof ModelRequestError && error.failure) requestFailure = error.failure;
+          throw error;
+        }
         const changed = await options?.onPayload?.(payload, target);
         const body = (changed ?? payload) as Record<string, unknown>;
         if (access.provider === 'openrouter')
@@ -1564,7 +1638,7 @@ export async function createPiModelRuntime(
             : null;
         });
         phase = 'payload';
-        armSilence(false);
+        if (!claudeTransport) armSilence(false);
         return prepared;
       },
     });
@@ -1590,8 +1664,18 @@ export async function createPiModelRuntime(
             event.error.stopReason = 'error';
             event.error.errorMessage = `${modelProviderNames[access.provider]} ${quiet.streaming ? 'stopped responding' : 'sent no response'} for ${quiet.ms / 1000} seconds, so the request timed out.`;
           }
+          let failure = requestFailure;
           if (event.type === 'error') {
             const error = event.error;
+            if (
+              !failure &&
+              phase === 'prepare' &&
+              credentialFailure &&
+              error.errorMessage?.includes(credentialFailure.message)
+            ) {
+              failure = credentialFailure.failure;
+              credentialFailure = undefined;
+            }
             error.errorMessage = `${error.errorMessage || 'The provider gave no reason.'}${status ? ` (HTTP ${status})` : ''}${transportCause ? ` (transport cause: ${transportCause})` : ''} [request phase: ${phase}]`;
           }
           if ((event.type === 'done' || event.type === 'error') && phase !== 'prepare') {
@@ -1616,6 +1700,7 @@ export async function createPiModelRuntime(
             requestFacts.set(message, {
               requestPhase: phase,
               requestKind: cacheWarm ? 'cache_warm' : 'regular',
+              ...(event.type === 'error' && failure ? { failure } : {}),
             });
           }
           events.push(event);

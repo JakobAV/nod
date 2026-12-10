@@ -26,10 +26,10 @@
 .trace-turn-picker {
   min-width: 0;
   max-width: 260px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--muted-foreground);
-  font: inherit;
   font-size: var(--text-control);
 }
 
