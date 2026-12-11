@@ -1499,6 +1499,21 @@ export function createAgentBrowserComputer(options: {
               : { action: 'type', selector: target, text },
             { signal },
           );
+          if (
+            input.action === 'fill' &&
+            !referenceOf(target) &&
+            /^\d{4}-\d{2}(?:-\d{2})?(?:T\d{2}:\d{2}(?::\d{2})?)?$|^\d{4}-W\d{2}$|^\d{2}:\d{2}(?::\d{2})?$/.test(
+              text,
+            )
+          ) {
+            const devtools = await inspector(state, signal).catch(() => undefined);
+            try {
+              await devtools?.fillTemporal(target, text);
+            } catch {
+            } finally {
+              devtools?.close();
+            }
+          }
         }
         if (input.action === 'scroll')
           await command(
@@ -2069,14 +2084,36 @@ export function createAgentBrowserComputer(options: {
       const devtools = await inspector(state);
       try {
         const document = await checkout(state, devtools);
+        const beforeOrigins = new Set(await devtools.frameOrigins());
+        const checkFrameRedirect = async () => {
+          const afterOrigins = await devtools.frameOrigins();
+          const movedTo = afterOrigins.filter((origin) => !beforeOrigins.has(origin));
+          if (movedTo.length)
+            throw new BrowserActionError(
+              'browser_card_frame_moved',
+              `Moved from ${[...beforeOrigins].join(', ')} to ${movedTo.join(', ')}.`,
+            );
+        };
         const destinations: Partial<Record<keyof CardFields, string>> = {};
         for (const [name, field] of Object.entries(fields) as Array<
           [keyof CardFields, CardExpiryField]
         >)
-          if (field)
-            destinations[name] = (
-              await focusField(state, devtools, typeof field === 'string' ? field : field.selector)
-            ).origin;
+          if (field) {
+            try {
+              destinations[name] = (
+                await focusField(
+                  state,
+                  devtools,
+                  typeof field === 'string' ? field : field.selector,
+                )
+              ).origin;
+            } catch (error) {
+              if (error instanceof BrowserActionError && error.code === 'browser_card_field')
+                await checkFrameRedirect();
+              throw error;
+            }
+            await checkFrameRedirect();
+          }
         await devtools.blur();
         const amounts = await pageAmounts(devtools);
         if ((await devtools.document()) !== document)

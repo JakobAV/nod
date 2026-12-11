@@ -69,6 +69,7 @@ sequenceDiagram
 ## When Nod never pays
 
 - With an expired, replaced or already-used request.
+- When a payment frame navigates to a different site while Nod inspects the card fields before approval. Nod stops without entering card details and reports that the card form moved.
 - When Nod sees a new amount on the checkout page after you approved, or the same amount more often, for example a card surcharge or currency conversion added while the card was entered or while the page finished updating before submission. The card details are on the page by then, but Nod doesn't submit it.
 - When it can't read the checkout page's text to check its amounts.
 

@@ -841,6 +841,44 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
       if (query.focused) return null;
       throw new Error('The control could not be found.');
     },
+    async fillTemporal(selector: string, value: string) {
+      const fn = `function(selector, value) { const node = document.querySelector(selector); if (!node || node.tagName !== 'INPUT' || !['date', 'time', 'datetime-local', 'month', 'week'].includes(node.type) || node.value === value) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; if (setter) setter.call(node, value); else node.value = value; if (node.value !== value) return false; node.dispatchEvent(new Event('input', { bubbles: true })); node.dispatchEvent(new Event('change', { bubbles: true })); return true; }`;
+      for (const session of [...sessions]) {
+        for (const frame of await tree(session).catch(() => [])) {
+          try {
+            const context = await world(session, frame.id);
+            const { result, exceptionDetails } = (await send(
+              'Runtime.callFunctionOn',
+              {
+                executionContextId: context,
+                functionDeclaration: fn,
+                arguments: [{ value: selector }, { value }],
+                returnByValue: true,
+              },
+              session,
+            )) as { result?: { value?: unknown }; exceptionDetails?: unknown };
+            if (!exceptionDetails && result?.value === true) return true;
+          } catch {
+            worlds.delete(`${session}:${frame.id}`);
+          }
+        }
+      }
+      return false;
+    },
+    async frameOrigins() {
+      while (following.size) {
+        const batch = [...following];
+        following.clear();
+        await Promise.all(batch);
+      }
+      const origins = new Set<string>();
+      for (const session of [...sessions]) {
+        for (const frame of await tree(session).catch(() => []))
+          if (frame.securityOrigin && frame.securityOrigin !== 'null')
+            origins.add(frame.securityOrigin);
+      }
+      return [...origins].sort();
+    },
     async document() {
       const [main] = await tree(page);
       if (!main?.loaderId) throw new Error('The checkout page could not be identified.');

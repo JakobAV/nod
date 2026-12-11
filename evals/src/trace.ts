@@ -63,6 +63,7 @@ export interface Run {
     id: string;
     status: string;
     source: string;
+    prompt?: string;
     error: string | null;
     background: boolean;
     waiting_reason?: string | null;
@@ -462,7 +463,7 @@ export async function collect(options: {
   ).rows.map((row) => ({ id: row.id as string, threadId: row.thread_id as string | null }));
   const turns = (
     await stack.pool.query(
-      `SELECT t.id,t.status,t.source,t.error,t.background,t.waiting_reason,t.parent_turn_id,t.started_at,t.finished_at,${stack.waiting('t')} AS waiting,
+      `SELECT t.id,t.status,t.source,t.prompt,t.error,t.background,t.waiting_reason,t.parent_turn_id,t.started_at,t.finished_at,${stack.waiting('t')} AS waiting,
       COALESCE((to_jsonb(t)->>'proactive')::boolean,false) AS proactive,
       (EXISTS (SELECT 1 FROM turn_events e WHERE e.turn_id=t.id AND e.type='agent_start')
         OR EXISTS (SELECT 1 FROM model_usage m WHERE m.turn_id=t.id AND m.owner_id=t.owner_id
@@ -470,8 +471,9 @@ export async function collect(options: {
       EXISTS (SELECT 1 FROM turn_events e WHERE e.turn_id=t.id AND e.type='source_screened') AS screened
       FROM turns t ORDER BY t.created_at, t.id`,
     )
-  ).rows.map(({ parent_turn_id, started_at, finished_at, agent_started, ...turn }) => ({
+  ).rows.map(({ parent_turn_id, started_at, finished_at, agent_started, prompt, ...turn }) => ({
     ...turn,
+    ...(typeof prompt === 'string' && prompt.trim() ? { prompt } : {}),
     ...(parent_turn_id ? { parentTurnId: parent_turn_id as string } : {}),
     agentStarted: agent_started,
     startedAt: started_at ? new Date(started_at).getTime() : undefined,
@@ -622,6 +624,18 @@ export async function collect(options: {
             .map((m) => ({
               at: m.at,
               text: `${m.role === 'user' ? 'USER' : 'ASSISTANT'}${scope(m.turnId)}: ${m.text}${m.presentation ? `\nPRESENTATION: ${JSON.stringify(m.presentation)}` : ''}${m.attachments ? `\nATTACHMENTS: ${JSON.stringify(m.attachments)}` : ''}`,
+            })),
+          ...turns
+            .filter(
+              (turn) =>
+                turn.source === 'resume' &&
+                turn.prompt &&
+                turn.startedAt !== undefined &&
+                !messages.some((m) => m.role === 'user' && m.turnId === turn.id),
+            )
+            .map((turn) => ({
+              at: turn.startedAt!,
+              text: `SERVER RESUME${scope(turn.id)}: ${clip(turn.prompt!, outputCap)}`,
             })),
           ...tools.flatMap((call) => [
             {
