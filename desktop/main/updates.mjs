@@ -72,7 +72,10 @@ async function json(url, request, signal, accept = 'application/json') {
       continue;
     }
     if (!response.ok)
-      throw new Error(`The desktop update request failed (HTTP ${response.status}).`);
+      throw Object.assign(
+        new Error(`The desktop update request failed (HTTP ${response.status}).`),
+        { status: response.status },
+      );
     if (!response.body) throw new Error('The desktop update response is empty.');
     const chunks = [];
     let bytes = 0;
@@ -94,7 +97,9 @@ async function githubReleaseTag(repository, name, request, signal) {
   });
   await response.body?.cancel();
   if (response.status >= 400)
-    throw new Error(`The desktop update request failed (HTTP ${response.status}).`);
+    throw Object.assign(new Error(`The desktop update request failed (HTTP ${response.status}).`), {
+      status: response.status,
+    });
   const target = new URL(response.headers.get('location') || '', alias);
   const prefix = `/${repository}/releases/download/`;
   const path = target.pathname.slice(prefix.length);

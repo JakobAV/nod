@@ -923,16 +923,25 @@ export async function ensureRuntimeAssets(options) {
 export async function prepareRuntimeUpdate(release, options) {
   validateRuntimeRelease(release);
   const current = await runtimeRelease(options.resourcesPath);
+  let repairing = false;
   if (current?.id === release.id) {
     if (!isDeepStrictEqual({ ...current, url: undefined }, { ...release, url: undefined }))
       throw new Error(
         'The update changed the installed runtime descriptor without changing its ID.',
       );
     const found = await verifiedCache(current, options.signal, options.cacheRoot);
-    if (!found) throw new Error('The installed runtime could not be verified.');
-    return found;
+    if (found) return found;
+    const root = runtimeCacheRoot(current, options.cacheRoot);
+    if (!pending.has(root)) {
+      const existing = await lstat(root).catch((error) => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+      repairing = Boolean(existing);
+    }
   }
-  return ensureRuntimeAssets({ ...options, release });
+  const assets = await ensureRuntimeAssets({ ...options, release });
+  if (repairing) options.onRepair?.();
+  return assets;
 }
 
 export async function availablePort() {

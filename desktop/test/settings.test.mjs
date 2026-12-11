@@ -8604,6 +8604,90 @@ test('declining a manual update retry and failed background checks never repeat 
   }
 });
 
+test('a failed update check reports its bounded cause once a launch, only while usage sharing is on', async (t) => {
+  const failures = [
+    { code: 'ECONNRESET', syscall: 'read' },
+    { code: 'ECONNRESET', syscall: 'read' },
+    { code: 'ECONNRESET', syscall: 'read' },
+    { code: 'RUNTIME_DISK_SPACE' },
+    { status: 503 },
+  ];
+  for (const usageData of [false, true]) {
+    let attempt = 0;
+    const updater = {
+      check: async () => {
+        throw Object.assign(
+          new Error('Synthetic private-path update failure'),
+          failures[attempt++],
+        );
+      },
+    };
+    const f = await runningDesktop(
+      t,
+      async (resource) =>
+        new URL(resource).pathname === '/api/session'
+          ? Response.json({
+              settings: { usageData, onboardingCompleted: true },
+              analytics: { enabled: true },
+            })
+          : Response.json({ ok: true }),
+      {
+        initialState: 'fresh',
+        packaged: true,
+        buildMetadata: { release: true },
+        allowStart: true,
+        prepareRuntime: async () => {},
+      },
+    );
+    const events = () => f.nativeAnalytics.filter((item) => item.event === 'desktop_update_failed');
+    try {
+      await f.launch();
+      await assert.rejects(f.checkUpdates(updater, false), /private-path/);
+      await f.prepare();
+      for (let index = 1; index < failures.length; index++)
+        await assert.rejects(f.checkUpdates(updater, false), /private-path/);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (!usageData) {
+        assert.equal(events().length, 0);
+        continue;
+      }
+      assert.deepEqual(
+        events().map(({ properties }) =>
+          Object.fromEntries(
+            Object.entries(properties).filter(
+              ([key]) => key === 'phase' || key === 'trigger' || key.startsWith('failure_'),
+            ),
+          ),
+        ),
+        [
+          {
+            phase: 'checking',
+            trigger: 'automatic',
+            failure_code: 'ECONNRESET',
+            failure_class: 'Error',
+            failure_syscall: 'read',
+          },
+          {
+            phase: 'checking',
+            trigger: 'automatic',
+            failure_code: 'RUNTIME_DISK_SPACE',
+            failure_class: 'Error',
+          },
+          {
+            phase: 'checking',
+            trigger: 'automatic',
+            failure_class: 'Error',
+            failure_http_status: 503,
+          },
+        ],
+      );
+      assert.doesNotMatch(JSON.stringify(events()), /private-path/);
+    } finally {
+      await f.close();
+    }
+  }
+});
+
 test(
   'explicit restart retries retain the verified update and never download it again',
   { timeout: 10_000 },
@@ -10521,12 +10605,20 @@ test('manual update failures offer only the official download page without anoth
 
 test('update release lookup and metadata failures keep their HTTP status', async () => {
   const request = async () => new Response(null, { status: 503 });
-  await assert.rejects(createUpdateSource({ fetch: request }).latest('0.1.0'), /HTTP 503/);
+  await assert.rejects(createUpdateSource({ fetch: request }).latest('0.1.0'), (error) => {
+    assert.match(error.message, /HTTP 503/);
+    assert.equal(error.status, 503);
+    return true;
+  });
   await assert.rejects(
     createUpdateSource({ sourceUrl: 'https://updates.example.invalid/nod', fetch: request }).latest(
       '0.1.0',
     ),
-    /HTTP 503/,
+    (error) => {
+      assert.match(error.message, /HTTP 503/);
+      assert.equal(error.status, 503);
+      return true;
+    },
   );
 });
 

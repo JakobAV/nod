@@ -6107,7 +6107,7 @@ test('runtime fingerprints cover the locked packages and every source the images
   await assert.rejects(run());
 });
 
-test('remote runtime preparation rejects forged content IDs and changed installed descriptors without touching the current cache', async (t) => {
+test('remote runtime preparation rejects forged content IDs and changed installed descriptors, and downloads a damaged installed runtime again', async (t) => {
   const { prepareRuntimeUpdate } = await import('../runtime/assets.mjs');
   const f = await fixture(t);
   const installed = await installRuntimeArchive(f);
@@ -6148,13 +6148,56 @@ test('remote runtime preparation rejects forged content IDs and changed installe
   assert.deepEqual(await readFile(join(installed, 'lima/bin/limactl')), before);
   assert.deepEqual(await readFile(join(installed, '.ready.json')), marker);
   assert.deepEqual(await readdir(f.cacheRoot), [f.release.id]);
+  const archive = await readFile(f.archivePath);
+  let downloads = 0;
+  let repairs = 0;
+  const repairing = {
+    ...options,
+    fetch: async () => {
+      downloads++;
+      return new Response(Buffer.from(archive));
+    },
+    onRepair: () => repairs++,
+  };
+  const limactl = f.release.files.find((entry) => entry.path === 'lima/bin/limactl');
+  for (const damage of [
+    () => writeFile(join(installed, 'lima/bin/limactl'), 'Changed synthetic executable'),
+    () => chmod(join(installed, 'lima/bin/limactl'), limactl.mode ^ 0o100),
+  ]) {
+    await damage();
+    assert.equal(await findRuntimeAssets(f), undefined);
+    assert.equal(
+      await prepareRuntimeUpdate(
+        { ...f.release, url: 'https://updates.example.invalid/replaced' },
+        repairing,
+      ),
+      installed,
+    );
+    assert.equal(await findRuntimeAssets(f), installed);
+    assert.deepEqual(await readFile(join(installed, 'lima/bin/limactl')), before);
+  }
+  assert.equal(downloads, 2);
+  assert.equal(repairs, 2);
+  assert.equal(await prepareRuntimeUpdate(f.release, repairing), installed);
+  assert.equal(downloads, 2);
+  assert.deepEqual(await readdir(f.cacheRoot), [f.release.id]);
   await writeFile(join(installed, 'lima/bin/limactl'), 'Changed synthetic executable');
   await assert.rejects(
-    prepareRuntimeUpdate(
-      { ...f.release, url: 'https://updates.example.invalid/replaced' },
-      options,
-    ),
+    prepareRuntimeUpdate(f.release, {
+      ...repairing,
+      fetch: async () => new Response(null, { status: 503 }),
+    }),
   );
+  assert.equal(repairs, 2);
+  assert.equal(await prepareRuntimeUpdate(f.release, repairing), installed);
+  assert.equal(downloads, 3);
+  assert.equal(repairs, 3);
+  await rm(installed, { recursive: true, force: true });
+  assert.equal(await prepareRuntimeUpdate(f.release, repairing), installed);
+  assert.equal(downloads, 4);
+  assert.equal(repairs, 3);
+  assert.equal(await findRuntimeAssets(f), installed);
+  assert.deepEqual(await readdir(f.cacheRoot), [f.release.id]);
 });
 
 test('a different verified runtime downloads into its own cache, survives corrupt downloads, and is reused without starting a VM', async (t) => {

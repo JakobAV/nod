@@ -746,12 +746,33 @@ function captureWslFailure() {
   const key = JSON.stringify(properties);
   if (reportedWslFailures.has(key)) return;
   reportedWslFailures.add(key);
-  captureWslEvent('wsl_failure_observed', properties);
+  captureDesktopEvent('wsl_failure_observed', properties);
 }
 
-const captureWslInstall = (properties) => captureWslEvent('wsl_install_changed', properties);
+const captureWslInstall = (properties) => captureDesktopEvent('wsl_install_changed', properties);
 
-function captureWslEvent(event, properties) {
+const reportedUpdateFailures = new Set();
+let reportedRuntimeRepair = false;
+
+function captureUpdateFailure(phase, error) {
+  if (!engineReady || quitting) return;
+  const failure = startupErrorFacts(error);
+  const code = failure.code ?? failure.errno;
+  const properties = {
+    phase,
+    trigger: updateRequestedManually ? 'manual' : 'automatic',
+    ...(code && { failure_code: code }),
+    ...(failure.class && { failure_class: failure.class }),
+    ...(failure.httpStatus && { failure_http_status: failure.httpStatus }),
+    ...(failure.syscall && { failure_syscall: failure.syscall }),
+  };
+  const key = JSON.stringify(properties);
+  if (reportedUpdateFailures.has(key)) return;
+  reportedUpdateFailures.add(key);
+  captureDesktopEvent('desktop_update_failed', properties);
+}
+
+function captureDesktopEvent(event, properties) {
   if (quitting) return;
   const openedAt = Date.now();
   void (async () => {
@@ -2828,7 +2849,8 @@ function updateFailureDetails(error) {
       .replace(/\blocalhost(?::\d{1,5})?/gi, '<host>')
       .replace(/(\b(?:ENOTFOUND|EAI_AGAIN)\s+)[^\s,;]+/g, '$1<host>')
       .replace(/[A-Za-z0-9+/_=-]{24,}/g, '<redacted>');
-    parts.push(`${code}${message}${status ? ` (HTTP ${status})` : ''}`);
+    const statusSuffix = status && !message.includes(`(HTTP ${status})`) ? ` (HTTP ${status})` : '';
+    parts.push(`${code}${message}${statusSuffix}`);
   }
   return parts.join(' ').slice(0, 2000);
 }
@@ -3074,6 +3096,7 @@ async function checkForUpdates(
         if (updatePrompts || updateFailure?.phase !== phase || updateFailure?.message !== message)
           updateFailure = { id: ++nextUpdateFailureId, phase, message };
         publishUpdateStatus();
+        captureUpdateFailure(phase, error);
         await updateEvent('error', {
           phase,
           message,
@@ -3972,6 +3995,12 @@ else {
               downloadUrl: candidate.downloadUrl,
               signal,
               fetch: chromiumFetch,
+              onRepair: () => {
+                void updateEvent('runtime-repair', { version });
+                if (!engineReady || quitting || reportedRuntimeRepair) return;
+                reportedRuntimeRepair = true;
+                captureDesktopEvent('update_runtime_repaired', {});
+              },
               onStatus: ({ progress }) => {
                 if (Number.isFinite(progress)) report('downloading', progress);
               },
