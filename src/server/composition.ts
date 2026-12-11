@@ -1623,8 +1623,9 @@ async function initializeApplication(
     trash: adapters.trash,
     available: Boolean(adapters.trash),
   });
-  const preparationBlocked = async () => {
-    if ((await ledger.preparationLimit()).reached)
+  const preparationBlocked = async (checkIns = false) => {
+    const limit = await ledger.preparationLimit();
+    if (checkIns ? limit.reached : limit.exhausted)
       return 'the monthly preparation allowance is reached';
     const unpriced = adapters.models?.unpricedPreparationModel();
     if (unpriced) return `${unpriced} has no price, so the preparation allowance cannot bound it`;
@@ -2365,7 +2366,7 @@ async function initializeApplication(
     curator: adapters.classificationCurator && ledger.curator(adapters.classificationCurator),
     analytics: captureAnalytics,
     modelAvailable: async () =>
-      !(await preparationBlocked()) &&
+      !(await preparationBlocked(true)) &&
       (adapters.models
         ? await adapters.models.automaticRequestsAllowed({ kind: 'background' }, true)
         : adapters.model.configured),

@@ -115,7 +115,7 @@ Automatic preparation has a $5 monthly allowance by default. Change it in **Usag
 
 Before a model request, Nod reserves its estimated maximum cost under one owner lock. Parallel requests cannot spend the same remaining allowance. The final cost replaces the reservation. Pausing preparation blocks each new paid request, including in a check already running. If a request has no price, or does not fit, it does not run. While the model for Nod's own work, or the smaller model on your chat connection, has no price, the observer, background inbox polling and background email checks don't start at all. An unfinished request keeps its reservation until its recorded cost covers it. Speech generation waits for a request from you because it has no advance cost bound.
 
-A reservation uses conservative input and output bounds. Nod can stop before the displayed spending reaches the allowance. Provider pricing errors can still affect the final bill. This allowance is not a billing guarantee.
+A reservation uses conservative input and output bounds. The output bound is the request's output limit, including a thinking budget that the model adds to it. Observer requests set an output limit of 16,000 tokens. Nod can stop before the displayed spending reaches the allowance. After an observer request does not fit, the observer doesn't start again until a request of that size fits, next month or after you raise the allowance. Provider pricing errors can still affect the final bill. This allowance is not a billing guarantee.
 
 Source checks also count toward the observer's task check-in. At that limit, Nod stops new work and asks whether to continue. A quiet result cannot skip the check-in.
 

@@ -30,6 +30,7 @@ import {
   ModelRequestError,
   InvalidToolCallsError,
   OutputLimitError,
+  PreparationLimitError,
   ToolFailureError,
   type RuntimeContext,
   type RuntimeResult,
@@ -3524,6 +3525,7 @@ test(
             ],
             [{ kind: 'tools_unsupported', status: 99400 }, { failure_class: 'tools_unsupported' }],
             [undefined, { failure_class: 'unknown' }],
+            [{ kind: 'preparation_limit' }, { failure_reason: 'preparation_limit' }],
           ] as const;
           for (const [index, [failure, expected]] of failures.entries()) {
             const prompt = `Synthetic analytics model failure ${index}`;
@@ -12111,6 +12113,57 @@ test(
                 await db.pool.query('DELETE FROM preferences WHERE owner_id=$1', [decimalOwner]);
               }
             });
+            await t.test(
+              'a refused preparation request keeps check-ins paused until that size fits',
+              async () => {
+                const refusedOwner = `synthetic-refused-${randomUUID()}`;
+                const refused = createLedger({ pool: db.pool, ownerId: refusedOwner });
+                await refused.initialize();
+                try {
+                  await db.pool.query(
+                    'INSERT INTO preferences(owner_id,proactive_paused) VALUES($1,false)',
+                    [refusedOwner],
+                  );
+                  await refused.setLimits({ preparationUsd: 5 });
+                  await refused.withPreparation(randomUUID(), async () => {
+                    await assert.rejects(refused.reserve(6), PreparationLimitError);
+                    await assert.rejects(refused.reserve(5.5), PreparationLimitError);
+                  });
+                  await refused.withPreparation(randomUUID(), async () => {
+                    const settle = await refused.reserve(0.01);
+                    await settle(0);
+                  });
+                  assert.deepEqual(
+                    {
+                      reached: (await refused.preparationLimit()).reached,
+                      exhausted: (await refused.preparationLimit()).exhausted,
+                    },
+                    { reached: true, exhausted: false },
+                  );
+                  await refused.setLimits({ preparationUsd: 5.75 });
+                  assert.equal((await refused.preparationLimit()).reached, true);
+                  await refused.setLimits({ preparationUsd: 7 });
+                  assert.equal((await refused.preparationLimit()).reached, false);
+                  await refused.setLimits({ preparationUsd: 5 });
+                  assert.equal((await refused.preparationLimit()).reached, true);
+                  await refused.setLimits({ preparationUsd: 7 });
+                  await refused.withPreparation(randomUUID(), async () => {
+                    const settle = await refused.reserve(6);
+                    await settle(0);
+                  });
+                  await refused.setLimits({ preparationUsd: 5 });
+                  assert.equal((await refused.preparationLimit()).reached, false);
+                } finally {
+                  await db.pool.query('DELETE FROM preparation_reservations WHERE owner_id=$1', [
+                    refusedOwner,
+                  ]);
+                  await db.pool.query('DELETE FROM spending_limits WHERE owner_id=$1', [
+                    refusedOwner,
+                  ]);
+                  await db.pool.query('DELETE FROM preferences WHERE owner_id=$1', [refusedOwner]);
+                }
+              },
+            );
             await t.test('all spending limit changes use the preparation lock', async () => {
               const previous = await ledger.limits();
               const previousPreparation = await ledger.preparationLimit();
@@ -12289,7 +12342,8 @@ test(
                   const final = await ledger.preparationLimit();
                   assert.ok(Math.abs(final.spentUsd - 0.3) < 1e-12);
                   assert.equal(final.reservedUsd, 0);
-                  assert.equal(final.reached, false);
+                  assert.equal(final.exhausted, false);
+                  assert.equal(final.reached, true);
                   await preferences.update({ proactivePaused: true });
                   await ledger.withPreparation(randomUUID(), async () => {
                     await assert.rejects(ledger.reserve(0.01), /preparation is paused/);

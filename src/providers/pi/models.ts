@@ -50,6 +50,7 @@ import { signInPage } from '../../shared/sign-in-page.ts';
 import type { PiModelCall, ModelRequestFacts } from './traces.ts';
 import {
   ModelRequestError,
+  PreparationLimitError,
   type AgentSessionOptions,
   type ModelFailure,
 } from '../../ports/agent.ts';
@@ -85,6 +86,21 @@ const reconnectClaude = `Reconnect your Claude plan in ${appPages['/settings/mod
 export const localModelSilenceMs = 30 * 60_000;
 export const modelFirstEventMs = 90_000;
 export const modelStreamSilenceMs = 10 * 60_000;
+
+function requestedOutput(payload: unknown, maximum: number) {
+  const body = (payload ?? {}) as Record<string, any>;
+  return (
+    [
+      body.max_tokens,
+      body.max_completion_tokens,
+      body.max_output_tokens,
+      body.maxTokens,
+      body.inferenceConfig?.maxTokens,
+      body.config?.maxOutputTokens,
+      body.generationConfig?.maxOutputTokens,
+    ].find((value) => Number.isSafeInteger(value) && value > 0) ?? maximum
+  );
+}
 
 function supportedModel(model: Model<Api>): Model<Api> {
   if (model.provider === 'groq' && model.id.startsWith('qwen/'))
@@ -1628,15 +1644,21 @@ export async function createPiModelRuntime(
         const prepared = audio?.active
           ? await audio.payload(body, options?.signal ?? AbortSignal.timeout(120000))
           : body;
-        settleBudget = await access.reserve?.(() => {
-          const prices = target.cost;
-          return boundedPrice(prices)
-            ? (Buffer.byteLength(JSON.stringify(prepared)) *
-                Math.max(prices.input * 2, prices.cacheWrite, prices.cacheRead) +
-                output * prices.output) /
-                1_000_000
-            : null;
-        });
+        try {
+          settleBudget = await access.reserve?.(() => {
+            const prices = target.cost;
+            return boundedPrice(prices)
+              ? (Buffer.byteLength(JSON.stringify(prepared)) *
+                  Math.max(prices.input * 2, prices.cacheWrite, prices.cacheRead) +
+                  requestedOutput(prepared, output) * prices.output) /
+                  1_000_000
+              : null;
+          });
+        } catch (error) {
+          if (error instanceof PreparationLimitError)
+            requestFailure = { kind: 'preparation_limit' };
+          throw error;
+        }
         phase = 'payload';
         if (!claudeTransport) armSilence(false);
         return prepared;
