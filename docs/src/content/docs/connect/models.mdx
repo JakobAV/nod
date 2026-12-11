@@ -132,7 +132,7 @@ If the connection fails because workspace discovery isn't available, **Enter wor
 
 <Steps>
 
-1. On the computer where you use the Nod desktop app, install Claude Code: `npm install -g @anthropic-ai/claude-code` (version 2.1.280 or newer).
+1. On the computer where you use the Nod desktop app, install Claude Code 2.1.280 or newer with Anthropic's installer: `curl -fsSL https://claude.ai/install.sh | bash` on macOS or Linux, or `irm https://claude.ai/install.ps1 | iex` in PowerShell on Windows.
 2. Sign in to your Claude plan in a terminal: `claude auth login`.
 3. In Nod, choose **Anthropic**, then **Sign in with Claude**. If Claude Code is already signed in, the connection completes without a browser window. Otherwise Claude Code opens Anthropic's sign-in page; finish there and return to Nod.
 
@@ -142,7 +142,7 @@ Nod sends each model step to your local `claude` program with its built-in tools
 
 If the connection says Claude Code is too old, run `claude update` and connect again. If it says sign-in did not start within 15 seconds, Claude Code was slow to answer; try again. If it says Claude Code is signed in to a different account, sign in to the original account in a terminal or reconnect the plan in Nod. **Reconnect** always opens Anthropic's sign-in page, even when Claude Code says it is signed in, so an expired Claude Code login is replaced.
 
-This connection is available only in the Nod desktop app, on the computer where Claude Code is installed and signed in. Server and hosted deployments offer the Anthropic API key connection instead. Plan limits, extra-usage settings and model access stay with your Claude account; when the plan allowance is spent, requests draw paid extra usage only if your account enables it. Set `NOD_CLAUDE_PATH` to point Nod at a specific `claude` executable.
+This connection is available only in the Nod desktop app, on the computer where Claude Code is installed and signed in. Server and hosted deployments offer the Anthropic API key connection instead. Plan limits, extra-usage settings and model access stay with your Claude account; when the plan allowance is spent, requests draw paid extra usage only if your account enables it. Nod looks for `claude` on its own `PATH` and in the usual install folders: Anthropic's installer, Homebrew, npm (including `%APPDATA%\npm` on Windows), pnpm, bun, Volta, nvm, fnm, mise and asdf. An npm install that needs Node runs with Nod's own Node, so Node doesn't have to be on the app's `PATH`. The Flatpak build sees only your home folder, not system folders such as `/usr/bin`, so install Claude Code with Anthropic's installer, which puts it in your home folder. Set `NOD_CLAUDE_PATH` to point Nod at a specific `claude` executable.
 
 </TabItem>
 <TabItem label="OpenRouter">

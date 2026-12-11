@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
   readSync,
   rmSync,
@@ -25,7 +26,7 @@ import { appPages } from '../../shared/app-links.ts';
 
 const reconnectClaude = `Reconnect your Claude plan in ${appPages['/settings/models']}.`;
 const installHint =
-  'Claude Code is not installed. Install it with `npm install -g @anthropic-ai/claude-code`, run `claude auth login`, then connect again.';
+  'Nod could not find Claude Code on this computer. Install it with Anthropic’s installer: `curl -fsSL https://claude.ai/install.sh | bash` on macOS or Linux, or `irm https://claude.ai/install.ps1 | iex` in PowerShell on Windows. Then run `claude auth login` and connect again.';
 const loginHint =
   'Claude Code is not signed in to a Claude plan. Run `claude auth login`, then connect again.';
 const minimumVersion = [2, 1, 280] as const;
@@ -37,6 +38,15 @@ const homePrefixes = [
   '.npm-global/bin',
   '.bun/bin',
   '.volta/bin',
+  'AppData/Roaming/npm',
+  'AppData/Local/pnpm',
+  'Library/pnpm',
+  '.local/share/pnpm',
+  '.nvm/versions/node/*/bin',
+  '.local/share/fnm/node-versions/*/installation/bin',
+  'Library/Application Support/fnm/node-versions/*/installation/bin',
+  '.local/share/mise/installs/node/*/bin',
+  '.asdf/installs/nodejs/*/bin',
 ];
 const systemPrefixes = ['/opt/homebrew/bin', '/usr/local/bin'];
 const meteredAuth = new Set(['api_key', 'api_key_helper', 'third_party']);
@@ -126,14 +136,15 @@ function shebang(path: string) {
   try {
     const fd = openSync(path, 'r');
     try {
-      const head = Buffer.alloc(2);
-      readSync(fd, head, 0, 2, 0);
-      return head.toString('utf8') === '#!';
+      const head = Buffer.alloc(128);
+      const read = readSync(fd, head, 0, head.length, 0);
+      const line = head.subarray(0, read).toString('utf8').split('\n')[0]!;
+      return line.startsWith('#!') ? line : undefined;
     } finally {
       closeSync(fd);
     }
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -141,7 +152,10 @@ export function claudeInvocation(
   command: string,
   platform: NodeJS.Platform = process.platform,
 ): { file: string; args: string[] } {
-  if (platform !== 'win32') return { file: command, args: [] };
+  if (platform !== 'win32')
+    return /^#!.*\bnode\b/.test(shebang(command) ?? '')
+      ? { file: process.execPath, args: [command] }
+      : { file: command, args: [] };
   let target = command;
   if (/\.(cmd|bat)$/i.test(command)) {
     try {
@@ -151,7 +165,7 @@ export function claudeInvocation(
       if (match) target = join(dirname(command), match[1]!.replaceAll('\\', '/'));
     } catch {}
   }
-  if (shebang(target)) return { file: process.execPath, args: [target] };
+  if (shebang(target) !== undefined) return { file: process.execPath, args: [target] };
   return { file: target, args: [] };
 }
 
@@ -167,13 +181,26 @@ function claudeSpawn(command: string, args: string[], options: Parameters<typeof
   });
 }
 
+function homeFolders(home: string, prefix: string) {
+  const [before, after] = prefix.split('/*/');
+  const parent = join(home, before!);
+  if (after === undefined) return [parent];
+  try {
+    return readdirSync(parent)
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+      .map((name) => join(parent, name, after));
+  } catch {
+    return [];
+  }
+}
+
 export function resolveClaudeCli(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const override = env.NOD_CLAUDE_PATH?.trim();
   if (override) return executable(override) ? override : undefined;
   const home = env.HOME ?? env.USERPROFILE;
   const prefixes = [
     ...(env.PATH ?? '').split(delimiter).filter(Boolean),
-    ...(home ? homePrefixes.map((prefix) => join(home, prefix)) : []),
+    ...(home ? homePrefixes.flatMap((prefix) => homeFolders(home, prefix)) : []),
     ...(process.platform === 'win32' ? [] : systemPrefixes),
   ];
   const names = process.platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude'];

@@ -7,6 +7,7 @@ import {
   claudeInvocation,
   claudeSignIn,
   createClaudeCodeFetch,
+  resolveClaudeCli,
 } from '../src/providers/pi/claude-cli.ts';
 import { createServer } from 'node:http';
 import { InMemoryCredentialStore } from '@earendil-works/pi-ai';
@@ -15880,7 +15881,7 @@ test(
       (error: Error) => error instanceof ModelAuthError && !error.requiresReconnect,
     );
     process.env.NOD_CLAUDE_PATH = join(directory, 'missing');
-    await assert.rejects(claudeSignIn({ signal: controller.signal }), /not installed/);
+    await assert.rejects(claudeSignIn({ signal: controller.signal }), /could not find Claude Code/);
   },
 );
 
@@ -16068,6 +16069,38 @@ test('Claude Code Windows shims resolve to the native binary or the node launche
   assert.deepEqual(claudeInvocation(shim, 'win32'), { file: process.execPath, args: [script] });
   assert.deepEqual(claudeInvocation(shim, 'linux'), { file: shim, args: [] });
 });
+
+test(
+  'Claude Code installed through a Node version manager is found and runs without node on PATH',
+  { skip: process.platform === 'win32' ? 'POSIX install folders' : false },
+  async (t) => {
+    const home = await mkdtemp(join(tmpdir(), 'nod-claude-home-'));
+    t.after(() => rm(home, { recursive: true, force: true }));
+    const script = (version: string) =>
+      `#!/usr/bin/env node\nconsole.log(${JSON.stringify(`${version} (Claude Code)`)})\n`;
+    const outdated = join(home, '.nvm/versions/node/v22.4.0/bin/claude');
+    const current = join(home, '.nvm/versions/node/v20.11.1/bin/claude');
+    for (const [path, version] of [
+      [outdated, '2.1.0'],
+      [current, '2.1.300'],
+    ] as const) {
+      await mkdir(path.slice(0, path.lastIndexOf('/')), { recursive: true });
+      await writeFile(path, script(version));
+      await chmod(path, 0o755);
+    }
+    assert.equal(resolveClaudeCli({ HOME: home, PATH: join(home, 'empty') }), current);
+    assert.deepEqual(claudeInvocation(current, 'darwin'), {
+      file: process.execPath,
+      args: [current],
+    });
+    const shell = join(home, '.local/bin/claude');
+    await mkdir(join(home, '.local/bin'), { recursive: true });
+    await writeFile(shell, '#!/bin/sh\necho "2.1.300 (Claude Code)"\n');
+    await chmod(shell, 0o755);
+    assert.deepEqual(claudeInvocation(shell, 'darwin'), { file: shell, args: [] });
+    assert.equal(resolveClaudeCli({ HOME: home, PATH: join(home, 'empty') }), shell);
+  },
+);
 
 test(
   'Claude plan turns keep the transport cause when the upstream is unreachable',
