@@ -39,7 +39,7 @@ Server events captured within a turn carry `run_id`, `work_type`, and `owner_req
 
 For `model_used` with purpose `memory`, the ledger adds `memory_operation` only from the fixed `analyticsMemoryOperation` list in [`src/server/analytics-events.ts`](https://github.com/n8n-io/nod/blob/main/src/server/analytics-events.ts). The schema rejects this field on other purposes. Do not send a raw operation string. Keep missing operations visible in queries. This field separates recall selection from saving and other memory work without collecting private text. Compare operation, outcome, and duration together; cancellation alone does not establish a failed owner request.
 
-Wrap autonomous memory maintenance, onboarding preparation, schedule ideas, and writing-style learning with `withSystemWork`. These operations carry `work_type=background`, `owner_requested=false`, and a bounded `system_activity`, without creating a run. An existing turn context takes precedence. Model usage without either context carries `work_type=unclassified`; keep it visible in cost reporting rather than guessing its origin from model purpose.
+Wrap autonomous memory maintenance, onboarding preparation, schedule ideas, new-bot ideas, and writing-style learning with `withSystemWork`. These operations carry `work_type=background`, `owner_requested=false`, and a bounded `system_activity`, without creating a run. An existing turn context takes precedence. Model usage without either context carries `work_type=unclassified`; keep it visible in cost reporting rather than guessing its origin from model purpose.
 
 ### Task classification
 

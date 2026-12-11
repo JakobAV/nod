@@ -280,17 +280,6 @@ button.choice-card-row[data-readonly] {
   cursor: default;
   opacity: 0.6;
 }
-.choice-card-pen {
-  display: grid;
-  place-items: center;
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  color: var(--muted-foreground);
-}
-.choice-card-pen[data-on] {
-  color: var(--accent);
-}
 .choice-card-badge {
   display: grid;
   flex: none;
@@ -300,12 +289,14 @@ button.choice-card-row[data-readonly] {
   border-radius: 6px;
   color: var(--text-secondary);
   background: var(--surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--border);
   font-size: 12px;
   font-weight: 500;
 }
 .choice-card-badge[data-on] {
   color: var(--primary-foreground);
   background: var(--primary);
+  box-shadow: none;
 }
 .choice-card-copy {
   flex: 1;

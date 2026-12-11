@@ -117,7 +117,7 @@ type AnalyticsEvents = {
   chat_stop_requested: undefined;
   task_card_started: {
     kind?: 'immediate' | 'ongoing';
-    origin: 'learned' | 'common' | 'fixed';
+    origin: 'learned' | 'common' | 'fixed' | 'helper';
     position: number;
   };
   setup_link_clicked: { setup: 'app' | 'vault' | 'browser' };
@@ -316,7 +316,7 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
   chat_stop_requested: {},
   task_card_started: {
     kind: ['immediate', 'ongoing'],
-    origin: ['learned', 'common', 'fixed'],
+    origin: ['learned', 'common', 'fixed', 'helper'],
     position: [0, 1, 2, 3, 4, 5],
   },
   setup_link_clicked: { setup: ['app', 'vault', 'browser'] },

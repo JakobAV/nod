@@ -152,6 +152,7 @@
 }
 .phone-offer .choice-card-badge {
   background: none;
+  box-shadow: none;
 }
 .phone-offer .choice-card-row > svg {
   flex: none;

@@ -12,7 +12,7 @@ import {
 import { ArrowLeft } from './components/icons';
 import { Chat } from './pages/chat';
 import { BotChat } from './pages/bot-chat';
-import { ChatTop, BotNav, PanelProvider, NewBotDialog, Toasts } from './components/bots';
+import { ChatTop, BotNav, PanelProvider, NewBotDialog, Toasts, newBot } from './components/bots';
 import { SettingsNav } from './components/settings-nav';
 import { chatUnread, readChatCursors, botIdOf, botPath, writeChatCursor } from './lib/bots';
 import { streamsForChat } from './lib/streams';
@@ -443,7 +443,7 @@ function Workspace({
               setIntroClosed(true);
               void account.onBotsIntroSeen();
             }}
-            onCreate={(text) => askInChat(text)}
+            onCreate={newBot}
           />
         </Suspense>
       )}

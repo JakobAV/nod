@@ -159,7 +159,7 @@ Completed events and other structured facts do not expire only because they were
 
 ### Reflect
 
-Reflection reads owner messages written since the last batch, 40 at a time, until it has caught up. It skips assistant text, tool results, attachments, messages over 4,000 characters, messages under 10 minutes old, messages with secrets, messages of a [withdrawn turn](/how-it-works/threads-and-turns/#stop-and-failures), and task-card titles the owner tapped, which are Nod's wording. [Schedule ideas](/use/schedules/#ideas-from-your-messages) read their messages through the same filter.
+Reflection reads owner messages written since the last batch, 40 at a time, until it has caught up. It skips assistant text, tool results, attachments, messages over 4,000 characters, messages under 10 minutes old, messages with secrets, messages of a [withdrawn turn](/how-it-works/threads-and-turns/#stop-and-failures), and task-card titles the owner tapped, which are Nod's wording. [Schedule ideas](/use/schedules/#ideas-from-your-messages) and a [new bot's first ideas](/use/bots/#add-a-bot) read their messages through the same filter.
 
 - A small model from the selected connection proposes operations: add an entry, or archive an inferred one that a newer message replaces or says is wrong. An add that would overflow the file is skipped.
 - It records what the owner says about their life, including what a request reveals: people, places, possessions, events, plans, numbers, interests and preferences, one fact per entry. Each message comes with the time it was sent, so an entry about an event starts with its date, with words like "yesterday" resolved.

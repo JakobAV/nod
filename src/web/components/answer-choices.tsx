@@ -9,13 +9,14 @@ import {
 import type { Message } from '../../shared/contracts';
 import { errorMessage } from '../lib/api';
 import { analyticsForCurrentSession, observeAnalyticsView } from '../lib/analytics';
-import { Check, PenLine } from './icons';
+import { PenLine } from './icons';
 
 export interface AnswerChoicesProps {
   choices: AnswerChoicesValue;
   question: { id: string; text: string };
   title: ReactNode;
   disabled?: boolean;
+  track?: boolean;
   onAnswer(
     text: string,
     answer: QuestionAnswer,
@@ -55,6 +56,7 @@ export function AnswerChoices({
   question,
   title,
   disabled = false,
+  track = true,
   onAnswer,
   onDismiss,
 }: AnswerChoicesProps) {
@@ -83,12 +85,12 @@ export function AnswerChoices({
   }, []);
 
   useEffect(() => {
-    if (submitted || !root.current) return;
+    if (submitted || !root.current || !track) return;
     return observeAnalyticsView(root.current, question.id, 'answer_choices_viewed', {
       multiple,
       option_count: options.length,
     });
-  }, [multiple, options.length, question.id, submitted]);
+  }, [multiple, options.length, question.id, submitted, track]);
 
   async function answer(chosen: typeof options, written: string) {
     if (!mounted.current || unavailable.current || pending.current) return;
@@ -110,7 +112,7 @@ export function AnswerChoices({
     const message = root.current?.closest<HTMLElement>('[data-message-id]');
     try {
       const outcome = await onAnswer(value, selection);
-      if (outcome === true && chosen.length)
+      if (outcome === true && chosen.length && track)
         capture('answer_choices_selected', {
           multiple,
           option_count: options.length,
@@ -144,7 +146,7 @@ export function AnswerChoices({
   }
 
   async function dismiss() {
-    if (locked || pending.current) return;
+    if (!onDismiss || locked || pending.current) return;
     const focused = document.activeElement;
     const message = root.current?.closest<HTMLElement>('[data-message-id]');
     const restoreFocus = () => {
@@ -155,11 +157,6 @@ export function AnswerChoices({
       )
         message.focus({ preventScroll: true });
     };
-    if (!onDismiss) {
-      restoreFocus();
-      setSubmitted('unavailable');
-      return;
-    }
     pending.current = true;
     setBusy(true);
     setError('');
@@ -210,7 +207,7 @@ export function AnswerChoices({
         aria-labelledby={multiple && title ? `${id}-question` : undefined}
       >
         {multiple ? (
-          options.map((option) => {
+          options.map((option, index) => {
             const on = picked.includes(option);
             return (
               <button
@@ -228,7 +225,7 @@ export function AnswerChoices({
                   );
                 }}
               >
-                <ChoiceMark multiple on={on} />
+                <ChoiceBadge index={index} on={on} />
                 <ChoiceCopy label={choiceAnswerText([option])} />
               </button>
             );
@@ -246,7 +243,7 @@ export function AnswerChoices({
               setSelected([value]);
             }}
           >
-            {options.map((option) => {
+            {options.map((option, index) => {
               const on = picked.includes(option);
               return (
                 <Radio.Root
@@ -257,7 +254,7 @@ export function AnswerChoices({
                   className="answer-choice choice-card-row"
                   data-chosen={on || undefined}
                 >
-                  <ChoiceMark on={on} />
+                  <ChoiceBadge index={index} on={on} />
                   <ChoiceCopy label={choiceAnswerText([option])} />
                 </Radio.Root>
               );
@@ -265,13 +262,9 @@ export function AnswerChoices({
           </RadioGroup>
         )}
         <div className="choice-card-row choice-card-input">
-          <span
-            className="choice-card-pen"
-            data-on={Boolean(typed) || undefined}
-            aria-hidden="true"
-          >
+          <ChoiceBadge on={Boolean(typed)}>
             <PenLine size={14} />
-          </span>
+          </ChoiceBadge>
           <input
             className="answer-choices-write"
             value={text}
@@ -297,14 +290,16 @@ export function AnswerChoices({
             {error}
           </p>
         )}
-        <button
-          type="button"
-          className="choice-card-skip"
-          aria-disabled={locked || undefined}
-          onClick={() => void dismiss()}
-        >
-          Dismiss
-        </button>
+        {onDismiss && (
+          <button
+            type="button"
+            className="choice-card-skip"
+            aria-disabled={locked || undefined}
+            onClick={() => void dismiss()}
+          >
+            Dismiss
+          </button>
+        )}
         <button
           type="button"
           className="answer-choices-done choice-card-done"
@@ -315,19 +310,6 @@ export function AnswerChoices({
         </button>
       </div>
     </section>
-  );
-}
-
-function ChoiceMark({ multiple, on }: { multiple?: boolean; on: boolean }) {
-  return (
-    <span
-      className="card-radio"
-      data-multiple={multiple || undefined}
-      data-on={on || undefined}
-      aria-hidden="true"
-    >
-      {on && <Check size={11} />}
-    </span>
   );
 }
 
@@ -349,26 +331,19 @@ export function ChoiceAnswer({
       )}
       <div className="choice-card-list" role="group" aria-label="Your answer">
         {choices.options.map(
-          (option) =>
+          (option, index) =>
             answer.choiceIds.includes(option.id) && (
               <div key={option.id} className="choice-card-row choice-card-chosen">
-                <span
-                  className="choice-card-radio"
-                  data-multiple={choices.multiple || undefined}
-                  data-on
-                  aria-hidden="true"
-                >
-                  <Check size={11} />
-                </span>
+                <ChoiceBadge index={index} on />
                 <ChoiceCopy label={choiceAnswerText([option])} />
               </div>
             ),
         )}
         {answer.text && (
           <div className="choice-card-row choice-card-chosen">
-            <span className="choice-card-pen" data-on aria-hidden="true">
+            <ChoiceBadge on>
               <PenLine size={14} />
-            </span>
+            </ChoiceBadge>
             <span className="choice-card-written">{answer.text}</span>
           </div>
         )}

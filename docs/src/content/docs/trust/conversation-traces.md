@@ -43,7 +43,7 @@ Nod excludes:
 - Checks of emails that may give access to an account.
 - Requests to decision services.
 - Separate requests to the models that write your memory, writing style or learned skills.
-- Requests that find schedule ideas in your messages.
+- Requests that find schedule ideas, or a new bot's first ideas, in your messages.
 - The request to a small model that writes the short line about your request in the chat's status line.
 - Attention and review tasks.
 - Codemode scripts and results.

@@ -90,6 +90,7 @@ export function createBots(options: {
   clearBrowser?: (id: string) => Promise<unknown>;
   removeSchedule?: (id: string) => Promise<unknown>;
   retireWorkspace?: (bot: { id: string; uid: number }) => Promise<unknown>;
+  offerThemes?: (id: string) => void;
 }) {
   const { pool, ownerId } = options;
 
@@ -349,6 +350,7 @@ export function createBots(options: {
         return create(client, profile);
       }, pool);
       refresh();
+      options.offerThemes?.(id);
       return get(pool, id);
     });
     app.patch<{ Params: { id: string } }>('/api/bots/:id', async (request) => {
