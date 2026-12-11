@@ -23,7 +23,7 @@ Open a bot in the sidebar and write in its chat. Its questions, approvals and an
 
 Select the name at the top of a chat to open its panel. **Tasks** shows that chat's open tasks, the ones that need you first, how many it finished today, and its schedules. Select a task or schedule to open it in a window with its details and controls, **See all** for every task, or **Manage** for all of that chat's schedules and ideas for new ones. **Settings** has its model and instructions. The panel opens by itself the first time a chat gets a task or a schedule. While it's closed, the name at the top shows when a task is running or needs you. When a chat saves a schedule, **See schedule** under its reply opens it in the same window.
 
-Bots don't hand work to each other. To ask a bot for something, write in its chat. `/clear` works in Nod's chat only.
+Bots don't send work to each other. To ask a bot for something, write in its chat. When a bot or Nod writes something another bot should work on, such as a draft for your writing bot, it shows the text with a **Send to** button in that bot's avatar and color. Select it to send the text in that bot's chat as your message without leaving this chat; the button then becomes **Sent to**, which opens that chat when you want to check on it. If that bot is waiting for your answer in its own chat, Nod asks you to answer there first instead of sending over it. Read the text first: once sent, it counts as your words, like anything you type. If you keep talking here instead of sending it, the button hides. `/clear` works in Nod's chat only.
 
 ## What each bot owns
 

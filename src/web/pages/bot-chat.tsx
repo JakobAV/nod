@@ -52,7 +52,18 @@ export function BotChat({
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const request = useRef(0);
   const chatTurns = state.turns.filter((turn) => turn.botId === bot.id);
-  const version = `${chatTurns.map((turn) => `${turn.id}${turn.status}`).join()}:${bot.status}:${bot.latestReply?.id ?? ''}:${bot.lastMessage?.text ?? ''}:${bot.question ?? ''}`;
+  const passTargets = new Set(
+    (page?.messages ?? []).flatMap((message) =>
+      message.presentation?.type === 'pass' && !message.passed ? [message.presentation.botId] : [],
+    ),
+  );
+  const passedTurns = passTargets.size
+    ? state.turns
+        .filter((turn) => turn.botId && passTargets.has(turn.botId))
+        .map((turn) => turn.id)
+        .join()
+    : '';
+  const version = `${chatTurns.map((turn) => `${turn.id}${turn.status}`).join()}:${passedTurns}:${bot.status}:${bot.latestReply?.id ?? ''}:${bot.lastMessage?.text ?? ''}:${bot.question ?? ''}`;
   useEffect(() => {
     const current = ++request.current;
     void api<MessageHistoryPage>(`/api/bots/${bot.id}/messages`)

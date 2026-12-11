@@ -482,6 +482,7 @@ type MessageRowActions = {
   answer(message: Message, value: string, answer: QuestionAnswer): Promise<boolean | 'unavailable'>;
   dismiss(message: Message): Promise<boolean>;
   approve(message: Message, approved: boolean, label: string): Promise<boolean | 'unavailable'>;
+  pass(message: Message): Promise<{ botId: string; alreadySent: boolean }>;
   reply(message: Message, quote?: string): void;
   openTask(taskId: string, messageId: string): void;
 };
@@ -506,6 +507,7 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
   recovery,
   chosenText,
   canChoose,
+  canPass,
   canReply,
   codeRequest,
   pendingAudio,
@@ -535,6 +537,7 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
   recovery?: { tryAgain: boolean; alternative?: string; disabled: boolean };
   chosenText?: string;
   canChoose: boolean;
+  canPass: boolean;
   canReply: boolean;
   codeRequest: boolean;
   pendingAudio?: ImagePreview;
@@ -596,6 +599,7 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
       }
       chosenText={chosenText}
       onChoose={canChoose ? (value) => actionsRef.current.choose(message, value) : undefined}
+      onPass={canPass ? () => actionsRef.current.pass(message) : undefined}
       onAnswer={(value, answer) => actionsRef.current.answer(message, value, answer)}
       onDismiss={() => actionsRef.current.dismiss(message)}
       onApprove={
@@ -1711,6 +1715,7 @@ export function Chat({
       | 'composer'
       | 'task_card'
       | 'ask_nod'
+      | 'pass'
       | 'task_reply'
       | 'answer_choice'
       | 'approval_card' = reply && reply.id === taskReply.current ? 'task_reply' : 'composer',
@@ -2735,6 +2740,28 @@ export function Chat({
       if (!result.sent && result.error) throw new Error(result.error);
       return result.sent;
     },
+    async pass(message) {
+      const capture = analyticsForCurrentSession();
+      const result = await post<{ botId: string; alreadySent: boolean }>(
+        `/api/messages/${message.id}/pass`,
+        {},
+      );
+      if (!result.alreadySent) {
+        capture('presentation_action', {
+          kind: 'pass',
+          location: 'message',
+          action: 'pass',
+        });
+        capture('chat_message_sent', {
+          has_attachments: false,
+          input: 'text',
+          is_reply: false,
+          source: 'pass',
+        });
+      }
+      await refresh().catch(() => {});
+      return result;
+    },
     reply(message, quote) {
       taskReply.current = null;
       const preview =
@@ -2917,6 +2944,9 @@ export function Chat({
                   message.presentation?.type !== 'draft' ||
                   index > lastOwnerIndex ||
                   cardChoices.has(message.id)
+                }
+                canPass={
+                  message.presentation?.type === 'pass' && !message.passed && index > lastOwnerIndex
                 }
                 canReply={Boolean(message.turnId || persistedIds.has(message.id))}
                 codeRequest={codeRequests.has(message.id)}

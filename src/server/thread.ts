@@ -261,6 +261,7 @@ interface SubmitUserMessageOptions {
   audioCaption?: string;
   prompt?: string;
   answer?: ChatConfirmationInput['answer'];
+  skipConfirmation?: boolean;
   prepareAttachments?: (client: PoolClient, threadId: string) => Promise<Artifact[]>;
   persistSubmission?: (client: PoolClient, result: SubmitUserMessageResult) => Promise<void>;
   onInserted?: () => void;
@@ -643,6 +644,21 @@ export async function validatePresentationImages(
   return rows;
 }
 
+async function assertPassTarget(
+  client: Pick<PoolClient, 'query'>,
+  target: string,
+  chat: string | null,
+) {
+  if (target.toLowerCase() === chat?.toLowerCase())
+    throw new Error('A pass card names another bot from bots, not this chat.');
+  const found = await client.query(
+    'SELECT 1 FROM bots WHERE id=$1 AND owner_id=$2 AND archived_at IS NULL',
+    [target, ownerId],
+  );
+  if (!found.rowCount)
+    throw new Error('A pass card names a bot from bots. That bot does not exist.');
+}
+
 export async function insertAssistantMessage(
   client: PoolClient,
   turn: TurnRef,
@@ -689,6 +705,7 @@ export async function insertAssistantMessage(
   }
   if (replyToMessageId === undefined) replyToMessageId = turn.taskMessageId ?? null;
   const botId = turn.chat !== undefined ? turn.chat : await turnChat(turn.turnId, client);
+  if (visual?.type === 'pass') await assertPassTarget(client, visual.botId, botId);
   if (replyToMessageId)
     await assertReplyTarget(client, turn.threadId, replyToMessageId, false, botId);
   const id = randomUUID();
@@ -946,13 +963,14 @@ export async function submitUserMessage(
       confirmation.hasAttachments)
   )
     throw httpError('Answer the approval with the button you chose.', 400);
-  const answer = options.questionAnswer
-    ? undefined
-    : options.approvalAnswer
-      ? options.approvalAnswer
-      : options.client
-        ? options.answer
-        : await readAnswer(text, confirmation.hasAttachments, options, confirmAction, stop);
+  const answer =
+    options.questionAnswer || options.skipConfirmation
+      ? undefined
+      : options.approvalAnswer
+        ? options.approvalAnswer
+        : options.client
+          ? options.answer
+          : await readAnswer(text, confirmation.hasAttachments, options, confirmAction, stop);
   let inserted = false;
   const markInserted = () => {
     inserted = true;
@@ -1057,7 +1075,7 @@ export async function submitUserMessage(
       throw httpError('Select a passage of 4,000 characters or fewer.');
     const live = !stop.aborted;
     const confirmed =
-      options.questionAnswer || !live
+      options.questionAnswer || options.skipConfirmation || !live
         ? undefined
         : await confirmAction?.accept(
             client,
@@ -1089,17 +1107,19 @@ export async function submitUserMessage(
       ? taskTarget ||
         choiceQuestion ||
         confirmed?.waiting ||
-        (
-          await client.query(
-            `SELECT u.id,u.session_id,u.background FROM turns u JOIN messages m ON m.turn_id=u.id AND m.owner_id=u.owner_id
+        (options.skipConfirmation
+          ? undefined
+          : (
+              await client.query(
+                `SELECT u.id,u.session_id,u.background FROM turns u JOIN messages m ON m.turn_id=u.id AND m.owner_id=u.owner_id
        WHERE u.owner_id=$1 AND u.thread_id=$2 AND (u.channel=$3 OR $4::uuid IS NOT NULL) AND u.status='waiting' AND u.waiting_reason='question'
          AND m.role='assistant' AND (($4::uuid IS NOT NULL AND m.id=$4) OR ($4::uuid IS NULL AND u.session_id=$5))
          AND m.id=(SELECT q.id FROM messages q WHERE q.turn_id=u.id AND q.owner_id=u.owner_id AND q.role='assistant' ORDER BY q.created_at DESC,q.id DESC LIMIT 1)
          AND NOT ${laterSupersedingTurnSql}
        ORDER BY m.created_at DESC,m.id DESC LIMIT 1`,
-            [ownerId, thread.id, channel, options.replyToMessageId ?? null, session],
-          )
-        ).rows[0]
+                [ownerId, thread.id, channel, options.replyToMessageId ?? null, session],
+              )
+            ).rows[0])
       : undefined;
     const sessionId = question?.session_id ?? session;
     const coalesce =

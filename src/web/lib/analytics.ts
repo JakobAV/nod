@@ -72,7 +72,7 @@ type AnalyticsEvents = {
   presentation_viewed: { kind: Presentation['type'] };
   presentation_action: {
     kind: Presentation['type'];
-    action: 'open' | 'copy';
+    action: 'open' | 'copy' | 'pass';
     location: 'message' | 'drawer';
   };
   schedule_notice_viewed: { kind: ScheduleNoticeKind };
@@ -111,7 +111,14 @@ type AnalyticsEvents = {
   chat_message_sent: {
     has_attachments: boolean;
     is_reply: boolean;
-    source: 'composer' | 'task_card' | 'ask_nod' | 'task_reply' | 'answer_choice' | 'approval_card';
+    source:
+      | 'composer'
+      | 'task_card'
+      | 'ask_nod'
+      | 'pass'
+      | 'task_reply'
+      | 'answer_choice'
+      | 'approval_card';
     input: 'text' | 'voice';
   };
   chat_stop_requested: undefined;
@@ -185,6 +192,7 @@ const presentationKinds = [
   'facts',
   'compare',
   'draft',
+  'pass',
 ];
 const scheduleNoticeKinds = [
   'failed_model',
@@ -268,7 +276,7 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
   presentation_viewed: { kind: presentationKinds },
   presentation_action: {
     kind: presentationKinds,
-    action: ['open', 'copy'],
+    action: ['open', 'copy', 'pass'],
     location: ['message', 'drawer'],
   },
   schedule_notice_viewed: { kind: scheduleNoticeKinds },
@@ -310,7 +318,15 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
   chat_message_sent: {
     has_attachments: [true, false],
     is_reply: [true, false],
-    source: ['composer', 'task_card', 'ask_nod', 'task_reply', 'answer_choice', 'approval_card'],
+    source: [
+      'composer',
+      'task_card',
+      'ask_nod',
+      'pass',
+      'task_reply',
+      'answer_choice',
+      'approval_card',
+    ],
     input: ['text', 'voice'],
   },
   chat_stop_requested: {},

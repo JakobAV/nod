@@ -14,7 +14,14 @@ import { Chat } from './pages/chat';
 import { BotChat } from './pages/bot-chat';
 import { ChatTop, BotNav, PanelProvider, NewBotDialog, Toasts, newBot } from './components/bots';
 import { SettingsNav } from './components/settings-nav';
-import { chatUnread, readChatCursors, botIdOf, botPath, writeChatCursor } from './lib/bots';
+import {
+  ChatBots,
+  chatUnread,
+  readChatCursors,
+  botIdOf,
+  botPath,
+  writeChatCursor,
+} from './lib/bots';
 import { streamsForChat } from './lib/streams';
 import { useAppState } from './hooks/use-app-state';
 import type { Artifact } from '../shared/contracts';
@@ -324,116 +331,121 @@ function Workspace({
           onToggle={toggleSidebar}
           onNavigate={navigate}
         />
-        <div className="workspace-frame">
-          <div className="workspace-body">
-            <main
-              id="workspace"
-              className={`main-workspace${inSettings ? ' main-settings' : ''}`}
-              tabIndex={-1}
-            >
-              {inSettings && <SettingsNav path={path} account={account} onNavigate={navigate} />}
-              {!inSettings && <PageHeader path={path} />}
-              <div className="chat-route chat-surface" hidden={path !== '/'}>
-                {state && <ChatTop toolsRef={setMainTools} />}
-                {state ? (
-                  <Chat
-                    turnTraces={session.capabilities.turnTraces === true}
-                    onReset={
-                      session.capabilities.turnTraces === true
-                        ? (threadId) => resetConversation(threadId, true)
-                        : undefined
-                    }
+        <ChatBots.Provider value={bots}>
+          <div className="workspace-frame">
+            <div className="workspace-body">
+              <main
+                id="workspace"
+                className={`main-workspace${inSettings ? ' main-settings' : ''}`}
+                tabIndex={-1}
+              >
+                {inSettings && <SettingsNav path={path} account={account} onNavigate={navigate} />}
+                {!inSettings && <PageHeader path={path} />}
+                <div className="chat-route chat-surface" hidden={path !== '/'}>
+                  {state && <ChatTop toolsRef={setMainTools} />}
+                  {state ? (
+                    <Chat
+                      turnTraces={session.capabilities.turnTraces === true}
+                      onReset={
+                        session.capabilities.turnTraces === true
+                          ? (threadId) => resetConversation(threadId, true)
+                          : undefined
+                      }
+                      ownerId={ownerId}
+                      state={mainState!}
+                      streams={mainStreams}
+                      connected={connected}
+                      refresh={refresh}
+                      initialFocusMessageId={pendingMessageFocus}
+                      onReturnToMemory={onReturnToMemory}
+                      toolbarActions={path === '/' ? mainTools : null}
+                      visible={path === '/'}
+                      readCursor={unread.cursor}
+                      readUnavailable={unread.unavailable}
+                      onReadLatest={unread.markRead}
+                      onFeedback={onFeedback}
+                      onDismissFeedbackDiscovery={onDismissFeedbackDiscovery}
+                      requestedMessage={chatRequests.find((request) => !request.botId)}
+                      onRequestHandled={handleRequest}
+                      requestedAttachment={attachmentRequests.find((request) => !request.botId)}
+                      onAttachmentHandled={handleAttachmentRequest}
+                    />
+                  ) : error ? (
+                    <div className="initial-loading">
+                      <Notice>{error}</Notice>
+                      <Button variant="outline" onClick={() => void refresh()}>
+                        Try again
+                      </Button>
+                    </div>
+                  ) : (
+                    <ChatSkeleton />
+                  )}
+                </div>
+                {openBot && state && (
+                  <BotChat
+                    key={openBot.id}
+                    bot={openBot}
+                    focusMessageId={botFocus?.botId === openBot.id ? botFocus.messageId : undefined}
+                    onReturnToMemory={onReturnToMemory}
                     ownerId={ownerId}
-                    state={mainState!}
-                    streams={mainStreams}
+                    state={state}
+                    streams={streams}
                     connected={connected}
                     refresh={refresh}
-                    initialFocusMessageId={pendingMessageFocus}
-                    onReturnToMemory={onReturnToMemory}
-                    toolbarActions={path === '/' ? mainTools : null}
-                    visible={path === '/'}
-                    readCursor={unread.cursor}
-                    readUnavailable={unread.unavailable}
-                    onReadLatest={unread.markRead}
+                    visible
+                    onNavigate={navigate}
+                    onRead={(chatId, at) => setChatCursors(writeChatCursor(ownerId, chatId, at))}
                     onFeedback={onFeedback}
-                    onDismissFeedbackDiscovery={onDismissFeedbackDiscovery}
-                    requestedMessage={chatRequests.find((request) => !request.botId)}
+                    requestedMessage={chatRequests.find((request) => request.botId === openBot.id)}
                     onRequestHandled={handleRequest}
-                    requestedAttachment={attachmentRequests.find((request) => !request.botId)}
+                    requestedAttachment={attachmentRequests.find(
+                      (request) => request.botId === openBot.id,
+                    )}
                     onAttachmentHandled={handleAttachmentRequest}
                   />
-                ) : error ? (
-                  <div className="initial-loading">
-                    <Notice>{error}</Notice>
-                    <Button variant="outline" onClick={() => void refresh()}>
-                      Try again
-                    </Button>
-                  </div>
-                ) : (
-                  <ChatSkeleton />
                 )}
-              </div>
-              {openBot && state && (
-                <BotChat
-                  key={openBot.id}
-                  bot={openBot}
-                  focusMessageId={botFocus?.botId === openBot.id ? botFocus.messageId : undefined}
-                  onReturnToMemory={onReturnToMemory}
-                  ownerId={ownerId}
-                  state={state}
-                  streams={streams}
-                  connected={connected}
-                  refresh={refresh}
-                  visible
-                  onNavigate={navigate}
-                  onRead={(chatId, at) => setChatCursors(writeChatCursor(ownerId, chatId, at))}
-                  onFeedback={onFeedback}
-                  requestedMessage={chatRequests.find((request) => request.botId === openBot.id)}
-                  onRequestHandled={handleRequest}
-                  requestedAttachment={attachmentRequests.find(
-                    (request) => request.botId === openBot.id,
+                <Suspense fallback={null}>
+                  {(path === '/usage' || path === '/vault') && (
+                    <>
+                      <Usage hidden={path !== '/usage'} />
+                      <Vault hidden={path !== '/vault'} />
+                    </>
                   )}
-                  onAttachmentHandled={handleAttachmentRequest}
-                />
-              )}
-              <Suspense fallback={null}>
-                {(path === '/usage' || path === '/vault') && (
-                  <>
-                    <Usage hidden={path !== '/usage'} />
-                    <Vault hidden={path !== '/vault'} />
-                  </>
-                )}
-                {path === '/apps' && (
-                  <Apps key={ownerId} configuration={state?.configuration} onAsk={askInChat} />
-                )}
-                {path === '/channels' && <Channels />}
-                {path === '/artifacts' && <Artifacts bots={bots} onAttach={attachInChat} />}
-                {path === '/tasks' && (
-                  <Scheduled onAsk={askInChat} activity={connected ? state?.activity : undefined} />
-                )}
-                {preparedWorkId(path) && <PreparedWork key={path} id={preparedWorkId(path)!} />}
-                {settings}
-              </Suspense>
-              {!settingsPage(path) &&
-                !preparedWorkId(path) &&
-                !(openBotId && (openBot || !state)) &&
-                !sidebarItems.some((item) => item.path === path) && (
-                  <div className="empty-state">
-                    <h1>This page isn’t here.</h1>
-                    <Button variant="outline" onClick={() => navigate('/')}>
-                      <ArrowLeft size={16} />
-                      Back to chat
-                    </Button>
+                  {path === '/apps' && (
+                    <Apps key={ownerId} configuration={state?.configuration} onAsk={askInChat} />
+                  )}
+                  {path === '/channels' && <Channels />}
+                  {path === '/artifacts' && <Artifacts bots={bots} onAttach={attachInChat} />}
+                  {path === '/tasks' && (
+                    <Scheduled
+                      onAsk={askInChat}
+                      activity={connected ? state?.activity : undefined}
+                    />
+                  )}
+                  {preparedWorkId(path) && <PreparedWork key={path} id={preparedWorkId(path)!} />}
+                  {settings}
+                </Suspense>
+                {!settingsPage(path) &&
+                  !preparedWorkId(path) &&
+                  !(openBotId && (openBot || !state)) &&
+                  !sidebarItems.some((item) => item.path === path) && (
+                    <div className="empty-state">
+                      <h1>This page isn’t here.</h1>
+                      <Button variant="outline" onClick={() => navigate('/')}>
+                        <ArrowLeft size={16} />
+                        Back to chat
+                      </Button>
+                    </div>
+                  )}
+                {state && (error || !connected) && (
+                  <div className="connection-notice">
+                    <Notice kind={error ? 'error' : 'info'}>{error || 'Reconnecting…'}</Notice>
                   </div>
                 )}
-              {state && (error || !connected) && (
-                <div className="connection-notice">
-                  <Notice kind={error ? 'error' : 'info'}>{error || 'Reconnecting…'}</Notice>
-                </div>
-              )}
-            </main>
+              </main>
+            </div>
           </div>
-        </div>
+        </ChatBots.Provider>
       </PanelProvider>
       <NewBotDialog bots={bots} onCreated={(bot) => navigate(botPath(bot.id))} />
       {state && !account.botsIntroSeen && !introClosed && (

@@ -498,10 +498,12 @@ export const MessageBubble = memo(function MessageBubble({
   speakerName = 'Nod',
   onChoose,
   chosenText,
+  onPass,
 }: {
   message: Message;
   onChoose?(text: string): Promise<boolean>;
   chosenText?: string;
+  onPass?(): Promise<{ botId: string; alreadySent: boolean }>;
   work?: MessageWork;
   task?: ReactNode;
   replyFrom?: string;
@@ -562,7 +564,8 @@ export const MessageBubble = memo(function MessageBubble({
       message.presentation?.type === 'schedule' ||
       message.presentation?.type === 'facts' ||
       message.presentation?.type === 'compare' ||
-      message.presentation?.type === 'draft');
+      message.presentation?.type === 'draft' ||
+      message.presentation?.type === 'pass');
   const cardText = card ? splitQuestion(visibleText) : null;
   const shownText =
     message.role === 'assistant' && message.approval?.fields && message.approval.cardQuestion
@@ -1160,6 +1163,9 @@ export const MessageBubble = memo(function MessageBubble({
                       value={message.presentation}
                       messageId={message.id}
                       preferList={hasCardChoices}
+                      passed={message.passed}
+                      passDisabled={answersDisabled}
+                      onPass={onPass}
                     />
                   </CardPickContext.Provider>
                 ))}
@@ -1369,6 +1375,9 @@ export const MessageBubble = memo(function MessageBubble({
                 value={message.presentation}
                 messageId={message.id}
                 preferList={hasCardChoices}
+                passed={message.passed}
+                passDisabled={answersDisabled}
+                onPass={onPass}
               />
             </CardPickContext.Provider>
           )}
