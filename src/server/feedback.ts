@@ -189,6 +189,7 @@ export async function registerFeedback(
             timeZone: z.string().regex(/^[A-Za-z0-9_+\/-]{1,64}$/),
             clockOffsetMs: z.number().int().min(-1e12).max(1e12).nullable(),
             uptimeMs: age,
+            chat: z.union([z.literal('main'), uuid]).nullable(),
           })
           .partial()
           .strict()

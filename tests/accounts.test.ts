@@ -2044,6 +2044,7 @@ describe('account routes', () => {
       traces: false,
       teamBotsNotified: false,
       teamBotsDismissed: false,
+      botsIntroSeen: false,
     };
     let usageRevision = 0;
     const calls = { writes: 0, started: 0 };
@@ -2075,6 +2076,7 @@ describe('account routes', () => {
           traces: input.traces ?? saved.traces,
           teamBotsNotified: input.teamBotsNotified ?? saved.teamBotsNotified,
           teamBotsDismissed: input.teamBotsDismissed ?? saved.teamBotsDismissed,
+          botsIntroSeen: input.botsIntroSeen ?? saved.botsIntroSeen,
         };
         return {
           ...record,
@@ -6134,6 +6136,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     const calls = { signIn: 0, authorize: 0, catalog: 0 };
     let rejectSignIn = false;
     let rejectStart = false;
+    let startCause: unknown;
     const signIn = stubSignIn(async () => {
       if (rejectSignIn) throw new Error('Synthetic sign-in failure');
       return subscriptionCredential();
@@ -6142,7 +6145,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
       ...f.backend,
       signIn(input) {
         calls.signIn++;
-        if (rejectStart) throw new Error('Synthetic sign-in start failure');
+        if (rejectStart) throw new Error('Synthetic sign-in start failure', { cause: startCause });
         return signIn(input);
       },
       authorize(input) {
@@ -6171,8 +6174,8 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
       assert.deepEqual(calls, { signIn: 0, authorize: 0, catalog: 0 });
     }
     const failures = [
-      { provider: 'openai', method: 'subscription' },
-      { provider: 'openrouter', method: 'oauth' },
+      { provider: 'openai', method: 'subscription', reason: 'other', phase: 'start' },
+      { provider: 'openrouter', method: 'oauth', reason: 'other', phase: 'start' },
       { provider: 'openai', method: 'api_key' },
       { provider: 'compatible', method: 'api_key' },
     ].map((properties) => ({
@@ -6218,13 +6221,27 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
         new URL(`http://127.0.0.1:1455/auth/callback?state=${next.attempt}&code=fixture`),
       ),
     );
-    assert.deepEqual(captured.slice(failures.length + 1), [failures[0]]);
+    assert.deepEqual(captured.slice(failures.length + 1), [
+      { ...failures[0], properties: { ...failures[0]!.properties, phase: 'completing' } },
+    ]);
     assert.deepEqual(calls, { signIn: 2, authorize: 0, catalog: 1 });
     rejectStart = true;
     for (const provider of ['openai', 'openrouter'] as const)
       await assert.rejects(owner.start(provider), /Synthetic sign-in start failure/);
     assert.deepEqual(captured.slice(failures.length + 2), [failures[0], failures[1]]);
     assert.deepEqual(calls, { signIn: 3, authorize: 1, catalog: 1 });
+    for (const reason of ['claude_cli_missing', 'fixture-private-detail']) {
+      startCause = { reason };
+      await assert.rejects(owner.start('openai'), /Synthetic sign-in start failure/);
+    }
+    assert.deepEqual(
+      captured.slice(failures.length + 4),
+      ['claude_cli_missing', 'other'].map((reason) => ({
+        event: 'model_connection_changed',
+        properties: { ...failures[0]!.properties, reason },
+      })),
+    );
+    assert.ok(!JSON.stringify(captured).includes('fixture-private-detail'));
   });
 
   test('sign-in start failures keep the consent period that started the request', async (t) => {
@@ -8891,6 +8908,26 @@ describe('persisted setting analytics privacy', { skip: !process.env.TEST_DATABA
     await ledger.setLimits({ monthlyUsd: null });
     await accounts.update(f.owner, { onboardingCompleted: true });
     assert.equal((await ledger.limits()).limit, null);
+  });
+
+  test('the bots intro waits only for owners who finished setup before it existed', async (t) => {
+    const { createAccountStore } = await import('../src/server/account-store.ts');
+    const f = await fixture(t);
+    const accounts = createAccountStore(f.database);
+    await accounts.initialize();
+    const existing = `${f.owner}-existing`;
+    await f.database.query(
+      'INSERT INTO account_settings (owner_id,onboarding_completed) VALUES ($1,true)',
+      [existing],
+    );
+    assert.equal((await accounts.read(existing)).botsIntroSeen, false);
+    await accounts.update(existing, { onboardingCompleted: true });
+    assert.equal((await accounts.read(existing)).botsIntroSeen, false);
+    await accounts.update(existing, { botsIntroSeen: true });
+    assert.equal((await accounts.read(existing)).botsIntroSeen, true);
+    assert.equal((await accounts.read(f.owner)).botsIntroSeen, false);
+    await accounts.update(f.owner, { onboardingCompleted: true });
+    assert.equal((await accounts.read(f.owner)).botsIntroSeen, true);
   });
 
   test('account changes follow saved values and do not cross queued opt-out or failed writes', async (t) => {

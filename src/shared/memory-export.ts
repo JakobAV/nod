@@ -110,6 +110,37 @@ export function memoryMarkdown(view: MemoryView, exported: Date) {
             .join('\n\n')}`,
         ]
       : []),
-    ...(view.notes.length || view.skills.length ? [] : ['Nothing yet.']),
+    ...(view.skillArchive.length
+      ? [
+          `## Skills let go\n\nMoved out when Nod had 40 skills. You can bring them back while they remain in the archive.\n\n${view.skillArchive
+            .map(
+              (skill) =>
+                `### ${text(skill.name)}\n\n${text(skill.description)} Let go on ${day(skill.archived)}.\n\n${skill.body
+                  .split('\n')
+                  .map((row) => `    ${row}`)
+                  .join('\n')}`,
+            )
+            .join('\n\n')}`,
+        ]
+      : []),
+    ...(view.addedSkills.length
+      ? [
+          `## Skills you added\n\nSkills written elsewhere that you reviewed and added, kept as written.\n\n${view.addedSkills
+            .map(
+              (skill) =>
+                `### ${text(skill.name)}\n\n${text(skill.description)} ${text(skill.source)} on ${day(skill.added)}.\n\n${skill.body
+                  .split('\n')
+                  .map((row) => `    ${row}`)
+                  .join('\n')}`,
+            )
+            .join('\n\n')}`,
+        ]
+      : []),
+    ...(view.notes.length ||
+    view.skills.length ||
+    view.skillArchive.length ||
+    view.addedSkills.length
+      ? []
+      : ['Nothing yet.']),
   ].join('\n\n')}\n`;
 }

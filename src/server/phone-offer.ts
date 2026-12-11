@@ -68,7 +68,7 @@ export function createPhoneOffer(dependencies: {
   async function record(client: PoolClient, turnId: string) {
     await client.query(
       `WITH RECURSIVE chain(id,next,source,depth) AS (
-         SELECT id,parent_turn_id,source,0 FROM turns WHERE id=$2 AND owner_id=$1
+         SELECT id,parent_turn_id,source,0 FROM turns WHERE id=$2 AND owner_id=$1 AND bot_id IS NULL
            AND (session_id=thread_id OR EXISTS (SELECT 1 FROM tasks k WHERE k.owner_id=$1 AND k.session_id=turns.session_id))
          UNION ALL
          SELECT u.id,u.parent_turn_id,u.source,c.depth+1 FROM chain c

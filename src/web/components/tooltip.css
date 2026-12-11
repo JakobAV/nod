@@ -25,6 +25,34 @@
   overflow-y: auto;
   animation: tooltip-reveal 100ms ease;
 }
+.tooltip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-menu);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: start;
+  overflow-wrap: anywhere;
+  -webkit-app-region: no-drag;
+}
+.tooltip-card-title {
+  font-weight: 600;
+}
+.tooltip-card-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .tooltip-label {
   min-width: 0;
   white-space: pre-line;

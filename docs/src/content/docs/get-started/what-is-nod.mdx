@@ -43,6 +43,10 @@ flowchart LR
 | Websites       | "Download last month's invoice from billing.example.com with my saved login."  |
 | Schedules      | "Every Friday at 5 pm, send me a recap of what we finished this week."         |
 | On the go      | Message Nod on Telegram: "Did the supplier reply yet?"                         |
+| Your computer  | In the desktop app: "Rename the invoices in my Downloads folder by date."      |
+| n8n            | "Build an n8n workflow that posts new form answers to Slack."                  |
+| Memory         | "Remember that I'm vegetarian."                                                |
+| Bots           | "Make me a bot called Penny that tracks my bills."                             |
 
 Nod is designed to check with you before it sends, posts or deletes anything you didn't ask for. The Nod server runs that check before every such action, but an AI model makes the call, so it can be wrong. Background work that Nod starts on its own only reads and drafts, unless you've told it what to do on its own. See [Trust and Vault](/trust/) for how that works.
 
@@ -62,6 +66,7 @@ Each assistant needs a [model connection](/connect/models/): a supported service
 ## What Nod isn't
 
 - **It doesn't run models itself.** It connects to a model provider, which bills you for use, or to a [local model](/connect/local-models/) server you run.
+- **It reaches only what you connect.** Apps, websites that need your sign-in and payments need a connection, a saved login or your approval. [Local files](/connect/local-files/) and [computer use](/connect/computer-use/) work only in the desktop app.
 - **It needs a running host.** A local assistant runs only while Nod is open and your computer is awake. A server keeps working while its clients are closed.
 - **It belongs to one person.** Several devices can reach the same server and assistant. Separate installations don't sync their data.
 - **Network access needs setup.** Local source installs listen on loopback by default. A [self-hosted server](/deploy/self-host/) uses an access token and HTTPS.

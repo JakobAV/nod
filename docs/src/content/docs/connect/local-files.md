@@ -38,6 +38,8 @@ Nod can work anywhere in your home folder and on external drives (under `/Volume
 
 Nod also never changes your home folder or a drive itself as a whole, for example by moving or trashing it.
 
+The skill folders that **Settings → Skills → Import** lists, such as `~/.claude/skills`, are read by that page only, not by Nod in a task. See [Skills](/use/skills/#add-a-skill-from-another-agent).
+
 On macOS, the first time Nod opens a protected folder, such as Downloads, Documents or Desktop, macOS asks whether Nod may access it. That first visit happens in work you started. If you declined, allow Nod in **System Settings**, **Privacy & Security**, **Files and Folders**.
 
 ## Keep Nod out of a folder

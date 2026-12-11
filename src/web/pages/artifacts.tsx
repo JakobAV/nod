@@ -24,7 +24,6 @@ import {
   Trash2,
   type IconComponent,
 } from '../components/icons';
-import { PageTitle } from '../components/page-title';
 import {
   AlertDialog,
   Button,
@@ -274,9 +273,6 @@ export function Artifacts() {
     <ArtifactWorkspace files={files} className="artifacts-workspace">
       <div className="artifacts-scroll">
         <div className="content-page secondary-page artifacts-page">
-          <header className="page-heading secondary-heading">
-            <PageTitle path="/artifacts" />
-          </header>
           <div className="artifacts-toolbar">
             <SearchField
               className="artifacts-search"

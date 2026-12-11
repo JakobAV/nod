@@ -23,6 +23,7 @@ import {
   Repeat as LucideRepeat,
   Route as LucideRoute,
   Scan as LucideScan,
+  Shuffle as LucideShuffle,
   Users as LucideUsers,
   Utensils as LucideUtensils,
   Webhook as LucideWebhook,
@@ -200,6 +201,7 @@ export const Presentation = lucide(LucidePresentation);
 export const Repeat = lucide(LucideRepeat);
 export const Route = lucide(LucideRoute);
 export const Scan = lucide(LucideScan);
+export const Shuffle = lucide(LucideShuffle);
 export const Users = lucide(LucideUsers);
 export const Utensils = lucide(LucideUtensils);
 export const Webhook = lucide(LucideWebhook);

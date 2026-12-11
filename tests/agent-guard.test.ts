@@ -1841,6 +1841,52 @@ test('skill actions keep their required fields and refuse fields from other acti
       },
     },
   );
+  managed.length = 0;
+  await fixture(
+    async (tools) => {
+      const skill = tools.get('skills')!;
+      const call = (args: Record<string, string>) =>
+        validateToolArguments(skill, {
+          type: 'toolCall',
+          id: randomUUID(),
+          name: skill.name,
+          arguments: args,
+        });
+      await skill.execute(call({ action: 'list' }));
+      const refused: Array<Record<string, string>> = [
+        {
+          action: 'save',
+          name: 'synthetic-procedure',
+          description: 'A verified synthetic procedure.',
+          body: 'Read the synthetic record.',
+        },
+        { action: 'patch', name: 'synthetic-procedure', old: 'Read', new: 'Check' },
+      ];
+      for (const args of refused) {
+        let parsed;
+        try {
+          parsed = call(args);
+        } catch {
+          continue;
+        }
+        await assert.rejects(skill.execute(parsed), /Invalid skills input/);
+      }
+      assert.deepEqual(managed, []);
+    },
+    {
+      bot: {
+        id: randomUUID(),
+        uid: 100_001,
+        name: 'Synthetic',
+        job: 'Check a synthetic feed',
+        instructions: '',
+      },
+      manage: async (action, args) => {
+        managed.push({ action, args });
+        return { saved: true };
+      },
+    },
+  );
 });
 
 test('skill reads cannot escape the trusted library or load workspace instructions', async () => {
@@ -1911,7 +1957,10 @@ test('documentation search ranks sections, bounds reads and cannot read files ou
   await writeFile(join(directory, 'private.md'), 'OutsideSecretMarker');
   await symlink(join(directory, 'private.md'), join(root, 'private.md'));
   await symlink(directory, join(root, 'outside'));
-  await writeFile(join(root, 'index.md'), '---\ntitle: What is Nod\n---\nFixture documentation.');
+  await writeFile(
+    join(root, 'index.md'),
+    '---\ntitle: What is Nod\n---\nFixture documentation.\n\n## What Nod can do\n\nFixture capabilities.',
+  );
   await writeFile(join(root, 'noisy.md'), '---\ntitle: Nod apps\n---\nNod. New status.');
   for (let index = 0; index < 9; index++)
     await writeFile(
@@ -1925,6 +1974,7 @@ test('documentation search ranks sections, bounds reads and cannot read files ou
   );
   const docs = createDocumentation(root);
   assert.equal((await docs.search('What is Nod?'))[0].id, 'index');
+  assert.equal((await docs.search('What can you do?'))[0].id, 'index#what-nod-can-do');
   const results = await docs.search('zero data retention');
   assert.equal(results[0].id, 'trust/privacy#zero-data-retention');
   assert.equal(results[0].url, 'https://nod.n8n.io/docs/trust/privacy/#zero-data-retention');

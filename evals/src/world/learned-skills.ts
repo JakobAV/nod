@@ -1,4 +1,4 @@
-import type { Run } from '../trace.ts';
+import { replyText, type Run } from '../trace.ts';
 
 export interface LearnedSkillRecord {
   name: string;
@@ -53,7 +53,7 @@ export function amountPattern(amount: number) {
 export function repliesIn(run: Run, window: Window) {
   return run.messages
     .filter((message) => message.role === 'assistant' && within(message.at, window))
-    .map((message) => message.text)
+    .map(replyText)
     .join('\n');
 }
 

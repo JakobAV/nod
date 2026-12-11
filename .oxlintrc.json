@@ -291,5 +291,5 @@
     "unicorn/switch-case-braces": "off",
     "unicorn/text-encoding-identifier-case": "off"
   },
-  "ignorePatterns": ["docs/dist/**", "desktop/dist/**"]
+  "ignorePatterns": ["docs/dist/**", "desktop/dist/**", "src/web/lib/clay/**"]
 }

@@ -26,6 +26,7 @@
 }
 .chat-page .message .message-bubble > .message-body:has(> .message-presentation) {
   padding: 0;
+  border-color: transparent;
   border-radius: 0;
   background: transparent;
 }

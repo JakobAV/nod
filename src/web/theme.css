@@ -33,6 +33,7 @@
   --foreground: var(--black);
   --text-secondary: var(--gray-80);
   --muted-foreground: var(--gray-70);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23676767' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --placeholder: var(--muted-foreground);
   --accent: var(--pink-70);
   --accent-soft: var(--pink-10);
@@ -121,6 +122,7 @@
   --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
+  --glass: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 
 :root[data-theme='dark'] {
@@ -136,6 +138,7 @@
   --foreground: var(--white);
   --text-secondary: var(--gray-30);
   --muted-foreground: var(--gray-40);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bfbfbf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --accent: var(--brand-pink);
   --accent-soft: var(--pink-80);
   --accent-border: var(--pink-70);
@@ -198,4 +201,113 @@
 body {
   color: var(--foreground);
   background: var(--canvas);
+}
+
+.app-shell[data-tone='tangerine'] {
+  --tone-l: 0.79;
+  --tone-c: 0.14;
+  --tone-h: 55;
+}
+.app-shell[data-tone='butter'] {
+  --tone-l: 0.88;
+  --tone-c: 0.14;
+  --tone-h: 96;
+}
+.app-shell[data-tone='leaf'] {
+  --tone-l: 0.81;
+  --tone-c: 0.15;
+  --tone-h: 142;
+}
+.app-shell[data-tone='mint'] {
+  --tone-l: 0.82;
+  --tone-c: 0.1;
+  --tone-h: 183;
+}
+.app-shell[data-tone='sky'] {
+  --tone-l: 0.79;
+  --tone-c: 0.11;
+  --tone-h: 238;
+}
+.app-shell[data-tone='iris'] {
+  --tone-l: 0.75;
+  --tone-c: 0.13;
+  --tone-h: 292;
+}
+.app-shell[data-tone='ink'] {
+  --tone-l: 0.75;
+  --tone-c: 0;
+  --tone-h: 0;
+}
+
+.app-shell[data-tone]:where(:not([data-tone='pink'])) {
+  --accent: oklch(0.44 calc(var(--tone-c) * 0.85) var(--tone-h));
+  --accent-soft: oklch(0.95 calc(var(--tone-c) * 0.25) var(--tone-h));
+  --accent-border: oklch(0.86 calc(var(--tone-c) * 0.5) var(--tone-h));
+  --link: var(--accent);
+  --link-hover: oklch(0.34 calc(var(--tone-c) * 0.8) var(--tone-h));
+  --ring: var(--accent);
+  --primary: oklch(var(--tone-l) var(--tone-c) var(--tone-h));
+  --primary-hover: oklch(0.9 calc(var(--tone-c) * 0.5) var(--tone-h));
+  --primary-pressed: oklch(0.86 calc(var(--tone-c) * 0.6) var(--tone-h));
+  --chat-sent: oklch(0.9 calc(var(--tone-c) * 0.45) var(--tone-h));
+  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--border));
+  --focus-halo: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
+  --selection: var(--chat-sent);
+  --chart-1: var(--primary);
+  --chart-3: var(--accent);
+  --chart-5: var(--accent-border);
+  --chart-7: var(--link-hover);
+  --chart-9: var(--chat-sent);
+  --chart-line-1: var(--accent);
+  --chart-line-3: color-mix(in srgb, var(--accent) 30%, var(--primary));
+}
+
+:root[data-theme='dark'] .app-shell[data-tone]:where(:not([data-tone='pink'])) {
+  --accent: oklch(0.83 calc(var(--tone-c) * 0.85) var(--tone-h));
+  --accent-soft: oklch(0.32 calc(var(--tone-c) * 0.45) var(--tone-h));
+  --accent-border: oklch(0.42 calc(var(--tone-c) * 0.6) var(--tone-h));
+  --link-hover: oklch(0.92 calc(var(--tone-c) * 0.45) var(--tone-h));
+  --chat-sent: oklch(0.34 calc(var(--tone-c) * 0.55) var(--tone-h));
+}
+
+.app-shell[data-tone='ink'] {
+  --accent: oklch(0.29 0 0);
+  --accent-soft: oklch(0.93 0 0);
+  --accent-border: oklch(0.84 0 0);
+  --link-hover: var(--black);
+  --primary: oklch(0.29 0 0);
+  --primary-hover: oklch(0.38 0 0);
+  --primary-pressed: oklch(0.45 0 0);
+  --primary-foreground: var(--white);
+  --chat-sent: oklch(0.29 0 0);
+  --chat-sent-foreground: var(--white);
+  --chat-sent-selection: oklch(0.46 0 0);
+  --selection: oklch(0.86 0 0);
+}
+
+:root[data-theme='dark'] .app-shell[data-tone='ink'] {
+  --accent: oklch(0.93 0 0);
+  --accent-soft: oklch(0.33 0 0);
+  --accent-border: oklch(0.45 0 0);
+  --link-hover: var(--white);
+  --primary: oklch(0.93 0 0);
+  --primary-hover: oklch(0.85 0 0);
+  --primary-pressed: oklch(0.8 0 0);
+  --primary-foreground: var(--black);
+  --chat-sent: oklch(0.9 0 0);
+  --chat-sent-foreground: var(--black);
+  --chat-sent-selection: oklch(0.7 0 0);
+  --selection: oklch(0.42 0 0);
+}
+
+.app-shell[data-tone='ink'] .message-user .message-bubble {
+  --background: var(--black);
+  --text-secondary: var(--gray-30);
+  --muted-foreground: var(--gray-40);
+}
+
+:root[data-theme='dark'] .app-shell[data-tone='ink'] .message-user .message-bubble {
+  --background: var(--white);
+  --text-secondary: var(--gray-80);
+  --muted-foreground: var(--gray-70);
 }

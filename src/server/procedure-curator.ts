@@ -107,6 +107,9 @@ export function createProcedureCurator(options: {
             : {}),
         },
         task.turn_id,
+        undefined,
+        undefined,
+        'background',
       )
       .catch((error) => logFailure('procedure_curate_save_failed', error, { taskId }));
   }

@@ -182,7 +182,7 @@ export function createPublicLinkPreviewProvider(
     maxBytes: number,
     metadata: boolean,
     signal: AbortSignal,
-    purpose?: 'icon',
+    purpose?: 'icon' | 'download',
   ) {
     let current = value;
     for (let redirects = 0; redirects <= 3; redirects++) {
@@ -219,12 +219,11 @@ export function createPublicLinkPreviewProvider(
         current = new URL(result.headers.location, resolved.url).href;
         continue;
       }
-      if (
-        result.status !== 200 ||
-        result.body.byteLength > maxBytes ||
-        (result.headers['content-encoding'] && result.headers['content-encoding'] !== 'identity')
-      )
-        throw new Error('Preview response is not supported.');
+      if (result.status !== 200) throw new Error(`The site answered with status ${result.status}.`);
+      if (result.body.byteLength > maxBytes)
+        throw new Error(`The response is larger than ${Math.round(maxBytes / 1024)} KB.`);
+      if (result.headers['content-encoding'] && result.headers['content-encoding'] !== 'identity')
+        throw new Error('The response is compressed, which is not supported.');
       return { ...result, url: resolved.url.href };
     }
     throw new Error('Too many preview redirects.');
@@ -254,6 +253,16 @@ export function createPublicLinkPreviewProvider(
       } catch {
         return null;
       }
+    },
+    async text(value, stop) {
+      const timeout = AbortSignal.timeout(Math.min(10_000, options.timeoutMs ?? 10_000));
+      const signal = stop ? AbortSignal.any([stop, timeout]) : timeout;
+      const result = await fetchPublic(value, 256 * 1024, false, signal, 'download');
+      if (
+        /^(?:text\/html|application\/xhtml\+xml)(?:;|$)/i.test(result.headers['content-type'] ?? '')
+      )
+        throw new Error('The link returned a web page, not a text file.');
+      return new TextDecoder('utf-8', { fatal: true }).decode(result.body);
     },
     mapTile(zoom, x, y, stop) {
       if (stop?.aborted) return Promise.resolve(null);

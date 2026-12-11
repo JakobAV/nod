@@ -335,7 +335,8 @@
 .memory-import-actions > :last-child {
   flex: 1;
 }
-.memory-empty button {
+.memory-empty button,
+.memory-link {
   padding: 0;
   border: 0;
   background: none;
@@ -389,6 +390,16 @@
     display: none;
   }
 }
+.memory-skill-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.memory-skill-more {
+  justify-self: start;
+  margin-top: -8px;
+}
 .memory-skill-body {
   margin: 0;
   white-space: pre-wrap;
@@ -397,6 +408,59 @@
   font: inherit;
   font-size: var(--text-control);
   line-height: 1.6;
+}
+.memory-local-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(240px, 30dvh);
+  overflow-y: auto;
+}
+.memory-local-skill {
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.memory-local-skill > span {
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.memory-local-skill > span:first-child {
+  flex-shrink: 1;
+}
+.memory-local-broken summary {
+  cursor: pointer;
+}
+.memory-local-broken ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(160px, 20dvh);
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.memory-local-broken li span {
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.memory-skill-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.memory-skill-changes .memory-skill-body {
+  max-height: min(240px, 30dvh);
+  overflow-y: auto;
+}
+.memory-skill-added {
+  color: var(--foreground);
+}
+.memory-skill-removed {
+  text-decoration: line-through;
 }
 textarea.memory-skill-body {
   color: var(--foreground);
@@ -507,6 +571,135 @@ textarea.memory-skill-body {
 }
 @media (prefers-reduced-motion: reduce) {
   .memory-provenance > summary svg {
+    transition: none;
+  }
+}
+.memory-skill-file {
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  color: var(--text-secondary);
+  font-size: var(--text-control);
+}
+.memory-skill-file > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.memory-skill-file > summary::-webkit-details-marker {
+  display: none;
+}
+.memory-skill-file > summary:hover {
+  color: var(--foreground);
+}
+.memory-skill-file > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--control-radius);
+}
+.memory-skill-file-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.memory-skill-file-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.memory-skill-file-toggle svg {
+  transition: transform 160ms ease;
+}
+.memory-skill-file[open] .memory-skill-file-toggle svg {
+  transform: rotate(180deg);
+}
+.memory-skill-code {
+  margin: 0;
+  max-height: min(320px, 40dvh);
+  overflow: auto;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+  border-radius: 0 0 var(--control-radius) var(--control-radius);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.memory-skill-file-hide,
+.memory-skill-file[open] .memory-skill-file-view {
+  display: none;
+}
+.memory-skill-file[open] .memory-skill-file-hide {
+  display: inline;
+}
+.memory-skill-head {
+  display: grid;
+  gap: 2px;
+}
+.memory-skill-head .memory-text {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.memory-skill-meta {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  font-variant-numeric: tabular-nums;
+}
+.memory-skill-quote {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--border);
+  color: var(--foreground);
+  font-size: var(--text-control);
+  line-height: 1.55;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.memory-skill-quote .memory-skill-more {
+  margin: 0;
+  padding: 2px 0;
+  min-height: 24px;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.memory-skill-quote .memory-skill-more:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.memory-skill-quote .memory-skill-more:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.memory-skill-file > summary:hover {
+  background: var(--nav-hover);
+}
+.memory-skill-file-name {
+  font-variant-numeric: tabular-nums;
+}
+.memory-skill-code {
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .memory-skill-file-toggle svg {
     transition: none;
   }
 }

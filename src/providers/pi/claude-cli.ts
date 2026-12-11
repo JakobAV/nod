@@ -320,8 +320,9 @@ export async function claudeSignIn(input: {
       { cause: { reason: 'claude_cli_outdated' } },
     );
   const state = randomBytes(32).toString('base64url');
-  const configDir = input.previous?.type === 'claude_cli' ? input.previous.configDir : undefined;
-  const status = await readAuthStatus(command, configDir);
+  const previous = input.previous?.type === 'claude_cli' ? input.previous : undefined;
+  const configDir = previous?.configDir;
+  const status = previous ? undefined : await readAuthStatus(command, configDir);
   if (
     status?.loggedIn &&
     !meteredAuth.has(status.authMethod ?? '') &&

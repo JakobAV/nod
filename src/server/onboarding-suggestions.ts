@@ -962,31 +962,31 @@ export function createOnboardingSuggestions(options: {
       thread: string;
     }>(
       `SELECT * FROM (SELECT cards.suggestions AS cards,s.suggestions AS prepared,cards.created_at,cards.id,t.id AS thread,
-         ARRAY(SELECT m.text FROM messages m WHERE m.owner_id=s.owner_id AND m.thread_id=t.id AND m.role='user' AND length(m.text)<=200
+         ARRAY(SELECT m.text FROM messages m WHERE m.owner_id=s.owner_id AND m.thread_id=t.id AND m.bot_id IS NULL AND m.role='user' AND length(m.text)<=200
            UNION ALL SELECT named.title FROM messages o,jsonb_array_elements(o.suggestions->'tasks') task,
              LATERAL (VALUES (task->>'title'),(task->>'request')) named(title)
-             WHERE o.owner_id=s.owner_id AND o.thread_id=t.id AND o.suggestions->>'offer'='true'
+             WHERE o.owner_id=s.owner_id AND o.thread_id=t.id AND o.bot_id IS NULL AND o.suggestions->>'offer'='true'
                AND named.title IS NOT NULL) AS tried,
          COALESCE((s.suggestions->>'freshAt')::timestamptz<=now()-interval '${offerQuietMinutes} minutes',false) AS connected,
          (s.offered_at IS NULL OR s.offered_at<=now()-interval '1 day')
-           AND (SELECT count(*) FROM messages o WHERE o.owner_id=s.owner_id AND o.thread_id=t.id
+           AND (SELECT count(*) FROM messages o WHERE o.owner_id=s.owner_id AND o.thread_id=t.id AND o.bot_id IS NULL
              AND o.suggestions->>'offer'='true' AND o.suggestions->>'connected' IS NULL)<${offerLimit}
            AND EXISTS (SELECT 1 FROM messages m JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-             WHERE m.owner_id=s.owner_id AND m.thread_id=t.id AND m.role='user'
+             WHERE m.owner_id=s.owner_id AND m.thread_id=t.id AND m.bot_id IS NULL AND m.role='user'
                AND u.status='succeeded' AND u.channel='web' AND u.background=false
                AND m.created_at>COALESCE((SELECT max(o.created_at) FROM messages o WHERE o.owner_id=s.owner_id
-                 AND o.thread_id=t.id AND o.suggestions->>'offer'='true'),'-infinity')) AS quiet
+                 AND o.thread_id=t.id AND o.bot_id IS NULL AND o.suggestions->>'offer'='true'),'-infinity')) AS quiet
        FROM onboarding_suggestions s
        JOIN threads t ON t.owner_id=s.owner_id AND t.archived_at IS NULL AND t.chat_cleared_at IS NULL
-       JOIN messages cards ON cards.owner_id=s.owner_id AND cards.thread_id=t.id AND cards.role='assistant'
+       JOIN messages cards ON cards.owner_id=s.owner_id AND cards.thread_id=t.id AND cards.bot_id IS NULL AND cards.role='assistant'
          AND cards.suggestions IS NOT NULL AND cards.suggestions->>'offer' IS NULL AND cards.hidden_at IS NULL
        WHERE s.owner_id=$1 AND s.posted_at>now()-interval '${offerWindowDays} days'
-         AND COALESCE((SELECT max(f.finished_at) FROM turns f WHERE f.owner_id=$1 AND f.thread_id=t.id),'-infinity')
+         AND COALESCE((SELECT max(f.finished_at) FROM turns f WHERE f.owner_id=$1 AND f.thread_id=t.id AND f.bot_id IS NULL),'-infinity')
            <=now()-interval '${offerQuietMinutes} minutes'
-         AND (SELECT a.answer_choices FROM messages a WHERE a.owner_id=s.owner_id AND a.thread_id=t.id
+         AND (SELECT a.answer_choices FROM messages a WHERE a.owner_id=s.owner_id AND a.thread_id=t.id AND a.bot_id IS NULL
            ORDER BY a.created_at DESC,a.id DESC LIMIT 1) IS NULL
-         AND NOT EXISTS (SELECT 1 FROM turns w WHERE w.owner_id=$1 AND w.status IN ('queued','running','waiting'))
-         AND NOT EXISTS (SELECT 1 FROM tasks k WHERE k.owner_id=$1 AND k.state='open'
+         AND NOT EXISTS (SELECT 1 FROM turns w WHERE w.owner_id=$1 AND w.bot_id IS NULL AND w.status IN ('queued','running','waiting'))
+         AND NOT EXISTS (SELECT 1 FROM tasks k WHERE k.owner_id=$1 AND k.bot_id IS NULL AND k.state='open'
            AND k.updated_at>now()-interval '${offerQuietMinutes} minutes')) found
        WHERE quiet OR connected ORDER BY created_at,id LIMIT 1`,
       [owner],
@@ -1062,7 +1062,7 @@ export function createOnboardingSuggestions(options: {
       `UPDATE onboarding_suggestions s SET offer_answered_at=now()
        FROM messages offer CROSS JOIN LATERAL (
          SELECT m.text FROM messages m WHERE m.owner_id=offer.owner_id AND m.thread_id=offer.thread_id
-           AND m.role='user' AND m.approval_answer IS NULL AND (m.created_at,m.id)>(offer.created_at,offer.id)
+           AND m.bot_id IS NULL AND m.role='user' AND m.approval_answer IS NULL AND (m.created_at,m.id)>(offer.created_at,offer.id)
          ORDER BY m.created_at,m.id LIMIT 1) reply
        WHERE s.owner_id=$1 AND s.offer_answered_at IS NULL AND offer.id=s.offer_message_id AND offer.owner_id=s.owner_id
        RETURNING CASE WHEN reply.text<>'/clear' THEN EXISTS (
@@ -1084,7 +1084,7 @@ export function createOnboardingSuggestions(options: {
     const messages = (
       await pool.query<{ id: string; role: string; text: string }>(
         `SELECT id,role,left(text,600) AS text FROM messages WHERE owner_id=$1 AND thread_id=$2
-           AND hidden_at IS NULL AND text<>'' AND approval_answer IS NULL
+           AND bot_id IS NULL AND hidden_at IS NULL AND text<>'' AND approval_answer IS NULL
          ORDER BY created_at DESC,id DESC LIMIT 12`,
         [owner, thread],
       )

@@ -281,6 +281,29 @@ test('every redirect checks DNS again and requests use the verified address', as
     assert.equal(await redirected.icon('https://example.com'), null);
     assert.equal(requests, 2);
   }
+  const text = (status: number, type: string, body: string) =>
+    createPublicLinkPreviewProvider({
+      resolver: addresses,
+      request: async () => ({
+        status,
+        headers: { 'content-type': type },
+        body: new TextEncoder().encode(body),
+      }),
+    }).text!('https://example.com/SKILL.md');
+  assert.equal(await text(200, 'text/plain', 'Steps.'), 'Steps.');
+  await assert.rejects(text(404, 'text/plain', ''), /status 404/);
+  await assert.rejects(text(200, 'text/html; charset=utf-8', '<p>Hi</p>'), /web page/);
+  let privateRequests = 0;
+  await assert.rejects(
+    createPublicLinkPreviewProvider({
+      resolver: async () => [{ address: '10.0.0.2', family: 4 }],
+      request: async () => {
+        privateRequests++;
+        return { status: 200, headers: {}, body: new Uint8Array() };
+      },
+    }).text!('https://example.com/SKILL.md'),
+  );
+  assert.equal(privateRequests, 0);
 });
 
 test('card pictures read only the page head, recheck the picture address and map tiles are cached', async () => {

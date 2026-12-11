@@ -2220,7 +2220,7 @@ window.fetch=globalThis.fetch=async(url,options={})=>{
  if(path==='/api/models/selection'&&options.method==='PUT'){modelSelected=JSON.parse(options.body).modelId;modelFailure=undefined;modelAlternative=undefined;return Response.json(modelsPayload())}
  if(path==='/api/preferences')return Response.json({timeZone:'Europe/Lisbon',locale:'en-GB',hourCycle:'h23',quietHoursEnabled:false,quietStart:'22:00',quietEnd:'08:00',speechReply:'auto',speechVoice:null});
  if(path==='/api/speech')return Response.json({transcription:false,synthesis:false,voices:[],speechVoice:null,speechReply:'auto'});
- if(path==='/api/memory')return Response.json({saving:true,sensitive:false,notes:[],skills:[],archive:[]});
+ if(path==='/api/memory')return Response.json({saving:true,sensitive:false,notes:[],skills:[],archive:[],skillArchive:[],addedSkills:[]});
  if(path==='/api/configuration')return delayApps?new Promise(()=>{}):Response.json({integrationsReady:true});
  if(path==='/api/apps'||path==='/api/apps/catalog')return delayApps?new Promise(()=>{}):Response.json([]);
  if(path==='/api/onboarding/suggestions')return Response.json({ok:true});

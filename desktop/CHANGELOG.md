@@ -2,6 +2,80 @@
 
 Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](https://github.com/n8n-io/nod/releases).
 
+## 0.10.14 - 2026-12-11
+
+### Features
+
+- **bots:** Color each bot's chat by its avatar. [#2123](https://github.com/n8n-io/nod/pull/2123) (a56ec55)
+
+### Fixes
+
+- **models:** Run a fresh Claude login when reconnecting a Claude plan. [#2129](https://github.com/n8n-io/nod/pull/2129) (280cc45)
+- Name each model's account in the bot picker and record why Claude plan sign-in fails. [#2128](https://github.com/n8n-io/nod/pull/2128) (d0bd463)
+- **bots:** Read skills without offering save or patch in bot chats. [#2127](https://github.com/n8n-io/nod/pull/2127) (1d842bf)
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.10.13...280cc45150a478983dbe671180406061d5e3a7c5)
+
+<details>
+<summary>Build details</summary>
+
+Source: `280cc45150a478983dbe671180406061d5e3a7c5`
+Previous release: `nod-v0.10.13`
+
+</details>
+
+## 0.10.13 - 2026-12-10
+
+### Fixes
+
+- Keep the desktop session on helper chats and offer Claude sign-in when adding a connection. [#2117](https://github.com/n8n-io/nod/pull/2117) (ff5e631)
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.10.12...ff5e631e101d03e9cff9b2111fd3a91cb2080c7c)
+
+<details>
+<summary>Build details</summary>
+
+Source: `ff5e631e101d03e9cff9b2111fd3a91cb2080c7c`
+Previous release: `nod-v0.10.12`
+
+</details>
+
+## 0.10.12 - 2026-12-10
+
+### Features
+
+- **analytics:** Record skill types, sources, refusals and update checks. [#2115](https://github.com/n8n-io/nod/pull/2115) (09fd4f1)
+- **bots:** Helpers with their own chats, memory and folders. [#1526](https://github.com/n8n-io/nod/pull/1526) (53e22c9)
+- **memory:** Let the owner add, import and archive skills in Settings. [#1952](https://github.com/n8n-io/nod/pull/1952) (68e0f98)
+- **memory:** Save a learned skill when the owner asks. [#1940](https://github.com/n8n-io/nod/pull/1940) (e0862a6)
+- **nod:** Answer what Nod can do with a short, accurate list. [#2109](https://github.com/n8n-io/nod/pull/2109) (e5a0098)
+- **models:** One model setting for schedules and work Nod starts on its own. [#2090](https://github.com/n8n-io/nod/pull/2090) (fe05403)
+- **models:** Connect Claude plans through the local Claude Code CLI. [#1951](https://github.com/n8n-io/nod/pull/1951) (1039ab1)
+
+### Fixes
+
+- **feedback:** Skip one-character secrets in report redaction. [#2097](https://github.com/n8n-io/nod/pull/2097) (f7f42b2)
+- **build:** Time out stalled apt fetches so retries start. [#2079](https://github.com/n8n-io/nod/pull/2079) (acf4cb5)
+- **tests:** Send the handoff paste event in the same task as Cmd+V. [#2111](https://github.com/n8n-io/nod/pull/2111) (cdbc2c8)
+- **schedules:** Show the sleep note on Scheduled only in the desktop app. [#1913](https://github.com/n8n-io/nod/pull/1913) (842ec00)
+- **channels:** Keep relative paths that contain Nod page names in chat-app text. [#1906](https://github.com/n8n-io/nod/pull/1906) (0954371)
+- **runtime:** Tell follow-ups from repeated checks in schedule offers. [#2081](https://github.com/n8n-io/nod/pull/2081) (23b3df8)
+- **speech:** Send no audio when no voice speaks the reply's language. [#1990](https://github.com/n8n-io/nod/pull/1990) (8d69e2d)
+
+### Performance
+
+- Lazy-load heavy providers, trim engine footprint, and optimize hot paths. [#2091](https://github.com/n8n-io/nod/pull/2091) (3295f24)
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.10.11...09fd4f19d1b644c4dd9183b0fdf90340c3394ae8)
+
+<details>
+<summary>Build details</summary>
+
+Source: `09fd4f19d1b644c4dd9183b0fdf90340c3394ae8`
+Previous release: `nod-v0.10.11`
+
+</details>
+
 ## 0.10.11 - 2026-12-09
 
 ### Features

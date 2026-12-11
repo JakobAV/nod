@@ -4,6 +4,8 @@ import { secretToken } from './redaction.ts';
 import {
   memoryAreas,
   noteChars,
+  addedSkillChars,
+  addedSkillDescriptionChars,
   skillChars,
   skillDescriptionChars,
   type MemorySource,
@@ -69,6 +71,8 @@ export const skillName = z
   .max(64);
 export const skillDescription = line(skillDescriptionChars);
 export const skillBody = lines(skillChars);
+export const addedSkillBody = lines(addedSkillChars);
+export const addedSkillDescription = line(addedSkillDescriptionChars);
 const skillVersionSchema = z.object({
   version: z.number().int().positive(),
   description: skillDescription,
@@ -90,6 +94,7 @@ const skillSchema = z.object({
   failures: z.number().int().nonnegative().optional(),
   stale: z.boolean().optional(),
 });
+const archivedSkillSchema = skillSchema.omit({ history: true }).extend({ archived: timestamp });
 
 export const factSchema = z
   .object({
@@ -114,6 +119,7 @@ const entryFields = z.object({
   expires: z.iso.date().optional(),
   fact: factSchema.optional().catch(undefined),
   quote: lines(400).optional().catch(undefined),
+  bot: z.uuid().optional(),
 });
 const evidenced = (entry: z.infer<typeof entryFields>) =>
   entry.sources.length > 0 || !!entry.edited || entry.origin === 'email';
@@ -141,6 +147,7 @@ export type Entry = z.infer<typeof entrySchema>;
 export type Archived = z.infer<typeof archivedSchema>;
 type Reason = Archived['reason'];
 export type Skill = z.infer<typeof skillSchema>;
+export type ArchivedSkill = z.infer<typeof archivedSkillSchema>;
 export interface Tree {
   enabled: boolean;
   sensitive: boolean;
@@ -150,6 +157,7 @@ export interface Tree {
   entries: Entry[];
   archive: Archived[];
   skills: Skill[];
+  skillArchive: ArchivedSkill[];
 }
 
 export const emptyTree = (): Tree => ({
@@ -161,6 +169,7 @@ export const emptyTree = (): Tree => ({
   entries: [],
   archive: [],
   skills: [],
+  skillArchive: [],
 });
 export const isEmpty = (tree: Tree) =>
   tree.enabled &&
@@ -168,7 +177,8 @@ export const isEmpty = (tree: Tree) =>
   !tree.reflected &&
   !tree.entries.length &&
   !tree.archive.length &&
-  !tree.skills.length;
+  !tree.skills.length &&
+  !tree.skillArchive.length;
 
 export const pathOf = (entry: { area: Area; slug: string }) => `${entry.area}/${entry.slug}`;
 const bySlug = (a: Entry, b: Entry) => a.slug.localeCompare(b.slug);
@@ -285,65 +295,62 @@ export function parse(bytes?: Uint8Array): Tree {
     )
       tree.skills.push(skill.data);
   }
+  for (const raw of Array.isArray(doc.skillArchive) ? doc.skillArchive : []) {
+    const skill = archivedSkillSchema.safeParse(raw);
+    if (skill.success && !unsafe(skill.data.description, skill.data.body))
+      tree.skillArchive.push(skill.data);
+  }
   return tree;
 }
 
+function write(tree: Tree, archive: Archived[], skillArchive: ArchivedSkill[]) {
+  return new TextEncoder().encode(
+    JSON.stringify(
+      {
+        version: 2,
+        enabled: tree.enabled,
+        sensitive: tree.sensitive,
+        reflected: tree.reflected,
+        generation: tree.generation,
+        retries: tree.retries,
+        entries: tree.entries.toSorted(
+          (a, b) => areas.indexOf(a.area) - areas.indexOf(b.area) || bySlug(a, b),
+        ),
+        archive,
+        ...(tree.skills.length
+          ? { skills: tree.skills.toSorted((a, b) => a.name.localeCompare(b.name)) }
+          : {}),
+        ...(skillArchive.length ? { skillArchive } : {}),
+      },
+      null,
+      1,
+    ),
+  );
+}
+
 export function render(tree: Tree) {
-  const write = (archived: Archived[]) =>
-    new TextEncoder().encode(
-      JSON.stringify(
-        {
-          version: 2,
-          enabled: tree.enabled,
-          sensitive: tree.sensitive,
-          reflected: tree.reflected,
-          generation: tree.generation,
-          retries: tree.retries,
-          entries: tree.entries.toSorted(
-            (a, b) => areas.indexOf(a.area) - areas.indexOf(b.area) || bySlug(a, b),
-          ),
-          archive: archived,
-          ...(tree.skills.length
-            ? { skills: tree.skills.toSorted((a, b) => a.name.localeCompare(b.name)) }
-            : {}),
-        },
-        null,
-        1,
-      ),
+  const oldest = [
+    ...tree.archive.map((item) => ({ item, archived: item.archived })),
+    ...tree.skillArchive.map((item) => ({ item, archived: item.archived })),
+  ]
+    .toSorted((a, b) => a.archived.localeCompare(b.archived))
+    .map(({ item }) => item);
+  let bytes = write(tree, tree.archive, tree.skillArchive);
+  for (let drop = 1; bytes.length > maxBytes && drop <= oldest.length; drop++) {
+    const dropped = new Set<unknown>(oldest.slice(0, drop));
+    bytes = write(
+      tree,
+      tree.archive.filter((item) => !dropped.has(item)),
+      tree.skillArchive.filter((item) => !dropped.has(item)),
     );
-  let bytes = write(tree.archive);
-  for (let drop = 1; bytes.length > maxBytes && drop <= tree.archive.length; drop++)
-    bytes = write(tree.archive.slice(drop));
+  }
   if (bytes.length > maxBytes)
     throw Object.assign(new Error('Memory is full. Forget a note first.'), { statusCode: 400 });
   return bytes;
 }
 
 export function fits(tree: Tree, { preserveArchive = false }: { preserveArchive?: boolean } = {}) {
-  if (preserveArchive) {
-    const bytes = new TextEncoder().encode(
-      JSON.stringify(
-        {
-          version: 2,
-          enabled: tree.enabled,
-          sensitive: tree.sensitive,
-          reflected: tree.reflected,
-          generation: tree.generation,
-          retries: tree.retries,
-          entries: tree.entries.toSorted(
-            (a, b) => areas.indexOf(a.area) - areas.indexOf(b.area) || bySlug(a, b),
-          ),
-          archive: tree.archive,
-          ...(tree.skills.length
-            ? { skills: tree.skills.toSorted((a, b) => a.name.localeCompare(b.name)) }
-            : {}),
-        },
-        null,
-        1,
-      ),
-    );
-    return bytes.length <= maxBytes;
-  }
+  if (preserveArchive) return write(tree, tree.archive, tree.skillArchive).length <= maxBytes;
   try {
     render(tree);
     return true;
@@ -365,7 +372,7 @@ export function indexLayout(tree: Tree, options: { tentative?: boolean } = {}) {
       )
       .map(
         (entry) =>
-          `${entry.slug}: ${entry.text}${statusOf(entry) === 'tentative' ? ' (tentative)' : ''}`,
+          `${entry.slug}: ${entry.text}${statusOf(entry) === 'tentative' ? ' (tentative)' : ''}${entry.bot ? ` (bot ${entry.bot})` : ''}`,
       );
     if (rows.length) index[target] = rows;
   }
@@ -381,6 +388,7 @@ const brief = (entry: Entry) => ({
   path: pathOf(entry),
   abstract: abstractOf(entry),
   status: statusOf(entry),
+  ...(entry.bot ? { bot: entry.bot } : {}),
 });
 
 export function find(tree: Tree, query: string, within?: Area) {
@@ -420,6 +428,7 @@ export function open(tree: Tree, target: string) {
     path: pathOf(entry),
     text: entry.text,
     status: statusOf(entry),
+    ...(entry.bot ? { bot: entry.bot } : {}),
     evidence: entry.sources.length,
     sources: entry.sources,
     ...(entry.fact ? { fact: entry.fact } : {}),
@@ -432,7 +441,7 @@ export function view(
   tree: Tree,
   source: (id: string) => MemorySource,
   task: (turn: string | undefined) => string | null = () => null,
-): MemoryView {
+): Omit<MemoryView, 'addedSkills'> {
   const sources = (entry: Entry) =>
     entry.sources.map((id) => {
       const found = source(id);
@@ -456,6 +465,7 @@ export function view(
         learnedFrom: entry.origin === 'email' ? ('email' as const) : null,
         sources: sources(entry),
         ...(entry.fact ? { fact: entry.fact } : {}),
+        ...(entry.bot ? { bot: entry.bot } : {}),
       })),
     archive: tree.archive.toReversed().map((entry) => ({
       path: pathOf(entry),
@@ -482,5 +492,11 @@ export function view(
         ...(skill.stale ? { stale: true } : {}),
         ...(skill.history?.length ? { history: skill.history } : {}),
       })),
+    skillArchive: tree.skillArchive.toReversed().map((skill) => ({
+      name: skill.name,
+      description: skill.description,
+      body: skill.body,
+      archived: skill.archived,
+    })),
   };
 }

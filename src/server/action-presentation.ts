@@ -36,8 +36,12 @@ const nodActions: Array<[string, string]> = [
   ['NOD_browser', 'Continue in the browser'],
   ['NOD_vault_allow', 'Use a saved sign-in'],
   ['NOD_limits_update', 'Change spending limits'],
+  ['NOD_skill_add', 'Add a skill'],
   ['NOD_bug_report_send', 'Send a bug report to the Nod team'],
   ['NOD_model_select', 'Change the model'],
+  ['NOD_bot_create', 'Create a bot'],
+  ['NOD_bot_update', 'Change a bot'],
+  ['NOD_bot_delete', 'Delete a bot'],
   ['NOD_notification_preferences_update', 'Change Nod settings'],
   ['NOD_schedule_pause', 'Pause a schedule'],
   ['NOD_schedule_cancel', 'Pause a schedule'],
@@ -357,7 +361,11 @@ function plainText(html: string) {
 export function approvalContent(
   action: string,
   args: unknown,
-): { fields?: Array<{ label: string; value: string }>; body?: string; bodyCut?: true } {
+): {
+  fields?: Array<{ label: string; value: string }>;
+  body?: string;
+  bodyCut?: true;
+} {
   if (
     /^(NOD_|CONNECTED_|mcp__)/.test(action) ||
     !args ||
@@ -411,6 +419,8 @@ const tools: Record<string, string> = {
   'manage apps': 'Checked connected apps',
   'manage personal context': 'Checked schedules or memory',
   skills: 'Used a skill',
+  'skills save': 'Saved a skill',
+  'skills patch': 'Updated a skill',
   'send message': 'Sent you a message',
   'follow up': 'Queued a follow-up',
   delegate: 'Started a helper',
@@ -516,6 +526,7 @@ export function actionTarget(
   const target = (() => {
     if (action === 'NOD_bug_report_send')
       return args.includeReport === true ? 'with a diagnostic report' : 'summary only';
+    if (action === 'NOD_skill_add') return words(args.name)[0];
     if (action === 'NOD_browser') {
       const step = String(args.step ?? '');
       const control = Array.isArray(args.control)
@@ -544,6 +555,7 @@ export function actionTarget(
         ? `${model} for ${work}`
         : model;
     }
+    if (action.startsWith('NOD_bot_')) return words(args.name ?? details?.botName)[0];
     if (action === 'NOD_limits_update')
       return [
         'monthlyUsd' in args && dollarsOrNone(args.monthlyUsd, 'monthly limit'),

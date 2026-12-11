@@ -81,8 +81,8 @@ export function guestConfiguration({
 export DEBIAN_FRONTEND=noninteractive
 if ! command -v iptables >/dev/null; then
   apt-get install -y --no-install-recommends /opt/nod-assets/guest-packages/*.deb || {
-    apt-get -o Acquire::Retries=3 update
-    apt-get -o Acquire::Retries=3 install -y --no-install-recommends iptables
+    apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+    apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends iptables
   }
 fi
 `,

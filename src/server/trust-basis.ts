@@ -94,6 +94,9 @@ const ownSettings = new Set([
   'NOD_memory_forget',
   'NOD_memory_control',
   'NOD_model_select',
+  'NOD_bot_create',
+  'NOD_bot_update',
+  'NOD_bot_delete',
 ]);
 
 export type TrustBasisRejection =

@@ -41,6 +41,8 @@ The palette lives in [`src/web/theme.css`](https://github.com/n8n-io/nod/blob/ma
 | Sent message         | `--chat-sent`            | `--pink-20` (#ffd0d9)    | `--pink-80`           |
 | Text on sent message | `--chat-sent-foreground` | `--black`                | `--white`             |
 
+In a bot's chat, `.app-shell` carries `data-tone` with its 3D avatar's color, and `theme.css` derives the accent, link, primary, sent-bubble, selection, focus and pink chart variables from it, while the canvas and surfaces stay neutral. So a chat element follows the bot's color only if it uses these variables: never write `--brand-pink`, a `--pink-*` step or a pink hex in chat UI. Color text and icons with `--accent` or `--link`, not `--primary`, which is a fill and is too light for text in several avatar colors.
+
 Use black text on brand pink. Brand pink text doesn't have enough contrast on a light surface, so light-theme links and keyboard focus use deep pink, `--pink-70`.
 
 | Element                                         | Minimum contrast |

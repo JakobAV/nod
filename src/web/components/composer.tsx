@@ -79,6 +79,8 @@ export type ComposerSendResult =
 
 interface ComposerProps {
   active?: boolean;
+  name?: string;
+  placeholder?: string;
   draftKey?: string;
   privateReply?: boolean;
   restoreReply?(reply: Message['replyTo']): void;
@@ -88,7 +90,7 @@ interface ComposerProps {
   text?: string;
   setText?(value: SetStateAction<string>): void;
   onEdit?(): void;
-  replyTo: Message['replyTo'];
+  replyTo: (NonNullable<Message['replyTo']> & { from?: string }) | null | undefined;
   replyPreviewPending?: boolean;
   retryReplyPreview?(): void;
   clearReply(): void;
@@ -105,6 +107,8 @@ interface ComposerProps {
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
   {
     active = true,
+    name = 'Nod',
+    placeholder: emptyPlaceholder,
     ready: readyProp,
     allowClearWithoutModel = false,
     busy = false,
@@ -198,7 +202,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     submit: () => {},
     upload: (_files: File[], _method: 'paste') => {},
   });
-  const placeholder = busy ? 'Send another message to Nod…' : 'Message Nod…';
+  const placeholder = busy
+    ? `Send another message to ${name}…`
+    : (emptyPlaceholder ?? `Message ${name}…`);
   const currentPlaceholder = useRef(placeholder);
   currentPlaceholder.current = placeholder;
   const extensions = useMemo(
@@ -219,7 +225,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     editorProps: {
       attributes: {
         role: 'textbox',
-        'aria-label': 'Message Nod',
+        'aria-label': `Message ${name}`,
         'aria-multiline': 'true',
         'aria-describedby': 'composer-keyboard-hint',
         class: 'composer-editor message-text',
@@ -237,7 +243,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
   }, [editor, placeholder]);
   function focus() {
-    if (editor && !editor.isDestroyed) editor.commands.focus(undefined, { scrollIntoView: false });
+    if (editor && !editor.isDestroyed)
+      editor.commands.focus(editor.isEmpty ? 'end' : undefined, { scrollIntoView: false });
   }
   function restoreFocus() {
     if (document.activeElement === document.body || form.current?.contains(document.activeElement))
@@ -342,6 +349,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   useEffect(flushDraft, [draftKey, replyTo, attachments, privateReply, editor]);
   useEffect(() => {
     const receive = (event: Event) => {
+      if (!active && window.location.pathname !== '/artifacts') return;
       const item = (event as CustomEvent<ImagePreview>).detail;
       if (!item || !validArtifact(item.url)) return;
       const artifact = artifactFromPreview(item);
@@ -360,7 +368,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     };
     window.addEventListener('nod:attach-artifact', receive);
     return () => window.removeEventListener('nod:attach-artifact', receive);
-  }, [editor]);
+  }, [editor, active]);
   useEffect(() => {
     mounted.current = true;
     const refresh = () => void renewAttachments();
@@ -751,6 +759,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     upload: (files, method) => void upload(files, method),
   };
   useEffect(() => {
+    if (!active) return;
     const drop = (event: DragEvent) => {
       if (
         event.defaultPrevented ||
@@ -778,7 +787,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       window.removeEventListener('drop', drop);
       window.removeEventListener('dragover', over);
     };
-  }, [editor]);
+  }, [editor, active]);
   const pendingUploads = attachments.filter((item) => item.state !== 'ready').length;
   const images = useMemo(
     () =>

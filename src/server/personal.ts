@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { InstructionChange } from './owner-instructions.ts';
 import type { PoolClient } from 'pg';
@@ -5,7 +6,9 @@ import type { FastifyInstance } from 'fastify';
 import { afterCommit, savepoint } from './transaction.ts';
 import { createPreferencesStore } from './preferences.ts';
 import { controlInput, forgetInput, forgetReview, type MemoryService } from './memory.ts';
+import { turnChat } from './thread.ts';
 import type { LearnedSkills } from './learned-skills.ts';
+import type { AddedSkills } from './added-skills.ts';
 import type { MemoryUpdate, MemoryView } from '../shared/memory.ts';
 import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
 import { activeThreadSql, createHistorySearch } from './history.ts';
@@ -21,6 +24,7 @@ type ModelScope = 'chat' | 'schedules' | 'schedule' | 'task';
 type PersonalDependencies = ScheduleDependencies & {
   memory?: MemoryService;
   learnedSkills?: LearnedSkills;
+  addedSkills?: AddedSkills;
   models?: ReturnType<typeof createModelService>;
   localFilesAvailable?: boolean;
   taskModels?: {
@@ -47,13 +51,48 @@ const modelScopeInput = z
   })
   .strict();
 
+async function savedSchedule<T>(saved: T, turnId?: string, client?: PoolClient) {
+  const id = (saved as { id?: unknown } | null)?.id;
+  if (!turnId || !client || typeof id !== 'string') return saved;
+  await client.query(
+    "INSERT INTO turn_events(id,turn_id,type,summary,detail) VALUES($1,$2,'schedule_saved','Schedule saved',$3)",
+    [randomUUID(), turnId, id],
+  );
+  return saved;
+}
+
 export function createPersonalService(dependencies: PersonalDependencies) {
   const { pool, ownerId, refresh } = dependencies;
   const preferences = createPreferencesStore(pool, ownerId, dependencies.analytics);
   const schedules = createSchedules(dependencies);
   const memory = dependencies.memory;
+  async function assertOwnTarget(
+    action: string,
+    args: Record<string, unknown>,
+    turnId?: string,
+    client?: PoolClient,
+  ) {
+    if (!(action === 'model_select' && args.scope === 'task') || !turnId) return;
+    const id = z.uuid().safeParse(args.id);
+    if (!id.success)
+      throw Object.assign(new Error('Choose a task by its id.'), {
+        statusCode: 400,
+      });
+    const { rows } = await (client ?? pool).query<{ own: boolean }>(
+      `SELECT t.bot_id IS NOT DISTINCT FROM u.bot_id AS own FROM tasks t
+       JOIN turns u ON u.id=$3 AND u.owner_id=t.owner_id WHERE t.owner_id=$1 AND t.id=$2::uuid`,
+      [ownerId, id.data, turnId],
+    );
+    if (!rows.length)
+      throw Object.assign(new Error('Task not found.'), {
+        statusCode: 404,
+      });
+    if (!rows[0]!.own)
+      throw Object.assign(new Error('That task belongs to another chat.'), { statusCode: 403 });
+  }
   const searchHistory = createHistorySearch({ pool, ownerId });
   const learnedSkills = dependencies.learnedSkills;
+  const addedSkills = dependencies.addedSkills;
   const remembered = (
     operation: MemoryChange['operation'],
     actor: MemoryChange['actor'],
@@ -131,7 +170,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     }
     if (action === 'memory_forget') {
       const input = forgetReview.parse(args);
-      if ((await memory?.note(input.path, client)) !== input.note)
+      if ((await memory?.note(input.path, undefined, client)) !== input.note)
         throw Object.assign(new Error('The note changed. Review it before asking again.'), {
           statusCode: 409,
         });
@@ -153,8 +192,13 @@ export function createPersonalService(dependencies: PersonalDependencies) {
       if (!provenance.sourceMessageId || !provenance.ownerRooted)
         throw new Error('Only a request from the owner can forget a note.');
       const { path } = forgetInput.parse(args);
-      const note = await memory.note(path);
-      if (note === undefined) throw new Error('This note is no longer in memory.');
+      const note = await memory.note(path, await turnChat(provenance.turnId));
+      if (note === undefined)
+        throw new Error(
+          (await memory.note(path)) === undefined
+            ? 'This note is no longer in memory.'
+            : 'This note was saved in another chat. You can forget only your own notes.',
+        );
       return { path, note };
     }
     const { quote, ...change } = args;
@@ -248,20 +292,41 @@ export function createPersonalService(dependencies: PersonalDependencies) {
       afterCommit(options?.client ?? pool, refresh);
       return result;
     }
-    if (action === 'schedule_list') return schedules.list();
+    await assertOwnTarget(action, args, provenance?.turnId, options?.client);
+    if (action === 'schedule_list') {
+      const requested = args.botId !== undefined ? z.uuid().parse(args.botId) : undefined;
+      const chat =
+        requested !== undefined
+          ? requested
+          : await turnChat(provenance?.turnId, options?.client ?? pool);
+      return (await schedules.list()).filter((schedule) => (schedule.botId ?? null) === chat);
+    }
     if (action === 'schedule_record_observation')
       return schedules.recordObservation(provenance?.turnId ?? '', args, options?.client);
-    if (action === 'schedule_create') return schedules.create(args, provenance, options?.client);
+    if (action === 'schedule_create')
+      return savedSchedule(
+        await schedules.create(args, provenance, options?.client),
+        provenance?.turnId,
+        options?.client,
+      );
     if (action === 'schedule_update') {
       const { id, ...input } = args;
-      return schedules.update(String(id || ''), input, provenance, undefined, options?.client);
+      return savedSchedule(
+        await schedules.update(String(id || ''), input, provenance, undefined, options?.client),
+        provenance?.turnId,
+        options?.client,
+      );
     }
     if (action === 'schedule_pause' || action === 'schedule_cancel')
-      return schedules.update(
-        String(args.id || ''),
-        { enabled: false },
-        provenance,
-        undefined,
+      return savedSchedule(
+        await schedules.update(
+          String(args.id || ''),
+          { enabled: false },
+          provenance,
+          undefined,
+          options?.client,
+        ),
+        provenance?.turnId,
         options?.client,
       );
     if (action === 'memory_find') {
@@ -274,15 +339,27 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     }
     if (action === 'memory_control') {
       if (!memory) throw new Error('Memory is unavailable.');
-      const result = await memory.control(args, options?.client);
-      if (result.cleared) remembered('clear', 'agent');
+      const result = await memory.control(
+        args,
+        await turnChat(provenance?.turnId, options?.client ?? pool),
+        options?.client,
+      );
+      if (result.cleared) {
+        await addedSkills?.clear(options?.client);
+        remembered('clear', 'agent');
+      }
       afterCommit(options?.client ?? pool, refresh);
       return result;
     }
     if (action === 'memory_forget') {
       if (!memory) throw new Error('Memory is unavailable.');
       const input = forgetReview.parse(args);
-      const result = await memory.forget(input.path, input.note, options?.client);
+      const result = await memory.forget(
+        input.path,
+        input.note,
+        await turnChat(provenance?.turnId, options?.client ?? pool),
+        options?.client,
+      );
       remembered('forget', 'agent');
       return result;
     }
@@ -290,17 +367,22 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     throw new Error('This personal-data action is not available.');
   }
 
-  async function recall(text: string, before: Date | undefined, exclude: string | null) {
+  async function recall(
+    text: string,
+    before: Date | undefined,
+    exclude: string | null,
+    bot: string | null = null,
+  ) {
     const { rows } = await pool.query(
       `WITH terms AS (SELECT replace(plainto_tsquery('english',$2)::text,'&','|')::tsquery AS q),
        docs AS (
          SELECT m.id,m.role,m.text,m.created_at,to_tsvector('english',m.text) AS v FROM messages m CROSS JOIN terms
          WHERE m.owner_id=$1 AND m.role='user' AND m.approval_answer IS NULL AND ${activeThreadSql('m')} AND m.id IS DISTINCT FROM $4::uuid AND NOT ${withdrawnSql('m')}
-           AND m.created_at>COALESCE((SELECT chat_cleared_at FROM threads WHERE id=m.thread_id AND owner_id=$1),'-infinity')
+           AND m.created_at>COALESCE((SELECT chat_cleared_at FROM threads WHERE id=m.thread_id AND owner_id=$1),'-infinity') AND m.bot_id IS NOT DISTINCT FROM $5::uuid
            AND ($3::timestamptz IS NULL OR m.created_at<$3) AND to_tsvector('english',m.text) @@ terms.q),
        weights AS (
          SELECT w,ln(1+((SELECT count(*) FROM messages m WHERE m.owner_id=$1 AND ${activeThreadSql('m')}
-           AND m.created_at>COALESCE((SELECT chat_cleared_at FROM threads WHERE id=m.thread_id AND owner_id=$1),'-infinity'))-count(*)+0.5)/(count(*)+0.5)) AS idf
+           AND m.created_at>COALESCE((SELECT chat_cleared_at FROM threads WHERE id=m.thread_id AND owner_id=$1),'-infinity') AND m.bot_id IS NOT DISTINCT FROM $5::uuid)-count(*)+0.5)/(count(*)+0.5)) AS idf
          FROM (SELECT DISTINCT lexeme AS w FROM unnest(tsvector_to_array(to_tsvector('english',$2))) lexeme) words
          JOIN docs ON docs.v @@ quote_literal(w)::tsquery GROUP BY w),
        best AS (
@@ -310,7 +392,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
            ELSE ts_headline('english',best.text,terms.q,'StartSel="",StopSel="",MaxWords=50,MinWords=15,MaxFragments=2,FragmentDelimiter=" … "') END AS text,
          best.created_at AS "createdAt"
        FROM best CROSS JOIN terms ORDER BY best.created_at`,
-      [ownerId, text, before ?? null, exclude],
+      [ownerId, text, before ?? null, exclude, bot],
     );
     return rows as Array<{
       id: string;
@@ -323,7 +405,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
 
   async function memoryView(): Promise<MemoryView> {
     if (!memory) throw Object.assign(new Error('Memory is unavailable.'), { statusCode: 404 });
-    return memory.view();
+    return { ...(await memory.view()), addedSkills: (await addedSkills?.list()) ?? [] };
   }
 
   function registerRoutes(app: FastifyInstance) {
@@ -397,6 +479,30 @@ export function createPersonalService(dependencies: PersonalDependencies) {
         .parse(request.body);
       return changed(learnedSkills?.restore(skillName(request.params), version));
     });
+    app.post('/api/memory/skills', (request) => changed(learnedSkills?.create(request.body)));
+    app.post('/api/memory/added-skills/preview', (request) => {
+      if (!addedSkills)
+        throw Object.assign(new Error('Memory is unavailable.'), { statusCode: 404 });
+      return addedSkills.preview(request.body);
+    });
+    app.get('/api/memory/added-skills/local', () => {
+      if (!addedSkills)
+        throw Object.assign(new Error('Memory is unavailable.'), { statusCode: 404 });
+      return addedSkills.local();
+    });
+    app.post('/api/memory/added-skills', (request) => changed(addedSkills?.add(request.body)));
+    app.post('/api/memory/added-skills/:name/confirm', (request) =>
+      changed(addedSkills?.confirm(skillName(request.params), request.body)),
+    );
+    app.delete('/api/memory/added-skills/:name', (request) =>
+      changed(addedSkills?.forget(skillName(request.params))),
+    );
+    app.post('/api/memory/skill-archive/restore', (request) =>
+      changed(learnedSkills?.bringBack(request.body)),
+    );
+    app.post('/api/memory/skill-archive/forget', (request) =>
+      changed(learnedSkills?.forgetArchived(request.body)),
+    );
     app.patch('/api/memory/skills/:name', (request) =>
       changed(learnedSkills?.change(skillName(request.params), request.body)),
     );
@@ -413,11 +519,13 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     listSchedules: schedules.list,
     planFirstBrief: schedules.planFirstBrief,
     getSchedule: schedules.get,
+    removeSchedule: schedules.remove,
     manage,
     recall,
     validateReview,
     prepareScheduleChange: schedules.prepareChange,
     reviewMemory,
+    assertOwnTarget,
     memoryView,
     registerRoutes,
   };

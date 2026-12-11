@@ -166,6 +166,10 @@ function confirmationQuestion(value: string, data: unknown, bold = false) {
   return result + plain(text.slice(at));
 }
 
+export function plainMarkdown(value: string) {
+  return confirmationQuestion(value, undefined);
+}
+
 function scheduleConfirmation(data: unknown, ownerZone?: string | null) {
   const definition = (data as { details?: { scheduleDefinition?: Record<string, unknown> } })
     .details?.scheduleDefinition;
@@ -245,6 +249,7 @@ export async function loadConversationLanguage(
   threadId: string,
   owner?: { text: string; created_at: Date | string },
   background?: { turnId: string; sessionId: string },
+  botId: string | null = null,
 ) {
   const receipts = owner
     ? undefined
@@ -253,6 +258,7 @@ export async function loadConversationLanguage(
   const boundaryCte = background ? languageBoundarySql : '';
   const boundaryJoin = background ? 'CROSS JOIN boundary' : '';
   const boundaryFilter = background ? `AND ${backgroundVisibilitySql('$4')}` : '';
+  const botParam = background ? '$5::uuid' : '$3::uuid';
   const latest = (
     await pool.query<{ owner: LanguageRow; nod: LanguageRow }>(
       `${boundaryCte}SELECT ${
@@ -261,7 +267,8 @@ export async function loadConversationLanguage(
           : `(SELECT json_build_object('text',m.text,'created_at',m.created_at) FROM messages m
          ${boundaryJoin}
          LEFT JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-         WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.role='user' AND m.text<>'' AND m.hidden_at IS NULL
+         WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.bot_id IS NOT DISTINCT FROM ${botParam}
+           AND m.role='user' AND m.text<>'' AND m.hidden_at IS NULL
            AND m.approval_answer IS NULL AND NOT ${withdrawnSql('m')}
            ${receipts ? 'AND NOT EXISTS (SELECT 1 FROM chat_verification_submissions v WHERE v.message_id=m.id)' : ''}
            ${boundaryFilter}
@@ -270,12 +277,13 @@ export async function loadConversationLanguage(
         (SELECT json_build_object('text',m.text,'created_at',m.created_at) FROM messages m
          ${boundaryJoin}
          LEFT JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-         WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.role='assistant' AND m.text<>'' AND m.hidden_at IS NULL
+         WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.bot_id IS NOT DISTINCT FROM ${botParam}
+           AND m.role='assistant' AND m.text<>'' AND m.hidden_at IS NULL
            ${boundaryFilter}
          ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS nod`,
       background
-        ? [ownerId, threadId, background.turnId, background.sessionId]
-        : [ownerId, threadId],
+        ? [ownerId, threadId, background.turnId, background.sessionId, botId]
+        : [ownerId, threadId, botId],
     )
   ).rows[0];
   const sample = {
@@ -310,21 +318,29 @@ export function createCommunication(options: {
     const receipts = (
       await options.pool.query("SELECT to_regclass('chat_verification_submissions') AS name")
     ).rows[0]?.name;
-    const session = turnId
+    const turnMeta = turnId
       ? (
-          await options.pool.query<{ session_id: string }>(
-            'SELECT session_id FROM turns WHERE id=$1 AND owner_id=$2 AND thread_id=$3 AND background',
+          await options.pool.query<{
+            session_id: string;
+            background: boolean;
+            bot_id: string | null;
+          }>(
+            'SELECT session_id,background,bot_id FROM turns WHERE id=$1 AND owner_id=$2 AND thread_id=$3',
             [turnId, options.ownerId, threadId],
           )
-        ).rows[0]?.session_id
+        ).rows[0]
       : undefined;
-    const background = turnId && session ? { turnId, sessionId: session } : undefined;
+    const botId = turnMeta?.bot_id ?? null;
+    const background =
+      turnId && turnMeta?.background ? { turnId, sessionId: turnMeta.session_id } : undefined;
+    const botParam = background ? '$5::uuid' : '$3::uuid';
     const users = (
       await options.pool.query<{ text: string; created_at: Date }>(
         `${background ? languageBoundarySql : ''}SELECT m.text,m.created_at FROM messages m
          ${background ? 'CROSS JOIN boundary' : ''}
          LEFT JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-         WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.role='user' AND m.text<>'' AND m.approval_answer IS NULL AND NOT ${withdrawnSql('m')}
+         WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.bot_id IS NOT DISTINCT FROM ${botParam}
+           AND m.role='user' AND m.text<>'' AND m.approval_answer IS NULL AND NOT ${withdrawnSql('m')}
            ${receipts ? 'AND NOT EXISTS (SELECT 1 FROM chat_verification_submissions v WHERE v.message_id=m.id)' : ''}
            AND NOT EXISTS (
              SELECT 1 FROM messages offer, jsonb_array_elements(offer.suggestions->'tasks') task
@@ -332,8 +348,8 @@ export function createCommunication(options: {
            ${background ? `AND ${backgroundVisibilitySql('$4')}` : ''}
          ORDER BY m.created_at DESC,m.id DESC LIMIT 30`,
         background
-          ? [options.ownerId, threadId, background.turnId, background.sessionId]
-          : [options.ownerId, threadId],
+          ? [options.ownerId, threadId, background.turnId, background.sessionId, botId]
+          : [options.ownerId, threadId, botId],
       )
     ).rows;
     const sample = await loadConversationLanguage(
@@ -342,6 +358,7 @@ export function createCommunication(options: {
       threadId,
       users[0],
       background,
+      botId,
     );
     return {
       rememberedPreferences,

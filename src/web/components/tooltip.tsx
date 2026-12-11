@@ -17,6 +17,7 @@ const collisionAvoidance = { fallbackAxisSide: 'none' } as const;
 
 export interface TooltipProps {
   content?: string;
+  detail?: string;
   shortcut?: string;
   side?: 'top' | 'right' | 'bottom' | 'left';
   delay?: number;
@@ -26,6 +27,7 @@ export interface TooltipProps {
 
 export function Tooltip({
   content,
+  detail,
   shortcut,
   side = 'top',
   delay = 100,
@@ -106,10 +108,17 @@ export function Tooltip({
             <TooltipPrimitive.Popup
               id={id}
               role="tooltip"
-              className="tooltip-surface tooltip"
+              className={detail === undefined ? 'tooltip-surface tooltip' : 'tooltip tooltip-card'}
               data-analytics-private
             >
-              <span className="tooltip-label">{content}</span>
+              {detail === undefined ? (
+                <span className="tooltip-label">{content}</span>
+              ) : (
+                <>
+                  <strong className="tooltip-card-title">{content}</strong>
+                  {detail && <span className="tooltip-card-detail">{detail}</span>}
+                </>
+              )}
               {shortcut && <kbd>{shortcut}</kbd>}
             </TooltipPrimitive.Popup>
           </TooltipPrimitive.Positioner>

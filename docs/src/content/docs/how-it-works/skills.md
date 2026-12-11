@@ -56,7 +56,7 @@ The `skills` tool has these actions:
 
 - `{action: "list"}` returns the names and descriptions of built-in guides. Learned skills are listed in the owner context.
 - `{action: "read", name}` loads a guide's `SKILL.md` (along with any active owner overlays for that guide) or a learned skill. Add `file: "references/<name>.md"` to load one reference of a guide.
-- `{action: "save", name, description, body, overlayFor?}` and `{action: "patch", name, old, new}` write a learned skill or an overlay for a built-in guide without modifying the shipped default. Learned skills keep version history for rollback and auto-demote as stale after repeated turn failures. See [Learned skills](/how-it-works/memory/#learned-skills).
+- `{action: "save", name, description, body, overlayFor?}` and `{action: "patch", name, old, new}` write a learned skill or an overlay for a built-in guide without modifying the shipped default. Learned skills keep version history for rollback and auto-demote as stale after repeated turn failures. See [Learned skills](/how-it-works/memory/#learned-skills). Only Nod saves and changes skills: in a bot's chat the tool has no `save` or `patch`, and the server refuses both there.
 
 The system prompt tells the model to pick a guide by the task's purpose, the user's constraints and the required result. A compound task can load more than one guide. After compaction, the model can read a guide again.
 
@@ -114,4 +114,5 @@ These results don't establish a general quality or safety gain. The booking, bud
 - [Agent runtime](/how-it-works/agent-runtime/)
 - [Architecture](/how-it-works/architecture/)
 - [How memory works](/how-it-works/memory/)
+- [Skills in Settings](/use/skills/)
 - [Capability evals](/contribute/evals/)

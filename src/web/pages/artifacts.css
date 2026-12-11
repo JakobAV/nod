@@ -3,9 +3,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: minmax(0, 1fr);
-  height: 100%;
+  height: calc(100% - 57px);
   min-height: 0;
   container-type: inline-size;
+}
+.main-workspace > .page-header + .artifacts-workspace {
+  padding-top: 0;
 }
 .artifacts-scroll {
   grid-column: 1;

@@ -652,7 +652,7 @@ test(
 async function createFixtureTables(pool: pg.Pool, owner: string) {
   await pool.query(`CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text NOT NULL,status text NOT NULL DEFAULT 'idle',created_at timestamptz NOT NULL DEFAULT now(),archived_at timestamptz);
     CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid NOT NULL REFERENCES threads(id),session_id uuid GENERATED ALWAYS AS (thread_id) STORED,message_id uuid,source text NOT NULL DEFAULT 'user',source_id text UNIQUE,channel text NOT NULL DEFAULT 'web',channel_source_id text,status text NOT NULL DEFAULT 'queued',waiting_reason text,handoff_browser_id text,created_at timestamptz NOT NULL DEFAULT now(),started_at timestamptz);
-    CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text NOT NULL,role text NOT NULL,text text NOT NULL,thread_id uuid REFERENCES threads(id),turn_id uuid REFERENCES turns(id),attachments jsonb NOT NULL DEFAULT '[]',presentation jsonb,answer_choices jsonb,reply_to_message_id uuid,delivered_channel text,hidden_at timestamptz,created_at timestamptz NOT NULL DEFAULT now())`);
+    CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text NOT NULL,role text NOT NULL,text text NOT NULL,thread_id uuid REFERENCES threads(id),turn_id uuid REFERENCES turns(id),attachments jsonb NOT NULL DEFAULT '[]',presentation jsonb,answer_choices jsonb,reply_to_message_id uuid,delivered_channel text,hidden_at timestamptz,bot_id uuid,created_at timestamptz NOT NULL DEFAULT now())`);
   const threadId = randomUUID();
   await pool.query('INSERT INTO threads(id,owner_id) VALUES($1,$2)', [threadId, owner]);
   return threadId;
@@ -4838,7 +4838,9 @@ test(
   async (t) => {
     const { createActivity } = await import('../src/server/activity.ts');
     const { pool, threadId, receive, turnOf, reply, create } = await outboxFixture(t);
-    await pool.query(`CREATE TABLE tasks(id uuid,owner_id text,session_id uuid,title text,now_text text,message_id uuid,created_at timestamptz);
+    await pool.query(`CREATE TABLE bots(id uuid PRIMARY KEY,owner_id text NOT NULL);
+      ALTER TABLE turns ADD COLUMN IF NOT EXISTS bot_id uuid;
+      CREATE TABLE tasks(id uuid,owner_id text,session_id uuid,title text,now_text text,message_id uuid,created_at timestamptz);
       CREATE TABLE turn_events(id uuid DEFAULT gen_random_uuid(),turn_id uuid,type text,summary text,site text,detail text,call_id uuid,run_id uuid,created_at timestamptz DEFAULT clock_timestamp());`);
     const channels = await create();
     const activity = createActivity({ pool, ownerId: 'local-development' });
@@ -4928,11 +4930,11 @@ test(
         );
         return id;
       };
-      const ask = async (text: string, seconds: number) => {
+      const ask = async (text: string, seconds: number, bot: string | null = null) => {
         const turn = await webTurn('waiting', 'question');
         await pool.query(
-          `INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id,answer_choices,created_at)
-           VALUES($1,'local-development','assistant',$2,$3,$4,$5,now()+make_interval(secs=>$6))`,
+          `INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id,answer_choices,created_at,bot_id)
+           VALUES($1,'local-development','assistant',$2,$3,$4,$5,now()+make_interval(secs=>$6),$7)`,
           [
             randomUUID(),
             text,
@@ -4946,14 +4948,25 @@ test(
               multiple: false,
             }),
             seconds,
+            bot,
           ],
         );
       };
+      const penny = randomUUID();
       await reply(await webTurn('running'), 'Reading the synthetic folder.', randomUUID(), 1);
       await ask('Shall I read the synthetic document?', 2);
       await channels.drain();
       assert.ok(sent.some((text) => text.includes('Shall I read the synthetic document?')));
       assert.ok(!sent.some((text) => text.includes('Reading the synthetic folder.')));
+      await ask('Shall Penny pay the synthetic bill?', 2.5, penny);
+      await pool.query(
+        `INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id,bot_id,created_at)
+         SELECT $1,'local-development','assistant','Penny found the synthetic bill.',$2,turn_id,$3,
+           now()+interval '2.5 seconds' FROM channel_inbox`,
+        [randomUUID(), threadId, penny],
+      );
+      await channels.drain();
+      assert.ok(!sent.some((text) => text.includes('Penny')));
       const back = await webTurn('succeeded');
       await pool.query(
         `INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id,created_at)

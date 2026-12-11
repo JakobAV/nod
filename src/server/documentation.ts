@@ -24,6 +24,7 @@ function tokens(text: string) {
 }
 
 const phrase = (text: string) => tokens(text).join(' ');
+const wordSet = (text: string) => new Set(tokens(text));
 
 function words(text: string) {
   return tokens(text).filter((word) => !stopWords.has(word));
@@ -60,6 +61,7 @@ export function createDocumentation(root: string): Documentation {
   const load = async () => {
     const sections = [];
     for (const file of (await files(root)).sort()) {
+      if (relative(root, file).replaceAll('\\', '/').startsWith('contribute/')) continue;
       const source = await readFile(file, 'utf8');
       const frontmatter = source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
       const title =
@@ -116,6 +118,7 @@ export function createDocumentation(root: string): Documentation {
         const terms = new Map<string, number>();
         for (const word of tokens) terms.set(word, (terms.get(word) ?? 0) + 1);
         const labels = new Set(words(`${title} ${start.heading}`));
+        const headingWords = wordSet(`${title} ${start.heading}`);
         sections.push({
           id,
           title,
@@ -124,6 +127,7 @@ export function createDocumentation(root: string): Documentation {
           content,
           terms,
           labels,
+          headingWords,
           titlePhrase: phrase(title),
           headingPhrase: phrase(start.heading),
           length: Math.max(1, tokens.length),
@@ -149,6 +153,19 @@ export function createDocumentation(root: string): Documentation {
       const { sections, frequencies, averageLength } = await index();
       const terms = [...new Set(words(query))];
       const queryPhrase = phrase(query);
+      const queryWords = [...new Set(tokens(query))];
+      const headingMatch = (section: (typeof sections)[number]) => {
+        const matched = queryWords.filter((word) => section.headingWords.has(word)).length;
+        return matched >= Math.min(2, queryWords.length) ? matched / section.headingWords.size : 0;
+      };
+      const relevance = (section: (typeof sections)[number]) =>
+        terms.reduce((score, word) => {
+          const frequency = section.terms.get(word) ?? 0;
+          const normalized =
+            (frequency * 2.2) /
+            (frequency + 1.2 * (0.25 + (0.75 * section.length) / averageLength));
+          return score + weights.get(word)! * normalized * (section.labels.has(word) ? 2 : 1);
+        }, 0);
       const weights = new Map(
         terms.map((word) => [
           word,
@@ -169,13 +186,7 @@ export function createDocumentation(root: string): Documentation {
                 : section.titlePhrase === queryPhrase
                   ? 1
                   : 0,
-            score: terms.reduce((score, word) => {
-              const frequency = section.terms.get(word) ?? 0;
-              const normalized =
-                (frequency * 2.2) /
-                (frequency + 1.2 * (0.25 + (0.75 * section.length) / averageLength));
-              return score + weights.get(word)! * normalized * (section.labels.has(word) ? 2 : 1);
-            }, 0),
+            score: terms.length ? relevance(section) : headingMatch(section),
           };
         })
         .filter(({ score, priority }) => score > 0 || priority > 0)

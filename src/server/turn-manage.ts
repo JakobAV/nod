@@ -10,6 +10,7 @@ import type { createLearnedSkills } from './learned-skills.ts';
 import { limitsInput, type createLedger } from './ledger.ts';
 import type { createMemoryLearning } from './memory-learning.ts';
 import type { createPersonalService } from './personal.ts';
+import type { AddedSkills } from './added-skills.ts';
 import { channelConnected } from './phone-offer.ts';
 import type { createProactivity } from './proactivity.ts';
 import { insertBugReportDraft, withTurnLock, type TurnRef } from './thread.ts';
@@ -45,6 +46,7 @@ export function createTurnManage(options: {
   triage: TriageService;
   describeModelChoice(input: Record<string, unknown>): Promise<Record<string, unknown> | undefined>;
   learnedSkills: LearnedSkillsService;
+  addedSkills?: Pick<AddedSkills, 'draft'>;
   turnUsedSkills: Map<string, Set<string>>;
   learning: MemoryLearningService;
   getChannels(): ChannelsService | undefined;
@@ -61,6 +63,7 @@ export function createTurnManage(options: {
     triage,
     describeModelChoice,
     learnedSkills,
+    addedSkills,
     turnUsedSkills,
     learning,
     getChannels,
@@ -161,6 +164,7 @@ export function createTurnManage(options: {
         `NOD_${action}`,
         {
           ...input,
+          ...(prepared?.botName ? { botName: prepared.botName } : {}),
           ...(targetModel ? { targetModel } : {}),
           ...(current ? { currentSchedule: current } : {}),
           ...(rule === undefined ? {} : { currentNotificationRule: rule }),
@@ -193,6 +197,7 @@ export function createTurnManage(options: {
             }
           : undefined,
         details: {
+          ...(prepared?.botName ? { botName: prepared.botName } : {}),
           ...(targetModel ? { targetModel } : {}),
           ...(verdict.confirm ? { reason: verdict.reason } : {}),
           ...(current ? { schedule: current } : {}),
@@ -216,6 +221,29 @@ export function createTurnManage(options: {
         ...(verdict.confirm ? {} : { basis: verdict.basis }),
         admit,
         details: verdict.confirm ? { reason: verdict.reason } : {},
+      });
+    }
+    if (action === 'skill_add') {
+      const origin = await turnOrigin(turn.turnId);
+      if (origin?.source !== 'user' || !provenance.sourceMessageId)
+        throw new Error('Only a chat message from the owner can add a skill.');
+      if (!addedSkills) throw new Error('Adding skills is unavailable.');
+      const { action: _action, ...input } = args;
+      const { args: draft, message } = await addedSkills.draft(
+        input,
+        turn,
+        (operation) => withTurnLock(turn.turnId, operation),
+        signal,
+      );
+      return getApprovals().request(turn, 'NOD_skill_add', draft, {
+        ...provenance,
+        signal,
+        admit,
+        presentation: {
+          question: message,
+          action: draft.replaces ? 'Update' : 'Add',
+          decline: 'Cancel',
+        },
       });
     }
     if (action === 'skill_read') {

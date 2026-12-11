@@ -1,3 +1,5 @@
+import { botIdOf } from './bots';
+
 export const feedbackClient: {
   sources: EventSource[];
   lastEventAt: number | null;
@@ -33,6 +35,8 @@ export function feedbackClientState() {
   const source = feedbackClient.sources.at(-1);
   const locale = navigator.language;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const path = window.location.pathname;
+  const chat = path === '/' ? 'main' : (botIdOf(path) ?? null);
   return {
     online: navigator.onLine,
     visibility: document.visibilityState === 'visible' ? 'visible' : 'hidden',
@@ -48,5 +52,6 @@ export function feedbackClientState() {
     clockOffsetMs:
       clockOffsetMs === null ? null : Math.min(1e12, Math.max(-1e12, Math.round(clockOffsetMs))),
     uptimeMs: age(performance.now()),
+    chat,
   };
 }

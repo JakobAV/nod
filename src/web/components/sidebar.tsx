@@ -1,161 +1,105 @@
-import { type Ref, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { LayoutGrid, Moon, Settings, Sun } from './icons';
-import { BrandMark } from './brand';
-import { SidebarTeamBots, TeamBotsCard } from './team-bots-card';
-import { Tooltip } from './tooltip';
-import { DialogTrigger } from './ui';
-import { desktopSettingsAvailable } from '../lib/desktop';
-import type { AccountControls } from './account-menu';
-import { currentTheme, setTheme, subscribeTheme } from '../lib/theme';
-import {
-  isEditingTarget,
-  navigationShortcut,
-  shortcutLabel,
-  sidebarItems,
-} from '../lib/navigation';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { isEditingTarget, navigationShortcut } from '../lib/navigation';
+import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
+
+const defaultWidth = 260;
+const minimumWidth = 240;
+const maximumWidth = 420;
+const collapseWidth = 190;
+const railWidth = 86;
+
+const clampWidth = (value: number) =>
+  Math.round(Math.min(Math.max(value, minimumWidth), maximumWidth));
+
+function savedWidth() {
+  const value = Number(readUiPreference('nod.sidebar-width'));
+  return value ? clampWidth(value) : defaultWidth;
+}
 
 export function Sidebar({
-  path,
-  collapsed = false,
-  unreadCount = 0,
-  unreadPending = false,
-  presence,
+  nav,
+  panelHidden = false,
   onToggle,
   onNavigate,
-  account,
-  actionsRef,
 }: {
-  path: string;
-  collapsed?: boolean;
-  unreadCount?: number;
-  unreadPending?: boolean;
-  presence?: 'working' | 'waiting';
+  nav: React.ReactNode;
+  panelHidden?: boolean;
   onToggle(): void;
   onNavigate(path: string): void;
-  account?: AccountControls;
-  actionsRef?: Ref<HTMLDivElement>;
 }) {
-  const [hints, setHints] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const unreadLabel =
-    unreadCount > 99
-      ? 'More than 99 unread messages'
-      : unreadPending
-        ? unreadCount
-          ? `${unreadCount} or more unread messages`
-          : 'Checking unread messages'
-        : `${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`;
-  const chatLabel = [
-    'Chat',
-    unreadCount || unreadPending ? unreadLabel : null,
-    presence === 'waiting' ? 'waiting for you' : presence === 'working' ? 'Nod is working' : null,
-  ]
-    .filter(Boolean)
-    .join(', ');
-  const unreadBadge =
-    unreadCount || unreadPending ? (
-      <span className="chat-unread-badge" aria-hidden="true">
-        {unreadCount > 99
-          ? '99+'
-          : unreadPending
-            ? unreadCount
-              ? `${unreadCount}+`
-              : '…'
-            : unreadCount}
-      </span>
-    ) : null;
-  const statusDot = presence ? (
-    <span className="chat-status-dot" data-state={presence} aria-hidden="true" />
-  ) : null;
-  const mobileTrigger = useRef<HTMLButtonElement>(null);
-  const mobileSheetBody = useRef<HTMLDivElement>(null);
-  const theme = useSyncExternalStore(subscribeTheme, currentTheme, () => 'light');
-  const ThemeIcon = theme === 'dark' ? Sun : Moon;
-  const themeLabel = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
-  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const desktop = desktopSettingsAvailable();
   const navigate = useRef(onNavigate);
   navigate.current = onNavigate;
-  const toggles = useRef({ onToggle, account });
-  toggles.current = { onToggle, account };
-  const closeMobileMenu = () => {
-    setMobileMenuOpen(false);
-    (window.innerWidth <= 640
-      ? mobileTrigger.current
-      : document.getElementById('workspace')
-    )?.focus();
-  };
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [path]);
-  useEffect(() => {
-    const resize = () => {
-      if (window.innerWidth > 640) setMobileMenuOpen(false);
+  const toggle = useRef(onToggle);
+  toggle.current = onToggle;
+  const aside = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(savedWidth);
+  const [preview, setPreview] = useState<boolean>();
+  const rail = preview ?? panelHidden;
+  function saveWidth(next: number) {
+    setWidth(next);
+    writeUiPreference('nod.sidebar-width', String(next));
+  }
+  function resize(event: ReactPointerEvent<HTMLDivElement>) {
+    const left = aside.current?.getBoundingClientRect().left;
+    if (left === undefined || event.button !== 0) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const start = width;
+    let latest = width;
+    let collapse = panelHidden;
+    document.documentElement.classList.add('is-resizing-sidebar');
+    const follow = (move: PointerEvent) => {
+      const raw = move.clientX - left;
+      collapse = raw < collapseWidth;
+      setPreview(collapse);
+      if (!collapse) {
+        latest = clampWidth(raw);
+        setWidth(latest);
+      }
     };
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
-  }, []);
+    const stop = () => {
+      document.documentElement.classList.remove('is-resizing-sidebar');
+      handle.removeEventListener('pointermove', follow);
+      setPreview(undefined);
+      if (collapse) setWidth(start);
+      else saveWidth(latest);
+      if (collapse !== panelHidden) toggle.current();
+    };
+    handle.addEventListener('pointermove', follow);
+    handle.addEventListener('pointerup', stop, { once: true });
+    handle.addEventListener('pointercancel', stop, { once: true });
+  }
   useEffect(() => {
-    if (!desktop) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let focusFrame: number | undefined;
-    const clear = () => {
-      clearTimeout(timer);
-      timer = undefined;
-      setHints(false);
-    };
-    const hintsBlocked = () =>
-      document.hidden ||
-      window.innerWidth <= 640 ||
-      isEditingTarget(document.activeElement) ||
-      Boolean(
-        document.querySelector(
-          '[role="dialog"], [role="alertdialog"], dialog[open], [role="menu"], [role="listbox"]',
-        ),
-      );
     const down = (event: KeyboardEvent) => {
-      const eventPath = event.composedPath();
       const action = navigationShortcut(event, mac);
-      const composerNavigation =
-        action?.type === 'navigate' &&
+      if (!action || event.defaultPrevented) return;
+      const composer =
+        action.type === 'navigate' &&
         event.target instanceof Element &&
         event.target.closest('.composer .composer-editor[contenteditable="true"]') ===
           document.activeElement;
       if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        ((eventPath.some(isEditingTarget) || isEditingTarget(document.activeElement)) &&
-          !composerNavigation) ||
-        eventPath.some(
-          (target) =>
-            target instanceof Element &&
-            Boolean(target.closest('[role="dialog"],[role="alertdialog"]')),
-        )
-      ) {
-        clear();
+        (event.composedPath().some(isEditingTarget) || isEditingTarget(document.activeElement)) &&
+        !composer
+      )
         return;
-      }
       if (
-        event.key === (mac ? 'Meta' : 'Control') &&
-        !event.altKey &&
-        !event.shiftKey &&
-        !(mac ? event.ctrlKey : event.metaKey)
-      ) {
-        if (!event.repeat && !timer)
-          timer = setTimeout(() => {
-            if (!hintsBlocked()) setHints(true);
-          }, 650);
+        event
+          .composedPath()
+          .some(
+            (target) =>
+              target instanceof Element &&
+              Boolean(target.closest('[role="dialog"],[role="alertdialog"]')),
+          )
+      )
         return;
-      }
-      clear();
-      if (!action) return;
       event.preventDefault();
       event.stopPropagation();
       if (action.type === 'sidebar') {
-        if (window.innerWidth <= 640) setMobileMenuOpen((open) => !open);
-        else toggles.current.onToggle();
+        if (window.innerWidth > 760) toggle.current();
         return;
       }
       navigate.current(action.path);
@@ -169,271 +113,51 @@ export function Sidebar({
         target?.focus();
       });
     };
-    const up = (event: KeyboardEvent) => {
-      if (!(mac ? event.metaKey : event.ctrlKey)) clear();
-    };
-    const focus = () => {
-      if (hintsBlocked()) clear();
-    };
     window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    window.addEventListener('blur', clear);
-    window.addEventListener('pointerdown', clear, true);
-    window.addEventListener('resize', clear);
-    document.addEventListener('focusin', focus);
-    document.addEventListener('scroll', clear, true);
-    document.addEventListener('visibilitychange', clear);
     return () => {
-      clearTimeout(timer);
       if (focusFrame !== undefined) window.cancelAnimationFrame(focusFrame);
       window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-      window.removeEventListener('blur', clear);
-      window.removeEventListener('pointerdown', clear, true);
-      window.removeEventListener('resize', clear);
-      document.removeEventListener('focusin', focus);
-      document.removeEventListener('scroll', clear, true);
-      document.removeEventListener('visibilitychange', clear);
     };
-  }, [mac, desktop]);
+  }, [mac]);
   return (
-    <aside className="sidebar" aria-label="Sidebar">
-      <div className="sidebar-header">
-        <a
-          href="/"
-          className="brand"
-          aria-label="Nod"
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            onNavigate('/');
-          }}
-        >
-          <BrandMark />
-          <span>Nod</span>
-        </a>
-      </div>
-      <nav className="main-nav" aria-label="Main navigation" id="sidebar-navigation">
-        <ul
-          onKeyDown={(event) => {
-            if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-            const links = Array.from(event.currentTarget.querySelectorAll('a'));
-            const index = links.indexOf(document.activeElement as HTMLAnchorElement);
-            const next =
-              event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? links.length - 1
-                  : event.key === 'ArrowDown' || event.key === 'ArrowRight'
-                    ? (index + 1) % links.length
-                    : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
-                      ? (index - 1 + links.length) % links.length
-                      : -1;
-            if (next < 0) return;
-            event.preventDefault();
-            links[next]?.focus();
-          }}
-        >
-          {sidebarItems.map((item) => {
-            const Icon = item.icon;
-            const label = desktop ? shortcutLabel(item.key, mac) : undefined;
-            return (
-              <li key={item.path}>
-                <Tooltip content={item.label} shortcut={label} side="right" forceOpen={hints}>
-                  <a
-                    href={item.path}
-                    aria-label={item.path === '/' ? chatLabel : item.label}
-                    aria-current={path === item.path ? 'page' : undefined}
-                    aria-keyshortcuts={
-                      desktop ? `${mac ? 'Meta' : 'Control'}+${item.key}` : undefined
-                    }
-                    className={`nav-link ${path === item.path ? 'nav-link-active' : ''}`}
-                    onClick={(event) => {
-                      if (
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey ||
-                        event.button !== 0
-                      )
-                        return;
-                      event.preventDefault();
-                      onNavigate(item.path);
-                    }}
-                  >
-                    <span className="nav-icon">
-                      <Icon size={20} solid={path === item.path} aria-hidden="true" />
-                      {item.path === '/' && unreadBadge}
-                      {item.path === '/' && statusDot}
-                    </span>
-                    <span className="nav-label">{item.label}</span>
-                  </a>
-                </Tooltip>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      <div className="mobile-top-bar">
-        <a
-          href="/"
-          className="mobile-chat-link"
-          aria-label={chatLabel}
-          aria-current={path === '/' ? 'page' : undefined}
-          onClick={(event) => {
-            if (
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey ||
-              event.button !== 0
-            )
-              return;
-            event.preventDefault();
-            setMobileMenuOpen(false);
-            onNavigate('/');
-          }}
-        >
-          <span className="nav-icon">
-            <BrandMark />
-            {unreadBadge}
-            {statusDot}
-          </span>
-        </a>
-        <div className="mobile-toolbar-actions" ref={actionsRef} />
-        <DialogPrimitive.Root
-          open={mobileMenuOpen}
-          onOpenChange={(open) => {
-            if (open) setMobileMenuOpen(true);
-            else closeMobileMenu();
-          }}
-        >
-          <DialogTrigger
-            ref={mobileTrigger}
-            className="mobile-menu-trigger"
-            aria-label="Navigation menu"
-          >
-            <LayoutGrid size={24} aria-hidden="true" />
-          </DialogTrigger>
-          <DialogPrimitive.Portal>
-            <DialogPrimitive.Backdrop className="mobile-sheet-backdrop" />
-            <DialogPrimitive.Popup
-              className="mobile-sheet"
-              aria-label="Navigation menu"
-              initialFocus={mobileSheetBody}
-              finalFocus={false}
-            >
-              <div ref={mobileSheetBody} className="mobile-sheet-body" tabIndex={-1}>
-                <nav className="mobile-sections" aria-label="Sections">
-                  {sidebarItems.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <a
-                        key={item.path}
-                        href={item.path}
-                        className="mobile-section"
-                        aria-label={item.path === '/' ? chatLabel : item.label}
-                        aria-current={path === item.path ? 'page' : undefined}
-                        onClick={(event) => {
-                          if (
-                            event.metaKey ||
-                            event.ctrlKey ||
-                            event.shiftKey ||
-                            event.altKey ||
-                            event.button !== 0
-                          )
-                            return;
-                          event.preventDefault();
-                          closeMobileMenu();
-                          onNavigate(item.path);
-                        }}
-                      >
-                        <span className="nav-icon">
-                          <Icon size={20} solid={path === item.path} aria-hidden="true" />
-                        </span>
-                        <span>{item.label}</span>
-                        {item.path === '/' && unreadBadge}
-                      </a>
-                    );
-                  })}
-                </nav>
-                {account && (
-                  <>
-                    {!account.teamBotsDismissed && (
-                      <div className="mobile-sheet-team-bots">
-                        <TeamBotsCard
-                          notified={account.teamBotsNotified}
-                          location="mobile_menu"
-                          onNotify={account.onTeamBotsNotify}
-                          onDismiss={account.onTeamBotsDismiss}
-                        />
-                      </div>
-                    )}
-                    <div className="mobile-sheet-actions">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          closeMobileMenu();
-                          queueMicrotask(() =>
-                            account.onSettings('General', mobileTrigger.current ?? undefined),
-                          );
-                        }}
-                      >
-                        <Settings size={20} aria-hidden="true" />
-                        <span>Settings</span>
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </DialogPrimitive.Popup>
-          </DialogPrimitive.Portal>
-        </DialogPrimitive.Root>
-      </div>
-      <div className="sidebar-bottom">
-        {!account && (
-          <Tooltip content={themeLabel} side="right">
-            <button
-              type="button"
-              className="nav-link theme-toggle"
-              aria-label={themeLabel}
-              onClick={toggleTheme}
-            >
-              <ThemeIcon size={20} aria-hidden="true" />
-              <span className="nav-label">{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
-            </button>
-          </Tooltip>
-        )}
-        {account && (
-          <>
-            <SidebarTeamBots
-              collapsed={collapsed}
-              notified={account.teamBotsNotified}
-              dismissed={account.teamBotsDismissed}
-              onNotify={account.onTeamBotsNotify}
-              onDismiss={account.onTeamBotsDismiss}
-            />
-            <Tooltip
-              content="Settings"
-              shortcut={desktop ? shortcutLabel(',', mac) : undefined}
-              side="right"
-              forceOpen={hints}
-            >
-              <button
-                type="button"
-                className={`nav-link ${path.startsWith('/settings') ? 'nav-link-active' : ''}`}
-                aria-label="Settings"
-                aria-current={path.startsWith('/settings') ? 'page' : undefined}
-                aria-keyshortcuts={desktop ? `${mac ? 'Meta' : 'Control'}+,` : undefined}
-                onClick={(event) => account.onSettings('General', event.currentTarget)}
-              >
-                <Settings size={20} solid={path.startsWith('/settings')} aria-hidden="true" />
-                <span className="nav-label">Settings</span>
-              </button>
-            </Tooltip>
-          </>
-        )}
-      </div>
-    </aside>
+    <>
+      <aside
+        ref={aside}
+        className={`sidebar${rail ? ' sidebar-rail' : ''}`}
+        aria-label="Sidebar"
+        style={{ ['--sidebar-width' as string]: `${width}px` }}
+      >
+        {nav}
+      </aside>
+      <div
+        className="sidebar-resize"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
+        aria-valuemin={railWidth}
+        aria-valuemax={maximumWidth}
+        aria-valuenow={rail ? railWidth : width}
+        tabIndex={0}
+        onPointerDown={resize}
+        onDoubleClick={() => {
+          saveWidth(defaultWidth);
+          if (panelHidden) toggle.current();
+        }}
+        onKeyDown={(event) => {
+          if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+          event.preventDefault();
+          const grow = event.key === 'ArrowRight';
+          if (panelHidden) {
+            if (grow) toggle.current();
+            return;
+          }
+          if (!grow && width <= minimumWidth) {
+            toggle.current();
+            return;
+          }
+          saveWidth(clampWidth(width + (grow ? 24 : -24)));
+        }}
+      />
+    </>
   );
 }

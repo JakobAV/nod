@@ -1,8 +1,9 @@
 import { constants, existsSync } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { lstat, open, readdir } from 'node:fs/promises';
 import os from 'node:os';
 import { join } from 'node:path';
 import type { Pool } from 'pg';
+import { botIdentity, threadIdentity } from '../ports/thread-identity.ts';
 import { feedbackLimits, type FeedbackContext } from '../shared/feedback.ts';
 import { parseFeedbackActivity, type FeedbackActivity } from '../shared/feedback-activity.ts';
 import { integrationServiceIds } from '../shared/integrations.ts';
@@ -34,6 +35,7 @@ export interface FeedbackClientState {
   timeZone?: string;
   clockOffsetMs?: number | null;
   uptimeMs?: number;
+  chat?: string | null;
 }
 
 export interface FeedbackReportOptions {
@@ -68,6 +70,7 @@ const providers = [
 ];
 const tools = [
   'apps',
+  'bot',
   'codemode',
   'files',
   'flights',
@@ -128,7 +131,14 @@ const usageOperations = [
   'transcribe',
   'synthesize',
 ];
-const protectedLists = ['failures', 'startupLog', 'settings', 'modelSettings', 'channelSettings'];
+const protectedLists = [
+  'failures',
+  'startupLog',
+  'settings',
+  'modelSettings',
+  'channelSettings',
+  'bots',
+];
 const channels = ['web', 'telegram', 'whatsapp'];
 const efforts = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 const outcomes = ['succeeded', 'failed', 'cancelled'];
@@ -185,6 +195,7 @@ function clip(value: unknown) {
 function tool(value: unknown) {
   const name = typeof value === 'string' ? value.replaceAll(' ', '_') : '';
   if (name.startsWith('mcp__')) return 'mcp';
+  if (name.startsWith('skills_')) return 'skills';
   if (['read', 'bash', 'edit', 'write', 'find', 'ls', 'grep'].includes(name)) return 'workspace';
   if (['web_search', 'fetch_content', 'get_search_content', 'code_search'].includes(name))
     return 'web';
@@ -278,10 +289,79 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
       lists[name] = [];
     }
   }
+  const bot = (value: unknown) =>
+    alias('b', typeof value === 'string' ? value.toLowerCase() : null) ?? 'main';
+  const botStatus = (status: unknown) =>
+    status === 'queued' || status === 'running'
+      ? 'working'
+      : status === 'waiting'
+        ? 'needs_you'
+        : status === 'failed'
+          ? 'failed'
+          : 'idle';
+  const selectedModel = (value: unknown) => {
+    if (value === 'light') return 'light';
+    const selection = record(value);
+    return typeof selection.modelId === 'string'
+      ? {
+          connection: alias('modelConnection', selection.connectionId),
+          model: modelId(selection.modelId),
+          effort: choice(selection.effort, efforts),
+        }
+      : null;
+  };
+  const teamNotes = new Set<string>();
+  if (options.dataRoot) {
+    try {
+      const threadResult = await options.pool.query<{ id: string }>(
+        'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL LIMIT 1',
+        [options.ownerId],
+      );
+      const activeThreadId = threadResult.rows[0]?.id;
+      if (activeThreadId) {
+        const teamDir = join(
+          options.dataRoot,
+          'workspaces',
+          threadIdentity(activeThreadId),
+          'team',
+        );
+        for (const entry of await readdir(teamDir)) {
+          if (!entry.endsWith('.md')) continue;
+          const id = entry.slice(0, -3);
+          try {
+            botIdentity(id);
+            const info = await lstat(join(teamDir, entry));
+            if (info.isFile() && info.size > 0) teamNotes.add(id.toLowerCase());
+          } catch {}
+        }
+      }
+    } catch {}
+  }
+  await collect(
+    'bots',
+    `SELECT b.id,b.model,btrim(b.instructions)<>'' AS has_instructions,t.status AS turn_status,
+     (SELECT count(*)::int FROM schedules s WHERE s.owner_id=b.owner_id AND to_jsonb(s)->>'bot_id'=b.id::text) AS schedule_count
+     FROM bots b
+     LEFT JOIN LATERAL (
+       SELECT u.status FROM turns u WHERE u.owner_id=b.owner_id AND to_jsonb(u)->>'bot_id'=b.id::text
+       ORDER BY u.created_at DESC,u.id DESC LIMIT 1
+     ) t ON true
+     WHERE b.owner_id=$1 AND b.archived_at IS NULL
+     ORDER BY b.created_at DESC,b.id DESC`,
+    (row) => ({
+      id: bot(row.id),
+      status: botStatus(row.turn_status),
+      model: selectedModel(row.model),
+      scheduleCount: amount(row.schedule_count),
+      hasInstructions: row.has_instructions === true,
+      hasTeamNote: typeof row.id === 'string' && teamNotes.has(row.id.toLowerCase()),
+    }),
+    [options.ownerId],
+  );
   await Promise.all([
     collect(
       'messages',
-      `SELECT id,turn_id,role,created_at,char_length(text) AS characters,
+      `SELECT id,turn_id,to_jsonb(messages)->>'bot_id' AS bot_id,role,created_at,char_length(text) AS characters,
        CASE WHEN text IS NULL THEN NULL WHEN octet_length(text)<=65536 THEN text ELSE '[message omitted: content limit]' END AS text,
        CASE WHEN jsonb_typeof(attachments)='array' THEN jsonb_array_length(attachments) ELSE 0 END AS attachment_count,
        reply_to_message_id IS NOT NULL AS has_reply
@@ -289,6 +369,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
       (row) => ({
         id: alias('m', row.id),
         turnId: alias('t', row.turn_id),
+        botId: bot(row.bot_id),
         role: choice(row.role, ['user', 'assistant', 'system']),
         ageMs: age(row.created_at),
         characters: amount(row.characters),
@@ -301,7 +382,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
     ),
     collect(
       'turns',
-      `SELECT id,parent_turn_id,session_id,source,split_part(channel,':',1) AS channel,status,background,proactive,waiting_reason,
+      `SELECT id,parent_turn_id,session_id,to_jsonb(turns)->>'bot_id' AS bot_id,source,split_part(channel,':',1) AS channel,status,background,proactive,waiting_reason,
        EXISTS(SELECT 1 FROM turn_events e WHERE e.turn_id=turns.id AND e.type='source_screened') AS screened,
        error IS NOT NULL AS error_present,
        CASE WHEN error IS NULL THEN NULL WHEN octet_length(error)<=65536 THEN error ELSE '[error omitted: content limit]' END AS error,
@@ -311,6 +392,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
         id: alias('t', row.id),
         parentTurnId: alias('t', row.parent_turn_id),
         sessionId: alias('s', row.session_id),
+        botId: bot(row.bot_id),
         source: choice(row.source, ['user', 'schedule', 'event', 'resume', 'task']),
         channel: choice(row.channel, channels, 'other'),
         status: choice(row.status, ['queued', 'running', 'waiting', ...outcomes]),
@@ -392,13 +474,14 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
     ),
     collect(
       'tasks',
-      `SELECT id,turn_id,session_id,state,step_index,jsonb_array_length(steps) AS step_count,
+      `SELECT id,turn_id,session_id,to_jsonb(tasks)->>'bot_id' AS bot_id,state,step_index,jsonb_array_length(steps) AS step_count,
        revision,applied_revision,updated_at FROM tasks
        WHERE owner_id=$1 AND updated_at BETWEEN $2 AND $3 ORDER BY updated_at DESC,id DESC`,
       (row) => ({
         id: alias('task', row.id),
         turnId: alias('t', row.turn_id),
         sessionId: alias('s', row.session_id),
+        botId: bot(row.bot_id),
         state: choice(row.state, ['open', 'done', 'cancelled']),
         step: amount(row.step_index),
         steps: amount(row.step_count),
@@ -491,7 +574,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
     ),
     collect(
       'schedules',
-      `SELECT s.id,s.kind,s.enabled,s.next_run_at,
+      `SELECT s.id,to_jsonb(s)->>'bot_id' AS bot_id,s.kind,s.enabled,s.next_run_at,
        (SELECT count(*)::int FROM schedule_runs r WHERE r.owner_id=s.owner_id AND r.schedule_id=s.id
          AND r.created_at BETWEEN $2 AND $3) AS recent_runs,
        (SELECT count(*)::int FROM schedule_runs r JOIN turns t ON t.id=r.turn_id AND t.owner_id=r.owner_id
@@ -500,6 +583,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
        FROM schedules s WHERE s.owner_id=$1 ORDER BY s.created_at DESC,s.id DESC`,
       (row) => ({
         id: alias('schedule', row.id),
+        botId: bot(row.bot_id),
         kind: choice(row.kind, ['once', 'recurring']),
         enabled: row.enabled === true,
         overdue: row.enabled === true && timestamp(row.next_run_at) < now,
@@ -544,21 +628,10 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
       'modelSettings',
       `SELECT selection,to_jsonb(model_settings)->'routes' AS routes FROM model_settings WHERE owner_id=$1`,
       (row) => {
-        const selected = (value: unknown) => {
-          if (value === 'light') return 'light';
-          const selection = record(value);
-          return typeof selection.modelId === 'string'
-            ? {
-                connection: alias('modelConnection', selection.connectionId),
-                model: modelId(selection.modelId),
-                effort: choice(selection.effort, efforts),
-              }
-            : null;
-        };
         const routes = record(row.routes);
         return {
-          selection: selected(row.selection),
-          schedule: selected(routes.schedule),
+          selection: selectedModel(row.selection),
+          schedule: selectedModel(routes.schedule),
         };
       },
       [options.ownerId],
@@ -784,6 +857,21 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
   const bounded = (value: unknown, pattern: RegExp) =>
     typeof value === 'string' && pattern.test(value) ? value : null;
   const megabytes = (value: number) => Math.round(value / 1_048_576);
+  const client = options.client
+    ? {
+        ...options.client,
+        ...(options.client.chat !== undefined
+          ? {
+              chat:
+                options.client.chat === null
+                  ? null
+                  : options.client.chat === 'main'
+                    ? 'main'
+                    : (aliases.get('b')?.get(options.client.chat.toLowerCase()) ?? 'unknown'),
+            }
+          : {}),
+      }
+    : undefined;
   const report = {
     format: 'nod-feedback-report-v3',
     revision: 2,
@@ -814,7 +902,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
       model: modelId(options.model),
       trustModel: choice(options.trustModel, ['selected', 'llm', 'decision']),
     },
-    ...(options.client ? { client: options.client } : {}),
+    ...(client ? { client } : {}),
     coverage: {
       hours: 24,
       contentIncluded: Boolean(redact),

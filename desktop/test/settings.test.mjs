@@ -51,7 +51,7 @@ import { createArtifactFiles } from '../main/artifact-files.mjs';
 import { createDesktopLifecycle, startupErrorDetails } from '../main/lifecycle.mjs';
 import { createMacEncryption } from '../main/mac-encryption.mjs';
 import { computerNames, waitFor } from '../runtime/index.mjs';
-import { appOpenPath } from '../main/app-links.mjs';
+import { appOpenPath, appWindowPath } from '../main/app-links.mjs';
 import { trustSystemCertificates } from '../main/system-certificates.mjs';
 import { createStartupFeedbackClient } from '../main/feedback-client.mjs';
 import appPages from '../../src/shared/app-pages.json' with { type: 'json' };
@@ -107,6 +107,22 @@ test('external app links can only open named screens without action data', () =>
     `nod://open${prepared}/../apps`,
   ])
     assert.equal(appOpenPath(value, appPages), null);
+});
+
+test('app windows keep their access on every in-app page and no other', () => {
+  const bot = `/bot/${randomUUID()}`;
+  for (const path of [...Object.keys(appPages), '/settings/skills', bot, '/vault/item-id'])
+    assert.equal(appWindowPath(path, appPages), true, path);
+  for (const path of [
+    '/bot/not-an-id',
+    `${bot}/extra`,
+    `/bot/${randomUUID()}x`,
+    '/bot',
+    '/api/session',
+    '/settings/unknown',
+  ])
+    assert.equal(appWindowPath(path, appPages), false, path);
+  assert.equal(appOpenPath(`nod://open${bot}`, appPages), null);
 });
 import {
   createDesktopUpdater,
@@ -685,6 +701,7 @@ async function runningDesktop(
     readFileSync: (path) =>
       JSON.stringify(path.endsWith('posthog-host.json') ? posthogHost : appPages),
     appOpenPath,
+    appWindowPath,
     Buffer,
     trustSystemCertificates: trustCertificates,
     createStartupFeedbackClient,

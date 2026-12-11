@@ -71,8 +71,8 @@ jobs:
             desktop/pnpm-lock.yaml
       - name: Install build tools and Flatpak runtimes
         run: |
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -o Acquire::Retries=3 -y dbus flatpak flatpak-builder python3-dbusmock zstd
+          sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30
+          sudo apt-get install -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -y dbus flatpak flatpak-builder python3-dbusmock zstd
           if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi

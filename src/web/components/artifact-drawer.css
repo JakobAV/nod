@@ -875,14 +875,6 @@
   background: var(--border);
 }
 
-.app-shell:has(.chat-route:not([hidden]) .artifact-drawer) .desktop-toolbar {
-  right: var(--artifact-drawer-space, 0px);
-}
-
-.app-shell:has(.chat-route:not([hidden]) .artifact-drawer:not([hidden])) .desktop-toolbar {
-  padding-right: 16px;
-}
-
 @media (max-width: 640px) {
   .artifact-drawer,
   .artifact-drawer.is-overlay {

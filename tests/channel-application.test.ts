@@ -32,6 +32,7 @@ import {
   type createPreferencesStore,
 } from '../src/server/preferences.ts';
 import { speechVoices } from '../src/shared/speech.ts';
+import { previewSkill, skillMessage } from '../src/server/added-skills.ts';
 import { runProcess, serviceEnvironment } from '../src/providers/process.ts';
 
 test('speech settings explicitly refresh account voices and keep other voices usable during a provider outage', async (t) => {
@@ -1778,11 +1779,19 @@ test(
           ])
         ).rows[0];
         const proposals = [];
-        for (const draft of ['first', 'second', 'expired']) {
+        for (const draft of ['first', 'second', 'expired', 'skill']) {
           const turnId = randomUUID();
           const messageId = randomUUID();
           const approvalId = randomUUID();
-          const question = `Apply the ${draft} synthetic change?`;
+          const question =
+            draft === 'skill'
+              ? skillMessage(
+                  previewSkill(
+                    '---\nname: local-docs\ndescription: Use when checking local docs.\n---\n- Open http://localhost:4321/docs/ and check /browser.',
+                    'Pasted in chat',
+                  ),
+                )
+              : `Apply the ${draft} synthetic change?`;
           await pool.query(
             `WITH proposal_turn AS (
                INSERT INTO turns(id,owner_id,thread_id,parent_turn_id,source,prompt,status,waiting_reason,background,channel,channel_source_id)
@@ -1794,7 +1803,7 @@ test(
                RETURNING id,owner_id,thread_id,turn_id
              )
              INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,source_message_id,confirmation_message_id)
-             SELECT $7,owner_id,thread_id,turn_id,'NOD_notification_preferences_update',$8,$9,id FROM confirmation`,
+             SELECT $7,owner_id,thread_id,turn_id,$10,$8,$9,id FROM confirmation`,
             [
               turnId,
               `Review the ${draft} change`,
@@ -1805,13 +1814,14 @@ test(
               approvalId,
               { notificationRule: draft },
               request.message_id,
+              draft === 'skill' ? 'NOD_skill_add' : 'NOD_notification_preferences_update',
             ],
           );
           proposals.push({ approvalId, messageId, question });
         }
         await application.channels!.drain();
 
-        const [first, second, expired] = proposals;
+        const [first, second, expired, skill] = proposals;
         const firstProviderId = approvalMessages.get(first.question);
         const secondProviderId = approvalMessages.get(second.question);
         assert.ok(firstProviderId);
@@ -1878,6 +1888,12 @@ test(
             )
           ).rows,
           [{ status: 'pending', resumed: false }],
+        );
+        await tap(approvalMessages.get(skill.question)!, true);
+        assert.notEqual(
+          (await pool.query('SELECT status FROM approvals WHERE id=$1', [skill.approvalId])).rows[0]
+            .status,
+          'pending',
         );
       });
       const disabled = await application.app.inject({

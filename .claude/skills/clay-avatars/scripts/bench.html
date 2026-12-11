@@ -1,0 +1,171 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        margin: 0;
+        background: #fff;
+      }
+      div {
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      const q = Object.fromEntries(new URLSearchParams(location.search));
+      const out = { run: q.run, sizes: [], stills: {}, lost: false };
+      try {
+        const { createClay, clayAvailable } = await import('./clay/clay.js');
+        const { restPose } = await import('./clay/rig.js');
+        const { CHARACTERS, HEAD, FACE, BODY } = await import('./clay/catalog.js');
+        const { COLORS } = await import('./clay/palette.js');
+        const probe = document.createElement('canvas').getContext('webgl2');
+        const info = probe && probe.getExtension('WEBGL_debug_renderer_info');
+        out.renderer = info ? probe.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown';
+        const started = performance.now();
+        if (!clayAvailable())
+          throw new Error(
+            'clay renderer unavailable: the shader did not compile or WebGL2 is missing',
+          );
+        out.compileMs = performance.now() - started;
+
+        const colors = COLORS.map((c) => c.id);
+        const look = (character, i, extra = {}) => ({
+          character,
+          color: colors[i % colors.length],
+          head: 'none',
+          face: 'none',
+          body: 'none',
+          ...extra,
+        });
+        const timed = [
+          look('blob', 0, { head: 'cap' }),
+          look('owl', 5, { face: 'shades', body: 'bowtie' }),
+          look('robot', 3, { head: 'headphones' }),
+          look('diamond', 6),
+        ].filter((l) => l.character in CHARACTERS);
+        const N = Number(q.n);
+        const mount = (size, cfg) => {
+          const host = document.createElement('div');
+          host.style.width = host.style.height = `${size}px`;
+          document.body.append(host);
+          const clay = createClay(host, cfg, {});
+          const canvas = host.querySelector('canvas');
+          return { host, clay, canvas, ctx: canvas.getContext('2d') };
+        };
+
+        for (const size of [28, 38, 60, 84, 136]) {
+          const times = [];
+          let px = 0;
+          for (const cfg of timed) {
+            const { host, clay, canvas, ctx } = mount(size, cfg);
+            const pose = restPose();
+            for (let i = 0; i < 4; i++) clay.render({ ...pose, breath: i }, 0);
+            ctx.getImageData(0, 0, 1, 1);
+            const runs = [];
+            for (let r = 0; r < 3; r++) {
+              const t0 = performance.now();
+              for (let i = 0; i < N; i++)
+                clay.render({ ...pose, breath: Math.sin(i * 0.7) * 3, eyeX: Math.sin(i) * 0.3 }, 0);
+              ctx.getImageData(0, 0, 1, 1);
+              runs.push((performance.now() - t0) / N);
+            }
+            runs.sort((a, b) => a - b);
+            times.push(runs[1]);
+            px = canvas.width;
+            clay.destroy();
+            host.remove();
+          }
+          out.sizes.push({ css: size, px, ms: times.reduce((a, b) => a + b, 0) / times.length });
+        }
+
+        if (q.crowd === '1') {
+          const { createAvatar } = await import('./clay/avatar.js');
+          const crowd = document.createElement('section');
+          crowd.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;width:1180px';
+          document.body.append(crowd);
+          const count = { n: 0 };
+          const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+          CanvasRenderingContext2D.prototype.drawImage = function (...rest) {
+            count.n++;
+            return drawImage.apply(this, rest);
+          };
+          const chars = Object.keys(CHARACTERS);
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const secs = Number(q.crowdSecs);
+          out.crowd = [];
+          for (const [idle, working, rest] of [
+            [3, 0, true],
+            [10, 0, true],
+            [25, 0, true],
+            [50, 0, true],
+            [8, 2, true],
+            [50, 0, false],
+          ]) {
+            const mounted = [];
+            for (let i = 0; i < idle + working; i++) {
+              const host = document.createElement('div');
+              host.style.width = host.style.height = '38px';
+              crowd.append(host);
+              const works = i < working;
+              const cfg = {
+                ...look(chars[i % chars.length], i),
+                state: works ? 'working' : 'idle',
+              };
+              mounted.push([host, createAvatar(host, cfg, { paused: rest && !works })]);
+            }
+            await sleep(2500);
+            count.n = 0;
+            const perSecond = [];
+            for (let i = 0; i < secs; i++) {
+              const before = count.n;
+              await sleep(1000);
+              perSecond.push(count.n - before);
+            }
+            out.crowd.push({
+              idle,
+              working,
+              rest,
+              drawsPerSec: count.n / secs,
+              peak: Math.max(...perSecond),
+            });
+            for (const [host, avatar] of mounted) {
+              avatar.destroy();
+              host.remove();
+            }
+            await sleep(500);
+          }
+          CanvasRenderingContext2D.prototype.drawImage = drawImage;
+          crowd.remove();
+        }
+
+        if (q.stills === '1') {
+          const looks = Object.keys(CHARACTERS).map((c, i) => [c, look(c, i)]);
+          for (const [part, ids] of [
+            ['head', HEAD],
+            ['face', FACE],
+            ['body', BODY],
+          ]) {
+            for (const id of Object.keys(ids).filter((k) => k !== 'none'))
+              looks.push([`blob+${id}`, look('blob', 0, { [part]: id })]);
+          }
+          for (const [name, cfg] of looks) {
+            for (const size of [38, 136]) {
+              const { host, clay, canvas } = mount(size, cfg);
+              clay.render(restPose(), 0);
+              out.stills[`${name}@${size}`] = canvas.toDataURL('image/png');
+              clay.destroy();
+              host.remove();
+            }
+          }
+        }
+        out.lost = !clayAvailable();
+      } catch (err) {
+        out.error = String((err && err.stack) || err);
+      }
+      await fetch('/save', { method: 'POST', body: JSON.stringify(out) });
+    </script>
+  </body>
+</html>

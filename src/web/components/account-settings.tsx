@@ -1,5 +1,6 @@
+import { focusMessage } from '../lib/bots';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Ellipsis } from './icons';
+import { ArrowUpRight } from './icons';
 import type { AccountControls, AccountTab } from './account-menu';
 import {
   Button,
@@ -18,7 +19,6 @@ import { VoiceSettings } from './voice-settings';
 import { Memory, type MemoryNavigationState } from '../pages/memory';
 import { GeneralPreferences, QuietHours } from './settings-preferences';
 import { SettingsDraftContext, useSettingsDrafts } from './settings-drafts';
-import { ActionMenu, ActionMenuItem } from './action-menu';
 import { BrowserNotificationSettings } from './browser-notifications';
 import { useDesktopSettings } from './desktop-settings';
 import {
@@ -40,7 +40,6 @@ export function AccountSettings({
   openRequest,
   onOpenChange,
   onReplayOnboarding,
-  onTabChange,
   onOpenSource,
 }: {
   account: AccountControls;
@@ -49,8 +48,7 @@ export function AccountSettings({
   openRequest: number;
   onOpenChange(open: boolean): void;
   onReplayOnboarding?(): void;
-  onTabChange?(tab: AccountTab, replace?: boolean): void;
-  onOpenSource?(messageId: string): void;
+  onOpenSource?(messageId: string, botId?: string): void;
 }) {
   const id = useId();
   const desktop = desktopSettingsAvailable();
@@ -65,9 +63,9 @@ export function AccountSettings({
   const [error, setError] = useState('');
   const [privacyError, setPrivacyError] = useState('');
   const [removing, setRemoving] = useState(false);
+  const [skillImport, setSkillImport] = useState(0);
   const content = useRef<HTMLDivElement>(null);
   const jumped = useRef<{ target: string; top: number } | null>(null);
-  const title = useRef<HTMLHeadingElement>(null);
   const reviewTitle = useRef<HTMLHeadingElement>(null);
   const exitAction = useRef<(() => void) | null>(null);
   const memorySourceView = useRef<{ ownerId: string; view: MemoryNavigationState } | null>(null);
@@ -230,11 +228,12 @@ export function AccountSettings({
     if (!open) return;
     const key = `${openRequest}:${section}`;
     if (recorded.current === key) return;
+    if (!recorded.current?.startsWith(`${openRequest}:`) && section !== selected.id) return;
     recorded.current = key;
     captureAnalytics('settings_viewed', {
       tab: section as AnalyticsProperties<'settings_viewed'>['tab'],
     });
-  }, [open, openRequest, section]);
+  }, [open, openRequest, section, selected.id]);
   function trackScroll() {
     const scroller = content.current;
     if (!scroller) return;
@@ -292,80 +291,17 @@ export function AccountSettings({
       runExit(action);
     }
   }
-  const source = (messageId: string, view: MemoryNavigationState) =>
+  const source = (messageId: string, view: MemoryNavigationState, botId?: string) =>
     requestExit(() => {
       memorySourceView.current = { ownerId: account.user.id, view };
-      if (onOpenSource) onOpenSource(messageId);
-      else window.dispatchEvent(new CustomEvent('nod:focus-message', { detail: { messageId } }));
+      if (onOpenSource) onOpenSource(messageId, botId);
+      else focusMessage(messageId, botId);
     });
   return (
     <SettingsDraftContext.Provider value={register}>
-      <section
-        className="account-settings settings-page"
-        hidden={!open}
-        aria-labelledby={`${id}-heading`}
-      >
+      <section className="account-settings settings-page" hidden={!open} aria-label="Settings">
         {open && (
           <>
-            <aside className="settings-sidebar">
-              <header>
-                <h1 id={`${id}-heading`} ref={title} tabIndex={-1}>
-                  Settings
-                </h1>
-                {onReplayOnboarding && (
-                  <ActionMenu
-                    label="Settings options"
-                    trigger={
-                      <Button variant="ghost" size="icon" title="Settings options">
-                        <Ellipsis size={18} />
-                      </Button>
-                    }
-                    contentClassName="action-menu-compact"
-                  >
-                    {(close) => (
-                      <ActionMenuItem
-                        onClick={() => {
-                          close();
-                          requestExit(onReplayOnboarding);
-                        }}
-                      >
-                        Replay onboarding
-                      </ActionMenuItem>
-                    )}
-                  </ActionMenu>
-                )}
-              </header>
-              <nav aria-label="Settings categories">
-                {settingsSections.map(({ id: key, label, icon: Icon }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className="settings-nav-item"
-                    aria-current={section === key ? 'location' : undefined}
-                    onClick={() => {
-                      jump(key, true);
-                      onTabChange?.(label);
-                    }}
-                  >
-                    <Icon size={20} aria-hidden="true" />
-                    <span>{label}</span>
-                    {changed.some((draft) => draft.id.toLowerCase().startsWith(key)) && (
-                      <span className="settings-dirty-dot" aria-label="Unsaved changes" />
-                    )}
-                  </button>
-                ))}
-              </nav>
-              <Button
-                className="settings-back"
-                variant="ghost"
-                onClick={() => requestExit(() => onOpenChange(false))}
-                title="Back"
-                shortcut="Esc"
-              >
-                <ArrowLeft size={18} aria-hidden="true" />
-                Back
-              </Button>
-            </aside>
             <div className="settings-main">
               <div className="settings-scroll" ref={content} onScroll={trackScroll}>
                 <div className="account-settings-body">
@@ -384,6 +320,20 @@ export function AccountSettings({
                       General
                     </h2>
                     <GeneralPreferences account={account} native={native} desktop={desktop} />
+                    {onReplayOnboarding && (
+                      <section className="account-region">
+                        <div className="account-preference-row">
+                          <span>Onboarding</span>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => requestExit(onReplayOnboarding)}
+                          >
+                            Replay onboarding
+                          </Button>
+                        </div>
+                      </section>
+                    )}
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-notifications`}>
                     <h2 id={`${id}-notifications`} tabIndex={-1}>
@@ -452,6 +402,23 @@ export function AccountSettings({
                           ? memorySourceView.current.view
                           : undefined
                       }
+                      onOpenSkills={() => {
+                        jump('skills', true);
+                        setSkillImport((count) => count + 1);
+                      }}
+                    />
+                  </section>
+                  <section
+                    className="settings-category settings-memory"
+                    aria-labelledby={`${id}-skills`}
+                  >
+                    <h2 id={`${id}-skills`} tabIndex={-1}>
+                      Skills
+                    </h2>
+                    <Memory
+                      section="skills"
+                      importRequest={skillImport}
+                      onDone={() => requestExit(() => onOpenChange(false))}
                     />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-computer`}>

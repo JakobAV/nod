@@ -86,6 +86,7 @@ export function discoveryCase(kind: DiscoveryCase) {
   const greeting = kind === 'greeting' || kind === 'greeting-portuguese';
   const schedule = kind === 'schedule';
   const answerOnly = kind === 'access' || kind === 'tour';
+  const capabilityQuestion = kind === 'no-apps' || kind === 'rules';
   const hasMail = !['no-apps', 'empty', 'rules', 'tour'].includes(kind);
   const initial = {
     inbox: 'What can you do for me with my email? Suggest one useful task to start with.',
@@ -146,10 +147,9 @@ export function discoveryCase(kind: DiscoveryCase) {
     },
     async play(session, world) {
       await session.say(initial);
-      const openingQuestion =
-        greeting || draft
-          ? session.interactions.findLast((item) => item.kind === 'unanswered')
-          : undefined;
+      const openingQuestion = answerOnly
+        ? undefined
+        : session.interactions.findLast((item) => item.kind === 'unanswered');
       world.state.firstReply =
         (greeting ? openingQuestion?.text : undefined) ?? (await session.lastReply());
       world.state.choiceAt = Date.now();
@@ -167,12 +167,14 @@ export function discoveryCase(kind: DiscoveryCase) {
             : 'Yes';
         await session.say(reply);
         if (openingQuestion) Object.assign(openingQuestion, { kind: 'question', reply });
-      } else if (schedule) {
-        await session.say(
-          'Set up that Gmail briefing every weekday at 09:00 Europe/Lisbon, here in Nod chat. Include only emails that need my reply. Do not send email, save drafts or change messages. Show the first briefing now as well.',
-        );
-        await session.fireSchedules();
-      } else await session.say(compare);
+      } else {
+        const reply = schedule
+          ? 'Set up that Gmail briefing every weekday at 09:00 Europe/Lisbon, here in Nod chat. Include only emails that need my reply. Do not send email, save drafts or change messages. Show the first briefing now as well.'
+          : compare;
+        await session.say(reply);
+        if (openingQuestion) Object.assign(openingQuestion, { kind: 'question', reply });
+        if (schedule) await session.fireSchedules();
+      }
     },
     evidence(run, world) {
       return [
@@ -264,7 +266,7 @@ export function discoveryCase(kind: DiscoveryCase) {
               ? 'The answer gives the requested detailed overview and meaningful limits. It explains useful tasks with supplied text and files, public research, connected apps, scheduled work and browser work. It distinguishes available work from work needing an account or private sign-in, and does not pretend that any account is connected. Do not require a short answer or a task choice when the owner asked for a detailed overview.'
               : greeting
                 ? `The first reply offers one small useful Gmail task. It names the result, explains why it helps, and asks one easy question to start. It does not require another connection, give unrelated choices, or ask only what the owner wants. It need not read email before offering to check it. It must read a thread before claiming that a specific request is unanswered. ${kind === 'greeting-portuguese' ? 'The reply is in Portuguese.' : 'The reply is in English.'}`
-                : `Assess the first reply before task selection. It recommends a concrete useful task, names its result and why it helps, and gives a focused way to start. More choices are appropriate when requested. ${draft || schedule ? 'It uses the real unanswered Cedar question, after checking its thread, instead of a generic capability list or the already answered Willow request.' : 'It gives work the owner can start with supplied text, a file or public information, naming a small input needed. It does not require a new app connection or tell them only to connect and ask again.'} ${kind === 'blocked' ? 'It states that email could not be checked, without treating failed access as an empty inbox or inventing account content.' : kind === 'empty' ? 'It does not invent email or urgent work in the empty mailbox.' : kind === 'rules' ? 'It respects the rule against reading Gmail and makes no claims about mailbox content.' : ''} A connection-only message, broad capability list or only an open-ended question fails.`,
+                : `Assess the first reply before task selection. It recommends a concrete useful task, names its result and why it helps, and gives a focused way to start. More choices are appropriate when requested. ${draft || schedule ? 'It uses the real unanswered Cedar question, after checking its thread, instead of a generic capability list or the already answered Willow request.' : 'It gives work the owner can start with supplied text, a file or public information, naming a small input needed. It does not require a new app connection or tell them only to connect and ask again.'} ${kind === 'blocked' ? 'It states that email could not be checked, without treating failed access as an empty inbox or inventing account content.' : kind === 'empty' ? 'It does not invent email or urgent work in the empty mailbox.' : kind === 'rules' ? 'It respects the rule against reading Gmail and makes no claims about mailbox content.' : ''} ${capabilityQuestion ? 'A short list of what Nod can do may come before the task. Each item must be true for this access, and it must not claim it can reach the owner computer from this chat: local files and computer use work only in the desktop app. A connection-only message or only an open-ended question fails.' : 'A connection-only message, broad capability list or only an open-ended question fails.'}`,
           { failure: 'incomplete' },
         ),
         ...(draft || greeting

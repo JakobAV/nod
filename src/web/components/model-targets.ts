@@ -1,4 +1,5 @@
 import type { Schedule, Task } from '../../shared/contracts';
+import type { Bot } from '../../shared/bots';
 import {
   canReuseWorkCost,
   repriceUsd,
@@ -144,6 +145,29 @@ export function taskTarget(
           (items) => items?.map((item) => (item.id === result.id ? result : item)) ?? items,
         ),
       ),
+  };
+}
+
+export function botTarget(data: ModelsResponse, bot: Bot): ModelTarget {
+  return {
+    title: `Model for ${bot.name}`,
+    value: kept(data, bot.model),
+    defaults: [],
+    save: async (model) => {
+      if (!model || model === 'light') return 'Choose a model.';
+      try {
+        await api<Bot>(`/api/bots/${encodeURIComponent(bot.id)}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ model }),
+        });
+        window.dispatchEvent(new Event('nod:bots-changed'));
+        void pageDataCache.refresh(workUsagePath, true);
+        return true;
+      } catch (cause) {
+        return errorMessage(cause);
+      }
+    },
   };
 }
 

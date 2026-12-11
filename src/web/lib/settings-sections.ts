@@ -1,4 +1,13 @@
-import { Bell, Brain, KeyRound, Mic, Monitor, Settings, ShieldCheck } from '../components/icons';
+import {
+  Bell,
+  Brain,
+  KeyRound,
+  ListChecks,
+  Mic,
+  Monitor,
+  Settings,
+  ShieldCheck,
+} from '../components/icons';
 
 export const settingsSections = [
   { id: 'general', label: 'General', path: '/settings', icon: Settings },
@@ -6,6 +15,7 @@ export const settingsSections = [
   { id: 'models', label: 'Models', path: '/settings/models', icon: KeyRound },
   { id: 'voice', label: 'Voice & audio', path: '/settings/voice', icon: Mic },
   { id: 'memory', label: 'Memory', path: '/settings/memory', icon: Brain },
+  { id: 'skills', label: 'Skills', path: '/settings/skills', icon: ListChecks },
   {
     id: 'computer',
     label: 'Computer use',

@@ -132,7 +132,7 @@ For how a request moves through these parts, read [Architecture](/how-it-works/a
 
 ### Diagnostic data that leaves Nod
 
-Diagnostic reports and the failure and startup logs behind them are redacted in the owner's Nod runtime before they are sent to the configured feedback recipient: the Nod team by default, or an operator's collector. Redaction masks recognized names, addresses, account and device identifiers, paths, links and known secrets. It can miss details, so the owner reviews the report before sending. When triage needs a detail, add a bounded technical field such as a fixed choice, count, version, error class or status code. Don't loosen a redaction rule to keep it. Add a test that a private value stays out.
+Diagnostic reports and the failure and startup logs behind them are redacted in the owner's Nod runtime before they are sent to the configured feedback recipient: the Nod team by default, or an operator's collector. Redaction masks recognized names, addresses, account and device identifiers, paths, links and known secrets. A known secret of one character is not masked: masking every copy of that character would not hide it, and would make the report unreadable. Redaction can miss details, so the owner reviews the report before sending. When triage needs a detail, add a bounded technical field such as a fixed choice, count, version, error class or status code. Don't loosen a redaction rule to keep it. Add a test that a private value stays out.
 
 Analytics events carry bounded values only, with the exceptions that [Change analytics](/contribute/analytics/) lists. Conversation traces are pseudonymised, not anonymous.
 

@@ -3717,7 +3717,7 @@ test(
       await admin.end();
     });
     await pool.query(`CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text,thread_id uuid,turn_id uuid,role text,text text,
-        attachments jsonb NOT NULL DEFAULT '[]',approval_answer text,suggestions jsonb,created_at timestamptz);
+        attachments jsonb NOT NULL DEFAULT '[]',approval_answer text,suggestions jsonb,bot_id uuid,created_at timestamptz);
       CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text,message_id uuid,withdrawn boolean NOT NULL DEFAULT false);
       CREATE TABLE approvals(owner_id text,source_message_id uuid,action text);
       CREATE TABLE preferences(owner_id text,time_zone text);
@@ -3926,7 +3926,7 @@ test(
       CREATE TABLE turns (
         id uuid PRIMARY KEY, owner_id text NOT NULL, thread_id uuid NOT NULL REFERENCES threads(id),
         session_id uuid NOT NULL, parent_turn_id uuid REFERENCES turns(id), message_id uuid,
-        task_id uuid, task_revision integer, source text NOT NULL, source_id text,
+        bot_id uuid, task_id uuid, task_revision integer, source text NOT NULL, source_id text,
         channel text NOT NULL DEFAULT 'web', channel_source_id text, prompt text NOT NULL DEFAULT '',
         status text NOT NULL DEFAULT 'queued', waiting_reason text, error text, proactive boolean NOT NULL DEFAULT false,
         background boolean NOT NULL DEFAULT false, automatic boolean NOT NULL DEFAULT false,
@@ -3937,6 +3937,10 @@ test(
       );
       CREATE UNIQUE INDEX turns_owner_source ON turns(owner_id,source_id) WHERE source_id IS NOT NULL;
       CREATE UNIQUE INDEX turns_proactive_queued ON turns(owner_id,thread_id) WHERE proactive AND source='event' AND status='queued';
+      CREATE TABLE turn_events (
+        id uuid PRIMARY KEY, turn_id uuid NOT NULL REFERENCES turns(id), type text NOT NULL,
+        summary text NOT NULL, detail text, created_at timestamptz NOT NULL DEFAULT now()
+      );
       CREATE TABLE messages (
         id uuid PRIMARY KEY, owner_id text NOT NULL, thread_id uuid NOT NULL REFERENCES threads(id),
         turn_id uuid REFERENCES turns(id), reply_to_message_id uuid REFERENCES messages(id),
@@ -4031,6 +4035,54 @@ test(
       singlePool,
     )) as Schedule;
     assert.equal(updated.title, 'Synthetic Tuesday check');
+
+    const botId = randomUUID();
+    const botTurnId = randomUUID();
+    await singlePool.query(
+      "INSERT INTO turns(id,owner_id,thread_id,session_id,bot_id,source,prompt,status) VALUES($1,$2,$3,$1,$4,'user','Create bot schedule','running')",
+      [botTurnId, ownerId, threadId, botId],
+    );
+    const botArgs = {
+      title: 'Synthetic bot check',
+      prompt: 'Check synthetic bot inbox.',
+      kind: 'recurring',
+      cron: '0 10 * * 1',
+      timeZone: 'UTC',
+    };
+    const botChange = await personal.prepareScheduleChange('schedule_create', botArgs);
+    const botSchedule = (await transaction(
+      (client) =>
+        personal.manage(
+          'schedule_create',
+          botArgs,
+          {
+            sourceMessageId: null,
+            turnId: botTurnId,
+            instructionChange: { ...botChange, evidence: { messages: [] } },
+          },
+          { client },
+        ),
+      singlePool,
+    )) as Schedule;
+    assert.equal(botSchedule.botId, botId);
+    const mainSchedules = (await personal.manage(
+      'schedule_list',
+      {},
+      { sourceMessageId: msgId, turnId },
+    )) as Schedule[];
+    const botSchedules = (await personal.manage(
+      'schedule_list',
+      {},
+      { sourceMessageId: null, turnId: botTurnId },
+    )) as Schedule[];
+    assert.deepEqual(
+      mainSchedules.map((item) => item.id),
+      [created.id],
+    );
+    assert.deepEqual(
+      botSchedules.map((item) => item.id),
+      [botSchedule.id],
+    );
 
     await transaction(
       (client) =>

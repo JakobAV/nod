@@ -1,10 +1,7 @@
 {
-  "version": "0.10.11",
-  "previousTag": "nod-v0.10.10",
-  "source": "f0eb06fc2664d0a9e66c860c44c5997dbced0f98",
-  "highlights": "## 📅 Clearer schedule approvals and run costs\n\nWhen Nod suggests a schedule, the approval now reads in plain language instead of raw settings. Approving saves the schedule for reading and drafting. Actions like sending or booking still need your own instruction or standing rule.\n\nSchedule confirmations now appear as a short message instead of a card. Recurring schedules also show the expected cost of one run beside the monthly estimate.\n\n## 🛠️ Clearer error notices in chat\n\nWhen a schedule misses a run or a model request fails, Nod explains the cause in one sentence with a direct action button, such as **Add credits**, **Reconnect**, **Choose another model**, **Try again**, or **Send report**. Open **Details** if you want the full error.\n\n## Also in this release\n\n- **Connected apps first:** When you ask about one of your accounts, Nod now tries your connected app or offers to connect it before opening the website.\n- **Right-to-left languages and onboarding:** Messages in Arabic, Hebrew, and other right-to-left scripts align right to left. First-week starter ideas now try to match your chat language.\n- **Chat and info cards:** Opening a reply notification no longer shows **Return to previous position** when you are already at the bottom. Long values in info cards stack cleanly.\n- **Stability and Windows updates:** Better recovery after local engine or browser disconnects, accent-tolerant saved-login search, and Windows updates that roll back cleanly if an install is interrupted.",
-  "video": {
-    "url": "https://github.com/user-attachments/assets/094c8404-ab60-4293-a420-9811178bdc70",
-    "releaseSha256": "c65d6f6bc55a74bdfad31cb9bd1282a6586de6dad33bee0f43d1513322ba3c4a"
-  }
+  "version": "0.10.14",
+  "previousTag": "nod-v0.10.13",
+  "source": "280cc45150a478983dbe671180406061d5e3a7c5",
+  "highlights": "## Fixed in this release\n\n- **Reconnecting a Claude plan:** **Reconnect** now always opens Anthropic's sign-in page, even when Claude Code says you're already signed in. This replaces a Claude Code login that has expired.\n- **Claude plan sign-in that doesn't start:** If Claude Code doesn't start sign-in within 15 seconds, Nod now tells you so. Try connecting again.\n- **Bots and skills:** Bots no longer try to save or change skills and fail. They still read and follow Nod's skills, and only Nod saves or changes them.\n\n## Also in this release\n\n- **Tell your bots apart:** A bot with a 3D avatar now colors its chat in its avatar's color. You can see at a glance whose chat you're in.\n- **Pick the right account:** When you choose a bot's model, the list names the account each model comes from. Two connections to the same provider no longer look alike.",
+  "video": null
 }

@@ -939,16 +939,12 @@ export function ScheduleTask({ taskId, onCreated }: { taskId: string; onCreated?
   );
 }
 
+export const newPlanPrompt =
+  'Help me create a schedule. Ask me one question at a time to work out what to do and when.';
+
 export function NewPlan({ onAsk }: { onAsk(text: string): void }) {
   return (
-    <Button
-      size="sm"
-      onClick={() =>
-        onAsk(
-          'Help me create a schedule. Ask me one question at a time to work out what to do and when.',
-        )
-      }
-    >
+    <Button size="sm" onClick={() => onAsk(newPlanPrompt)}>
       <Plus size={16} aria-hidden="true" />
       New schedule
     </Button>

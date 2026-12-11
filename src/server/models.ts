@@ -57,6 +57,7 @@ import {
 import { createDatabaseModelStore, type ModelRecord, type ModelState } from './model-store.ts';
 import { analyticsModel, snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 import type { SettingActor } from './analytics-settings.ts';
+import { modelSignInReasons } from './analytics-events.ts';
 import { logFailure } from './failure-log.ts';
 import { modelFailureReason } from '../shared/model-quota.ts';
 import { createTextRedactor, redactSecretText } from './redaction.ts';
@@ -372,11 +373,21 @@ export function createModelService(options: {
     method: ModelMethod,
     status: 'connected' | 'disconnected' | 'failed',
     capture = analytics,
+    failure?: { reason: unknown; phase: string },
   ) {
     if (provider === 'elevenlabs') return;
     capture?.({
       event: 'model_connection_changed',
-      properties: { provider, method, status },
+      properties: {
+        provider,
+        method,
+        status,
+        ...(failure && {
+          reason: modelSignInReasons.find((reason) => reason === failure.reason) ?? 'other',
+          phase:
+            failure.phase === 'start' || failure.phase === 'waiting' ? failure.phase : 'completing',
+        }),
+      },
     });
   }
   async function tracked<T>(provider: ModelProvider, method: ModelMethod, save: () => Promise<T>) {
@@ -1168,7 +1179,10 @@ export function createModelService(options: {
     } catch (error) {
       const cause = error instanceof Error ? (error.cause ?? error) : error;
       logFailure('model_sign_in_failed', cause, signInFailure(attempt, cause));
-      if (!attempt.controller.signal.aborted) connectionChanged(attempt.provider, method, 'failed');
+      if (!attempt.controller.signal.aborted) {
+        const { reason, phase } = signInFailure(attempt, cause);
+        connectionChanged(attempt.provider, method, 'failed', analytics, { reason, phase });
+      }
       attempt.status = 'failed';
       attempt.error =
         error instanceof ConnectionError || error instanceof ModelAuthError
@@ -1200,6 +1214,10 @@ export function createModelService(options: {
             provider === 'openrouter' ? 'oauth' : 'subscription',
             'failed',
             capture,
+            {
+              reason: Object(error instanceof Error ? (error.cause ?? error) : error).reason,
+              phase: 'start',
+            },
           );
         throw error;
       });
@@ -1287,6 +1305,10 @@ export function createModelService(options: {
       });
       controller.abort();
       await flow?.result.catch(() => {});
+      if (timedOut && !(error instanceof ConnectionError || error instanceof ModelAuthError))
+        throw new ConnectionError('Sign-in did not start within 15 seconds. Try again.', {
+          cause: { reason: 'timeout' },
+        });
       throw error;
     } finally {
       clearTimeout(timeout);

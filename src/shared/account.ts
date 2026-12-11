@@ -17,6 +17,7 @@ export interface AccountSettings {
   traces: boolean;
   teamBotsNotified: boolean;
   teamBotsDismissed: boolean;
+  botsIntroSeen: boolean;
 }
 
 export interface SessionResponse {
@@ -38,6 +39,7 @@ export interface AccountUpdate {
   traces?: boolean;
   teamBotsNotified?: true;
   teamBotsDismissed?: true;
+  botsIntroSeen?: true;
 }
 
 export type AccountPreferences = Preferences;
