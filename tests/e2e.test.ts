@@ -539,6 +539,37 @@ test(
       },
     );
 
+    await t.test('a choice picked on a bot question is answered in that bot chat', async () => {
+      await nod.send(
+        'call: ask_user {"question":"Which bill first?","choices":[{"label":"Water"},{"label":"Power"}]}',
+        { botId: penny.id },
+      );
+      await nod.settle();
+      const { messages } = await nod.api<{
+        messages: Array<{
+          id: string;
+          text: string;
+          interaction?: { id: string; status: string } | null;
+          answerChoices?: { options: Array<{ id: string; label: string }> } | null;
+        }>;
+      }>('GET', `/api/bots/${penny.id}/messages`);
+      const question = messages.find(({ text }) => text === 'Which bill first?')!;
+      const water = question.answerChoices!.options.find(({ label }) => label === 'Water')!;
+      await nod.api('POST', `/api/interactions/${question.interaction!.id}/select`, {
+        optionIds: [water.id],
+      });
+      await nod.settle();
+      assert.deepEqual(
+        await nod.query(
+          "SELECT m.bot_id,u.bot_id AS turn_bot_id FROM messages m JOIN turns u ON u.id=m.turn_id WHERE m.role='user' AND m.reply_to_message_id=$1",
+          [question.id],
+        ),
+        [{ bot_id: penny.id, turn_bot_id: penny.id }],
+      );
+      assert.ok(!(await nod.state()).messages.some(({ text }) => text === 'Water'));
+      assert.deepEqual(await nod.violations(), []);
+    });
+
     await t.test('a bot starts tasks and schedules that report back to its own chat', async () => {
       await nod.send('task: compare bills', { botId: penny.id });
       await nod.settle();
