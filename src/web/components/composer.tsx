@@ -102,6 +102,8 @@ interface ComposerProps {
   ): Promise<ComposerSendResult>;
   onStop?(): void;
   stopping?: boolean;
+  requestedAttachment?: { id: string; artifact: Artifact };
+  onAttachmentHandled?(id: string): void;
 }
 
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
@@ -125,6 +127,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     replyPreviewPending = false,
     retryReplyPreview,
     privateReply = false,
+    requestedAttachment,
+    onAttachmentHandled,
   },
   ref,
 ) {
@@ -347,6 +351,27 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     }
   }, [draftKey, text, replyTo, attachments, privateReply, editor]);
   useEffect(flushDraft, [draftKey, replyTo, attachments, privateReply, editor]);
+  const handledAttachment = useRef<string | null>(null);
+  useEffect(() => {
+    if (!requestedAttachment || !active || !editor || !restoredOnce.current) return;
+    if (handledAttachment.current === requestedAttachment.id) return;
+    handledAttachment.current = requestedAttachment.id;
+    onAttachmentHandled?.(requestedAttachment.id);
+    const { artifact } = requestedAttachment;
+    if (!validArtifact(artifact.url)) return;
+    if (
+      !attachmentValues.current.some(
+        (value) => value.id === artifact.id || value.artifact?.id === artifact.id,
+      )
+    ) {
+      updateAttachments([
+        ...attachmentValues.current,
+        { ...artifact, artifact, state: 'checking' },
+      ]);
+      void renewAttachments([artifact.id]);
+    }
+    focus();
+  }, [requestedAttachment, active, editor]);
   useEffect(() => {
     const receive = (event: Event) => {
       if (!active && window.location.pathname !== '/artifacts') return;

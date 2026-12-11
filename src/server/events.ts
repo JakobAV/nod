@@ -7,6 +7,7 @@ type DeltaEvent = {
   channel: string;
   threadId: string;
   turnId: string;
+  botId?: string | null;
   text: string;
   streamId?: string;
   done?: boolean;

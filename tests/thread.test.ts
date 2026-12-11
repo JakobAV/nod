@@ -14010,6 +14010,73 @@ test(
           assert.equal(sends, 3);
         },
       );
+
+      await t.test(
+        'selecting a card interaction option on a bot question submits the reply to that bot chat',
+        async () => {
+          const { createCardInteractions } = await import('../src/server/card-interactions.ts');
+          const active = await thread.activeThread(db.pool);
+          const botId = randomUUID();
+          await db.pool.query(
+            `INSERT INTO bots(id,owner_id,name,job,avatar,model,uid) VALUES($1,'local-development','Alex','Helper','clay:a','{}',100099)`,
+            [botId],
+          );
+          const opt1 = randomUUID();
+          const opt2 = randomUUID();
+          const submitted = await thread.submitUserMessage('Check my roster', [], { botId });
+          await waitFor(settled(submitted.turnId));
+          await db.pool.query(
+            "UPDATE turns SET status='waiting', waiting_reason='question' WHERE id=$1",
+            [submitted.turnId],
+          );
+          const questionMsgId = await thread.insertAssistantMessage(
+            db.pool as never,
+            { threadId: active.id, turnId: submitted.turnId, chat: botId },
+            'Which shift should I update?',
+            [],
+            undefined,
+            null,
+            undefined,
+            {
+              options: [
+                { id: opt1, label: 'Morning' },
+                { id: opt2, label: 'Evening' },
+              ],
+              multiple: false,
+            },
+          );
+          const store = createCardInteractions(db.pool, 'local-development');
+          const interactionId = await store.openInteraction(db.pool, {
+            threadId: active.id,
+            messageId: questionMsgId,
+            turnId: submitted.turnId,
+            sessionId: botId,
+            options: [
+              { id: opt1, label: 'Morning' },
+              { id: opt2, label: 'Evening' },
+            ],
+          });
+          const res = await request('POST', `/api/interactions/${interactionId}/select`, {
+            optionIds: [opt1],
+          });
+          assert.equal(res.statusCode, 200);
+          const body = res.json() as {
+            status: string;
+            submitted?: { messageId?: string; turnId?: string };
+          };
+          assert.equal(body.status, 'selected');
+          assert.ok(body.submitted?.messageId);
+          if (body.submitted?.turnId) await waitFor(settled(body.submitted.turnId));
+          const replyRow = (
+            await db.pool.query<{ bot_id: string | null; reply_to_message_id: string | null }>(
+              'SELECT bot_id, reply_to_message_id FROM messages WHERE id=$1',
+              [body.submitted.messageId],
+            )
+          ).rows[0];
+          assert.equal(replyRow?.bot_id, botId);
+          assert.equal(replyRow?.reply_to_message_id, questionMsgId);
+        },
+      );
     } finally {
       for (const resolve of gates.values()) resolve();
       events.off('event', onEvent);
@@ -17242,7 +17309,7 @@ test(
       await pool.query(`
         CREATE TABLE threads(id uuid PRIMARY KEY, owner_id text NOT NULL);
         CREATE TABLE turns(id uuid PRIMARY KEY, owner_id text NOT NULL, status text NOT NULL DEFAULT 'waiting', waiting_reason text, finished_at timestamptz);
-        CREATE TABLE messages(id uuid PRIMARY KEY, owner_id text NOT NULL);
+        CREATE TABLE messages(id uuid PRIMARY KEY, owner_id text NOT NULL, bot_id uuid);
         CREATE TABLE tasks(id uuid PRIMARY KEY, owner_id text NOT NULL, revision integer NOT NULL DEFAULT 1);
         CREATE TABLE card_offers (
           id text NOT NULL, owner_id text NOT NULL, thread_id uuid NOT NULL REFERENCES threads(id),

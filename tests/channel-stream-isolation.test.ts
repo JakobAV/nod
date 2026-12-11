@@ -8,7 +8,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import pg from 'pg';
 import type { RuntimeContext, RuntimeResult } from '../src/ports/agent.ts';
-import { initialStreamState, streamReducer, type StreamAction } from '../src/web/lib/streams.ts';
+import {
+  initialStreamState,
+  streamReducer,
+  streamsForChat,
+  type StreamAction,
+} from '../src/web/lib/streams.ts';
 import { accessCookie, accessKey } from '../src/server/access.ts';
 
 test(
@@ -167,6 +172,49 @@ test(
       await waitFor(() =>
         wire.some((event) => event.streamId === 'stream-web-reply' && event.done),
       );
+      const botId = randomUUID();
+      await db.pool.query(
+        `INSERT INTO bots(id,owner_id,name,job,avatar,model,uid) VALUES($1,'local-development','Alex','Helper','clay:a','{}',100001)`,
+        [botId],
+      );
+      const botTurnId = (
+        await thread.submitUserMessage('Synthetic bot prompt', [], { botId, channel: 'web' })
+      ).turnId;
+      await waitFor(() => contexts.has(botTurnId));
+      const botContext = contexts.get(botTurnId)!;
+      const botStreamId = randomUUID();
+      botContext.delta('Bot-only reply', botStreamId);
+      await waitFor(() => wire.some((event) => event.streamId === botStreamId));
+      const botWire = wire.find((event) => event.streamId === botStreamId);
+      assert.equal(botWire?.botId, botId);
+      let botStreamState = streamReducer(initialStreamState, {
+        type: 'delta',
+        threadId: String(botWire?.threadId ?? ''),
+        turnId: botTurnId,
+        botId: typeof botWire?.botId === 'string' ? botWire.botId : null,
+        streamId: botStreamId,
+        text: 'Bot-only reply',
+      });
+      assert.deepEqual(streamsForChat(botStreamState.active, null), {});
+      assert.deepEqual(streamsForChat(botStreamState.active, botId), {
+        [botStreamId]: 'Bot-only reply',
+      });
+      await botContext.reply('Bot-only reply', botStreamId);
+      releases.get(botTurnId)!({ status: 'succeeded' });
+      await waitFor(
+        async () =>
+          (await db.pool.query('SELECT status FROM turns WHERE id=$1', [botTurnId])).rows[0]
+            ?.status === 'succeeded',
+      );
+      botStreamState = streamReducer(botStreamState, {
+        type: 'persisted',
+        threadId: String(botWire?.threadId ?? ''),
+        streamIds: [],
+        discardedTurnIds: [botTurnId],
+        activeBotIds: [botId],
+      });
+      assert.deepEqual(streamsForChat(botStreamState.active, null), {});
+      assert.deepEqual(streamsForChat(botStreamState.active, botId), {});
     } finally {
       controller.abort();
       try {

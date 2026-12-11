@@ -822,6 +822,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       const submitted = await (dependencies.submitMessage ?? submitUserMessage)(text, [], {
         replyToMessageId: outcome.interaction.messageId,
         questionAnswer: { choiceIds: outcome.selected.map((opt) => opt.id) },
+        botId: outcome.interaction.botId ?? undefined,
         channel: 'web',
         client,
       });
@@ -1099,6 +1100,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
                 type: 'delta',
                 threadId: event.threadId,
                 turnId: event.turnId,
+                ...(event.botId ? { botId: event.botId } : {}),
                 text: event.text,
                 streamId: event.streamId,
                 done: event.done,

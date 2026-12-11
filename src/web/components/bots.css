@@ -208,7 +208,7 @@
   color: var(--muted-foreground);
 }
 @media (min-width: 761px) {
-  :root[data-desktop='true'] .bot-top {
+  :root[data-desktop='true'] .sidebar:not(.sidebar-rail) .bot-top {
     position: absolute;
     top: 8px;
     right: 16px;

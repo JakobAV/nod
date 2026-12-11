@@ -598,6 +598,8 @@ export function Chat({
   onReadLatest,
   requestedMessage,
   onRequestHandled,
+  requestedAttachment,
+  onAttachmentHandled,
   onFeedback,
   onDismissFeedbackDiscovery,
   onReturnToMemory,
@@ -621,6 +623,8 @@ export function Chat({
   onReadLatest?(threadId: string): void;
   requestedMessage?: { id: string; text: string };
   onRequestHandled?(id: string): void;
+  requestedAttachment?: { id: string; artifact: Artifact };
+  onAttachmentHandled?(id: string): void;
   onFeedback?(): void;
   onDismissFeedbackDiscovery?(): void;
   onReturnToMemory?(): void;
@@ -3325,6 +3329,8 @@ export function Chat({
                   : undefined
               }
               stopping={stopping}
+              requestedAttachment={requestedAttachment}
+              onAttachmentHandled={onAttachmentHandled}
             />
           </div>
           {!state.configuration.llmReady &&

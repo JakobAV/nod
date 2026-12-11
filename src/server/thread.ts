@@ -3107,7 +3107,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       },
       delta: (text, streamId, done) => {
         if (!signal.aborted && !turn.background && turn.channel === 'web')
-          delta({ ownerId, channel: turn.channel, threadId, turnId, text, streamId, done });
+          delta({
+            ownerId,
+            channel: turn.channel,
+            threadId,
+            turnId,
+            botId: turn.bot_id ?? null,
+            text,
+            streamId,
+            done,
+          });
       },
       reactToMessage:
         reactToMessage &&

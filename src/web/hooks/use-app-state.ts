@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { Activity, AppState } from '../../shared/contracts';
 import { api, errorMessage, post } from '../lib/api';
 import { initialStreamState, streamReducer, type StreamDelta } from '../lib/streams';
@@ -98,8 +98,14 @@ export function useAppState(accountId?: string) {
             message.streamId ? [message.streamId] : [],
           ),
           discardedTurnIds: next.turns
-            .filter((turn) => turn.status === 'failed' || turn.status === 'cancelled')
+            .filter(
+              (turn) =>
+                turn.status === 'failed' ||
+                turn.status === 'cancelled' ||
+                (Boolean(turn.botId) && (turn.status === 'succeeded' || turn.status === 'waiting')),
+            )
             .map((turn) => turn.id),
+          activeBotIds: (next.bots ?? []).map((bot) => bot.id),
         });
         setState((current) =>
           current && activitySeen.current !== seen ? { ...next, activity: current.activity } : next,
@@ -185,6 +191,7 @@ export function useAppState(accountId?: string) {
             type: string;
             threadId?: string;
             turnId?: string;
+            botId?: string | null;
             text?: string;
             streamId?: string;
             done?: boolean;
@@ -221,6 +228,7 @@ export function useAppState(accountId?: string) {
             queueDelta({
               threadId: data.threadId,
               turnId: data.turnId,
+              botId: typeof data.botId === 'string' ? data.botId : null,
               text: typeof data.text === 'string' ? data.text : '',
               ...(typeof data.streamId === 'string' ? { streamId: data.streamId } : {}),
               done: data.done === true,
@@ -257,12 +265,6 @@ export function useAppState(accountId?: string) {
     };
   }, [state]);
 
-  const streams = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(streamState.active).map(([id, stream]) => [id, stream.text]),
-      ),
-    [streamState.active],
-  );
+  const streams = streamState.active;
   return { state, streams, error, connected, refresh, resetConversation };
 }

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AppState, Message, MessageHistoryPage } from '../../shared/contracts';
+import type { AppState, Artifact, Message, MessageHistoryPage } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { Button, Notice } from '../components/ui';
 import { ChatTop } from '../components/bots';
 import { ChatBot, type Bot } from '../lib/bots';
+import { streamsForChat, type ActiveStream } from '../lib/streams';
 import { Chat } from './chat';
 
 const loadedPages = new Map<string, MessageHistoryPage>();
@@ -23,11 +24,13 @@ export function BotChat({
   onReturnToMemory,
   requestedMessage,
   onRequestHandled,
+  requestedAttachment,
+  onAttachmentHandled,
 }: {
   bot: Bot;
   ownerId: string;
   state: AppState;
-  streams: Record<string, string>;
+  streams: Record<string, ActiveStream>;
   connected?: boolean;
   refresh(): Promise<void>;
   visible: boolean;
@@ -38,6 +41,8 @@ export function BotChat({
   onReturnToMemory?(): void;
   requestedMessage?: { id: string; text: string };
   onRequestHandled?(id: string): void;
+  requestedAttachment?: { id: string; artifact: Artifact };
+  onAttachmentHandled?(id: string): void;
 }) {
   const [page, setPage] = useState<MessageHistoryPage | null>(
     () => loadedPages.get(bot.id) ?? null,
@@ -82,9 +87,6 @@ export function BotChat({
     window.addEventListener('keydown', leave, true);
     return () => window.removeEventListener('keydown', leave, true);
   }, [visible, onNavigate]);
-  const turnIds = new Set(
-    (state.activity ?? []).filter((item) => item.botId === bot.id).map((item) => item.turnId),
-  );
   const scoped = useMemo<AppState>(
     () => ({
       ...state,
@@ -103,11 +105,7 @@ export function BotChat({
     }),
     [state, page, bot.id],
   );
-  const chatStreams = Object.fromEntries(
-    Object.entries(streams).filter(([id]) =>
-      [...turnIds].some((turnId) => id === `turn:${turnId}` || id.includes(turnId)),
-    ),
-  );
+  const chatStreams = useMemo(() => streamsForChat(streams, bot.id), [streams, bot.id]);
   return (
     <div className="bot-chat-route chat-surface">
       <ChatTop bot={bot} toolsRef={setTools} />
@@ -137,6 +135,8 @@ export function BotChat({
             onFeedback={onFeedback}
             requestedMessage={requestedMessage}
             onRequestHandled={onRequestHandled}
+            requestedAttachment={requestedAttachment}
+            onAttachmentHandled={onAttachmentHandled}
           />
         </ChatBot.Provider>
       )}

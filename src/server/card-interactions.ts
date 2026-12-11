@@ -16,6 +16,7 @@ export interface CardInteractionRecord {
   messageId: string;
   turnId: string | null;
   sessionId: string;
+  botId?: string | null;
   taskId: string | null;
   taskRevision: number | null;
   options: CardInteractionOption[];
@@ -168,10 +169,12 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
         selected_option_ids: unknown;
         valid_until: Date | null;
         current_revision: number | null;
+        bot_id: string | null;
       }>(
-        `SELECT ci.*,t.revision AS current_revision
+        `SELECT ci.*,t.revision AS current_revision,m.bot_id
          FROM card_interactions ci
          LEFT JOIN tasks t ON t.id=ci.task_id AND t.owner_id=ci.owner_id
+         LEFT JOIN messages m ON m.id=ci.message_id AND m.owner_id=ci.owner_id
          WHERE ci.id=$1 AND ci.owner_id=$2 FOR UPDATE OF ci`,
         [interactionId, ownerId],
       )
@@ -194,6 +197,7 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
           messageId: row.message_id,
           turnId: row.turn_id,
           sessionId: row.session_id,
+          botId: row.bot_id,
           taskId: row.task_id,
           taskRevision: row.task_revision,
           options,
@@ -246,6 +250,7 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
         messageId: row.message_id,
         turnId: row.turn_id,
         sessionId: row.session_id,
+        botId: row.bot_id,
         taskId: row.task_id,
         taskRevision: row.task_revision,
         options,
