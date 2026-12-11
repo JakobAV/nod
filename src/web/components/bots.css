@@ -920,6 +920,14 @@ button.panel-row-head {
 .settings-nav-item svg {
   flex: none;
 }
+.settings-nav-attention {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--warning);
+}
 @media (hover: hover) and (pointer: fine) {
   .settings-nav-item:hover {
     background: var(--surface-inset);
