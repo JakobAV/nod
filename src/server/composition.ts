@@ -2015,7 +2015,7 @@ async function initializeApplication(
                                       name,
                                       file.bytes,
                                     );
-                                    return name;
+                                    return `/workspace/${provenance.threadId}/${name}`;
                                   })
                                 ).value,
                                 mailCheck,

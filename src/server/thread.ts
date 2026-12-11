@@ -2790,7 +2790,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     const workspacePath = join(dataRoot, 'workspaces', threadId);
     await mkdir(workspacePath, { recursive: true });
     const workspaceReference = (path: string) =>
-      taskContext ? `/workspace/${threadId}/${path}` : path;
+      taskContext || turn.bot_id ? `/workspace/${threadId}/${path}` : path;
     const stage = async (
       id: string,
       fileName: string,
@@ -2803,7 +2803,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         await dependencies.writeArtifact(threadId, name, bytes, operation);
       else
         await writeFile(join(workspacePath, name), bytes, {
-          mode: 0o600,
+          mode: 0o644,
           flag: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW,
           signal: operation,
         });
