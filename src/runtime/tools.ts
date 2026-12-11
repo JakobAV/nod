@@ -521,13 +521,6 @@ const skillForms = {
     { additionalProperties: false },
   ),
 };
-const botSkills = defineTool(
-  'skills',
-  'Read guides and skills: list returns guide and skill names; read {name,file?} reads a guide (including owner overlays) or skill; add {text|url} offers a pasted or linked skill for owner approval, and add {name} checks an added skill for updates. Only Nod saves and changes skills. Skills grant no permission.',
-  Type.Union([skillForms.list, skillForms.read, skillForms.add]),
-  true,
-);
-
 export const toolDefinitions = {
   flights: defineTool(
     'flights',
@@ -1174,9 +1167,6 @@ export function nodTools(
   flights?: FlightSearch,
 ): NodTool[] {
   const { context, computer, pause, confirm } = turn;
-  const skillsDefinition = (
-    context.bot ? botSkills : toolDefinitions.skills
-  ) as typeof toolDefinitions.skills;
   const found = new Map<
     string,
     {
@@ -1561,7 +1551,7 @@ export function nodTools(
         ]
       : []),
     {
-      ...bind(skillsDefinition, async (p) => {
+      ...bind(toolDefinitions.skills, async (p) => {
         if (p.action === 'list')
           return context.learnedSkills?.length
             ? {

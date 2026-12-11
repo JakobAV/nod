@@ -1841,52 +1841,6 @@ test('skill actions keep their required fields and refuse fields from other acti
       },
     },
   );
-  managed.length = 0;
-  await fixture(
-    async (tools) => {
-      const skill = tools.get('skills')!;
-      const call = (args: Record<string, string>) =>
-        validateToolArguments(skill, {
-          type: 'toolCall',
-          id: randomUUID(),
-          name: skill.name,
-          arguments: args,
-        });
-      await skill.execute(call({ action: 'list' }));
-      const refused: Array<Record<string, string>> = [
-        {
-          action: 'save',
-          name: 'synthetic-procedure',
-          description: 'A verified synthetic procedure.',
-          body: 'Read the synthetic record.',
-        },
-        { action: 'patch', name: 'synthetic-procedure', old: 'Read', new: 'Check' },
-      ];
-      for (const args of refused) {
-        let parsed;
-        try {
-          parsed = call(args);
-        } catch {
-          continue;
-        }
-        await assert.rejects(skill.execute(parsed), /Invalid skills input/);
-      }
-      assert.deepEqual(managed, []);
-    },
-    {
-      bot: {
-        id: randomUUID(),
-        uid: 100_001,
-        name: 'Synthetic',
-        job: 'Check a synthetic feed',
-        instructions: '',
-      },
-      manage: async (action, args) => {
-        managed.push({ action, args });
-        return { saved: true };
-      },
-    },
-  );
 });
 
 test('skill reads cannot escape the trusted library or load workspace instructions', async () => {

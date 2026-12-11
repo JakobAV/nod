@@ -2918,8 +2918,6 @@ async function initializeApplication(
           ) {
             await personal.assertOwnTarget(action, args, turn.turnId);
           }
-          if ((action === 'skill_save' || action === 'skill_patch') && turn.chat)
-            throw new Error('Only Nod saves and changes skills. Use the skills you have.');
           if (action === 'memory_learn') {
             await admit?.(false);
             const origin = await turnOrigin(turn.turnId);

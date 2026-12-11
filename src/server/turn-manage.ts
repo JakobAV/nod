@@ -248,7 +248,7 @@ export function createTurnManage(options: {
     }
     if (action === 'skill_read') {
       const name = String(args.name);
-      const result = await learnedSkills.read(name);
+      const result = await learnedSkills.read(name, turn.chat ? 'bot' : 'nod');
       let used = turnUsedSkills.get(turn.turnId);
       if (!used) {
         used = new Set();
@@ -282,6 +282,8 @@ export function createTurnManage(options: {
         turn.turnId,
         (write) => withTurnLock(turnLock, write),
         signal,
+        'agent',
+        turn.chat ? 'bot' : 'nod',
       );
     }
     await admit?.(false);

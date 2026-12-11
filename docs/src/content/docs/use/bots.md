@@ -35,7 +35,7 @@ Each bot writes only its own things and can read everyone's, Nod's included.
 | Folder    | Its files in the [workspace](/use/workspace/) live in `bots/<id>`. Nod and every other bot can read and copy them (including any synced notes or briefings), but not change them.                                                                                                                                                                                                                                          |
 | Team note | A short note in the workspace's `team` folder on what you asked it, what it owns, its output files and what it found. Ask any bot "What is Penny working on?" and it checks Penny's live status and note.                                                                                                                                                                                                                  |
 
-Your apps, Vault, rules and settings are shared: bots use them with the same [approvals](/trust/approvals/) as Nod. Bots also read and follow Nod's guides and skills, but only Nod saves or changes a skill.
+Your apps, Vault, rules and settings are shared: bots use them with the same [approvals](/trust/approvals/) as Nod. Bots also read and follow Nod's guides and skills, and save and fix skills the same way Nod does.
 
 ## Change a bot
 

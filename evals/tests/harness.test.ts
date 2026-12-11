@@ -2885,6 +2885,7 @@ test('the backlog check requires source reads in both event turns', async () => 
         return turnId;
       },
       waitForTurn: async () => undefined,
+      drainQueue: async () => undefined,
       settle: async () => undefined,
       proactivity: { view: async () => ({ issues: [] }) },
     } as unknown as Session;

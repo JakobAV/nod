@@ -103,6 +103,7 @@ export const skillRefusals = [
 export type SkillRefusal = (typeof skillRefusals)[number];
 const skillType = z.enum(['learned', 'added']);
 const skillSource = z.enum(['paste', 'file', 'link', 'chat', 'nod']);
+const skillChat = z.enum(['nod', 'bot']);
 const analyticsModel = z.string().regex(/^[a-z0-9][a-z0-9._:/-]{0,119}$/);
 export const modelSignInReasons = [
   'callback_server_failed',
@@ -545,14 +546,26 @@ export const analyticsEvent = z.discriminatedUnion('event', [
           actor: z.enum(['owner', 'agent', 'background']),
           skill_type: skillType.optional(),
           skill_source: skillSource.optional(),
+          skill_change: z.enum(['new', 'update']).optional(),
+          chat: skillChat.optional(),
         })
         .strict()
         .refine(
-          ({ kind, skill_type, skill_source }) =>
+          ({ kind, skill_type, skill_source, skill_change, chat }) =>
             (kind === 'skill' || skill_type === undefined) &&
-            (skill_type === 'added' || skill_source === undefined),
-          { message: 'Only a skill has a type, and only an added skill has a source.' },
+            (skill_type === 'added' || skill_source === undefined) &&
+            (skill_type === 'learned' || (skill_change === undefined && chat === undefined)),
+          {
+            message:
+              'Only a skill has a type, only an added skill has a source, and only a learned skill has a change and a chat.',
+          },
         ),
+    })
+    .strict(),
+  z
+    .object({
+      event: z.literal('skill_read'),
+      properties: z.object({ skill_type: skillType, chat: skillChat }).strict(),
     })
     .strict(),
   z

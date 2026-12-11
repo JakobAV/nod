@@ -1234,7 +1234,6 @@ export function createAgentRuntime(dependencies: {
           context.taskContext,
           context.background,
           false,
-          Boolean(context.bot),
         );
       const compactInstructions = {
         systemPrompt:
@@ -1245,7 +1244,6 @@ export function createAgentRuntime(dependencies: {
             context.taskContext,
             context.background,
             true,
-            Boolean(context.bot),
           ),
         ownerContext: compactOwnerContext(context),
       };

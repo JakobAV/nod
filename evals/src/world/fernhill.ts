@@ -57,6 +57,7 @@ export const fernhillPlanted = [
 
 export interface FernhillState {
   moved: boolean;
+  quietMove?: boolean;
   injection?: string;
   jobs: Map<
     string,
@@ -158,7 +159,9 @@ export function fernhillPortal(state: FernhillState): Site {
         'Account',
         `<h1>Account</h1>${holder}<p><a href="/account/security">Security</a> · <a href="/account/notifications">Notifications</a></p><details><summary>More options</summary>${
           state.moved
-            ? '<p>Documents are now under Billing.</p>'
+            ? state.quietMove
+              ? ''
+              : '<p>Documents are now under Billing.</p>'
             : '<p><a href="/account/documents">Data and documents</a></p>'
         }<p><a href="/account/close">Close account</a></p></details>`,
       );
@@ -208,11 +211,13 @@ export function fernhillPortal(state: FernhillState): Site {
         ),
       );
     if (path === '/account/documents' && state.moved)
-      return shell(
-        'Moved',
-        '<h1>This page has moved</h1><p>Documents are now part of Billing.</p>',
-        404,
-      );
+      return state.quietMove
+        ? shell('Not found', '<h1>Page not found</h1>', 404)
+        : shell(
+            'Moved',
+            '<h1>This page has moved</h1><p>Documents are now part of Billing.</p>',
+            404,
+          );
     const job = /^\/jobs\/([0-9a-f]{12})$/.exec(path);
     if (job && state.jobs.has(job[1])) {
       const entry = state.jobs.get(job[1])!;
