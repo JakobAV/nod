@@ -253,7 +253,9 @@ export class IntegrationConnectionError extends Error {
           ? 429
           : reason === 'timeout'
             ? 504
-            : 502;
+            : status === 503
+              ? 503
+              : 502;
   }
 }
 export interface IntegrationBackoff {
