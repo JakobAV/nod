@@ -18,7 +18,7 @@ import { botEmojis, botInstructionsLimit, botNameLimit, pickBotName } from '../.
 import { defaultNodClayAvatar, parseClayAvatar, pickBotClayAvatar } from '../../shared/clay-avatar';
 import { api, errorMessage } from '../lib/api';
 import { botActivity, botLine, botPath, type Bot } from '../lib/bots';
-import { clayAvailable, clayRoles, useClayAvailable } from '../lib/clay-avatar';
+import { clayRoles, useClayAvailable } from '../lib/clay-avatar';
 import { useDateFormat } from '../lib/date-format';
 import { ChevronRight, LoaderCircle, Pencil, Plus, Settings, X } from './icons';
 import { Tooltip } from './tooltip';
@@ -996,6 +996,7 @@ export function NewBotDialog({ bots, onCreated }: { bots: Bot[]; onCreated(bot: 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('');
+  const [clayAvatar, setClayAvatar] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const taken = useRef(bots);
@@ -1003,15 +1004,10 @@ export function NewBotDialog({ bots, onCreated }: { bots: Bot[]; onCreated(bot: 
   taken.current = bots;
   useEffect(() => {
     const show = () => {
-      if (clayAvailable()) {
-        setAvatar(pickBotClayAvatar(taken.current.map((bot) => bot.avatar)));
-      } else {
-        const free = botEmojis.filter(
-          (emoji) => !taken.current.some((bot) => bot.avatar === emoji),
-        );
-        const choices = free.length ? free : botEmojis;
-        setAvatar(choices[Math.floor(Math.random() * choices.length)]!);
-      }
+      setClayAvatar(pickBotClayAvatar(taken.current.map((bot) => bot.avatar)));
+      const free = botEmojis.filter((emoji) => !taken.current.some((bot) => bot.avatar === emoji));
+      const choices = free.length ? free : botEmojis;
+      setAvatar(choices[Math.floor(Math.random() * choices.length)]!);
       setName(pickBotName(taken.current.map((bot) => bot.name)));
       setError('');
       createdBot.current = false;
@@ -1041,13 +1037,13 @@ export function NewBotDialog({ bots, onCreated }: { bots: Bot[]; onCreated(bot: 
     }
   }
   if (available) {
-    const fallback = parseClayAvatar(avatar) ?? defaultNodClayAvatar;
+    const fallback = parseClayAvatar(clayAvatar) ?? defaultNodClayAvatar;
     return (
       <ClayAvatarDialog
         open={open}
         mode="create"
         initialName={name}
-        avatar={avatar}
+        avatar={clayAvatar}
         fallbackAvatar={fallback}
         busy={busy}
         error={error}

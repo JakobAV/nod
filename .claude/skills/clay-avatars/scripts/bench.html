@@ -17,7 +17,8 @@
       const q = Object.fromEntries(new URLSearchParams(location.search));
       const out = { run: q.run, sizes: [], stills: {}, lost: false };
       try {
-        const { createClay, clayAvailable } = await import('./clay/clay.js');
+        const { createClay, clayAvailable, subscribeClayAvailability } =
+          await import('./clay/clay.js');
         const { restPose } = await import('./clay/rig.js');
         const { CHARACTERS, HEAD, FACE, BODY } = await import('./clay/catalog.js');
         const { COLORS } = await import('./clay/palette.js');
@@ -25,6 +26,27 @@
         const info = probe && probe.getExtension('WEBGL_debug_renderer_info');
         out.renderer = info ? probe.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown';
         const started = performance.now();
+        await new Promise((resolve) => {
+          if (clayAvailable()) {
+            resolve();
+            return;
+          }
+          let done = false;
+          let timer = 0;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            unsubscribe();
+            resolve();
+          };
+          const unsubscribe = subscribeClayAvailability(finish);
+          if (clayAvailable()) {
+            finish();
+            return;
+          }
+          timer = setTimeout(finish, 15000);
+        });
         if (!clayAvailable())
           throw new Error(
             'clay renderer unavailable: the shader did not compile or WebGL2 is missing',

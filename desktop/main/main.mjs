@@ -1601,8 +1601,14 @@ function showEngine({ focus = true } = {}) {
     update({ windowError: 'Nod’s window stopped unexpectedly. Try again or report the bug.' });
     void showSettings('general', true);
   });
-  const failed = () => {
+  const failed = (error) => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
+    void writeDiagnostic(
+      error
+        ? `Main window failed to load (${bounded(error.message || String(error))}).`
+        : 'Main window did not report ready within 30s.',
+      { event: error ? 'renderer_load_failed' : 'renderer_timeout' },
+    ).catch(() => {});
     welcomeNavigation ||= initialWelcome;
     replayingProductOnboarding ||= initialReplay;
     window.destroy();

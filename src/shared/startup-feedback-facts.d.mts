@@ -60,6 +60,8 @@ export type StartupEvent =
   | 'engine_start'
   | 'engine_exit'
   | 'health_timeout'
+  | 'renderer_timeout'
+  | 'renderer_load_failed'
   | 'wake_recovery'
   | 'startup_failed'
   | 'update'
