@@ -61,6 +61,16 @@ A local Linux desktop assistant requires hardware virtualization and access to `
 
 If an older build reported `copy_file_range failed: invalid argument`, install the latest Nod bundle and retry. Nod now uses normal reads and writes to copy its first guest image. It verifies the complete copy before Lima can use it. An older empty disk is replaced only after Nod checks that every byte is zero and stops the computer. Disks with other data are kept.
 
+### Nod's private computer did not finish booting
+
+On a Mac or Linux, this error (`NOD_COMPUTER_BOOT_STALLED`) means the computer started but its system did not answer within 3 minutes. Nod stops the computer. Select **Try again**. A computer that finished setup keeps its disk. An unfinished first setup is replaced on the next attempt, as described in [Setup fails or stops partway](#setup-fails-or-stops-partway).
+
+The same steps apply when the computer boots but its container engine is not ready within 5 minutes, or does not answer within a minute after the computer starts (`NOD_COMPUTER_DOCKER_UNAVAILABLE`). A computer that stopped uncleanly can leave the engine failed. Nod restarts a failed engine inside the computer while it starts, so you only see this error when that did not help. A damaged disk can also leave the engine's image storage unreadable.
+
+If the same error returns, the computer's disk may be damaged, for example after the computer stopped while it was still running. Select **Show startup log**, then [report a bug](#report-a-bug-with-a-diagnostic-report) and paste the lines around the error into your description. The diagnostic report itself doesn't include log text.
+
+To set up a new private computer, select **Reset private computer…** and confirm. This permanently deletes your workspace files, the tools Nod installed there and the browser profiles in Nod's browser, including the sites you signed in to. Your conversations, memory, settings and connected apps stay. Nod offers the reset only after your saved data has moved out of the private computer. If you want to keep the workspace files, [report a bug](#report-a-bug-with-a-diagnostic-report) with the startup log before you reset.
+
 ### Linux cannot save or unlock keys
 
 Start and unlock your desktop's secret store, such as GNOME Keyring or KWallet, then reopen Nod. The Flatpak uses Secret Service for saved keys and server tokens. Nod refuses plain-text storage. Keep your existing profile and secret store entries.

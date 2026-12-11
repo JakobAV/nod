@@ -62,6 +62,7 @@ import { chromiumFetch } from './chromium-fetch.mjs';
 import { registerArtifactFileHandlers } from './artifact-file-handlers.mjs';
 import { saveArtifactDownload } from './downloads.mjs';
 import {
+  computerNeedsReset,
   createDesktopLifecycle,
   startRuntimeWakeMonitor,
   startupErrorDetails,
@@ -467,6 +468,12 @@ const lifecycle = createDesktopLifecycle({
       pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
     );
     await stopRuntime({ dataRoot: profileRoot, resourcesPath: engineRoot });
+  },
+  replaceComputer: async () => {
+    const { replaceComputer } = await import(
+      pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
+    );
+    await replaceComputer({ dataRoot: profileRoot });
   },
   onRuntimeStatus: (value) => {
     const runtime = {
@@ -3695,6 +3702,7 @@ async function prepare(options = {}) {
       secondsLeft: status.runtime.secondsLeft,
       needsRuntimeArchive: false,
       needsStorage: false,
+      needsComputerReset: false,
     });
     await lifecycle.start({ retry: options?.retry === true });
     return status;
@@ -3725,6 +3733,7 @@ async function prepare(options = {}) {
         needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
         needsWsl: error.code === 'NOD_WSL_REQUIRED',
         needsStorage: error.code === 'NOD_COMPUTER_STORAGE_FULL',
+        needsComputerReset: computerNeedsReset(error) && lifecycle.savedDataOutsideComputer,
         needsServerConnection: error.code === 'NOD_SERVER_TOKEN_UNAVAILABLE',
       });
       return status;
@@ -3765,6 +3774,38 @@ async function chooseComputerDirectory(parent = setupWindow) {
   )
     throw new Error('Choose a folder outside Nod’s own data.');
   await settings.save({ computerDirectory: directory });
+  return prepare({ retry: true });
+}
+
+let resettingComputer = false;
+
+async function resetComputer(parent = setupWindow) {
+  if (process.platform === 'win32' || quitting || !status.runtime.needsComputerReset)
+    throw new Error('This setup action is unavailable.');
+  if (lifecycle.computerBusy || resettingComputer)
+    throw new Error('Wait for Nod to finish its current setup step.');
+  resettingComputer = true;
+  try {
+    const { response } = await dialog.showMessageBox(parent, {
+      type: 'warning',
+      message: 'Reset your private computer?',
+      detail:
+        'Nod deletes its private computer and sets up a new one. This permanently deletes your workspace files, the tools Nod installed there and the browser profiles in Nod’s browser, including the sites you signed in to. You cannot undo this.\n\nYour conversations, memory, settings and connected apps stay.',
+      buttons: ['Reset private computer', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (response !== 0 || quitting) return status;
+    if (!status.runtime.needsComputerReset) throw new Error('This setup action is unavailable.');
+    await lifecycle.replaceComputer();
+  } finally {
+    resettingComputer = false;
+  }
+  if (engineReady || preparing) {
+    void lifecycle.warmup({ retry: true }).catch(() => {});
+    return status;
+  }
   return prepare({ retry: true });
 }
 
@@ -4407,6 +4448,10 @@ else {
       ipcMain.handle('nod:runtime:choose-folder', (event) => {
         allowLocalRuntime(event);
         return chooseComputerDirectory(BrowserWindow.fromWebContents(event.sender) ?? setupWindow);
+      });
+      ipcMain.handle('nod:runtime:reset-computer', (event) => {
+        allowLocalRuntime(event);
+        return resetComputer(BrowserWindow.fromWebContents(event.sender) ?? setupWindow);
       });
       ipcMain.handle('nod:chat-read:get', (event, ownerId, threadId) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');

@@ -39,7 +39,7 @@ function commandText(chunks) {
   return bytes.toString(bytes.includes(0) ? 'utf16le' : 'utf8').replaceAll('\uFEFF', '');
 }
 
-export function execute(command, args, { env, signal, timeout = 120_000, input } = {}) {
+export function execute(command, args, { env, signal, timeout = 120_000, input, expect } = {}) {
   signal?.throwIfAborted();
   return new Promise((resolveRun, reject) => {
     const child = spawn(command, args, {
@@ -67,6 +67,26 @@ export function execute(command, args, { env, signal, timeout = 120_000, input }
       timedOut = true;
       stop();
     }, timeout);
+    let stalled;
+    const expected = [].concat(expect ?? []).map((item) => ({
+      ...item,
+      timer: setTimeout(() => {
+        stalled ??= item;
+        stop();
+      }, item.within),
+    }));
+    const watch = () => {
+      for (const item of expected) {
+        if (!item.timer) continue;
+        const seen = [tails.stdout, tails.stderr].some((tail) =>
+          item.output.test(commandText(tail.chunks)),
+        );
+        if (!seen) continue;
+        clearTimeout(item.timer);
+        item.timer = undefined;
+        item.onMatch?.();
+      }
+    };
     const keep = (tail, chunk) => {
       tail.chunks.push(chunk);
       tail.bytes += chunk.length;
@@ -83,8 +103,12 @@ export function execute(command, args, { env, signal, timeout = 120_000, input }
       stdoutBytes += chunk.length;
       if (stdoutBytes <= 8 * 1024 * 1024) stdout.push(chunk);
       keep(tails.stdout, chunk);
+      watch();
     });
-    child.stderr.on('data', (chunk) => keep(tails.stderr, chunk));
+    child.stderr.on('data', (chunk) => {
+      keep(tails.stderr, chunk);
+      watch();
+    });
     child.on('error', (error) => {
       spawnError = error;
     });
@@ -98,6 +122,7 @@ export function execute(command, args, { env, signal, timeout = 120_000, input }
     else child.stdin.end(input);
     child.on('close', (code) => {
       clearTimeout(timer);
+      for (const item of expected) clearTimeout(item.timer);
       clearTimeout(killTimer);
       signal?.removeEventListener('abort', stop);
       if (signal?.aborted) return reject(new Error('Nod setup was cancelled.'));
@@ -109,6 +134,7 @@ export function execute(command, args, { env, signal, timeout = 120_000, input }
         Object.assign(new Error(message), facts, {
           details: [spawnError?.stack, output].filter(Boolean).join('\n'),
         });
+      if (stalled) return reject(failure(stalled.message, { code: stalled.code }));
       if (timedOut)
         return reject(
           failure('Nod runtime setup took too long. Please retry.', { name: 'TimeoutError' }),
