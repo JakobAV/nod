@@ -2659,10 +2659,7 @@ test('runtime installation refuses insufficient storage without removing saved c
     }),
     { code: 'RUNTIME_DISK_SPACE' },
   );
-  assert.deepEqual(
-    (await readdir(options.cacheRoot)).sort(),
-    [options.release.id, 'previous-runtime'].sort(),
-  );
+  assert.deepEqual((await readdir(options.cacheRoot)).sort(), ['previous-runtime']);
   assert.equal(await findRuntimeAssets(options), undefined);
   assert.equal(await readFile(join(saved, 'saved'), 'utf8'), 'preserved');
   assert.equal(await assetHash(options.archivePath), archiveHash);
@@ -4753,7 +4750,8 @@ test('stopping a runtime command reports cancellation and timeouts', async () =>
   assert.equal(matched, 1);
   const engine = {
     output: /The optional requirement \d+ of \d+ is satisfied/,
-    within: 1500,
+    after: 'NOD_COMPUTER_BOOT_STALLED',
+    within: 600,
     message: 'Synthetic engine stalled',
     code: 'NOD_COMPUTER_DOCKER_UNAVAILABLE',
   };
@@ -4777,7 +4775,7 @@ test('stopping a runtime command reports cancellation and timeouts', async () =>
       process.execPath,
       [
         '-e',
-        'process.stderr.write("The essential requirement 1 of 3 is satisfied\\n"); setTimeout(() => process.stderr.write("The optional requirement 1 of 1 is satisfied\\n"), 300); setTimeout(() => console.log("ready"), 2000)',
+        'setTimeout(() => process.stderr.write("The essential requirement 1 of 3 is satisfied\\n"), 700); setTimeout(() => process.stderr.write("The optional requirement 1 of 1 is satisfied\\n"), 1000); setTimeout(() => console.log("ready"), 1300)',
       ],
       { timeout: 10_000, expect: [expect, engine] },
     ),
@@ -6160,6 +6158,18 @@ test('remote runtime preparation rejects forged content IDs and changed installe
     onRepair: () => repairs++,
   };
   const limactl = f.release.files.find((entry) => entry.path === 'lima/bin/limactl');
+  await chmod(join(installed, 'lima/bin/limactl'), limactl.mode ^ 0o100);
+  await assert.rejects(
+    prepareRuntimeUpdate(f.release, {
+      ...repairing,
+      inspectDisk: async () => ({ bavail: 0n, bsize: 4096n }),
+    }),
+    { code: 'RUNTIME_DISK_SPACE' },
+  );
+  assert.deepEqual(await readFile(join(installed, '.ready.json')), marker);
+  assert.deepEqual(await readFile(join(installed, 'lima/bin/limactl')), before);
+  await chmod(join(installed, 'lima/bin/limactl'), limactl.mode);
+  assert.equal(await findRuntimeAssets(f), installed);
   for (const damage of [
     () => writeFile(join(installed, 'lima/bin/limactl'), 'Changed synthetic executable'),
     () => chmod(join(installed, 'lima/bin/limactl'), limactl.mode ^ 0o100),

@@ -3826,6 +3826,20 @@ async function resetComputer(parent = setupWindow) {
     resettingComputer = false;
   }
   if (engineReady || preparing) {
+    update({
+      runtime: {
+        ...status.runtime,
+        phase: 'preparing',
+        stage: 'computer',
+        message: 'Setting up Nod on this computer…',
+        progress: undefined,
+        secondsLeft: undefined,
+        needsRuntimeArchive: false,
+        needsWsl: false,
+        needsStorage: false,
+        needsComputerReset: false,
+      },
+    });
     void lifecycle.warmup({ retry: true }).catch(() => {});
     return status;
   }

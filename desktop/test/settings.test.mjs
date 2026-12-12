@@ -2001,7 +2001,9 @@ test('a computer that never finishes booting is replaced only after confirmation
     const beforePhase = f.status().phase;
     assert.equal(beforePhase, 'ready');
     const childrenBefore = f.children.length;
-    await reset(event);
+    const resetStatus = await reset(event);
+    assert.equal(resetStatus.runtime.phase, 'preparing');
+    assert.equal(resetStatus.runtime.needsComputerReset, false);
     statusPhases.push(f.status().phase);
     assert.deepEqual(JSON.parse(await readFile(statePath, 'utf8')), {
       ...saved,

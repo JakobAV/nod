@@ -421,7 +421,7 @@ async function prepare(options, onComputerStart, progress = {}) {
       restarting = runLima(['shell', vm, 'sudo', 'bash', '-s'], {
         input: restartFailedEngine,
         signal: restartSignal,
-        timeout: 30_000,
+        timeout: 120_000,
       })
         .then(
           () => (restartFailure = undefined),
@@ -430,7 +430,7 @@ async function prepare(options, onComputerStart, progress = {}) {
           },
         )
         .finally(() => (restarting = undefined));
-    }, 20_000);
+    }, 30_000);
   };
   try {
     await runLima(['start', '--tty=false', vm], {
@@ -446,6 +446,7 @@ async function prepare(options, onComputerStart, progress = {}) {
         },
         {
           output: /The optional requirement \d+ of \d+ is satisfied/,
+          after: 'NOD_COMPUTER_BOOT_STALLED',
           within: 300_000,
           message:
             "Nod's private computer started, but its container engine was not ready within 5 minutes.",
@@ -465,6 +466,7 @@ async function prepare(options, onComputerStart, progress = {}) {
   } finally {
     clearInterval(retryEngine);
     engineRetry.abort();
+    await restarting?.catch(() => {});
   }
   try {
     await runLima(['shell', vm, 'sudo', 'bash', '-s'], { input: protectGuest });
@@ -1123,12 +1125,21 @@ export async function stopRuntime(options) {
 
 export async function replaceComputer({ dataRoot }) {
   const configPath = join(dataRoot, 'desktop-runtime', 'state.json');
-  const saved = JSON.parse(await readFile(configPath, 'utf8'));
+  let saved;
+  try {
+    saved = JSON.parse(await readFile(configPath, 'utf8'));
+  } catch {
+    throw new Error('The Nod local computer configuration needs recovery.');
+  }
   if (saved?.version !== 1) throw new Error('The Nod local computer configuration needs recovery.');
   saved.initializing = true;
   const temporary = `${configPath}.${randomBytes(6).toString('hex')}.tmp`;
-  await writeFile(temporary, JSON.stringify(saved), { mode: 0o600, flag: 'wx', flush: true });
-  await rename(temporary, configPath);
+  try {
+    await writeFile(temporary, JSON.stringify(saved), { mode: 0o600, flag: 'wx', flush: true });
+    await rename(temporary, configPath);
+  } finally {
+    await rm(temporary, { force: true });
+  }
 }
 
 export async function removeProfile(options) {
