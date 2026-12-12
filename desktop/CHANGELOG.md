@@ -12,6 +12,7 @@ Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](ht
 
 ### Fixes
 
+- **desktop:** Use isbinaryfile 5.0.7 when signing the Mac app. [#2177](https://github.com/n8n-io/nod/pull/2177) (c8a97f5)
 - **desktop:** Harden runtime cache repair and private computer recovery. [#2174](https://github.com/n8n-io/nod/pull/2174) (0cff86a)
 - **runtime,browser,skills:** Harden frame checks, preparation budget, skill curation and CLI discovery. [#2175](https://github.com/n8n-io/nod/pull/2175) (4a73332)
 - **bots,web:** Harden pass checks, bot streams, theme offers and clay init. [#2173](https://github.com/n8n-io/nod/pull/2173) (197b9a8)
@@ -27,12 +28,12 @@ Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](ht
 - **bots:** Route bot card replies, isolate bot streams, and support attaching artifacts to bots. [#2138](https://github.com/n8n-io/nod/pull/2138) (00a3381)
 - **bots:** Allow bot workspace commands in docker proxy and readable staged files. [#2136](https://github.com/n8n-io/nod/pull/2136) (b75a6e0)
 
-[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.10.14...0cff86a5f667c76f99aff4af50cc87c7017d6c83)
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.10.14...c8a97f57a3b44e6c765a32b10fcfdfeef961c427)
 
 <details>
 <summary>Build details</summary>
 
-Source: `0cff86a5f667c76f99aff4af50cc87c7017d6c83`
+Source: `c8a97f57a3b44e6c765a32b10fcfdfeef961c427`
 Previous release: `nod-v0.10.14`
 
 </details>
