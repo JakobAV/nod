@@ -6,6 +6,7 @@ settings:
 
 overrides:
   glob@<14.0.2: 14.0.2
+  isbinaryfile@<5.0.7: 5.0.7
   minimatch@<11.0.1: 11.0.1
   undici@7.30.0: 7.30.2
 
@@ -163,9 +164,9 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
-  isbinaryfile@4.0.10:
-    resolution: {integrity: sha512-iHrqe5shvBUcFbmZq9zOQHBoeOhZJu6RQGrDpBgenUm/Am+F3JM2MgQj+rK3Z601fzrL5gLZWtAPH2OBaSVcyw==}
-    engines: {node: '>= 8.0.0'}
+  isbinaryfile@5.0.7:
+    resolution: {integrity: sha512-gnWD14Jh3FzS3CPhF0AxNOJ8CxqeblPTADzI38r0wt8ZyQl5edpy75myt08EG2oKvpyiqSqsx+Wkz9vtkbTqYQ==}
+    engines: {node: '>= 18.0.0'}
 
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
@@ -304,7 +305,7 @@ snapshots:
   '@electron/osx-sign@2.7.2':
     dependencies:
       debug: 4.4.3
-      isbinaryfile: 4.0.10
+      isbinaryfile: 5.0.7
       plist: 3.1.1
       semver: 7.8.6
     transitivePeerDependencies:
@@ -423,7 +424,7 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
-  isbinaryfile@4.0.10: {}
+  isbinaryfile@5.0.7: {}
 
   isexe@2.0.0: {}
 
