@@ -1068,7 +1068,7 @@ async function initializeApplication(
     pricingThresholds: () => adapters.models?.pricingThresholds() ?? [],
   });
   await ledger.initialize();
-  adapters.models?.setRequestBudget?.(ledger.reserve);
+  adapters.models?.setRequestBudget?.(ledger.reserve, () => void ledger.clearPreparationDecline());
   const { computer, workspace } = adapters;
   const curator = ledger.curator(memoryCurator);
   const taskClassification = createTaskClassification({

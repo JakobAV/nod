@@ -1501,14 +1501,13 @@ export function createAgentBrowserComputer(options: {
           );
           if (
             input.action === 'fill' &&
-            !referenceOf(target) &&
             /^\d{4}-\d{2}(?:-\d{2})?(?:T\d{2}:\d{2}(?::\d{2})?)?$|^\d{4}-W\d{2}$|^\d{2}:\d{2}(?::\d{2})?$/.test(
               text,
             )
           ) {
             const devtools = await inspector(state, signal).catch(() => undefined);
             try {
-              await devtools?.fillTemporal(target, text);
+              await devtools?.fillTemporal(text);
             } catch {
             } finally {
               devtools?.close();
@@ -2084,15 +2083,23 @@ export function createAgentBrowserComputer(options: {
       const devtools = await inspector(state);
       try {
         const document = await checkout(state, devtools);
-        const beforeOrigins = new Set(await devtools.frameOrigins());
+        const beforeFrames = await devtools.frameOrigins();
         const checkFrameRedirect = async () => {
-          const afterOrigins = await devtools.frameOrigins();
-          const movedTo = afterOrigins.filter((origin) => !beforeOrigins.has(origin));
-          if (movedTo.length)
+          const afterFrames = await devtools.frameOrigins();
+          const moved: Array<[string, string]> = [];
+          for (const [frameId, beforeOrigin] of beforeFrames) {
+            const afterOrigin = afterFrames.get(frameId);
+            if (afterOrigin !== undefined && afterOrigin !== beforeOrigin)
+              moved.push([beforeOrigin, afterOrigin]);
+          }
+          if (moved.length) {
+            const from = [...new Set(moved.map(([origin]) => origin))].sort();
+            const to = [...new Set(moved.map(([, origin]) => origin))].sort();
             throw new BrowserActionError(
               'browser_card_frame_moved',
-              `Moved from ${[...beforeOrigins].join(', ')} to ${movedTo.join(', ')}.`,
+              `Moved from ${from.join(', ')} to ${to.join(', ')}.`,
             );
+          }
         };
         const destinations: Partial<Record<keyof CardFields, string>> = {};
         for (const [name, field] of Object.entries(fields) as Array<

@@ -841,29 +841,21 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
       if (query.focused) return null;
       throw new Error('The control could not be found.');
     },
-    async fillTemporal(selector: string, value: string) {
-      const fn = `function(selector, value) { const node = document.querySelector(selector); if (!node || node.tagName !== 'INPUT' || !['date', 'time', 'datetime-local', 'month', 'week'].includes(node.type) || node.value === value) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; if (setter) setter.call(node, value); else node.value = value; if (node.value !== value) return false; node.dispatchEvent(new Event('input', { bubbles: true })); node.dispatchEvent(new Event('change', { bubbles: true })); return true; }`;
-      for (const session of [...sessions]) {
-        for (const frame of await tree(session).catch(() => [])) {
-          try {
-            const context = await world(session, frame.id);
-            const { result, exceptionDetails } = (await send(
-              'Runtime.callFunctionOn',
-              {
-                executionContextId: context,
-                functionDeclaration: fn,
-                arguments: [{ value: selector }, { value }],
-                returnByValue: true,
-              },
-              session,
-            )) as { result?: { value?: unknown }; exceptionDetails?: unknown };
-            if (!exceptionDetails && result?.value === true) return true;
-          } catch {
-            worlds.delete(`${session}:${frame.id}`);
-          }
-        }
-      }
-      return false;
+    async fillTemporal(value: string) {
+      const fn = `function(value) { const node = ${active}; if (!node || node.tagName !== 'INPUT' || node.disabled || node.readOnly || !['date', 'time', 'datetime-local', 'month', 'week'].includes(node.type) || node.value === value) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; if (setter) setter.call(node, value); else node.value = value; if (node.value !== value) return false; node.dispatchEvent(new Event('input', { bubbles: true })); node.dispatchEvent(new Event('change', { bubbles: true })); return true; }`;
+      const field = await this.focused();
+      if (!field) return false;
+      const { result, exceptionDetails } = (await send(
+        'Runtime.callFunctionOn',
+        {
+          executionContextId: field.context,
+          functionDeclaration: fn,
+          arguments: [{ value }],
+          returnByValue: true,
+        },
+        field.session,
+      )) as { result?: { value?: unknown }; exceptionDetails?: unknown };
+      return !exceptionDetails && result?.value === true;
     },
     async frameOrigins() {
       while (following.size) {
@@ -871,13 +863,12 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
         following.clear();
         await Promise.all(batch);
       }
-      const origins = new Set<string>();
+      const frames = new Map<string, string>();
       for (const session of [...sessions]) {
         for (const frame of await tree(session).catch(() => []))
-          if (frame.securityOrigin && frame.securityOrigin !== 'null')
-            origins.add(frame.securityOrigin);
+          if (frame.id) frames.set(frame.id, frame.securityOrigin || 'null');
       }
-      return [...origins].sort();
+      return frames;
     },
     async document() {
       const [main] = await tree(page);

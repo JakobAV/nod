@@ -16098,7 +16098,21 @@ test(
     await writeFile(shell, '#!/bin/sh\necho "2.1.300 (Claude Code)"\n');
     await chmod(shell, 0o755);
     assert.deepEqual(claudeInvocation(shell, 'darwin'), { file: shell, args: [] });
+    assert.deepEqual(claudeInvocation(shell, 'win32'), { file: shell, args: [] });
     assert.equal(resolveClaudeCli({ HOME: home, PATH: join(home, 'empty') }), shell);
+    const customNvm = join(home, 'custom-nvm');
+    const customBin = join(customNvm, 'versions/node/v22.5.0/bin/claude');
+    await mkdir(customBin.slice(0, customBin.lastIndexOf('/')), { recursive: true });
+    await writeFile(customBin, script('2.1.301'));
+    await chmod(customBin, 0o755);
+    assert.equal(
+      resolveClaudeCli({
+        HOME: join(home, 'other'),
+        NVM_DIR: customNvm,
+        PATH: join(home, 'empty'),
+      }),
+      customBin,
+    );
   },
 );
 

@@ -1283,10 +1283,12 @@ test('a card goes only into the approved fields on the approved sites and stays 
         error instanceof BrowserActionError &&
         error.code === 'browser_card_frame_moved' &&
         error.detail ===
-          'Moved from https://1.1.1.1, https://ads.fixture.test, https://pay.fixture.test to https://lookalike-pay.fixture.test.',
+          'Moved from https://pay.fixture.test to https://lookalike-pay.fixture.test.',
     );
     model.frames[1]!.origin = 'https://pay.fixture.test';
     let temporalArgs: unknown[] = [];
+    model.focused = 'main';
+    model.field = '#depart';
     model.callFunction = (declaration, args) => {
       if (declaration.includes("['date', 'time', 'datetime-local', 'month', 'week']")) {
         temporalArgs = args;
@@ -1295,8 +1297,9 @@ test('a card goes only into the approved fields on the approved sites and stays 
       return false;
     };
     await computer.act('shop', { action: 'fill', selector: '#depart', text: '2027-01-28' });
-    assert.deepEqual(temporalArgs, ['#depart', '2027-01-28']);
+    assert.deepEqual(temporalArgs, ['2027-01-28']);
     model.callFunction = undefined;
+    model.focused = model.field = undefined;
   } finally {
     await computer.dispose();
     await devtools.close();
@@ -4241,7 +4244,14 @@ describe('native browser controls', { concurrency: 3 }, () => {
         }
         if (request.url === '/date-form') {
           response.end(
-            '<input id="date" type="date"><span id="seen"></span><script>document.querySelector("#date").addEventListener("change",e=>document.querySelector("#seen").textContent=e.target.value)</script>',
+            '<input id="date" type="date" aria-label="Departure date"><input id="disabled-date" type="date" disabled><span id="seen"></span><script>document.querySelector("#date").addEventListener("change",e=>document.querySelector("#seen").textContent=e.target.value)</script>',
+          );
+          return;
+        }
+        if (request.url === '/lazy-frame-host') {
+          const { port } = server.address() as { port: number };
+          response.end(
+            `<p>Total: €7.99</p><input id="card" aria-label="Card number"><input id="expiry" aria-label="Expiry"><script>document.querySelector('#card').addEventListener('focus',()=>{const f=document.createElement('iframe');f.src='http://localhost:${port}/swap-other';document.body.append(f);},{once:true});</script>`,
           );
           return;
         }
@@ -4447,11 +4457,36 @@ describe('native browser controls', { concurrency: 3 }, () => {
             await computer.act('private', {
               action: 'evaluate',
               script:
-                'document.querySelector("#date").value + ":" + document.querySelector("#seen").textContent',
+                'document.querySelector("#date").value + ":" + document.querySelector("#seen").textContent + ":" + document.querySelector("#disabled-date").value',
             })
           ).text,
-          /2027-01-28:2027-01-28/,
+          /2027-01-28:2027-01-28:/,
         );
+        const dateSnap = (await computer.act('private', { action: 'snapshot' })).text;
+        const dateRef = /Departure date[^\n]*ref=(e\d+)/.exec(dateSnap)?.[1];
+        if (dateRef) {
+          await computer.act('private', {
+            action: 'fill',
+            selector: `@${dateRef}`,
+            text: '2027-02-14',
+          });
+          assert.match(
+            (
+              await computer.act('private', {
+                action: 'evaluate',
+                script:
+                  'document.querySelector("#date").value + ":" + document.querySelector("#seen").textContent',
+              })
+            ).text,
+            /2027-02-14:2027-02-14/,
+          );
+        }
+        await computer.act('private', { action: 'open', url: `${origin}/lazy-frame-host` });
+        const lazyFound = await computer.cardDestinations('private', {
+          number: '#card',
+          expiry: '#expiry',
+        });
+        assert.deepEqual(lazyFound.destinations, { number: origin, expiry: origin });
         await computer.act('private', { action: 'open', url: `${origin}/swap-host` });
         const swapSnap = (await computer.act('private', { action: 'snapshot' })).text;
         const swapCardRef = /"Card number"[^\n]*ref=(e\d+)/.exec(swapSnap)?.[1];

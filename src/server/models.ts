@@ -364,6 +364,7 @@ export function createModelService(options: {
   });
   let analytics: CaptureAnalytics | undefined;
   let requestBudget: ModelAccess['reserve'];
+  let onModelChoiceChanged: (() => void) | undefined;
   const reserve: NonNullable<ModelAccess['reserve']> = async (maximumUsd) => {
     if (!requestBudget) throw new Error('The model request budget is not configured.');
     return requestBudget(maximumUsd);
@@ -512,9 +513,19 @@ export function createModelService(options: {
             : {}),
       };
     });
+    const previousSelection = selection;
+    const previousRoutes = routes;
     selection = state.selection;
     routes = state.routes;
     backups = state.backups;
+    if (
+      initialized &&
+      (previousSelection?.connectionId !== selection?.connectionId ||
+        previousSelection?.modelId !== selection?.modelId ||
+        previousSelection?.effort !== selection?.effort ||
+        JSON.stringify(previousRoutes) !== JSON.stringify(routes))
+    )
+      onModelChoiceChanged?.();
     checkSelection(state);
     options.changed?.();
   }
@@ -1823,8 +1834,9 @@ export function createModelService(options: {
       };
     },
     reserve,
-    setRequestBudget(reserve: NonNullable<ModelAccess['reserve']>) {
+    setRequestBudget(reserve: NonNullable<ModelAccess['reserve']>, onChoiceChanged?: () => void) {
       requestBudget = reserve;
+      onModelChoiceChanged = onChoiceChanged;
     },
     setSelectionCheck(
       check: (model?: ModelSelection) => Promise<unknown>,

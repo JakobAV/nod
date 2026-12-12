@@ -12140,12 +12140,19 @@ test(
                     },
                     { reached: true, exhausted: false },
                   );
+                  const restarted = createLedger({ pool: db.pool, ownerId: refusedOwner });
+                  assert.equal((await restarted.preparationLimit()).reached, true);
                   await refused.setLimits({ preparationUsd: 5.75 });
                   assert.equal((await refused.preparationLimit()).reached, true);
                   await refused.setLimits({ preparationUsd: 7 });
                   assert.equal((await refused.preparationLimit()).reached, false);
                   await refused.setLimits({ preparationUsd: 5 });
                   assert.equal((await refused.preparationLimit()).reached, true);
+                  await restarted.clearPreparationDecline();
+                  assert.equal((await refused.preparationLimit()).reached, false);
+                  await refused.withPreparation(randomUUID(), async () => {
+                    await assert.rejects(refused.reserve(6), PreparationLimitError);
+                  });
                   await refused.setLimits({ preparationUsd: 7 });
                   await refused.withPreparation(randomUUID(), async () => {
                     const settle = await refused.reserve(6);
@@ -12154,6 +12161,9 @@ test(
                   await refused.setLimits({ preparationUsd: 5 });
                   assert.equal((await refused.preparationLimit()).reached, false);
                 } finally {
+                  await db.pool.query('DELETE FROM preparation_declines WHERE owner_id=$1', [
+                    refusedOwner,
+                  ]);
                   await db.pool.query('DELETE FROM preparation_reservations WHERE owner_id=$1', [
                     refusedOwner,
                   ]);

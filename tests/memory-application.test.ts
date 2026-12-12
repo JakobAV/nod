@@ -3755,9 +3755,18 @@ test('the background saver corrects only a learned skill its task read and left 
   await skills.learn(
     {
       action: 'save',
-      name: 'synthetic-portal-statement',
-      description: 'Use when getting a statement from the synthetic portal.',
+      name: 'synthetic-portal-customer-billing-monthly-statement-csv',
+      description: 'Use when getting a monthly CSV statement.',
       body: 'Open Account, then More options, then Data and documents. Turn on Itemised lines.',
+    },
+    randomUUID(),
+  );
+  await skills.learn(
+    {
+      action: 'save',
+      name: 'synthetic-portal-customer-billing-monthly-invoice-pdf',
+      description: 'Use when getting a monthly PDF invoice.',
+      body: 'Open Invoices, then Download PDF.',
     },
     randomUUID(),
   );
@@ -3780,7 +3789,7 @@ test('the background saver corrects only a learned skill its task read and left 
         };
       if (sql.includes("e.type IN ('step','steered')"))
         return { rows: [{ summary: 'Opened Billing' }, { summary: 'Data and documents is gone' }] };
-      if (sql.includes("e.type='tool_start'")) return { rows: skillEvents };
+      if (sql.includes("e.type='tool_complete'")) return { rows: skillEvents };
       return { rows: [] };
     },
   } as unknown as pg.Pool;
@@ -3792,11 +3801,11 @@ test('the background saver corrects only a learned skill its task read and left 
     curator,
     builtIn: [],
   });
-  const body = async () =>
-    (await memory.load()).skills.find((skill) => skill.name === 'synthetic-portal-statement')?.body;
+  const body = async (name = 'synthetic-portal-customer-billing-monthly-statement-csv') =>
+    (await memory.load()).skills.find((skill) => skill.name === name)?.body;
   proposal = {
-    name: 'synthetic-portal-statement',
-    description: 'Use when getting a statement from the synthetic portal.',
+    name: 'synthetic-portal-customer-billing-monthly-statement-csv',
+    description: 'Use when getting a monthly CSV statement.',
     body: 'Open Billing, then Documents. Turn on Itemised lines.',
   };
 
@@ -3805,23 +3814,34 @@ test('the background saver corrects only a learned skill its task read and left 
   assert.deepEqual((proposals.at(-1) as { usedSkills: unknown[] }).usedSkills, []);
 
   skillEvents = [
-    { summary: 'skills', detail: 'synthetic portal statement' },
-    { summary: 'skills patch', detail: 'synthetic portal statement' },
+    { summary: 'skills', detail: 'synthetic portal customer billing monthly statement csv' },
+    { summary: 'skills patch', detail: 'synthetic portal customer billing monthly statement csv' },
   ];
   await saver.inspectTask('task-1');
   assert.match((await body())!, /More options/);
 
-  skillEvents = [{ summary: 'skills', detail: 'synthetic portal statement' }];
+  skillEvents = [
+    { summary: 'skills', detail: 'synthetic portal customer billing monthly statement csv' },
+  ];
   await saver.inspectTask('task-1');
   assert.deepEqual(
-    (proposals.at(-1) as { usedSkills: Array<{ body: string }> }).usedSkills.map(
-      (skill) => skill.body,
+    (proposals.at(-1) as { usedSkills: Array<{ name: string; body: string }> }).usedSkills.map(
+      (skill) => [skill.name, skill.body],
     ),
-    ['Open Account, then More options, then Data and documents. Turn on Itemised lines.'],
+    [
+      [
+        'synthetic-portal-customer-billing-monthly-statement-csv',
+        'Open Account, then More options, then Data and documents. Turn on Itemised lines.',
+      ],
+    ],
   );
   assert.equal(await body(), 'Open Billing, then Documents. Turn on Itemised lines.');
+  assert.equal(
+    await body('synthetic-portal-customer-billing-monthly-invoice-pdf'),
+    'Open Invoices, then Download PDF.',
+  );
   const kept = (await memory.load()).skills.find(
-    (skill) => skill.name === 'synthetic-portal-statement',
+    (skill) => skill.name === 'synthetic-portal-customer-billing-monthly-statement-csv',
   );
   assert.match(kept?.history?.at(-1)?.body ?? '', /More options/);
 });

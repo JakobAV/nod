@@ -646,7 +646,11 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
     );
   }
 
-  async function refreshAccounts(rows: ConnectionRow[], force = false) {
+  async function refreshAccounts(
+    rows: ConnectionRow[],
+    force = false,
+    work: 'read' | 'background' | 'action' = 'background',
+  ) {
     const errors = new Map<string, unknown>();
     const pending = rows.filter(
       (row) =>
@@ -664,7 +668,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
           const row = pending.shift()!;
           let timer: ReturnType<typeof setTimeout> | undefined;
           try {
-            serviceWait('background');
+            serviceWait(work);
             const remote = await Promise.race([
               provider.inspectAccount(row.account_id!, row.owner_id),
               new Promise<never>((_, reject) => {
@@ -1778,7 +1782,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
               configurationMatches(row),
           );
           if (inactive && provider.configured && !closed) {
-            const refreshErrors = await refreshAccounts([inactive], true);
+            const refreshErrors = await refreshAccounts([inactive], true, work);
             ownerRows = await connectionRows(ownerId);
             inventory = await connectedApps(ownerId);
             if (!inventory.some((connection) => connection.connectionId === connectionId)) {
@@ -1803,7 +1807,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
               (!row.account_checked_at || Date.now() - row.account_checked_at.getTime() > 60_000),
           );
           if (staleInactive.length) {
-            await refreshAccounts(staleInactive);
+            await refreshAccounts(staleInactive, false, work);
             ownerRows = await connectionRows(ownerId);
             inventory = await connectedApps(ownerId);
           }

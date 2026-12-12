@@ -9,7 +9,7 @@ import { logFailure } from './failure-log.ts';
 import { shorten } from '../shared/text.ts';
 
 const queue = 'procedure-curate';
-const label = (name: string) => shorten(name.replaceAll('-', ' '), 40);
+const label = (name: string) => shorten(name.replaceAll('-', ' '), 64);
 const proposalSchema = z.object({
   skill: z
     .object({
@@ -83,7 +83,7 @@ export function createProcedureCurator(options: {
     const skillEvents = (
       await pool.query<{ summary: string; detail: string }>(
         `SELECT DISTINCT e.summary,e.detail FROM turn_events e JOIN turns u ON u.id=e.turn_id
-         WHERE u.task_id=$1 AND u.owner_id=$2 AND e.type='tool_start'
+         WHERE u.task_id=$1 AND u.owner_id=$2 AND e.type='tool_complete'
            AND e.summary IN ('skills','skills save','skills patch') AND e.detail IS NOT NULL`,
         [taskId, ownerId],
       )
@@ -94,6 +94,8 @@ export function createProcedureCurator(options: {
     const changed = new Set(
       skillEvents.filter((row) => row.summary !== 'skills').map((row) => row.detail),
     );
+    const matchesEvent = (name: string, seen: Set<string>) =>
+      seen.has(label(name)) || seen.has(label(redact(name)));
     const reply = proposalSchema.safeParse(
       await curator.curate(
         {
@@ -111,7 +113,7 @@ export function createProcedureCurator(options: {
               description,
             })),
             usedSkills: tree.skills
-              .filter((skill) => !skill.edited && read.has(label(skill.name)))
+              .filter((skill) => !skill.edited && matchesEvent(skill.name, read))
               .map(({ name, description, body }) => ({ name, description, body })),
           },
           automatic: true,
@@ -123,7 +125,7 @@ export function createProcedureCurator(options: {
     const candidate = reply.data.skill;
     if (
       (await memory.load()).skills.some((skill) => skill.name === candidate.name) &&
-      (!read.has(label(candidate.name)) || changed.has(label(candidate.name)))
+      (!matchesEvent(candidate.name, read) || matchesEvent(candidate.name, changed))
     )
       return;
     await learnedSkills

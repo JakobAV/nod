@@ -1468,7 +1468,13 @@ export function createPiAgent(options: {
             tokenRateLimit.test(event.message.errorMessage ?? '')
           )
             settings.applyOverrides({ compaction: { enabled: false } });
-          else if (overflow || isRecoverableLength(event.message, model.maxTokens)) {
+          else if (
+            overflow ||
+            isRecoverableLength(
+              event.message,
+              input.restricted ? Math.min(model.maxTokens, observerOutputTokens) : model.maxTokens,
+            )
+          ) {
             settings.applyOverrides({ compaction: { keepRecentTokens: 0 } });
           }
           if (
