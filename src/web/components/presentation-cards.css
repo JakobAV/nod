@@ -78,6 +78,7 @@
   height: 18px;
   border-radius: 5px;
   background: transparent;
+  box-shadow: none;
   color: var(--muted-foreground);
 }
 .card-pick-input .choice-card-badge[data-on] {

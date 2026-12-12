@@ -513,7 +513,9 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
         triggersEnabled: row.triggers_enabled === true,
         watchFailures: amount(row.watch_failures),
         inboxFailed: row.inbox_failed === true,
-        reconnectRequired: row.inbox_reconnect_required === true,
+        reconnectRequired:
+          row.inbox_reconnect_required === true ||
+          (row.connected === true && row.revoked !== true && row.account_active !== true),
         checkedAgeMs: age(row.account_checked_at),
         inboxCheckedAgeMs: age(row.inbox_checked_at),
       }),

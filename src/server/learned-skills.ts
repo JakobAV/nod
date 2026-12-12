@@ -156,10 +156,20 @@ export function createLearnedSkills(options: {
     (await options.added?.names(client))?.includes(name);
   const addedClashMessage =
     'The owner added a skill with this name, so you cannot save one. Read it with skills read and follow it. Do not save this flow under another name. If it was wrong or out of date, tell the owner in your reply which step and what worked instead.';
-  const remembered = (operation: MemoryChange['operation'], actor: MemoryChange['actor']) =>
+  const remembered = (
+    operation: MemoryChange['operation'],
+    actor: MemoryChange['actor'],
+    learnedBy?: { chat: 'nod' | 'bot'; change: 'new' | 'update' },
+  ) =>
     options.analytics?.({
       event: 'memory_changed',
-      properties: { kind: 'skill', operation, actor, skill_type: 'learned' },
+      properties: {
+        kind: 'skill',
+        operation,
+        actor,
+        skill_type: 'learned',
+        ...(learnedBy ? { chat: learnedBy.chat, skill_change: learnedBy.change } : {}),
+      },
     });
   const refused = (reason: SkillRefusal, actor: 'agent' | 'background') =>
     options.analytics?.({
@@ -221,9 +231,10 @@ export function createLearnedSkills(options: {
       write(),
     signal?: AbortSignal,
     actor: 'agent' | 'background' = 'agent',
+    chat: 'nod' | 'bot' = 'nod',
   ) {
     try {
-      const result = await learning(raw, turn, commit, signal);
+      const result = await learning(raw, turn, commit, signal, actor, chat);
       if (result.status === 'not_saved') refused('nothing_reusable', actor);
       return result;
     } catch (error) {
@@ -238,6 +249,8 @@ export function createLearnedSkills(options: {
     turn: string,
     commit: <T>(write: (client?: import('pg').PoolClient) => Promise<T>) => Promise<T>,
     signal: AbortSignal | undefined,
+    actor: 'agent' | 'background',
+    chat: 'nod' | 'bot',
   ) {
     signal?.throwIfAborted();
     const input = skillInput.parse(raw);
@@ -324,12 +337,18 @@ export function createLearnedSkills(options: {
         { client },
       );
     });
-    remembered('save', 'agent');
+    remembered('save', actor, {
+      chat,
+      change: saved.status === 'saved' ? 'new' : 'update',
+    });
     letGo(saved.archived);
     return { status: saved.status, name: saved.name };
   }
 
-  async function read(name: string): Promise<{
+  async function read(
+    name: string,
+    chat?: 'nod' | 'bot',
+  ): Promise<{
     name: string;
     description: string;
     body: string;
@@ -342,9 +361,15 @@ export function createLearnedSkills(options: {
     const skill = (await memory.load()).skills.find((item) => item.name === name);
     if (!skill) {
       const added = await options.added?.read(name);
-      if (added) return added;
+      if (added) {
+        if (chat)
+          options.analytics?.({ event: 'skill_read', properties: { skill_type: 'added', chat } });
+        return added;
+      }
       throw new Error('Select a skill from the skill library or the learned skills.');
     }
+    if (chat)
+      options.analytics?.({ event: 'skill_read', properties: { skill_type: 'learned', chat } });
     if (Date.now() - Date.parse(skill.used ?? skill.learned) > day)
       await memory
         .edit(

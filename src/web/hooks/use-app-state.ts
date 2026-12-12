@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { Activity, AppState } from '../../shared/contracts';
 import { api, errorMessage, post } from '../lib/api';
 import { initialStreamState, streamReducer, type StreamDelta } from '../lib/streams';
@@ -100,6 +100,7 @@ export function useAppState(accountId?: string) {
           discardedTurnIds: next.turns
             .filter((turn) => turn.status === 'failed' || turn.status === 'cancelled')
             .map((turn) => turn.id),
+          activeBotIds: (next.bots ?? []).map((bot) => bot.id),
         });
         setState((current) =>
           current && activitySeen.current !== seen ? { ...next, activity: current.activity } : next,
@@ -185,6 +186,7 @@ export function useAppState(accountId?: string) {
             type: string;
             threadId?: string;
             turnId?: string;
+            botId?: string | null;
             text?: string;
             streamId?: string;
             done?: boolean;
@@ -221,6 +223,7 @@ export function useAppState(accountId?: string) {
             queueDelta({
               threadId: data.threadId,
               turnId: data.turnId,
+              botId: typeof data.botId === 'string' ? data.botId : null,
               text: typeof data.text === 'string' ? data.text : '',
               ...(typeof data.streamId === 'string' ? { streamId: data.streamId } : {}),
               done: data.done === true,
@@ -257,12 +260,19 @@ export function useAppState(accountId?: string) {
     };
   }, [state]);
 
-  const streams = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(streamState.active).map(([id, stream]) => [id, stream.text]),
-      ),
-    [streamState.active],
+  const persistBotStreams = useCallback(
+    (botId: string, messages: AppState['messages'], settledTurnIds: string[]) => {
+      flushDeltas();
+      dispatchStream({
+        type: 'persisted',
+        botId,
+        streamIds: messages.flatMap((message) => (message.streamId ? [message.streamId] : [])),
+        discardedTurnIds: settledTurnIds,
+      });
+    },
+    [flushDeltas],
   );
-  return { state, streams, error, connected, refresh, resetConversation };
+
+  const streams = streamState.active;
+  return { state, streams, error, connected, refresh, resetConversation, persistBotStreams };
 }

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Copy, Download, List, Plus } from './icons';
 import type { Artifact } from '../../shared/contracts';
+import type { Bot } from '../lib/bots';
 import type { ImagePreview } from './attachment-images';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import { copyImage, selectedText } from '../lib/clipboard';
@@ -12,6 +13,11 @@ import { analyticsForCurrentSession } from '../lib/analytics';
 import { attachmentKind, textPreviewBytes } from '../lib/attachment-kind';
 import { ActionMenu, ActionMenuItem, actionMenuTabTarget } from './action-menu';
 import { exportFile, exportFormats, tabSeparated } from '../lib/convert';
+
+export const AttachTargets = createContext<{
+  bots: Bot[];
+  onAttach(artifact: Artifact, botId?: string): void;
+} | null>(null);
 
 export function reuseFile(
   item: ImagePreview,
@@ -56,6 +62,7 @@ export function FileActions({
   item: ImagePreview;
   location?: 'message' | 'drawer';
 }) {
+  const attachTargets = useContext(AttachTargets);
   const artifact = artifactFromPreview(item);
   const kind = attachmentKind(item.mimeType ?? '', item.name) ?? 'file';
   const actions = useRef<HTMLSpanElement>(null);
@@ -147,9 +154,21 @@ export function FileActions({
           ? `${/\.ods$/i.test(item.name) || artifact.mimeType.includes('opendocument') ? 'OpenDocument' : 'Excel'} file`
           : `${tabSeparated(item.name, artifact.mimeType) ? 'TSV' : 'CSV'} file`;
   if (!ownedArtifactUrl(artifact.url)) return null;
+  function attach(botId?: string, capture = analyticsForCurrentSession()) {
+    if (attachTargets) {
+      capture('artifact_action', {
+        kind,
+        location,
+        action: 'reuse_requested',
+      });
+      attachTargets.onAttach(artifact, botId);
+      return;
+    }
+    reuseFile(item, location, capture);
+  }
   async function run(action: string, origin?: HTMLElement, capture = analyticsForCurrentSession()) {
     if (action === 'reuse') {
-      reuseFile(item, location, capture);
+      attach(undefined, capture);
       return;
     }
     focusOrigin.current = origin ?? null;
@@ -215,15 +234,50 @@ export function FileActions({
       }}
     >
       <span className="file-actions" ref={actions}>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Use ${item.name} in message`}
-          title="Add to message"
-          onClick={() => reuseFile(item, location)}
-        >
-          <Plus size={15} />
-        </Button>
+        {attachTargets && attachTargets.bots.length > 0 ? (
+          <ActionMenu
+            label={`Use ${item.name} in message`}
+            trigger={
+              <Button variant="ghost" size="icon" title="Add to message">
+                <Plus size={15} />
+              </Button>
+            }
+          >
+            {(close) => (
+              <>
+                <ActionMenuItem
+                  onClick={() => {
+                    close();
+                    attach();
+                  }}
+                >
+                  Nod
+                </ActionMenuItem>
+                {attachTargets.bots.map((bot) => (
+                  <ActionMenuItem
+                    key={bot.id}
+                    onClick={() => {
+                      close();
+                      attach(bot.id);
+                    }}
+                  >
+                    {bot.name}
+                  </ActionMenuItem>
+                ))}
+              </>
+            )}
+          </ActionMenu>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Use ${item.name} in message`}
+            title="Add to message"
+            onClick={() => attach()}
+          >
+            <Plus size={15} />
+          </Button>
+        )}
         {image && (
           <Button
             variant="ghost"

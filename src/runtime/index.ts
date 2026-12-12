@@ -237,7 +237,7 @@ export function webTarget(
       (input.action === 'save' ||
         input.action === 'patch' ||
         (input.action === 'read' && !guide(input.name.trim())))
-      ? { detail: shorten(redact(input.name.trim()).replaceAll('-', ' '), 40) }
+      ? { detail: shorten(redact(input.name.trim()).replaceAll('-', ' '), 64) }
       : {};
   if (name !== 'fetch_content') return {};
   const url = first(input.url, input.urls);
@@ -610,7 +610,7 @@ export function createAgentRuntime(dependencies: {
       const name = `${randomUUID()}-error.txt`;
       try {
         await dependencies.workspace.writeArtifact(threadId, name, Buffer.from(text), signal);
-        return `${text.slice(0, 2000)}\nThe full error is saved in the workspace file ${context.taskContext ? `/workspace/${threadId}/${name}` : name}. Read it there.`;
+        return `${text.slice(0, 2000)}\nThe full error is saved in the workspace file ${context.taskContext || context.bot ? `/workspace/${threadId}/${name}` : name}. Read it there.`;
       } catch {
         return text.slice(0, inlineChars);
       }
@@ -1234,7 +1234,6 @@ export function createAgentRuntime(dependencies: {
           context.taskContext,
           context.background,
           false,
-          Boolean(context.bot),
         );
       const compactInstructions = {
         systemPrompt:
@@ -1245,7 +1244,6 @@ export function createAgentRuntime(dependencies: {
             context.taskContext,
             context.background,
             true,
-            Boolean(context.bot),
           ),
         ownerContext: compactOwnerContext(context),
       };

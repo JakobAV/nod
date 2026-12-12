@@ -9,11 +9,11 @@ Nod is your main assistant. Bots are helpers you add for one job, such as bills 
 
 You don't need bots. If you never add one, Nod works exactly as before.
 
-If you finished setup before bots arrived, Nod shows a short **Meet your Nods** window once. **Create a new Nod** asks Nod in its chat to help you set one up. **Maybe later**, **Esc** or the close button hide it for good, on every device. People who finish setup after bots arrived don't see it.
+If you finished setup before bots arrived, Nod shows a short **Meet your Nods** window once. **Create a new Nod** opens the same window as **+**, described below. **Maybe later**, **Esc** or the close button hide it for good, on every device. People who finish setup after bots arrived don't see it.
 
 ## Add a bot
 
-Select **+** at the top of the sidebar. Nod suggests a name, so keep it or type your own; you can rename the bot later. Pick an avatar and select **Create**. Its chat opens with a short hello from the bot, so you can tell it what to do. A new bot starts on the same model as Nod until you pick another in its settings.
+Select **+** at the top of the sidebar. Nod suggests a name, so keep it or type your own; you can rename the bot later. Pick an avatar and select **Create**. Its chat opens with a short hello from the bot, so you can tell it what to do. If [memory](/how-it-works/memory/) is on, the bot can also ask what it should help with most, offering up to three areas taken from your recent messages to Nod and its bots. Pick one to send it as your request, or type your own answer. The ideas skip areas your other bots already cover, and sensitive topics unless you allowed them in memory. They appear only until you first write to the new bot. A new bot starts on the same model as Nod until you pick another in its settings.
 
 You can also ask Nod or any bot in chat, for example "Make me a bot called Penny that tracks my bills and sends a weekly Monday 9am summary." When created from chat, the bot opens with a tailored hello reflecting its job, and any schedule you asked for is activated right away in that bot's chat.
 
@@ -23,7 +23,7 @@ Open a bot in the sidebar and write in its chat. Its questions, approvals and an
 
 Select the name at the top of a chat to open its panel. **Tasks** shows that chat's open tasks, the ones that need you first, how many it finished today, and its schedules. Select a task or schedule to open it in a window with its details and controls, **See all** for every task, or **Manage** for all of that chat's schedules and ideas for new ones. **Settings** has its model and instructions. The panel opens by itself the first time a chat gets a task or a schedule. While it's closed, the name at the top shows when a task is running or needs you. When a chat saves a schedule, **See schedule** under its reply opens it in the same window.
 
-Bots don't hand work to each other. To ask a bot for something, write in its chat. `/clear` works in Nod's chat only.
+Bots don't send work to each other. To ask a bot for something, write in its chat. When a bot or Nod writes something another bot should work on, such as a draft for your writing bot, it shows the text with a **Send to** button in that bot's avatar and color. Select it to send the text in that bot's chat as your message without leaving this chat; the button then becomes **Sent to**, which opens that chat when you want to check on it. If that bot is waiting for your answer in its own chat, Nod asks you to answer there first instead of sending over it. Read the text first: once sent, it counts as your words, like anything you type. If you keep talking here instead of sending it, the button hides. `/clear` works in Nod's chat only.
 
 ## What each bot owns
 
@@ -35,7 +35,7 @@ Each bot writes only its own things and can read everyone's, Nod's included.
 | Folder    | Its files in the [workspace](/use/workspace/) live in `bots/<id>`. Nod and every other bot can read and copy them (including any synced notes or briefings), but not change them.                                                                                                                                                                                                                                          |
 | Team note | A short note in the workspace's `team` folder on what you asked it, what it owns, its output files and what it found. Ask any bot "What is Penny working on?" and it checks Penny's live status and note.                                                                                                                                                                                                                  |
 
-Your apps, Vault, rules and settings are shared: bots use them with the same [approvals](/trust/approvals/) as Nod. Bots also read and follow Nod's guides and skills, but only Nod saves or changes a skill.
+Your apps, Vault, rules and settings are shared: bots use them with the same [approvals](/trust/approvals/) as Nod. Bots also read and follow Nod's guides and skills, and save and fix skills the same way Nod does.
 
 ## Change a bot
 

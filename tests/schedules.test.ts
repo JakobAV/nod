@@ -3852,6 +3852,147 @@ test(
   },
 );
 
+test(
+  'a new Nod offers themes only from its owner’s eligible messages, never sensitive ones, before the owner writes',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const schema = `test_bot_themes_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const url = new URL(process.env.TEST_DATABASE_URL!);
+    url.searchParams.set('options', `-c search_path=${schema}`);
+    const pool = new pg.Pool({ connectionString: url.href });
+    t.after(async () => {
+      await pool.end();
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
+    });
+    await pool.query(`CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text,archived_at timestamptz);
+      CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text,thread_id uuid,turn_id uuid,role text,text text,
+        attachments jsonb NOT NULL DEFAULT '[]',approval_answer text,suggestions jsonb,bot_id uuid,created_at timestamptz);
+      CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text,message_id uuid,withdrawn boolean NOT NULL DEFAULT false);
+      CREATE TABLE approvals(owner_id text,source_message_id uuid,action text);
+      CREATE TABLE preferences(owner_id text,time_zone text);
+      CREATE TABLE bots(id uuid PRIMARY KEY,owner_id text,name text,job text,archived_at timestamptz);`);
+    const thread = randomUUID();
+    await pool.query('INSERT INTO threads VALUES($1,$2,NULL)', [thread, 'owner-a']);
+    const say = async (
+      owner: string,
+      role: string,
+      text: string,
+      minutes: number,
+      bot?: string,
+    ) => {
+      const id = randomUUID();
+      await pool.query(
+        `INSERT INTO messages(id,owner_id,thread_id,role,text,bot_id,created_at)
+         VALUES($1,$2,$3,$4,$5,$6,now()-make_interval(mins=>$7))`,
+        [id, owner, thread, role, text, bot ?? null, minutes],
+      );
+      return id;
+    };
+    const [penny, nova, quill, archived] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await pool.query(
+      `INSERT INTO bots VALUES($1,'owner-a','Penny','Track my bills',NULL),($2,'owner-a','Nova','',NULL),
+       ($3,'owner-a','Quill','',NULL),($4,'owner-a','Archived','',NULL),($5,'owner-b','Other','Other synthetic job',NULL)`,
+      [penny, nova, quill, archived, randomUUID()],
+    );
+    await say('owner-a', 'user', 'I run a synthetic gym on weekends.', 90);
+    await say('owner-a', 'user', 'Fresh synthetic message.', 1);
+    await say('owner-b', 'user', 'Other owner synthetic detail.', 40);
+    const greeting = await say('owner-a', 'assistant', 'Hi, I’m Nova.', 0, nova);
+    await say('owner-a', 'assistant', 'Hi, I’m Quill.', 0, quill);
+    await say('owner-a', 'user', 'Watch my synthetic flights', 0, quill);
+    const archivedGreeting = await say('owner-a', 'assistant', 'Hi, I’m Archived.', 0, archived);
+    const inputs: unknown[] = [];
+    let memory = { enabled: false, sensitive: false };
+    let allowed = false;
+    const shutdown = new AbortController();
+    const { createBotThemes } = await import('../src/server/bot-themes.ts');
+    const themes = createBotThemes({
+      pool,
+      ownerId: 'owner-a',
+      curator: {
+        id: 'fixture',
+        configured: true,
+        async curate({ task, input, automatic }, signal) {
+          assert.equal(task, 'ideas');
+          assert.equal(automatic, true);
+          assert.equal(signal, shutdown.signal);
+          inputs.push(input);
+          if (inputs.length === 1)
+            await pool.query('UPDATE bots SET name=$2 WHERE id=$1', [nova, 'Nova Two']);
+          else await pool.query('UPDATE threads SET archived_at=now() WHERE id=$1', [thread]);
+          return {
+            themes: [
+              { title: 'Help me run the gym', sensitive: false },
+              { title: 'Help me with my synthetic therapy', sensitive: true },
+              { title: 'Help me run the gym.', sensitive: false },
+            ],
+          };
+        },
+      },
+      memory: async () => memory,
+      limitReached: async () => false,
+      allowed: async () => allowed,
+      signal: shutdown.signal,
+      run: (work) => work(),
+    });
+    await themes.offer(nova);
+    assert.deepEqual(inputs, []);
+    allowed = true;
+    await themes.offer(nova);
+    assert.deepEqual(inputs, []);
+    memory = { enabled: true, sensitive: false };
+    await themes.offer(nova);
+    await themes.offer(quill);
+    assert.equal(inputs.length, 1);
+    assert.deepEqual(inputs[0], {
+      messages: ['I run a synthetic gym on weekends.'],
+      helpers: [
+        { name: 'Penny', job: 'Track my bills' },
+        { name: 'Quill', job: '' },
+        { name: 'Archived', job: '' },
+      ],
+    });
+    await themes.offer(archived);
+    assert.equal(inputs.length, 2);
+    assert.equal(
+      (
+        await pool.query('SELECT 1 FROM messages WHERE id=$1 AND suggestions IS NOT NULL', [
+          archivedGreeting,
+        ])
+      ).rowCount,
+      0,
+    );
+    shutdown.abort();
+    await themes.offer(archived);
+    assert.equal(inputs.length, 2);
+    const offered = (
+      await pool.query('SELECT bot_id,text,suggestions FROM messages WHERE suggestions IS NOT NULL')
+    ).rows;
+    assert.equal(offered.length, 1);
+    assert.equal(offered[0].bot_id, nova);
+    assert.match(offered[0].text, /^Hi, I’m Nova Two\./);
+    assert.equal(offered[0].suggestions.intro, offered[0].text);
+    assert.deepEqual(
+      offered[0].suggestions.tasks.map(({ title, origin }: { title: string; origin: string }) => [
+        title,
+        origin,
+      ]),
+      [['Help me run the gym', 'helper']],
+    );
+    assert.equal(
+      (
+        await pool.query('SELECT 1 FROM messages WHERE id=$1 AND suggestions IS NOT NULL', [
+          greeting,
+        ])
+      ).rowCount,
+      1,
+    );
+  },
+);
+
 test('a pause in the engine resets how long it has been awake', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.parse('2035-10-26T12:00:00Z') });
   const { awakeMs } = (await import(

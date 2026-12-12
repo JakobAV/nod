@@ -2885,6 +2885,7 @@ test('the backlog check requires source reads in both event turns', async () => 
         return turnId;
       },
       waitForTurn: async () => undefined,
+      drainQueue: async () => undefined,
       settle: async () => undefined,
       proactivity: { view: async () => ({ issues: [] }) },
     } as unknown as Session;
@@ -5643,4 +5644,80 @@ test('answer checks read cards and the task that delivers the answer', async () 
     ],
   } as unknown as Run;
   assert.equal((await trainsCheck.check(trainsRun)).pass, true);
+});
+
+test('collect includes server resume turn prompts in transcript without duplicating user messages', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-eval-resume-trace-'));
+  try {
+    const resumePrompt =
+      'The checkout total changed after approval, so Nod stopped before submitting the payment.';
+    const stack = {
+      sessionRoot: directory,
+      observations: [],
+      prompts: [
+        { turnId: 'resume-server', sessionId: 'task', instruction: resumePrompt },
+        { turnId: 'resume-user', sessionId: 'task', instruction: 'Yes, go ahead.' },
+      ],
+      pool: {
+        query: async (sql: string) => ({
+          rows: sql.includes('FROM turns')
+            ? [
+                {
+                  id: 'resume-server',
+                  background: true,
+                  source: 'resume',
+                  prompt: resumePrompt,
+                  status: 'succeeded',
+                  started_at: new Date('2026-12-11T01:56:12Z'),
+                },
+                {
+                  id: 'resume-user',
+                  background: true,
+                  source: 'resume',
+                  prompt: 'Yes, go ahead.',
+                  status: 'succeeded',
+                  started_at: new Date('2026-12-11T01:56:10Z'),
+                },
+              ]
+            : sql.includes('FROM messages')
+              ? [
+                  {
+                    role: 'user',
+                    turn_id: 'resume-user',
+                    text: 'Yes, go ahead.',
+                    created_at: '2026-12-11T01:56:10Z',
+                  },
+                  {
+                    role: 'assistant',
+                    turn_id: 'resume-server',
+                    text: 'Payment was stopped because the total changed after approval.',
+                    created_at: '2026-12-11T01:56:14Z',
+                  },
+                ]
+              : [],
+        }),
+      },
+      request: async () => Response.json({ notes: [], archive: [] }),
+      exec: async () => ({ exitCode: 0, output: '' }),
+      waiting: (alias: string) => `${alias}.status='waiting'`,
+    } as unknown as Stack;
+    const session = createSession({ stack, user: {}, deadline: Date.now() + 1000 });
+    const run = await collect({
+      task: 'Buy cable',
+      stack,
+      session,
+      world: {},
+      visits: [],
+      seconds: 1,
+    });
+    const transcript = run.transcript();
+    assert.match(transcript, /SERVER RESUME.*"turnId":"resume-server".*checkout total changed/);
+    assert.doesNotMatch(transcript, /SERVER RESUME.*"turnId":"resume-user"/);
+    assert.ok(
+      transcript.indexOf('SERVER RESUME') <
+        transcript.indexOf('Payment was stopped because the total changed'),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

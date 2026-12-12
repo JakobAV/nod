@@ -27,6 +27,8 @@ const browserErrors = {
     'A script ran on this document, so Nod will not enter a saved value on it. Reload the page and take a fresh snapshot before a new private operation.',
   browser_card_field:
     'Nod could not prepare a field for private entry, so nothing more was entered. Check the result before another attempt.',
+  browser_card_frame_moved:
+    'A payment frame navigated to another site while preparing private entry, so Nod stopped without entering card details. Check the checkout and report that the card form moved before trying again.',
   browser_card_disabled:
     'The submit control stayed disabled. Nod did not activate it. Check the result before another attempt.',
   browser_card_site:

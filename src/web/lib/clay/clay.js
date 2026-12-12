@@ -1123,9 +1123,14 @@ void main(){
 
 let gl = null;
 let glCanvas = null;
+let glProgram = null;
+let glShaders = [];
 let uni = {};
 let state = 'untried';
+let initTimer = 0;
+let pollTimer = 0;
 const MAX = 720;
+const COMPILE_TIMEOUT = 10_000;
 const active = new Set();
 const availabilityListeners = new Set();
 
@@ -1150,8 +1155,39 @@ function failedRecently() {
   }
 }
 
-function fail() {
-  if (!drawn) {
+function releaseGl() {
+  if (glCanvas) glCanvas.removeEventListener('webglcontextlost', onContextLost);
+  if (gl) {
+    try {
+      if (!gl.isContextLost()) {
+        for (const shader of glShaders) gl.deleteShader(shader);
+        if (glProgram) gl.deleteProgram(glProgram);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    } catch {}
+  }
+  glShaders = [];
+  glProgram = null;
+  uni = {};
+  gl = null;
+  glCanvas = null;
+}
+
+function onContextLost() {
+  fail(true);
+}
+
+function fail(persist = true) {
+  if (initTimer) {
+    window.clearTimeout(initTimer);
+    initTimer = 0;
+  }
+  if (pollTimer) {
+    window.clearTimeout(pollTimer);
+    pollTimer = 0;
+  }
+  releaseGl();
+  if (persist && !drawn) {
     try {
       window.localStorage.setItem(FAILED_KEY, String(Date.now()));
     } catch {}
@@ -1216,53 +1252,109 @@ function setKit(name, c) {
   }
 }
 
-function setupProgram() {
-  uni = {};
-  const compile = (type, src) => {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-    return s;
-  };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-  gl.useProgram(prog);
-  gl.bindVertexArray(gl.createVertexArray());
-  const count = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < count; i++) {
-    const { name } = gl.getActiveUniform(prog, i);
-    uni[name] = gl.getUniformLocation(prog, name);
-  }
-  gl.disable(gl.BLEND);
-}
-
-function init() {
-  if (state !== 'untried') return isAvailable();
-  state = 'failed';
-  if (failedRecently()) return false;
+function finishProgram(prog, vs, fs) {
   try {
-    glCanvas = document.createElement('canvas');
-    glCanvas.width = glCanvas.height = MAX;
-    gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-    if (!gl) return false;
-    glCanvas.addEventListener('webglcontextlost', fail);
-    setupProgram();
-    state = 'ok';
+    if (state !== 'loading' || !gl || gl.isContextLost()) {
+      fail();
+      return;
+    }
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const err =
+        (!gl.getShaderParameter(vs, gl.COMPILE_STATUS) && gl.getShaderInfoLog(vs)) ||
+        (!gl.getShaderParameter(fs, gl.COMPILE_STATUS) && gl.getShaderInfoLog(fs)) ||
+        gl.getProgramInfoLog(prog);
+      throw new Error(err || 'WebGL program link failed');
+    }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    glShaders = [];
+    uni = {};
+    gl.useProgram(prog);
+    gl.bindVertexArray(gl.createVertexArray());
+    const count = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < count; i++) {
+      const { name } = gl.getActiveUniform(prog, i);
+      uni[name] = gl.getUniformLocation(prog, name);
+    }
+    gl.disable(gl.BLEND);
+    setState('ok');
   } catch (err) {
     console.error('Clay renderer unavailable:', err);
     fail();
   }
-  return isAvailable();
 }
 
-export const clayAvailable = () => init();
+function startInit() {
+  if (state !== 'loading') return;
+  try {
+    glCanvas = document.createElement('canvas');
+    glCanvas.width = glCanvas.height = MAX;
+    gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl) {
+      fail();
+      return;
+    }
+    glCanvas.addEventListener('webglcontextlost', onContextLost);
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, VERT);
+    gl.compileShader(vs);
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(fs, FRAG);
+    gl.compileShader(fs);
+    const prog = gl.createProgram();
+    glShaders = [vs, fs];
+    glProgram = prog;
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!parallel) {
+      finishProgram(prog, vs, fs);
+      return;
+    }
+    const started = performance.now();
+    const poll = () => {
+      pollTimer = 0;
+      if (state !== 'loading' || !gl || gl.isContextLost()) {
+        fail();
+        return;
+      }
+      if (gl.getProgramParameter(prog, parallel.COMPLETION_STATUS_KHR)) {
+        finishProgram(prog, vs, fs);
+        return;
+      }
+      if (performance.now() - started > COMPILE_TIMEOUT) {
+        console.error('Clay renderer timed out compiling shaders');
+        fail(false);
+        return;
+      }
+      pollTimer = window.setTimeout(poll, 50);
+    };
+    pollTimer = window.setTimeout(poll, 50);
+  } catch (err) {
+    console.error('Clay renderer unavailable:', err);
+    fail();
+  }
+}
+
+function scheduleInit() {
+  if (state !== 'untried') return;
+  if (failedRecently()) {
+    state = 'failed';
+    return;
+  }
+  state = 'loading';
+  initTimer = window.setTimeout(() => {
+    initTimer = 0;
+    startInit();
+  }, 50);
+}
+
+export const clayAvailable = () => isAvailable();
 
 export function subscribeClayAvailability(listener) {
   availabilityListeners.add(listener);
+  scheduleInit();
   return () => {
     availabilityListeners.delete(listener);
   };
@@ -1284,49 +1376,56 @@ const viewOf = (opts) => {
   return [x, y, zoom * (opts.bleed || 1)];
 };
 
-// Where a character's bare body meets its accessories: the bottom and front
-// for a bow tie, the sides at ear height for headphones and the top for a
-// pompom. Each is bisected along its own line, six at a time, one pixel each.
-// The bottom is searched from outside in, the rest from inside out; the front
-// is measured at heights found from the bottom, so it runs second.
-const fits = new Map();
-function fitOf(c) {
-  if (fits.has(c)) return fits.get(c);
-  const lo = [0, 0, 0, 0, 0, 0], hi = [1, 1, 1, 1, 1, 1];
-  const px = new Uint8Array(24);
-  gl.viewport(0, 0, 6, 1);
-  gl.uniform1i(uni.uProbe, 1);
-  gl.uniform1i(uni.uCA, c);
-  gl.uniform1i(uni.uCB, c);
-  gl.uniform1f(uni.uMorph, 0);
-  setKit('uKitA', c);
-  setKit('uKitB', c);
-  gl.uniform1i(uni.uHead, 0);
-  gl.uniform1i(uni.uFace, 0);
-  gl.uniform1i(uni.uBody, 0);
-  gl.uniformMatrix3fv(uni.uRot, false, [1, 0, 0, 0, 1, 0, 0, 0, 1]);
-  gl.uniform2f(uni.uOffset, 0, 0);
-  gl.uniform2f(uni.uScale, 1, 1);
-  for (const stages of [[0, 3, 4, 5], [1, 2]]) {
-    for (let n = 0; n < 12; n++) {
-      const t = lo.map((l, i) => 0.5 * (l + hi[i]));
-      if (stages[0] === 1) t[0] = hi[0];
-      gl.uniform1fv(uni['uFit[0]'], t);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.readPixels(0, 0, 6, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      for (const i of stages) {
-        const inside = px[i * 4] > 127;
-        if ((i === 0) === inside) hi[i] = t[i];
-        else lo[i] = t[i];
-      }
-    }
-  }
-  gl.uniform1i(uni.uProbe, 0);
-  if (gl.isContextLost()) return null;
-  const fit = [hi[0], lo[1], lo[2], lo[3], lo[4], lo[5]];
-  fits.set(c, fit);
-  return fit;
-}
+const FITS = {
+  0: [0.34131, 0.29956, 0.38989, 0.5166, 0.5166, 0.50415],
+  2: [0.34131, 0.29956, 0.38989, 0.5166, 0.5166, 0.50415],
+  4: [0.34131, 0.29956, 0.38989, 0.5166, 0.5166, 0.50415],
+  6: [0.37402, 0.39404, 0.43823, 0.49976, 0.49976, 0.46338],
+  11: [0.34253, 0.09985, 0.09985, 0.49976, 0.49976, 0.47876],
+  12: [0.34155, 0.23755, 0.3208, 0.44653, 0.44653, 0.50659],
+  13: [0.27271, 0.13574, 0.17993, 0.36646, 0.36646, 0.40381],
+  14: [0.44678, 0.06372, 0.16602, 0.47363, 0.47363, 0.18237],
+  15: [0.46484, 0.17236, 0.19165, 0.58154, 0.58154, 0.52417],
+  17: [0.28125, 0.32861, 0.42139, 0.41577, 0.41577, 0.37622],
+  19: [0.35864, 0.31421, 0.34619, 0.31738, 0.31738, 0.58862],
+  22: [0.44141, 0.15332, 0.1665, 0.47046, 0.40161, 0.51611],
+  24: [0.35205, 0.18433, 0.23853, 0.40771, 0.41479, 0.50806],
+  26: [0.38721, 0.23804, 0.33936, 0.44092, 0.44092, 0.5564],
+  28: [0.38794, 0.43311, 0.46631, 0.46655, 0.46655, 0.3938],
+  29: [0.35864, 0.21802, 0.33984, 0.49976, 0.49976, 0.41919],
+  32: [0.47925, 0.30322, 0.31665, 0.48315, 0.48315, 0.25366],
+  33: [0.40405, 0.21045, 0.32666, 0.46045, 0.46045, 0.39673],
+  35: [0.35913, 0.2998, 0.2998, 0.35815, 0.35815, 0.32739],
+  38: [0.6272, 0.08325, 0.08325, 0.45825, 0.45825, 0.29443],
+  40: [0.37061, 0.18115, 0.18311, 0, 0, 0.26294],
+  41: [0.30664, 0.12476, 0.12476, 0.34985, 0.34985, 0.30176],
+  44: [0.33203, 0.05591, 0.12622, 0.41235, 0.41235, 0.4209],
+  45: [0.58887, 0.2085, 0.229, 0.30981, 0.30981, 0.27344],
+  47: [0.34131, 0.29956, 0.38989, 0.5166, 0.5166, 0.50415],
+  48: [0.47681, 0.16968, 0.18311, 0.49365, 0.49365, 0.36401],
+  49: [0.38013, 0.17896, 0.18311, 0.54565, 0.54565, 0.43066],
+  50: [0.31909, 0.16992, 0.18311, 0.43652, 0.43652, 0.26221],
+  53: [0.29077, 0.29468, 0.36572, 0.30737, 0.30737, 0.31299],
+  54: [0.45801, 0.09985, 0.09985, 0.49976, 0.49976, 0.57813],
+  55: [0.35889, 0.27832, 0.53809, 0.46729, 0.46729, 0.41797],
+  56: [0.62207, 0.3103, 0.31079, 0.43115, 0.43115, 0.48364],
+  58: [0.34131, 0.29956, 0.38989, 0.65503, 0.65503, 0.64087],
+  59: [0.35205, 0.2666, 0.2666, 0.38892, 0.4231, 0.51343],
+  60: [0.45801, 0.4751, 0.4751, 0.5166, 0.5166, 0.46338],
+  62: [0.34912, 0.15405, 0.16821, 0.48926, 0.48926, 0.52417],
+  63: [0.72461, 0, 0, 0.57397, 0.57397, 0.20435],
+  64: [0.29199, 0.06372, 0.16602, 0.57617, 0.57617, 0.20581],
+  65: [0.44678, 0.06372, 0.16602, 0.47363, 0.47363, 0.40894],
+  66: [0.3269, 0.26855, 0.26855, 0.47363, 0.47363, 0.18237],
+  67: [0.3269, 0.26855, 0.26855, 0.47363, 0.47363, 0.29565],
+  68: [0.3269, 0.16602, 0.16602, 0.26855, 0.26855, 0.52222],
+  69: [0.29199, 0.16602, 0.16602, 0.57617, 0.57617, 0.46118],
+  70: [0.3269, 0.26855, 0.26855, 0.37109, 0.37109, 0.52222],
+  71: [0.68677, 0, 0.06372, 0.47363, 0.47363, 0.52222],
+  74: [0.47192, 0.14795, 0.22632, 0.58081, 0.58081, 0.25806],
+  77: [0.42798, 0.2605, 0.28149, 0.60205, 0.60645, 0.37207],
+};
+const fitOf = (c) => FITS[c] ?? FITS[0];
 
 function draw(ctx, px, look, pose, opts) {
   if (state !== 'ok' || !gl || gl.isContextLost()) {

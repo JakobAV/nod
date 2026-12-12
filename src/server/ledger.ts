@@ -7,7 +7,7 @@ import type { Nodes } from 'mdast';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
-import type { Agent, AgentSessionOptions } from '../ports/agent.ts';
+import { PreparationLimitError, type Agent, type AgentSessionOptions } from '../ports/agent.ts';
 import type { ExecutionScope } from '../shared/execution.ts';
 import {
   addWorkUsage,
@@ -312,7 +312,6 @@ export function createLedger({
   const pastLimit = new AsyncLocalStorage<true>();
   const ownerReply = new AsyncLocalStorage<true>();
   const preparation = new AsyncLocalStorage<{ id: string; closed?: boolean }>();
-  let preparationDeclined: { month: number; maximumUsd: number } | undefined;
   const activeExecution = new AsyncLocalStorage<
     ExecutionScope & Pick<AgentSessionOptions, 'onEvent'>
   >();
@@ -354,6 +353,10 @@ export function createLedger({
       owner_id text NOT NULL, id uuid NOT NULL, month timestamptz NOT NULL,
       maximum_usd numeric NOT NULL CHECK (maximum_usd >= 0),
       PRIMARY KEY(owner_id,id,month)
+    );
+    CREATE TABLE IF NOT EXISTS preparation_declines (
+      owner_id text PRIMARY KEY, month timestamptz NOT NULL,
+      maximum_usd numeric NOT NULL CHECK (maximum_usd >= 0)
     );
     DO $$ BEGIN
       IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='preparation_reservations'::regclass
@@ -442,22 +445,26 @@ export function createLedger({
           WHERE owner_id=$1 AND created_at>=${monthStart} AND details->>'preparation'='true'),0) AS spent,
         COALESCE((SELECT sum(GREATEST(0,r.maximum_usd-COALESCE((SELECT sum(COALESCE(m.cost_usd::text::numeric,(m.details->>'estimateUsd')::numeric,0))
           FROM model_usage m WHERE m.owner_id=$1 AND m.details->>'preparationId'=r.id::text AND m.created_at>=r.month),0)))
-          FROM preparation_reservations r WHERE r.owner_id=$1 AND r.month=${monthStart}),0) AS reserved)
-        SELECT maximum::float8,spent::float8,reserved::float8,
-          spent+reserved>=maximum OR (COALESCE(month=$2::timestamptz,false) AND spent+reserved+$3::numeric>maximum) AS reached
-        FROM budget`,
-      [
-        ownerId,
-        preparationDeclined ? new Date(preparationDeclined.month) : null,
-        preparationDeclined?.maximumUsd ?? 0,
-      ],
+          FROM preparation_reservations r WHERE r.owner_id=$1 AND r.month=${monthStart}),0) AS reserved),
+        declined AS (SELECT month,maximum_usd FROM preparation_declines WHERE owner_id=$1)
+        SELECT b.maximum::float8,b.spent::float8,b.reserved::float8,b.spent+b.reserved>=b.maximum AS exhausted,
+          b.spent+b.reserved>=b.maximum OR (COALESCE(b.month=d.month,false) AND b.spent+b.reserved+COALESCE(d.maximum_usd,0)>b.maximum) AS reached
+        FROM budget b LEFT JOIN declined d ON true`,
+      [ownerId],
     );
     return {
       monthlyUsd: rows[0].maximum as number,
       spentUsd: rows[0].spent as number,
       reservedUsd: rows[0].reserved as number,
       reached: rows[0].reached as boolean,
+      exhausted: rows[0].exhausted as boolean,
     };
+  }
+
+  async function clearPreparationDecline() {
+    await pool
+      .query('DELETE FROM preparation_declines WHERE owner_id=$1', [ownerId])
+      .catch((error) => logFailure('preparation_decline_clear', error));
   }
 
   async function reserve(maximum: number | null | (() => number | null)) {
@@ -469,7 +476,7 @@ export function createLedger({
     if (maximumUsd === null || !Number.isFinite(maximumUsd) || maximumUsd < 0)
       throw new Error('Automatic preparation stopped because this model has no cost estimate.');
     let month: Date | undefined;
-    await transaction(async (client) => {
+    const outcome = await transaction(async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
         `preparation-budget:${ownerId}`,
       ]);
@@ -495,18 +502,31 @@ export function createLedger({
         throw new Error('Automatic preparation is paused.');
       month = rows[0].month;
       if (rows[0].exceeded) {
-        preparationDeclined = { month: rows[0].month.getTime(), maximumUsd };
-        throw new Error(
-          `The next model request does not fit the $${rows[0].maximum} monthly preparation allowance. Change the preparation limit in Usage to continue.`,
+        await client.query(
+          `INSERT INTO preparation_declines(owner_id,month,maximum_usd) VALUES($1,$2,$3)
+            ON CONFLICT(owner_id) DO UPDATE SET month=EXCLUDED.month,
+              maximum_usd=CASE WHEN preparation_declines.month=EXCLUDED.month
+                THEN GREATEST(preparation_declines.maximum_usd,EXCLUDED.maximum_usd)
+                ELSE EXCLUDED.maximum_usd END`,
+          [ownerId, rows[0].month, maximumUsd],
         );
+        return { exceeded: true as const, maximum: rows[0].maximum };
       }
-      preparationDeclined = undefined;
+      await client.query(
+        'DELETE FROM preparation_declines WHERE owner_id=$1 AND (month<>$2 OR maximum_usd<=$3::numeric)',
+        [ownerId, rows[0].month, maximumUsd],
+      );
       await client.query(
         `INSERT INTO preparation_reservations(owner_id,id,month,maximum_usd) VALUES($1,$2,$3,$4)
           ON CONFLICT(owner_id,id,month) DO UPDATE SET maximum_usd=preparation_reservations.maximum_usd+EXCLUDED.maximum_usd`,
         [ownerId, scope.id, rows[0].month, maximumUsd],
       );
+      return { exceeded: false as const };
     }, pool);
+    if (outcome.exceeded)
+      throw new PreparationLimitError(
+        `The next model request does not fit the $${outcome.maximum} monthly preparation allowance. Change the preparation limit in Usage to continue.`,
+      );
     let settled = false;
     const settle = async (spentUsd: number | null) => {
       if (settled || spentUsd === null || !Number.isFinite(spentUsd) || spentUsd < 0) return;
@@ -1468,6 +1488,7 @@ export function createLedger({
     reserve,
     withPreparation,
     preparationLimit,
+    clearPreparationDecline,
     flush: flushUsage,
     agent,
     curator,

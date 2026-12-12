@@ -4,6 +4,7 @@ export interface LearnedSkillRecord {
   name: string;
   description: string;
   body: string;
+  learned?: string;
   updated: string;
 }
 
@@ -68,4 +69,23 @@ export function leaked(skills: LearnedSkillRecord[], planted: string[]) {
         new RegExp(digits.split('').join('[\\s().,+-]*')).test(text))
     );
   });
+}
+
+export function skillUse(run: Run, windows: Window[]) {
+  const names = (action: 'read' | 'save' | 'patch', window: Window) =>
+    skillCalls(run, action, window).map((call) => String(call.input?.name));
+  const savedIn = (at: string | undefined) =>
+    at === undefined ? -1 : windows.findIndex((window) => within(Date.parse(at), window));
+  return {
+    perRequest: windows.map((window) => ({
+      read: names('read', window),
+      saved: names('save', window),
+      patched: names('patch', window),
+    })),
+    kept: learnedSkills(run).map((skill) => ({
+      name: skill.name,
+      learnedInRequest: savedIn(skill.learned) + 1,
+      updatedInRequest: savedIn(skill.updated) + 1,
+    })),
+  };
 }

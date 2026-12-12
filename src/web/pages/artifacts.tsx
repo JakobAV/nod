@@ -5,10 +5,12 @@ import {
   type ArtifactSort,
   type ArtifactType,
 } from '../../shared/attachment-kind';
-import type { ArtifactEntry, ArtifactVersion } from '../../shared/contracts';
+import type { Artifact, ArtifactEntry, ArtifactVersion } from '../../shared/contracts';
+import type { Bot } from '../lib/bots';
 import { ActionMenu, ActionMenuItem } from '../components/action-menu';
 import { useArtifactDrawer } from '../components/artifact-context';
 import { ArtifactWorkspace } from '../components/artifact-drawer';
+import { AttachTargets } from '../components/file-actions';
 import { DataThumbnail, thumbnailKinds } from '../components/attachment-card';
 import { FileGlyph } from '../components/attachment-glyph';
 import type { ImagePreview } from '../components/attachment-images';
@@ -164,7 +166,13 @@ function ArtifactCards({
   );
 }
 
-export function Artifacts() {
+export function Artifacts({
+  bots = [],
+  onAttach,
+}: {
+  bots?: Bot[];
+  onAttach?(artifact: Artifact, botId?: string): void;
+}) {
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => {
@@ -230,10 +238,11 @@ export function Artifacts() {
     }
   };
   useEffect(() => {
+    if (onAttach) return;
     const attached = () => navigate('/');
     window.addEventListener('nod:attach-artifact', attached);
     return () => window.removeEventListener('nod:attach-artifact', attached);
-  }, []);
+  }, [onAttach]);
   const files: ImagePreview[] = (opened?.versions ?? []).map(({ version, artifact }) => ({
     id: artifact.id,
     url: artifact.url,
@@ -269,7 +278,7 @@ export function Artifacts() {
       setLoadingOlder(false);
     }
   };
-  return (
+  const workspace = (
     <ArtifactWorkspace files={files} className="artifacts-workspace">
       <div className="artifacts-scroll">
         <div className="content-page secondary-page artifacts-page">
@@ -414,5 +423,10 @@ export function Artifacts() {
         </DialogContent>
       </AlertDialog>
     </ArtifactWorkspace>
+  );
+  return onAttach ? (
+    <AttachTargets.Provider value={{ bots, onAttach }}>{workspace}</AttachTargets.Provider>
+  ) : (
+    workspace
   );
 }

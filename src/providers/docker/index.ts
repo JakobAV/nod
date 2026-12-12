@@ -85,6 +85,7 @@ def fail(reason):
  sys.stderr.write(reason)
  sys.exit(1)
 try:
+ os.umask(0o022)
  parts=r['path'].split('/')
  if not parts or any(p in ['', '.', '..'] for p in parts): raise ValueError()
  temporary=r['temporary']
@@ -93,7 +94,7 @@ try:
  except FileNotFoundError: fail('missing_base')
  fds.append(fd)
  for part in parts[:-1]:
-  try: os.mkdir(part,mode=0o700,dir_fd=fd)
+  try: os.mkdir(part,mode=0o755,dir_fd=fd)
   except FileExistsError: pass
   fd=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)
   fds.append(fd)
@@ -106,7 +107,7 @@ try:
   if offset<0 or len(data)>524288: raise ValueError()
   flags=os.O_WRONLY|os.O_NOFOLLOW|os.O_NONBLOCK
   flags=flags|(os.O_CREAT|os.O_EXCL if offset==0 else os.O_APPEND)
-  file=os.open(temporary,flags,mode=0o600,dir_fd=fd)
+  file=os.open(temporary,flags,mode=0o644,dir_fd=fd)
   fds.append(file)
   info=os.fstat(file)
   if not stat.S_ISREG(info.st_mode) or info.st_size!=offset: raise ValueError()

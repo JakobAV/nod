@@ -68,6 +68,7 @@ const localRuntime = remote
       installWsl: () => invoke('nod:runtime:install-wsl'),
       importRuntime: () => invoke('nod:runtime:import'),
       chooseComputerDirectory: () => invoke('nod:runtime:choose-folder'),
+      resetComputer: () => invoke('nod:runtime:reset-computer'),
       setup: () => invoke('nod:setup:get'),
       completePreferences: () => invoke('nod:setup:preferences'),
       reconcileSetup: () => invoke('nod:setup:reconcile'),

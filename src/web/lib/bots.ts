@@ -53,3 +53,5 @@ export function focusMessage(messageId: string, botId?: string) {
     new CustomEvent('nod:focus-message', { detail: { messageId, ...(botId ? { botId } : {}) } }),
   );
 }
+
+export const ChatBots = createContext<Bot[]>([]);

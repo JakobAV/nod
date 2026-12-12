@@ -128,6 +128,7 @@ export function createTurnFallback(options: {
 
   const movesOn = (message: AssistantMessage, index: number, connection: Connection) =>
     failedBeforeAnswer(message, connection.requestFacts?.(message)?.requestPhase) &&
+    connection.requestFacts?.(message)?.failure?.kind !== 'preparation_limit' &&
     (index > 0 || !isContextOverflow(message, connection.model.contextWindow ?? 0)) &&
     (!isRetryableAssistantError(message) || !options.retrying());
 

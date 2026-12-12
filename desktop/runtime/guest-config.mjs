@@ -157,3 +157,11 @@ for interface in nod-workspace nod-browser; do
 done
 iptables -w 10 -C DOCKER-USER -i nod-control -m conntrack --ctstate NEW -j REJECT 2>/dev/null || iptables -w 10 -I DOCKER-USER 1 -i nod-control -m conntrack --ctstate NEW -j REJECT
 `;
+
+export const restartFailedEngine = `#!/bin/bash
+set -eu
+if systemctl is-failed --quiet nod-docker; then
+  systemctl reset-failed nod-docker
+  systemctl restart nod-docker
+fi
+`;

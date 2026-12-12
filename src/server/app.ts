@@ -52,7 +52,7 @@ import {
   stopThread,
   submitUserMessage,
 } from './thread.ts';
-import { reactionReplySql } from './turn-chain.ts';
+import { laterSupersedingTurnSql, reactionReplySql } from './turn-chain.ts';
 import { VaultError } from './vault.ts';
 import { loopbackHost } from '../shared/loopback.ts';
 import { isMessageReaction } from '../shared/emoji.ts';
@@ -117,6 +117,9 @@ const messageFields = `m.id,m.role,m.text,m.bot_id AS "botId",CASE WHEN m.role='
    THEN (SELECT s.id FROM turn_events e JOIN turns t ON t.id=e.turn_id AND t.owner_id=m.owner_id
      JOIN schedules s ON s.owner_id=m.owner_id AND s.id::text=e.detail
      WHERE e.turn_id=m.turn_id AND e.type='schedule_saved' ORDER BY e.created_at DESC LIMIT 1) END AS "scheduleId",
+ (m.role='assistant' AND m.presentation->>'type'='pass' AND EXISTS (
+   SELECT 1 FROM turns pt WHERE pt.owner_id=m.owner_id AND pt.source_id='pass:' || m.id::text
+ )) AS "passed",
  CASE WHEN target.id IS NULL OR ${reactionReplySql('target')} THEN NULL ELSE COALESCE(
    CASE WHEN m.role='assistant' AND target.role='assistant' THEN (SELECT json_build_object('id',o.id,'role','user','text','','isQuote',false)
      FROM tasks k JOIN messages o ON o.owner_id=k.owner_id AND o.role='user' AND o.hidden_at IS NULL AND o.id=COALESCE(
@@ -185,10 +188,18 @@ type InteractionRow = {
 
 type MessageRow = Omit<
   Message,
-  'approval' | 'choiceAnswer' | 'cardAnswer' | 'cardChoice' | 'work' | 'interaction' | 'scheduleId'
+  | 'approval'
+  | 'choiceAnswer'
+  | 'cardAnswer'
+  | 'cardChoice'
+  | 'work'
+  | 'interaction'
+  | 'scheduleId'
+  | 'passed'
 > & {
   work?: Message['work'] | null;
   scheduleId?: string | null;
+  passed?: boolean | null;
   assistantReaction?: MessageReaction | null;
   approval?: ApprovalRow | null;
   choiceAnswer?: ChoiceAnswerRow | null;
@@ -214,6 +225,7 @@ function messageView(row: MessageRow): Message {
     retryable,
     work,
     scheduleId,
+    passed,
     ...message
   } = row;
   const visual =
@@ -233,6 +245,7 @@ function messageView(row: MessageRow): Message {
       : {}),
     ...(answered ? { choiceAnswer: answered } : {}),
     ...(typeof scheduleId === 'string' ? { scheduleId } : {}),
+    ...(passed ? { passed: true as const } : {}),
     ...(interaction
       ? {
           interaction: {
@@ -654,7 +667,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       `SELECT ${messageFields},ts_headline('english',m.text,websearch_to_tsquery('english',$3),'StartSel="", StopSel="", MaxWords=35, MinWords=15, ShortWord=0') AS snippet
        FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL
        LEFT JOIN LATERAL (
-         SELECT jsonb_path_query_array(m.presentation,'strict $.** ? (@.type() == "object").keyvalue() ? (@.key != "version" && @.key != "type" && @.key != "id" && @.key != "artifactId" && @.key != "sectionId" && @.key != "from" && @.key != "to" && @.key != "chart").value ? (@.type() == "string" || @.type() == "number")')
+         SELECT jsonb_path_query_array(m.presentation,'strict $.** ? (@.type() == "object").keyvalue() ? (@.key != "version" && @.key != "type" && @.key != "id" && @.key != "artifactId" && @.key != "sectionId" && @.key != "botId" && @.key != "from" && @.key != "to" && @.key != "chart").value ? (@.type() == "string" || @.type() == "number")')
            || jsonb_path_query_array(m.presentation,'strict $.** ? (@.type() == "array")[*] ? (@.type() == "string" || @.type() == "number")') AS content
          WHERE m.role='assistant' AND m.presentation->>'version'='1'
        ) visual ON true
@@ -822,6 +835,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       const submitted = await (dependencies.submitMessage ?? submitUserMessage)(text, [], {
         replyToMessageId: outcome.interaction.messageId,
         questionAnswer: { choiceIds: outcome.selected.map((opt) => opt.id) },
+        botId: outcome.interaction.botId ?? undefined,
         channel: 'web',
         client,
       });
@@ -923,6 +937,123 @@ export async function createApp(dependencies: AppDependencies = {}) {
     );
     refresh();
     return { messageId: id, status: 'cancelled' };
+  });
+  app.post('/api/messages/:id/pass', async (request, reply) => {
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    if (!publicConfiguration().llmReady)
+      return reply.code(503).send({
+        error: 'Choose a model in Models before sending a message.',
+        code: 'model_required',
+      });
+    const sourceId = `pass:${id}`;
+    const result = await transaction(async (client) => {
+      const thread = await lockThread(client);
+      const found = await client.query<{
+        presentation: unknown;
+        bot_id: string | null;
+        created_at: Date;
+      }>(
+        `SELECT presentation,bot_id,created_at FROM messages
+         WHERE id=$1 AND owner_id=$2 AND thread_id=$3 AND role='assistant' AND hidden_at IS NULL`,
+        [id, ownerId, thread.id],
+      );
+      const row = found.rows[0];
+      if (!row) return { ok: false as const, code: 'not_found' as const };
+      const visual = presentationSchema.safeParse(row.presentation);
+      if (!visual.success || visual.data.type !== 'pass')
+        return { ok: false as const, code: 'not_found' as const };
+      if (row.bot_id) {
+        const sourceBot = await client.query(
+          'SELECT 1 FROM bots WHERE id=$1 AND owner_id=$2 AND archived_at IS NULL',
+          [row.bot_id, ownerId],
+        );
+        if (!sourceBot.rowCount) return { ok: false as const, code: 'not_found' as const };
+      } else {
+        const cleared = await client.query<{ chat_cleared_at: Date | null }>(
+          'SELECT chat_cleared_at FROM threads WHERE id=$1 AND owner_id=$2',
+          [thread.id, ownerId],
+        );
+        const clearedAt = cleared.rows[0]?.chat_cleared_at;
+        if (clearedAt && row.created_at < clearedAt)
+          return { ok: false as const, code: 'not_found' as const };
+      }
+      const targetId = visual.data.botId;
+      const prior = (
+        await client.query<{ id: string; message_id: string | null }>(
+          'SELECT id,message_id FROM turns WHERE owner_id=$1 AND source_id=$2',
+          [ownerId, sourceId],
+        )
+      ).rows[0];
+      if (prior) {
+        return {
+          ok: true as const,
+          alreadySent: true,
+          botId: targetId,
+          submitted: { threadId: thread.id, turnId: prior.id, messageId: prior.message_id },
+        };
+      }
+      const target = (
+        await client.query<{ id: string; name: string }>(
+          'SELECT id,name FROM bots WHERE id=$1 AND owner_id=$2 AND archived_at IS NULL FOR SHARE',
+          [targetId, ownerId],
+        )
+      ).rows[0];
+      if (!target) return { ok: false as const, code: 'bot_removed' as const };
+      const waiting = await client.query(
+        `SELECT 1 FROM turns u
+         WHERE u.owner_id=$1 AND u.thread_id=$2 AND u.session_id=$3
+           AND ((u.status='waiting' AND NOT ${laterSupersedingTurnSql})
+             OR (u.status IN ('running','waiting')
+               AND EXISTS (SELECT 1 FROM approvals a WHERE a.owner_id=$1 AND a.turn_id=u.id AND a.status='pending')))
+         LIMIT 1`,
+        [ownerId, thread.id, target.id],
+      );
+      if (waiting.rowCount)
+        return {
+          ok: false as const,
+          code: 'bot_waiting' as const,
+          botId: target.id,
+          botName: target.name,
+        };
+      let accepted = false;
+      const submitted = await (dependencies.submitMessage ?? submitUserMessage)(
+        visual.data.body,
+        [],
+        {
+          botId: target.id,
+          sourceId,
+          channel: 'web',
+          skipConfirmation: true,
+          onInserted: () => {
+            accepted = true;
+          },
+          client,
+        },
+      );
+      if (accepted && dependencies.analytics) {
+        const capture = snapshotAnalytics(dependencies.analytics);
+        afterCommit(client, () => {
+          capture?.({ event: 'owner_message_accepted', properties: { channel: 'web' } });
+        });
+      }
+      return { ok: true as const, alreadySent: false, botId: target.id, submitted };
+    }, pool);
+    if (!result.ok) {
+      if (result.code === 'not_found')
+        return reply.code(404).send({ error: 'Message not found.', code: 'pass_not_found' });
+      if (result.code === 'bot_removed')
+        return reply.code(404).send({ error: 'This bot was removed.', code: 'bot_removed' });
+      return reply.code(409).send({
+        error: `${result.botName} is waiting for your answer in its chat.`,
+        code: 'bot_waiting',
+      });
+    }
+    refresh();
+    return {
+      botId: result.botId,
+      alreadySent: result.alreadySent,
+      submitted: result.submitted,
+    };
   });
   app.post('/api/interactions/:id/dismiss', async (request, reply) => {
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
@@ -1099,6 +1230,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
                 type: 'delta',
                 threadId: event.threadId,
                 turnId: event.turnId,
+                ...(event.botId ? { botId: event.botId } : {}),
                 text: event.text,
                 streamId: event.streamId,
                 done: event.done,

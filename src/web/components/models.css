@@ -213,6 +213,15 @@
   flex: 0 0 24px;
   color: var(--muted-foreground);
 }
+.model-service-identity > .model-service-attention {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--warning);
+}
+.model-service-attention > svg {
+  flex: none;
+}
 .model-connection-meta.reconnect {
   color: var(--error);
 }

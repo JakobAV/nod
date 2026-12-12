@@ -102,6 +102,8 @@ interface ComposerProps {
   ): Promise<ComposerSendResult>;
   onStop?(): void;
   stopping?: boolean;
+  requestedAttachment?: { id: string; artifact: Artifact };
+  onAttachmentHandled?(id: string): void;
 }
 
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
@@ -125,6 +127,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     replyPreviewPending = false,
     retryReplyPreview,
     privateReply = false,
+    requestedAttachment,
+    onAttachmentHandled,
   },
   ref,
 ) {
@@ -188,6 +192,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const lastText = useRef(text);
   const lastDocMarkdown = useRef<{ doc: unknown; markdown: string } | null>(null);
   const restoringText = useRef(false);
+  const pendingPrepend = useRef<string[]>([]);
   const pendingDraft = useRef<(() => void) | null>(null);
   function flushDraft() {
     pendingDraft.current?.();
@@ -270,7 +275,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         setText('');
       },
       prependText: (value) => {
-        if (editor && !editor.isDestroyed) {
+        if (!editor) {
+          pendingPrepend.current.push(value);
+          return;
+        }
+        if (!editor.isDestroyed) {
           const currentMarkdown =
             lastDocMarkdown.current?.doc === editor.state.doc
               ? lastDocMarkdown.current.markdown
@@ -314,6 +323,27 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       if (saved.missing.length) setError(`Attach these files again: ${saved.missing.join(', ')}`);
       void renewAttachments(saved.attachments.map((item) => item.id));
     }
+    if (pendingPrepend.current.length) {
+      const prepended = pendingPrepend.current;
+      pendingPrepend.current = [];
+      const currentText = saved && !text ? saved.text : text;
+      const next = [...prepended, currentText].filter(Boolean).join('\n\n');
+      const existingContent =
+        currentText && !editor.isEmpty
+          ? (editor.state.doc.toJSON().content ?? [])
+          : currentText
+            ? (parseComposerMarkdown(currentText).content ?? [])
+            : [];
+      const content = [
+        ...prepended.flatMap((value) => parseComposerMarkdown(value).content ?? []),
+        ...existingContent,
+      ];
+      editor.commands.setContent({ type: 'doc', content }, { emitUpdate: false });
+      lastText.current = next;
+      restoringText.current = true;
+      setText(next);
+      editor.commands.focus('end');
+    }
   }, [editor]);
   useEffect(() => {
     if (restoringText.current && !text) return;
@@ -347,6 +377,27 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     }
   }, [draftKey, text, replyTo, attachments, privateReply, editor]);
   useEffect(flushDraft, [draftKey, replyTo, attachments, privateReply, editor]);
+  const handledAttachment = useRef<string | null>(null);
+  useEffect(() => {
+    if (!requestedAttachment || !active || !editor || !restoredOnce.current) return;
+    if (handledAttachment.current === requestedAttachment.id) return;
+    handledAttachment.current = requestedAttachment.id;
+    onAttachmentHandled?.(requestedAttachment.id);
+    const { artifact } = requestedAttachment;
+    if (!validArtifact(artifact.url)) return;
+    if (
+      !attachmentValues.current.some(
+        (value) => value.id === artifact.id || value.artifact?.id === artifact.id,
+      )
+    ) {
+      updateAttachments([
+        ...attachmentValues.current,
+        { ...artifact, artifact, state: 'checking' },
+      ]);
+      void renewAttachments([artifact.id]);
+    }
+    focus();
+  }, [requestedAttachment, active, editor]);
   useEffect(() => {
     const receive = (event: Event) => {
       if (!active && window.location.pathname !== '/artifacts') return;

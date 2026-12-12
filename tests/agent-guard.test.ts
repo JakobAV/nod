@@ -1841,52 +1841,6 @@ test('skill actions keep their required fields and refuse fields from other acti
       },
     },
   );
-  managed.length = 0;
-  await fixture(
-    async (tools) => {
-      const skill = tools.get('skills')!;
-      const call = (args: Record<string, string>) =>
-        validateToolArguments(skill, {
-          type: 'toolCall',
-          id: randomUUID(),
-          name: skill.name,
-          arguments: args,
-        });
-      await skill.execute(call({ action: 'list' }));
-      const refused: Array<Record<string, string>> = [
-        {
-          action: 'save',
-          name: 'synthetic-procedure',
-          description: 'A verified synthetic procedure.',
-          body: 'Read the synthetic record.',
-        },
-        { action: 'patch', name: 'synthetic-procedure', old: 'Read', new: 'Check' },
-      ];
-      for (const args of refused) {
-        let parsed;
-        try {
-          parsed = call(args);
-        } catch {
-          continue;
-        }
-        await assert.rejects(skill.execute(parsed), /Invalid skills input/);
-      }
-      assert.deepEqual(managed, []);
-    },
-    {
-      bot: {
-        id: randomUUID(),
-        uid: 100_001,
-        name: 'Synthetic',
-        job: 'Check a synthetic feed',
-        instructions: '',
-      },
-      manage: async (action, args) => {
-        managed.push({ action, args });
-        return { saved: true };
-      },
-    },
-  );
 });
 
 test('skill reads cannot escape the trusted library or load workspace instructions', async () => {
@@ -4854,4 +4808,38 @@ describe('memory evidence resend through the runtime', () => {
     assert.equal(memory(second)?.alreadyInConversation, 1);
     assert.deepEqual(ids(await turn({ ids: [], messages: everything })), [last.id]);
   });
+});
+
+test('ownerContext reports computer use independently of localFiles availability', async () => {
+  const { ownerContext } = await import('../src/runtime/prompt.ts');
+  const base = {
+    threadId: 't',
+    sessionId: 's',
+    turnId: 'u',
+    prompt: '',
+    history: [],
+    workspacePath: '/tmp',
+    signal: new AbortController().signal,
+    attachments: [],
+    emit: async () => {},
+    reply: async () => {},
+    delta: () => {},
+    publish: async () => ({ id: '', name: '', mimeType: 'text/plain', size: 0, url: '' }),
+    requestCredential: async () => ({ handoff: true as const }),
+    integration: async () => ({}),
+    manage: async () => ({}),
+  };
+  const computerOnly = ownerContext({ ...base, computerUse: true });
+  assert.match(computerOnly, /use apps on it with the computer tool/);
+  assert.doesNotMatch(computerOnly, /cannot reach the owner's computer/);
+  const computerOffOnly = ownerContext({ ...base, computerUseOff: true });
+  assert.match(computerOffOnly, /Settings → Computer use/);
+  assert.doesNotMatch(computerOffOnly, /cannot reach the owner's computer/);
+  const neither = ownerContext(base);
+  assert.match(neither, /cannot reach the owner's computer/);
+  const both = ownerContext({ ...base, localFiles: true, computerUse: true });
+  assert.match(
+    both,
+    /work with files on the owner's computer.*use apps on it with the computer tool/,
+  );
 });

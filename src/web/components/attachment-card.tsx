@@ -275,7 +275,7 @@ export function conversationFiles(
     const presentation: ImagePreview[] =
       message.id &&
       parsed.success &&
-      !['image', 'apps', 'bug-report', 'schedule-run'].includes(parsed.data.type)
+      !['image', 'apps', 'pass', 'bug-report', 'schedule-run'].includes(parsed.data.type)
         ? [
             {
               id: `presentation:${message.id}`,

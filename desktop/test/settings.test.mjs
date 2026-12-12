@@ -48,9 +48,13 @@ import { createComputerHelper } from '../main/computer-helper.mjs';
 import { createReadinessNotice, createUnreadBadge, isQuietTime } from '../main/notifications.mjs';
 import { saveArtifactDownload } from '../main/downloads.mjs';
 import { createArtifactFiles } from '../main/artifact-files.mjs';
-import { createDesktopLifecycle, startupErrorDetails } from '../main/lifecycle.mjs';
+import {
+  computerNeedsReset,
+  createDesktopLifecycle,
+  startupErrorDetails,
+} from '../main/lifecycle.mjs';
 import { createMacEncryption } from '../main/mac-encryption.mjs';
-import { computerNames, waitFor } from '../runtime/index.mjs';
+import { computerNames, replaceComputer, waitFor } from '../runtime/index.mjs';
 import { appOpenPath, appWindowPath } from '../main/app-links.mjs';
 import { trustSystemCertificates } from '../main/system-certificates.mjs';
 import { createStartupFeedbackClient } from '../main/feedback-client.mjs';
@@ -438,6 +442,32 @@ test('a failed computer leaves the engine running and is retried only on an expl
   await new Promise(setImmediate);
   assert.equal(attempts, 2);
   await lifecycle.close();
+});
+
+test('a computer that stalls or has no container engine can be reset while the engine still waits for Get started', async () => {
+  for (const code of ['NOD_COMPUTER_BOOT_STALLED', 'NOD_COMPUTER_DOCKER_UNAVAILABLE']) {
+    const statuses = [];
+    const replaced = [];
+    const lifecycle = createDesktopLifecycle({
+      openDatabase: async () => syntheticDatabase(),
+      prepareRuntime: async () => {
+        throw Object.assign(new Error('Synthetic computer failure'), { code });
+      },
+      replaceComputer: async () => replaced.push('replaced'),
+      validateStart: async () => {},
+      startEngine: async () => {},
+      stopEngine: async () => {},
+      onRuntimeStatus: (value) => statuses.push(value),
+      onRuntime: () => {},
+    });
+    await assert.rejects(lifecycle.warmup(), { code });
+    assert.equal(statuses.at(-1).needsComputerReset, true);
+    assert.equal(lifecycle.busy, true);
+    assert.equal(lifecycle.computerBusy, false);
+    await lifecycle.replaceComputer();
+    assert.deepEqual(replaced, ['replaced']);
+    await lifecycle.close();
+  }
 });
 
 test('a pending data move holds the engine until the computer moves it, and a failed move fails start until an explicit retry', async () => {
@@ -879,6 +909,7 @@ async function runningDesktop(
     isQuietTime,
     watchAssistantMessages: () => () => {},
     startupErrorDetails,
+    computerNeedsReset,
     createDesktopLifecycle: (options) =>
       createDesktopLifecycle({
         ...options,
@@ -891,6 +922,8 @@ async function runningDesktop(
           if (prepareRuntime) return prepareRuntime(options);
           return { environment: {} };
         },
+        replaceComputer: () =>
+          replaceComputer({ dataRoot: join(paths.get('userData'), 'profiles', 'local') }),
       }),
     nativeTheme: { shouldUseDarkColors: false },
     safeStorage: storage.encryption,
@@ -1908,6 +1941,78 @@ test('a first Windows setup without disk space offers another folder and retries
     await assert.rejects(choose(event), /unavailable/);
     assert.equal(attempts, 3);
     assert.equal(f.children.length, 1);
+  } finally {
+    await f.close();
+  }
+});
+
+test('a computer that never finishes booting is replaced only after confirmation and once saved data is outside it', async (t) => {
+  let attempts = 0;
+  let answer = 1;
+  const prompts = [];
+  const database = syntheticDatabase([], true);
+  const f = await runningDesktop(t, async () => Response.json({ ok: true }), {
+    initialState: 'fresh',
+    platform: 'darwin',
+    allowStart: true,
+    openDatabase: async () => database,
+    prompt: async (options) => {
+      prompts.push(options.message);
+      return { response: answer };
+    },
+    prepareRuntime: async () => {
+      attempts++;
+      throw Object.assign(new Error('Synthetic boot stalled'), {
+        code: 'NOD_COMPUTER_BOOT_STALLED',
+      });
+    },
+  });
+  const statePath = join(f.profileRoot, 'desktop-runtime', 'state.json');
+  const saved = { version: 1, limaHome: '/synthetic', port: 54329, password: '3'.repeat(64) };
+  const failed = (count, offered) =>
+    waitFor(
+      () => {
+        assert.equal(attempts, count);
+        assert.equal(f.status().runtime.phase, 'error');
+        assert.equal(f.status().runtime.needsComputerReset, offered);
+      },
+      { attempts: 40, interval: 10 },
+    );
+  try {
+    await mkdir(dirname(statePath), { recursive: true });
+    await writeFile(statePath, JSON.stringify(saved));
+    await f.launch();
+    await f.prepare();
+    await failed(1, false);
+    const window = f.windows.find((window) => window.isVisible());
+    const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
+    const reset = f.handlers.get('nod:runtime:reset-computer');
+    await assert.rejects(reset(event), /unavailable/);
+    assert.deepEqual(prompts, []);
+    database.pendingMove = false;
+    await f.prepare({ retry: true });
+    await failed(2, true);
+    await reset(event);
+    assert.deepEqual(prompts, ['Reset your private computer?']);
+    assert.deepEqual(JSON.parse(await readFile(statePath, 'utf8')), saved);
+    assert.equal(attempts, 2);
+    answer = 0;
+    const statusPhases = [];
+    const beforePhase = f.status().phase;
+    assert.equal(beforePhase, 'ready');
+    const childrenBefore = f.children.length;
+    const resetStatus = await reset(event);
+    assert.equal(resetStatus.runtime.phase, 'preparing');
+    assert.equal(resetStatus.runtime.needsComputerReset, false);
+    statusPhases.push(f.status().phase);
+    assert.deepEqual(JSON.parse(await readFile(statePath, 'utf8')), {
+      ...saved,
+      initializing: true,
+    });
+    await failed(3, true);
+    assert.deepEqual(statusPhases, ['ready']);
+    assert.equal(f.status().phase, 'ready');
+    assert.equal(f.children.length, childrenBefore);
   } finally {
     await f.close();
   }
@@ -8501,6 +8606,90 @@ test('declining a manual update retry and failed background checks never repeat 
   }
 });
 
+test('a failed update check reports its bounded cause once a launch, only while usage sharing is on', async (t) => {
+  const failures = [
+    { code: 'ECONNRESET', syscall: 'read' },
+    { code: 'ECONNRESET', syscall: 'read' },
+    { code: 'ECONNRESET', syscall: 'read' },
+    { code: 'RUNTIME_DISK_SPACE' },
+    { status: 503 },
+  ];
+  for (const usageData of [false, true]) {
+    let attempt = 0;
+    const updater = {
+      check: async () => {
+        throw Object.assign(
+          new Error('Synthetic private-path update failure'),
+          failures[attempt++],
+        );
+      },
+    };
+    const f = await runningDesktop(
+      t,
+      async (resource) =>
+        new URL(resource).pathname === '/api/session'
+          ? Response.json({
+              settings: { usageData, onboardingCompleted: true },
+              analytics: { enabled: true },
+            })
+          : Response.json({ ok: true }),
+      {
+        initialState: 'fresh',
+        packaged: true,
+        buildMetadata: { release: true },
+        allowStart: true,
+        prepareRuntime: async () => {},
+      },
+    );
+    const events = () => f.nativeAnalytics.filter((item) => item.event === 'desktop_update_failed');
+    try {
+      await f.launch();
+      await assert.rejects(f.checkUpdates(updater, false), /private-path/);
+      await f.prepare();
+      for (let index = 1; index < failures.length; index++)
+        await assert.rejects(f.checkUpdates(updater, false), /private-path/);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (!usageData) {
+        assert.equal(events().length, 0);
+        continue;
+      }
+      assert.deepEqual(
+        events().map(({ properties }) =>
+          Object.fromEntries(
+            Object.entries(properties).filter(
+              ([key]) => key === 'phase' || key === 'trigger' || key.startsWith('failure_'),
+            ),
+          ),
+        ),
+        [
+          {
+            phase: 'checking',
+            trigger: 'automatic',
+            failure_code: 'ECONNRESET',
+            failure_class: 'Error',
+            failure_syscall: 'read',
+          },
+          {
+            phase: 'checking',
+            trigger: 'automatic',
+            failure_code: 'RUNTIME_DISK_SPACE',
+            failure_class: 'Error',
+          },
+          {
+            phase: 'checking',
+            trigger: 'automatic',
+            failure_class: 'Error',
+            failure_http_status: 503,
+          },
+        ],
+      );
+      assert.doesNotMatch(JSON.stringify(events()), /private-path/);
+    } finally {
+      await f.close();
+    }
+  }
+});
+
 test(
   'explicit restart retries retain the verified update and never download it again',
   { timeout: 10_000 },
@@ -10418,12 +10607,20 @@ test('manual update failures offer only the official download page without anoth
 
 test('update release lookup and metadata failures keep their HTTP status', async () => {
   const request = async () => new Response(null, { status: 503 });
-  await assert.rejects(createUpdateSource({ fetch: request }).latest('0.1.0'), /HTTP 503/);
+  await assert.rejects(createUpdateSource({ fetch: request }).latest('0.1.0'), (error) => {
+    assert.match(error.message, /HTTP 503/);
+    assert.equal(error.status, 503);
+    return true;
+  });
   await assert.rejects(
     createUpdateSource({ sourceUrl: 'https://updates.example.invalid/nod', fetch: request }).latest(
       '0.1.0',
     ),
-    /HTTP 503/,
+    (error) => {
+      assert.match(error.message, /HTTP 503/);
+      assert.equal(error.status, 503);
+      return true;
+    },
   );
 });
 

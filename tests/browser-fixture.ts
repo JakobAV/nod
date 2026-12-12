@@ -241,6 +241,7 @@ export type DevtoolsModel = {
   frameOf: Record<string, string>;
   values: Map<string, string>;
   evaluate?(expression: string): unknown;
+  callFunction?(declaration: string, args: unknown[]): unknown;
   text?: string | (() => string);
   masked?: boolean;
   failMasks?: boolean;
@@ -389,6 +390,17 @@ export async function fakeDevtools(model: DevtoolsModel) {
         String(message.params.expression).includes("if (!true) return ''")
       )
         return reply({ exceptionDetails: { text: 'Synthetic mask failure.' } });
+      if (message.method === 'Runtime.callFunctionOn' && model.callFunction)
+        return reply({
+          result: {
+            value: model.callFunction(
+              String(message.params.functionDeclaration ?? ''),
+              ((message.params.arguments as Array<{ value?: unknown }> | undefined) ?? []).map(
+                (item) => item.value,
+              ),
+            ),
+          },
+        });
       if (message.method === 'Runtime.evaluate')
         return reply({
           result: {

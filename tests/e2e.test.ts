@@ -539,6 +539,165 @@ test(
       },
     );
 
+    await t.test('a choice picked on a bot question is answered in that bot chat', async () => {
+      await nod.send(
+        'call: ask_user {"question":"Which bill first?","choices":[{"label":"Water"},{"label":"Power"}]}',
+        { botId: penny.id },
+      );
+      await nod.settle();
+      const { messages } = await nod.api<{
+        messages: Array<{
+          id: string;
+          text: string;
+          interaction?: { id: string; status: string } | null;
+          answerChoices?: { options: Array<{ id: string; label: string }> } | null;
+        }>;
+      }>('GET', `/api/bots/${penny.id}/messages`);
+      const question = messages.find(({ text }) => text === 'Which bill first?')!;
+      const water = question.answerChoices!.options.find(({ label }) => label === 'Water')!;
+      await nod.api('POST', `/api/interactions/${question.interaction!.id}/select`, {
+        optionIds: [water.id],
+      });
+      await nod.settle();
+      assert.deepEqual(
+        await nod.query(
+          "SELECT m.bot_id,u.bot_id AS turn_bot_id FROM messages m JOIN turns u ON u.id=m.turn_id WHERE m.role='user' AND m.reply_to_message_id=$1",
+          [question.id],
+        ),
+        [{ bot_id: penny.id, turn_bot_id: penny.id }],
+      );
+      assert.ok(!(await nod.state()).messages.some(({ text }) => text === 'Water'));
+      assert.deepEqual(await nod.violations(), []);
+    });
+
+    await t.test('a chat hands text to another bot only as a pass card', async () => {
+      const pass = (botId: string) =>
+        `call: send_message ${JSON.stringify({
+          text: 'Draft below.',
+          presentation: {
+            version: 1,
+            type: 'pass',
+            title: 'Draft for Penny',
+            sources: [],
+            botId,
+            body: 'Synthetic draft to polish',
+          },
+        })}`;
+      const ivy = await nod.api<{ id: string }>('POST', '/api/bots', { name: 'Ivy', model });
+      await nod.send(pass(penny.id), { botId: ivy.id });
+      await nod.settle();
+      const [card] = await nod.query<{ id: string; bot_id: string; presentation: unknown }>(
+        "SELECT id,bot_id,presentation FROM messages WHERE text='Draft below.'",
+      );
+      assert.deepEqual(
+        { bot_id: card!.bot_id, presentation: card!.presentation },
+        {
+          bot_id: ivy.id,
+          presentation: {
+            version: 1,
+            type: 'pass',
+            title: 'Draft for Penny',
+            sources: [],
+            botId: penny.id,
+            body: 'Synthetic draft to polish',
+          },
+        },
+      );
+      assert.ok(!(await chat(penny.id)).some(({ text }) => text.includes('Synthetic draft')));
+
+      await nod.send('call: ask_user {"question":"Which bill next?"}', { botId: penny.id });
+      await nod.settle();
+      await assert.rejects(nod.api('POST', `/api/messages/${card!.id}/pass`, {}), /409/);
+      assert.ok(!(await chat(penny.id)).some(({ text }) => text.includes('Synthetic draft')));
+
+      await nod.send('Water', { botId: penny.id });
+      await nod.settle();
+
+      await nod.send(`call: bot {"action":"update","id":"${ivy.id}","name":"IvyRenamed"}`, {
+        botId: penny.id,
+      });
+      await nod.settle();
+      await assert.rejects(nod.api('POST', `/api/messages/${card!.id}/pass`, {}), /409/);
+      const [pendingApproval] = await nod.query<{ id: string; confirmation_message_id: string }>(
+        "SELECT id,confirmation_message_id FROM approvals WHERE status='pending' ORDER BY created_at DESC LIMIT 1",
+      );
+      const { threadId: activeThreadId } = await nod.state();
+      await nod.api('POST', '/api/messages', {
+        text: 'No',
+        threadId: activeThreadId,
+        botId: penny.id,
+        clientMessageId: randomUUID(),
+        replyToMessageId: pendingApproval!.confirmation_message_id,
+        approvalAnswer: { approvalId: pendingApproval!.id, approved: false },
+      });
+      await nod.settle();
+
+      await nod.send(`call: bot {"action":"update","id":"${ivy.id}","name":"IvyStopped"}`, {
+        botId: penny.id,
+      });
+      await nod.settle();
+      const [stoppedApproval] = await nod.query<{ id: string; turn_id: string }>(
+        "SELECT id,turn_id FROM approvals WHERE status='pending' ORDER BY created_at DESC LIMIT 1",
+      );
+      await nod.query("UPDATE turns SET status='cancelled' WHERE id=$1", [
+        stoppedApproval!.turn_id,
+      ]);
+      assert.equal(
+        (
+          await nod.query<{ status: string }>('SELECT status FROM approvals WHERE id=$1', [
+            stoppedApproval!.id,
+          ])
+        )[0]?.status,
+        'pending',
+      );
+
+      const storm = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          nod.api<{
+            botId: string;
+            alreadySent: boolean;
+            submitted: { messageId: string };
+          }>('POST', `/api/messages/${card!.id}/pass`, {}),
+        ),
+      );
+      assert.equal(storm.filter(({ alreadySent }) => !alreadySent).length, 1);
+      assert.equal(storm.filter(({ alreadySent }) => alreadySent).length, 7);
+      const firstPass = storm.find(({ alreadySent }) => !alreadySent)!;
+      assert.equal(firstPass.botId, penny.id);
+      assert.ok(
+        storm.every(({ submitted }) => submitted.messageId === firstPass.submitted.messageId),
+      );
+      await nod.settle();
+      assert.equal(
+        (await chat(penny.id)).filter(({ text }) => text === 'Synthetic draft to polish').length,
+        1,
+      );
+
+      const ivyMessages = (
+        await nod.api<{ messages: Array<{ id: string; passed?: true }> }>(
+          'GET',
+          `/api/bots/${ivy.id}/messages`,
+        )
+      ).messages;
+      assert.equal(ivyMessages.find(({ id }) => id === card!.id)?.passed, true);
+
+      const searchByBotId = await nod.api<Array<{ id: string }>>(
+        'GET',
+        `/api/messages/search?q=${encodeURIComponent(penny.id)}&botId=${ivy.id}`,
+      );
+      assert.ok(!searchByBotId.some(({ id }) => id === card!.id));
+
+      await nod.send(pass(penny.id), { botId: penny.id });
+      await nod.settle();
+      assert.match((await chat(penny.id)).at(-1)!.text, /another bot from bots, not this chat/);
+      await nod.send(pass(randomUUID()), { botId: penny.id });
+      await nod.settle();
+      assert.match((await chat(penny.id)).at(-1)!.text, /That bot does not exist/);
+      await nod.query('UPDATE bots SET archived_at=now() WHERE id=$1', [ivy.id]);
+      await assert.rejects(nod.api('POST', `/api/messages/${card!.id}/pass`, {}), /404/);
+      assert.deepEqual(await nod.violations(), []);
+    });
+
     await t.test('a bot starts tasks and schedules that report back to its own chat', async () => {
       await nod.send('task: compare bills', { botId: penny.id });
       await nod.settle();

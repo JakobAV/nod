@@ -7,6 +7,7 @@ import {
   claudeInvocation,
   claudeSignIn,
   createClaudeCodeFetch,
+  resolveClaudeCli,
 } from '../src/providers/pi/claude-cli.ts';
 import { createServer } from 'node:http';
 import { InMemoryCredentialStore } from '@earendil-works/pi-ai';
@@ -41,6 +42,7 @@ import {
   appConfirmation,
   ContextLimitError,
   ModelRequestError,
+  PreparationLimitError,
   type AgentEvent,
   type AgentSessionOptions,
   type RuntimeContext,
@@ -6897,7 +6899,7 @@ async function contextRecoveryServer(
 
 test('Pi adapts output after a completed tool call without repeating it', async (t) => {
   const window = 65_536;
-  const { url, close } = await contextRecoveryServer(1, 1, -1, false, window, [
+  const { url, close, bodies } = await contextRecoveryServer(1, 1, -1, false, window, [
     { name: 'inspect_fixture', args: { text: 'data '.repeat(6400) } },
   ]);
   t.after(close);
@@ -6941,6 +6943,8 @@ test('Pi adapts output after a completed tool call without repeating it', async 
     ['Synthetic answer'],
   );
   assert.equal(calls, 1);
+  assert.ok(bodies.length > 0);
+  assert.ok(bodies.every((body) => body.max_tokens <= 16_000));
 });
 
 test('a failed maintenance summary preserves a completed answer', async (t) => {
@@ -13274,7 +13278,7 @@ test('native audio reaches the selected Pi model with tools and survives a reope
   assert.ok(bodies[0].tools?.length);
   assert.equal(
     bodies[0].max_tokens ?? bodies[0].max_completion_tokens,
-    piSession!.model!.maxTokens,
+    Math.min(piSession!.model!.maxTokens, 16_000),
   );
   const audio = (body: (typeof bodies)[number]) =>
     body.messages.flatMap((message) =>
@@ -14905,6 +14909,63 @@ test('preparation reserves model cost before dispatch and blocks a request witho
     assert.equal(settlements.length, priced ? 1 : 0);
     if (!priced) assert.match(result.errorMessage!, /Synthetic preparation price is unknown/);
   }
+  const refusedAccess = smallContextAccess('compatible', 'fixture-budget', 8192);
+  refusedAccess.definition.spec.cost = { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 2 };
+  refusedAccess.reserve = async () => {
+    throw new PreparationLimitError('Synthetic request does not fit the allowance.');
+  };
+  const refused = await createPiModelRuntime(refusedAccess);
+  let refusedCalls = 0;
+  const refusal = await refused.runtime.completeSimple(
+    refused.model,
+    { messages: [{ role: 'user', content: 'Synthetic budget check', timestamp: 1 }] },
+    {
+      maxRetries: 0,
+      fetch: async () => {
+        refusedCalls++;
+        return Response.json({}, { status: 500 });
+      },
+    },
+  );
+  assert.equal(refusedCalls, 0);
+  assert.equal(refusal.stopReason, 'error');
+  assert.equal(refused.requestFacts(refusal)?.failure?.kind, 'preparation_limit');
+
+  const thinking = smallContextAccess('compatible', 'fixture-thinking-budget', 200_000);
+  thinking.provider = 'anthropic';
+  thinking.read = async () => ({ type: 'api_key', key: 'fixture-thinking-key' });
+  thinking.definition.spec = {
+    ...thinking.definition.spec,
+    provider: 'anthropic',
+    api: 'anthropic-messages',
+    baseUrl: 'http://127.0.0.1:1',
+    reasoning: true,
+    maxTokens: 64_000,
+    cost: { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 },
+  };
+  let reservedOutput = 0;
+  thinking.reserve = async (estimate) => {
+    reservedOutput = (typeof estimate === 'function' ? estimate() : estimate)!;
+    return async () => {};
+  };
+  const sent: number[] = [];
+  const budget = await createPiModelRuntime(thinking);
+  await budget.runtime.completeSimple(
+    budget.model,
+    { messages: [{ role: 'user', content: 'Synthetic budget check', timestamp: 1 }] },
+    {
+      maxTokens: 16_000,
+      reasoning: 'high',
+      maxRetries: 0,
+      fetch: async (_input, init) => {
+        sent.push(JSON.parse(String(init?.body)).max_tokens);
+        return Response.json({}, { status: 500 });
+      },
+    },
+  );
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0]! > 16_000);
+  assert.equal(reservedOutput, sent[0]);
 });
 
 test('Ollama discovery uses the loaded context for model registration and completion limits', async (t) => {
@@ -15820,7 +15881,7 @@ test(
       (error: Error) => error instanceof ModelAuthError && !error.requiresReconnect,
     );
     process.env.NOD_CLAUDE_PATH = join(directory, 'missing');
-    await assert.rejects(claudeSignIn({ signal: controller.signal }), /not installed/);
+    await assert.rejects(claudeSignIn({ signal: controller.signal }), /could not find Claude Code/);
   },
 );
 
@@ -16008,6 +16069,52 @@ test('Claude Code Windows shims resolve to the native binary or the node launche
   assert.deepEqual(claudeInvocation(shim, 'win32'), { file: process.execPath, args: [script] });
   assert.deepEqual(claudeInvocation(shim, 'linux'), { file: shim, args: [] });
 });
+
+test(
+  'Claude Code installed through a Node version manager is found and runs without node on PATH',
+  { skip: process.platform === 'win32' ? 'POSIX install folders' : false },
+  async (t) => {
+    const home = await mkdtemp(join(tmpdir(), 'nod-claude-home-'));
+    t.after(() => rm(home, { recursive: true, force: true }));
+    const script = (version: string) =>
+      `#!/usr/bin/env node\nconsole.log(${JSON.stringify(`${version} (Claude Code)`)})\n`;
+    const outdated = join(home, '.nvm/versions/node/v22.4.0/bin/claude');
+    const current = join(home, '.nvm/versions/node/v20.11.1/bin/claude');
+    for (const [path, version] of [
+      [outdated, '2.1.0'],
+      [current, '2.1.300'],
+    ] as const) {
+      await mkdir(path.slice(0, path.lastIndexOf('/')), { recursive: true });
+      await writeFile(path, script(version));
+      await chmod(path, 0o755);
+    }
+    assert.equal(resolveClaudeCli({ HOME: home, PATH: join(home, 'empty') }), current);
+    assert.deepEqual(claudeInvocation(current, 'darwin'), {
+      file: process.execPath,
+      args: [current],
+    });
+    const shell = join(home, '.local/bin/claude');
+    await mkdir(join(home, '.local/bin'), { recursive: true });
+    await writeFile(shell, '#!/bin/sh\necho "2.1.300 (Claude Code)"\n');
+    await chmod(shell, 0o755);
+    assert.deepEqual(claudeInvocation(shell, 'darwin'), { file: shell, args: [] });
+    assert.deepEqual(claudeInvocation(shell, 'win32'), { file: shell, args: [] });
+    assert.equal(resolveClaudeCli({ HOME: home, PATH: join(home, 'empty') }), shell);
+    const customNvm = join(home, 'custom-nvm');
+    const customBin = join(customNvm, 'versions/node/v22.5.0/bin/claude');
+    await mkdir(customBin.slice(0, customBin.lastIndexOf('/')), { recursive: true });
+    await writeFile(customBin, script('2.1.301'));
+    await chmod(customBin, 0o755);
+    assert.equal(
+      resolveClaudeCli({
+        HOME: join(home, 'other'),
+        NVM_DIR: customNvm,
+        PATH: join(home, 'empty'),
+      }),
+      customBin,
+    );
+  },
+);
 
 test(
   'Claude plan turns keep the transport cause when the upstream is unreachable',

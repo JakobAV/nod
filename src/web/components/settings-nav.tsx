@@ -2,6 +2,8 @@ import type { MouseEvent } from 'react';
 import { settingsSections } from './account-settings';
 import type { AccountControls } from './account-menu';
 import { Gauge, Vault } from './icons';
+import { usePageData } from '../hooks/use-page-data';
+import { modelsNeedAttention, type ModelsResponse } from '../../shared/models';
 
 const plain = (event: MouseEvent) =>
   !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
@@ -20,6 +22,8 @@ export function SettingsNav({
   account?: AccountControls;
   onNavigate(path: string): void;
 }) {
+  const models = usePageData<ModelsResponse>('/api/models').data;
+  const modelsAttention = !!models && modelsNeedAttention(models.connections);
   return (
     <nav className="settings-nav" aria-label="Settings sections">
       <div className="settings-nav-links">
@@ -39,6 +43,11 @@ export function SettingsNav({
                 >
                   <item.icon size={16} aria-hidden="true" />
                   <span>{item.label}</span>
+                  {item.id === 'models' && modelsAttention && (
+                    <span className="settings-nav-attention">
+                      <span className="sr-only">Needs attention</span>
+                    </span>
+                  )}
                 </a>
               </li>
             ))}

@@ -208,7 +208,7 @@
   color: var(--muted-foreground);
 }
 @media (min-width: 761px) {
-  :root[data-desktop='true'] .bot-top {
+  :root[data-desktop='true'] .sidebar:not(.sidebar-rail) .bot-top {
     position: absolute;
     top: 8px;
     right: 16px;
@@ -919,6 +919,14 @@ button.panel-row-head {
 }
 .settings-nav-item svg {
   flex: none;
+}
+.settings-nav-attention {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--warning);
 }
 @media (hover: hover) and (pointer: fine) {
   .settings-nav-item:hover {
@@ -2262,4 +2270,59 @@ button.work-empty {
   color: var(--muted-foreground);
   font-size: 12px;
   text-align: center;
+}
+.bot-tone[data-tone='pink'] {
+  --accent: var(--pink-70);
+  --accent-soft: var(--pink-10);
+  --accent-border: var(--pink-30);
+}
+:root[data-theme='dark'] .bot-tone[data-tone='pink'] {
+  --accent: var(--brand-pink);
+  --accent-soft: var(--pink-80);
+  --accent-border: var(--pink-70);
+}
+.message-presentation.presentation-pass {
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+.pass-body {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--chat-card-border);
+  border-radius: var(--chat-radius);
+  background: var(--surface);
+  white-space: pre-wrap;
+}
+.presentation-pass .message-schedule {
+  margin-top: 8px;
+}
+.pass-button {
+  padding-left: 4px;
+  text-decoration: none;
+}
+.pass-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pass-button:disabled:hover {
+    background: var(--accent-soft);
+  }
+}
+.pass-button.pass-sent,
+.message-presentation a.pass-button {
+  color: var(--accent);
+  text-decoration: none;
+}
+.pass-button .av {
+  flex: none;
+}
+.presentation-pass .notice {
+  margin-top: 8px;
+}
+.pass-gone {
+  margin: 12px 0 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
 }

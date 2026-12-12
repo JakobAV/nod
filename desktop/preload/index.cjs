@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('nodDesktop', {
   importRuntime: () => invoke('nod:runtime:import'),
   installWsl: () => invoke('nod:runtime:install-wsl'),
   chooseComputerDirectory: () => invoke('nod:runtime:choose-folder'),
+  resetComputer: () => invoke('nod:runtime:reset-computer'),
   showStartupLog: () => invoke('nod:startup-log:show'),
   openStartupFeedback: () => invoke('nod:startup-feedback:open'),
   closeStartupFeedback: () => invoke('nod:startup-feedback:close'),

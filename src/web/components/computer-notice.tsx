@@ -5,6 +5,7 @@ import {
   desktopStatus,
   importDesktopRuntime,
   installDesktopWsl,
+  resetDesktopComputer,
   retryDesktopComputer,
   subscribeDesktopStatus,
   type DesktopStatus,
@@ -61,6 +62,17 @@ export function ComputerNotice() {
           <Button type="button" size="sm" disabled={busy} onClick={() => act(action)}>
             {busy ? 'Please wait…' : label}
           </Button>
+          {runtime.needsComputerReset && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => act(resetDesktopComputer)}
+            >
+              Reset private computer…
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

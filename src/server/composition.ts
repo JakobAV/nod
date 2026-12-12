@@ -208,6 +208,7 @@ import { createOnboardingProfile } from './onboarding-profile.ts';
 import { createMemoryLearning, initializeMemoryLearning } from './memory-learning.ts';
 import { createProcedureCurator } from './procedure-curator.ts';
 import { createScheduleIdeas } from './schedule-ideas.ts';
+import { createBotThemes } from './bot-themes.ts';
 import { createMemoryService, importMemoryFile } from './memory.ts';
 import { createMemoryRecall } from './memory-recall.ts';
 import { createLearnedSkills } from './learned-skills.ts';
@@ -1069,7 +1070,7 @@ async function initializeApplication(
     pricingThresholds: () => adapters.models?.pricingThresholds() ?? [],
   });
   await ledger.initialize();
-  adapters.models?.setRequestBudget?.(ledger.reserve);
+  adapters.models?.setRequestBudget?.(ledger.reserve, () => void ledger.clearPreparationDecline());
   const { computer, workspace } = adapters;
   const curator = ledger.curator(memoryCurator);
   const taskClassification = createTaskClassification({
@@ -1463,9 +1464,25 @@ async function initializeApplication(
       : {}),
   });
   await tasks.initialize();
+  const botThemes = createBotThemes({
+    pool,
+    ownerId,
+    curator,
+    memory: () => memory.load(),
+    limitReached: async () => Boolean(await ledger.reachedLimit()),
+    allowed: () =>
+      adapters.models
+        ? adapters.models.automaticRequestsAllowed({ kind: 'background' }, true)
+        : Promise.resolve(true),
+    signal: closing.signal,
+    run: (work) => analytics.withSystemWork(ownerId, 'bot_themes', work),
+  });
   const bots = createBots({
     pool,
     ownerId,
+    offerThemes: (id) => {
+      void admission.run(() => botThemes.offer(id));
+    },
     nodModel: () => adapters.models?.view().selection ?? null,
     clearBrowser: (id) => adapters.computer.clear(id),
     removeSchedule: (id) => personal.removeSchedule(id),
@@ -1625,8 +1642,9 @@ async function initializeApplication(
     trash: adapters.trash,
     available: Boolean(adapters.trash),
   });
-  const preparationBlocked = async () => {
-    if ((await ledger.preparationLimit()).reached)
+  const preparationBlocked = async (checkIns = false) => {
+    const limit = await ledger.preparationLimit();
+    if (checkIns ? limit.reached : limit.exhausted)
       return 'the monthly preparation allowance is reached';
     const unpriced = adapters.models?.unpricedPreparationModel();
     if (unpriced) return `${unpriced} has no price, so the preparation allowance cannot bound it`;
@@ -2017,7 +2035,7 @@ async function initializeApplication(
                                       name,
                                       file.bytes,
                                     );
-                                    return name;
+                                    return `/workspace/${provenance.threadId}/${name}`;
                                   })
                                 ).value,
                                 mailCheck,
@@ -2367,7 +2385,7 @@ async function initializeApplication(
     curator: adapters.classificationCurator && ledger.curator(adapters.classificationCurator),
     analytics: captureAnalytics,
     modelAvailable: async () =>
-      !(await preparationBlocked()) &&
+      !(await preparationBlocked(true)) &&
       (adapters.models
         ? await adapters.models.automaticRequestsAllowed({ kind: 'background' }, true)
         : adapters.model.configured),
@@ -2919,8 +2937,6 @@ async function initializeApplication(
           ) {
             await personal.assertOwnTarget(action, args, turn.turnId);
           }
-          if ((action === 'skill_save' || action === 'skill_patch') && turn.chat)
-            throw new Error('Only Nod saves and changes skills. Use the skills you have.');
           if (action === 'memory_learn') {
             await admit?.(false);
             const origin = await turnOrigin(turn.turnId);
@@ -3142,12 +3158,31 @@ async function initializeApplication(
             : integrations.prepare(ownerId, action, args);
         };
         const resolved =
-          isLocalFilesAction(action) || action === 'CONNECTED_HTTP' ? await prepare() : undefined;
-        const http =
-          action === 'CONNECTED_HTTP'
+          isLocalFilesAction(action) ||
+          action === 'CONNECTED_HTTP' ||
+          action === 'CONNECTED_MCP_CALL'
+            ? await prepare()
+            : undefined;
+        const connectedDetails =
+          action === 'CONNECTED_HTTP' || action === 'CONNECTED_MCP_CALL'
             ? await discovered.approvalDetails(action, resolved!, options.signal)
             : undefined;
-        const verdict = await trust.check(turn, action, resolved ?? args, options.signal);
+        const rawTrustArgs = resolved ?? args;
+        const {
+          account: _account,
+          request: _request,
+          mcpTool: _mcpTool,
+          ...cleanTrustArgs
+        } = rawTrustArgs;
+        const trustArgs = connectedDetails
+          ? {
+              ...cleanTrustArgs,
+              account: connectedDetails.account,
+              ...('request' in connectedDetails ? { request: connectedDetails.request } : {}),
+              ...('tool' in connectedDetails ? { mcpTool: connectedDetails.tool } : {}),
+            }
+          : rawTrustArgs;
+        const verdict = await trust.check(turn, action, trustArgs, options.signal);
         const prepared = resolved ?? (await prepare());
         const confirmationSession = approvalTargets.createConfirmationSession({
           turn,
@@ -3156,7 +3191,7 @@ async function initializeApplication(
           verdict,
           readWork,
           signal: options.signal,
-          httpDetails: http,
+          httpDetails: connectedDetails,
         });
         const result = await approvals.request(turn, action, prepared, {
           allowed: !verdict.confirm,

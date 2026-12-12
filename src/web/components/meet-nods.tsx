@@ -5,8 +5,6 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '.
 
 const avatars = ['robot', 'bear', 'owl', 'ghost', 'duck', 'blob'];
 
-const newNodRequest = 'I want to create a new Nod. Help me set it up so it gets the job done.';
-
 const features = [
   {
     icon: MessageCircle,
@@ -42,20 +40,14 @@ function Parade() {
   );
 }
 
-export default function MeetNods({
-  onDone,
-  onCreate,
-}: {
-  onDone(): void;
-  onCreate(text: string): void;
-}) {
+export default function MeetNods({ onDone, onCreate }: { onDone(): void; onCreate(): void }) {
   const answered = useRef(false);
   const answer = (choice: 'create' | 'later' | 'close') => {
     if (answered.current) return;
     answered.current = true;
     analyticsForCurrentSession()('bots_intro_answered', { choice });
     onDone();
-    if (choice === 'create') onCreate(newNodRequest);
+    if (choice === 'create') onCreate();
   };
   return (
     <Dialog open onOpenChange={(open) => !open && answer('close')}>

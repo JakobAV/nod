@@ -6137,6 +6137,59 @@ test(
           assert.equal(await turnStartedSideEffect(pendingApproval.turnId), false);
         },
       );
+
+      await t.test(
+        'web chat replies match a waiting scheduled confirmation from another channel unless a newer assistant message intervened',
+        async () => {
+          const scheduled = await begin('Synthetic Outlook morning brief', {
+            source: 'schedule',
+            channel: 'telegram',
+          });
+          await approvals.request(
+            scheduled,
+            'OUTLOOK_LIST_MESSAGES',
+            { top: 200 },
+            { allowed: false },
+          );
+          const approvalId = (await proposal(scheduled.turnId)).id as string;
+          await finish(scheduled.turnId);
+          assert.equal(await turnStatus(scheduled.turnId), 'waiting');
+          const matched = await approvals.chat.answer({
+            threadId: scheduled.threadId,
+            channel: 'web',
+            text: 'Yes',
+          });
+          assert.deepEqual(matched, { approvalId, approved: true });
+          const otherTurn = await begin('Later unrelated brief', {
+            source: 'schedule',
+            channel: 'telegram',
+          });
+          await db.pool.query(
+            "INSERT INTO messages(id,owner_id,thread_id,turn_id,role,text) VALUES($1,$2,$3,$4,'assistant','A newer assistant message.')",
+            [randomUUID(), ownerId, scheduled.threadId, otherTurn.turnId],
+          );
+          await finish(otherTurn.turnId, 'succeeded');
+          assert.equal(
+            await approvals.chat.answer({
+              threadId: scheduled.threadId,
+              channel: 'web',
+              text: 'Yes',
+            }),
+            undefined,
+          );
+          const record = await stored(approvalId);
+          assert.deepEqual(
+            await approvals.chat.answer({
+              threadId: scheduled.threadId,
+              channel: 'web',
+              replyToMessageId: record.confirmation_message_id,
+              text: 'Yes',
+            }),
+            { approvalId, approved: true },
+          );
+          await thread.stopThread();
+        },
+      );
     } finally {
       await app.close();
       await thread.stopThreadWorkers();

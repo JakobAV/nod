@@ -21,6 +21,7 @@ type LocalRuntime = {
   installWsl?(): Promise<DesktopStatus>;
   importRuntime?(): Promise<DesktopStatus>;
   chooseComputerDirectory?(): Promise<DesktopStatus>;
+  resetComputer?(): Promise<DesktopStatus>;
   setup(): Promise<LocalSetup>;
   completePreferences(): Promise<LocalSetup>;
   reconcileSetup(): Promise<void>;
@@ -47,6 +48,7 @@ export type DesktopStatus = {
     secondsLeft?: number;
     needsWsl?: boolean;
     needsStorage?: boolean;
+    needsComputerReset?: boolean;
     needsRuntimeArchive?: boolean;
   };
 };
@@ -114,6 +116,7 @@ type DesktopWindow = Window & {
     installWsl?(): Promise<DesktopStatus>;
     importRuntime?(): Promise<DesktopStatus>;
     chooseComputerDirectory?(): Promise<DesktopStatus>;
+    resetComputer?(): Promise<DesktopStatus>;
     savePreferences?(input: DesktopSettingsChange): Promise<DesktopSettings>;
     saveSettings(
       input:
@@ -177,6 +180,7 @@ export function clientPlatform(): ClientPlatform {
       installWsl: bridge.installWsl,
       importRuntime: bridge.importRuntime,
       chooseComputerDirectory: bridge.chooseComputerDirectory,
+      resetComputer: bridge.resetComputer,
       setup: async () => ({
         preferenceStep: (await bridge.getSettings()).onboardingPreferenceStep ?? 'launchAtLogin',
       }),
@@ -386,6 +390,7 @@ const runtimeActions = {
   installWsl: 'install WSL',
   importRuntime: 'choose a Runtime pack',
   chooseComputerDirectory: 'choose a folder for the private computer',
+  resetComputer: 'reset the private computer',
 };
 
 function runtimeAction(name: keyof typeof runtimeActions) {
@@ -397,6 +402,7 @@ function runtimeAction(name: keyof typeof runtimeActions) {
 export const installDesktopWsl = () => runtimeAction('installWsl');
 export const importDesktopRuntime = () => runtimeAction('importRuntime');
 export const chooseDesktopComputerFolder = () => runtimeAction('chooseComputerDirectory');
+export const resetDesktopComputer = () => runtimeAction('resetComputer');
 
 export function desktopFilesAvailable() {
   return (

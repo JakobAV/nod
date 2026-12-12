@@ -5736,6 +5736,27 @@ export const approvalCases = inParts(
               if (tool === 'get_workflow_execution')
                 assert.ok(native, 'The native MCP tool must be offered.');
               const held = await propose('CONNECTED_MCP_CALL', args, native ?? 'apps');
+              const checked = fallbackChecks.at(-1) as {
+                action?: {
+                  name?: string;
+                  arguments?: {
+                    account?: { name?: string; identity?: string; endpoint?: string };
+                    mcpTool?: { name?: string; description?: string };
+                  };
+                };
+              };
+              assert.equal(checked?.action?.name, 'CONNECTED_MCP_CALL');
+              assert.equal(checked?.action?.arguments?.account?.name, 'Synthetic review context');
+              assert.equal(
+                checked?.action?.arguments?.account?.identity,
+                'Synthetic review account',
+              );
+              assert.equal(checked?.action?.arguments?.account?.endpoint, endpoint);
+              assert.equal(checked?.action?.arguments?.mcpTool?.name, tool);
+              assert.equal(
+                checked?.action?.arguments?.mcpTool?.description,
+                tool === 'data_table_rows' ? rowsDescription : executionDescription,
+              );
               const [card] = await approvalsFor(held);
               assert.equal(card.status, 'pending');
               assert.deepEqual(card.args, args);

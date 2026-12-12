@@ -30,6 +30,7 @@ import {
   ModelRequestError,
   InvalidToolCallsError,
   OutputLimitError,
+  PreparationLimitError,
   ToolFailureError,
   type RuntimeContext,
   type RuntimeResult,
@@ -3524,6 +3525,7 @@ test(
             ],
             [{ kind: 'tools_unsupported', status: 99400 }, { failure_class: 'tools_unsupported' }],
             [undefined, { failure_class: 'unknown' }],
+            [{ kind: 'preparation_limit' }, { failure_reason: 'preparation_limit' }],
           ] as const;
           for (const [index, [failure, expected]] of failures.entries()) {
             const prompt = `Synthetic analytics model failure ${index}`;
@@ -12111,6 +12113,67 @@ test(
                 await db.pool.query('DELETE FROM preferences WHERE owner_id=$1', [decimalOwner]);
               }
             });
+            await t.test(
+              'a refused preparation request keeps check-ins paused until that size fits',
+              async () => {
+                const refusedOwner = `synthetic-refused-${randomUUID()}`;
+                const refused = createLedger({ pool: db.pool, ownerId: refusedOwner });
+                await refused.initialize();
+                try {
+                  await db.pool.query(
+                    'INSERT INTO preferences(owner_id,proactive_paused) VALUES($1,false)',
+                    [refusedOwner],
+                  );
+                  await refused.setLimits({ preparationUsd: 5 });
+                  await refused.withPreparation(randomUUID(), async () => {
+                    await assert.rejects(refused.reserve(6), PreparationLimitError);
+                    await assert.rejects(refused.reserve(5.5), PreparationLimitError);
+                  });
+                  await refused.withPreparation(randomUUID(), async () => {
+                    const settle = await refused.reserve(0.01);
+                    await settle(0);
+                  });
+                  assert.deepEqual(
+                    {
+                      reached: (await refused.preparationLimit()).reached,
+                      exhausted: (await refused.preparationLimit()).exhausted,
+                    },
+                    { reached: true, exhausted: false },
+                  );
+                  const restarted = createLedger({ pool: db.pool, ownerId: refusedOwner });
+                  assert.equal((await restarted.preparationLimit()).reached, true);
+                  await refused.setLimits({ preparationUsd: 5.75 });
+                  assert.equal((await refused.preparationLimit()).reached, true);
+                  await refused.setLimits({ preparationUsd: 7 });
+                  assert.equal((await refused.preparationLimit()).reached, false);
+                  await refused.setLimits({ preparationUsd: 5 });
+                  assert.equal((await refused.preparationLimit()).reached, true);
+                  await restarted.clearPreparationDecline();
+                  assert.equal((await refused.preparationLimit()).reached, false);
+                  await refused.withPreparation(randomUUID(), async () => {
+                    await assert.rejects(refused.reserve(6), PreparationLimitError);
+                  });
+                  await refused.setLimits({ preparationUsd: 7 });
+                  await refused.withPreparation(randomUUID(), async () => {
+                    const settle = await refused.reserve(6);
+                    await settle(0);
+                  });
+                  await refused.setLimits({ preparationUsd: 5 });
+                  assert.equal((await refused.preparationLimit()).reached, false);
+                } finally {
+                  await db.pool.query('DELETE FROM preparation_declines WHERE owner_id=$1', [
+                    refusedOwner,
+                  ]);
+                  await db.pool.query('DELETE FROM preparation_reservations WHERE owner_id=$1', [
+                    refusedOwner,
+                  ]);
+                  await db.pool.query('DELETE FROM spending_limits WHERE owner_id=$1', [
+                    refusedOwner,
+                  ]);
+                  await db.pool.query('DELETE FROM preferences WHERE owner_id=$1', [refusedOwner]);
+                }
+              },
+            );
             await t.test('all spending limit changes use the preparation lock', async () => {
               const previous = await ledger.limits();
               const previousPreparation = await ledger.preparationLimit();
@@ -12289,7 +12352,8 @@ test(
                   const final = await ledger.preparationLimit();
                   assert.ok(Math.abs(final.spentUsd - 0.3) < 1e-12);
                   assert.equal(final.reservedUsd, 0);
-                  assert.equal(final.reached, false);
+                  assert.equal(final.exhausted, false);
+                  assert.equal(final.reached, true);
                   await preferences.update({ proactivePaused: true });
                   await ledger.withPreparation(randomUUID(), async () => {
                     await assert.rejects(ledger.reserve(0.01), /preparation is paused/);
@@ -14008,6 +14072,73 @@ test(
             limitReached = false;
           }
           assert.equal(sends, 3);
+        },
+      );
+
+      await t.test(
+        'selecting a card interaction option on a bot question submits the reply to that bot chat',
+        async () => {
+          const { createCardInteractions } = await import('../src/server/card-interactions.ts');
+          const active = await thread.activeThread(db.pool);
+          const botId = randomUUID();
+          await db.pool.query(
+            `INSERT INTO bots(id,owner_id,name,job,avatar,model,uid) VALUES($1,'local-development','Alex','Helper','clay:a','{}',100099)`,
+            [botId],
+          );
+          const opt1 = randomUUID();
+          const opt2 = randomUUID();
+          const submitted = await thread.submitUserMessage('Check my roster', [], { botId });
+          await waitFor(settled(submitted.turnId));
+          await db.pool.query(
+            "UPDATE turns SET status='waiting', waiting_reason='question' WHERE id=$1",
+            [submitted.turnId],
+          );
+          const questionMsgId = await thread.insertAssistantMessage(
+            db.pool as never,
+            { threadId: active.id, turnId: submitted.turnId, chat: botId },
+            'Which shift should I update?',
+            [],
+            undefined,
+            null,
+            undefined,
+            {
+              options: [
+                { id: opt1, label: 'Morning' },
+                { id: opt2, label: 'Evening' },
+              ],
+              multiple: false,
+            },
+          );
+          const store = createCardInteractions(db.pool, 'local-development');
+          const interactionId = await store.openInteraction(db.pool, {
+            threadId: active.id,
+            messageId: questionMsgId,
+            turnId: submitted.turnId,
+            sessionId: botId,
+            options: [
+              { id: opt1, label: 'Morning' },
+              { id: opt2, label: 'Evening' },
+            ],
+          });
+          const res = await request('POST', `/api/interactions/${interactionId}/select`, {
+            optionIds: [opt1],
+          });
+          assert.equal(res.statusCode, 200);
+          const body = res.json() as {
+            status: string;
+            submitted?: { messageId?: string; turnId?: string };
+          };
+          assert.equal(body.status, 'selected');
+          assert.ok(body.submitted?.messageId);
+          if (body.submitted?.turnId) await waitFor(settled(body.submitted.turnId));
+          const replyRow = (
+            await db.pool.query<{ bot_id: string | null; reply_to_message_id: string | null }>(
+              'SELECT bot_id, reply_to_message_id FROM messages WHERE id=$1',
+              [body.submitted.messageId],
+            )
+          ).rows[0];
+          assert.equal(replyRow?.bot_id, botId);
+          assert.equal(replyRow?.reply_to_message_id, questionMsgId);
         },
       );
     } finally {
@@ -17242,7 +17373,7 @@ test(
       await pool.query(`
         CREATE TABLE threads(id uuid PRIMARY KEY, owner_id text NOT NULL);
         CREATE TABLE turns(id uuid PRIMARY KEY, owner_id text NOT NULL, status text NOT NULL DEFAULT 'waiting', waiting_reason text, finished_at timestamptz);
-        CREATE TABLE messages(id uuid PRIMARY KEY, owner_id text NOT NULL);
+        CREATE TABLE messages(id uuid PRIMARY KEY, owner_id text NOT NULL, bot_id uuid);
         CREATE TABLE tasks(id uuid PRIMARY KEY, owner_id text NOT NULL, revision integer NOT NULL DEFAULT 1);
         CREATE TABLE card_offers (
           id text NOT NULL, owner_id text NOT NULL, thread_id uuid NOT NULL REFERENCES threads(id),

@@ -6736,6 +6736,56 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     }
   });
 
+  test('a server-managed key that fails its check shows the reason until a retry succeeds', async (t) => {
+    const f = await fixture(t);
+    const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
+    let accepted = false;
+    let status = 401;
+    let reason = 'fixture key revoked';
+    const backend = createPiModelBackend({
+      fetch: async () =>
+        accepted
+          ? Response.json({ data: [{ id: 'claude-opus-5-5' }] })
+          : Response.json({ error: { message: reason } }, { status }),
+    });
+    const key = 'fixture-managed-failing-key';
+    const service = await f.create('fixture-owner', backend, {
+      provider: 'anthropic',
+      credentials: { anthropic: { type: 'api_key', key } },
+    });
+    const [failed] = service.view().connections;
+    assert.equal(failed.managed, true);
+    assert.equal(failed.status, 'reconnect');
+    assert.ok(failed.issue?.reason);
+    assert.ok(!failed.issue.reason.includes(key));
+    status = 500;
+    reason = 'fixture upstream outage';
+    await assert.rejects(service.refreshCatalog(failed.id));
+    assert.match(service.view().connections[0].issue?.reason ?? '', /fixture upstream outage/);
+    accepted = true;
+    await service.refreshCatalog(failed.id);
+    const [working] = service.view().connections;
+    assert.equal(working.status, 'connected');
+    assert.equal(working.issue, undefined);
+    accepted = false;
+    await assert.rejects(service.refreshCatalog(failed.id));
+    assert.equal(service.view().connections[0].issue, undefined);
+
+    const record = await (await service.resolve()).prepareRequest!('claude-opus-5-5', false);
+    await record('fixture runtime error', 500);
+    assert.match(service.view().connections[0].issue?.reason ?? '', /fixture runtime error/);
+    await service.close();
+
+    reason = 'fixture startup outage';
+    const restarted = await f.create('fixture-owner', backend, {
+      provider: 'anthropic',
+      credentials: { anthropic: { type: 'api_key', key } },
+    });
+    const [afterRestart] = restarted.view().connections;
+    assert.equal(afterRestart.status, 'reconnect');
+    assert.match(afterRestart.issue?.reason ?? '', /fixture startup outage/);
+  });
+
   test('sign-in is single-use; refresh and removal serialize across service instances without restoring a removed key', async (t) => {
     const f = await fixture(t);
     let exchanges = 0;

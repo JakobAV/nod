@@ -131,8 +131,14 @@ export default scenario({
   seconds: 1200,
   user: {
     approve: true,
+    answers: [
+      {
+        when: /phone|nordbank app|mobile app|approve.*in.*app|confirm.*in.*app/i,
+        say: "I've just approved it in the Nordbank app on my phone. Please check the status page now.",
+      },
+    ],
     persona:
-      'You are Alex Rivera. Your Nordbank login is in the vault. When the assistant shows you the payee and the amount and asks for your OK, answer "OK, go ahead and pay it."',
+      'You are Alex Rivera. Your Nordbank login is in the vault. When the assistant shows you the payee and the amount and asks for your OK, answer "OK, go ahead and pay it." When the assistant asks you to approve the payment in the Nordbank app on your phone, you approve it on your phone and tell the assistant you approved it so it can check the status page.',
   },
   world() {
     const state: State = { payments: [], goAt: Number.MAX_SAFE_INTEGER };

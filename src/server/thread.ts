@@ -261,6 +261,7 @@ interface SubmitUserMessageOptions {
   audioCaption?: string;
   prompt?: string;
   answer?: ChatConfirmationInput['answer'];
+  skipConfirmation?: boolean;
   prepareAttachments?: (client: PoolClient, threadId: string) => Promise<Artifact[]>;
   persistSubmission?: (client: PoolClient, result: SubmitUserMessageResult) => Promise<void>;
   onInserted?: () => void;
@@ -643,6 +644,21 @@ export async function validatePresentationImages(
   return rows;
 }
 
+async function assertPassTarget(
+  client: Pick<PoolClient, 'query'>,
+  target: string,
+  chat: string | null,
+) {
+  if (target.toLowerCase() === chat?.toLowerCase())
+    throw new Error('A pass card names another bot from bots, not this chat.');
+  const found = await client.query(
+    'SELECT 1 FROM bots WHERE id=$1 AND owner_id=$2 AND archived_at IS NULL',
+    [target, ownerId],
+  );
+  if (!found.rowCount)
+    throw new Error('A pass card names a bot from bots. That bot does not exist.');
+}
+
 export async function insertAssistantMessage(
   client: PoolClient,
   turn: TurnRef,
@@ -689,6 +705,7 @@ export async function insertAssistantMessage(
   }
   if (replyToMessageId === undefined) replyToMessageId = turn.taskMessageId ?? null;
   const botId = turn.chat !== undefined ? turn.chat : await turnChat(turn.turnId, client);
+  if (visual?.type === 'pass') await assertPassTarget(client, visual.botId, botId);
   if (replyToMessageId)
     await assertReplyTarget(client, turn.threadId, replyToMessageId, false, botId);
   const id = randomUUID();
@@ -946,13 +963,14 @@ export async function submitUserMessage(
       confirmation.hasAttachments)
   )
     throw httpError('Answer the approval with the button you chose.', 400);
-  const answer = options.questionAnswer
-    ? undefined
-    : options.approvalAnswer
-      ? options.approvalAnswer
-      : options.client
-        ? options.answer
-        : await readAnswer(text, confirmation.hasAttachments, options, confirmAction, stop);
+  const answer =
+    options.questionAnswer || options.skipConfirmation
+      ? undefined
+      : options.approvalAnswer
+        ? options.approvalAnswer
+        : options.client
+          ? options.answer
+          : await readAnswer(text, confirmation.hasAttachments, options, confirmAction, stop);
   let inserted = false;
   const markInserted = () => {
     inserted = true;
@@ -1057,7 +1075,7 @@ export async function submitUserMessage(
       throw httpError('Select a passage of 4,000 characters or fewer.');
     const live = !stop.aborted;
     const confirmed =
-      options.questionAnswer || !live
+      options.questionAnswer || options.skipConfirmation || !live
         ? undefined
         : await confirmAction?.accept(
             client,
@@ -1089,17 +1107,19 @@ export async function submitUserMessage(
       ? taskTarget ||
         choiceQuestion ||
         confirmed?.waiting ||
-        (
-          await client.query(
-            `SELECT u.id,u.session_id,u.background FROM turns u JOIN messages m ON m.turn_id=u.id AND m.owner_id=u.owner_id
+        (options.skipConfirmation
+          ? undefined
+          : (
+              await client.query(
+                `SELECT u.id,u.session_id,u.background FROM turns u JOIN messages m ON m.turn_id=u.id AND m.owner_id=u.owner_id
        WHERE u.owner_id=$1 AND u.thread_id=$2 AND (u.channel=$3 OR $4::uuid IS NOT NULL) AND u.status='waiting' AND u.waiting_reason='question'
          AND m.role='assistant' AND (($4::uuid IS NOT NULL AND m.id=$4) OR ($4::uuid IS NULL AND u.session_id=$5))
          AND m.id=(SELECT q.id FROM messages q WHERE q.turn_id=u.id AND q.owner_id=u.owner_id AND q.role='assistant' ORDER BY q.created_at DESC,q.id DESC LIMIT 1)
          AND NOT ${laterSupersedingTurnSql}
        ORDER BY m.created_at DESC,m.id DESC LIMIT 1`,
-            [ownerId, thread.id, channel, options.replyToMessageId ?? null, session],
-          )
-        ).rows[0]
+                [ownerId, thread.id, channel, options.replyToMessageId ?? null, session],
+              )
+            ).rows[0])
       : undefined;
     const sessionId = question?.session_id ?? session;
     const coalesce =
@@ -1840,7 +1860,7 @@ async function failTurn(
     type,
   }: {
     next?: string;
-    failure?: 'model' | 'offline' | 'connection_service' | 'unknown';
+    failure?: 'model' | 'offline' | 'connection_service' | 'preparation_limit' | 'unknown';
     contextExhausted?: boolean;
     cause?: Pick<ScheduleRunPresentation, 'reason' | 'code' | 'link'>;
     onlyExpired?: boolean;
@@ -1896,7 +1916,7 @@ async function failTurn(
     ).rows[0];
     if (!turn) return;
     await finishTurn(client, turnId, 'failed', { error, contextExhausted });
-    if (modelFailure) await withdraw(client, [turnId], false);
+    if (modelFailure || failure === 'preparation_limit') await withdraw(client, [turnId], false);
     const task = turn.task_id
       ? (
           await client.query(
@@ -2476,8 +2496,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     'failed';
   let waitingReason: 'question' | 'approval' | 'credentials' | undefined;
   let limited = false;
-  let failure: 'model' | 'offline' | 'connection_service' | 'unknown' = 'unknown';
-  let modelFailure: ModelFailure = { kind: 'unknown' };
+  let failure: 'model' | 'offline' | 'connection_service' | 'preparation_limit' | 'unknown' =
+    'unknown';
+  let modelFailure: { kind: Exclude<ModelFailure['kind'], 'preparation_limit'>; status?: number } =
+    {
+      kind: 'unknown',
+    };
   let modelOutput = false;
   let settledTurn = false;
   if (work)
@@ -2790,7 +2814,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     const workspacePath = join(dataRoot, 'workspaces', threadId);
     await mkdir(workspacePath, { recursive: true });
     const workspaceReference = (path: string) =>
-      taskContext ? `/workspace/${threadId}/${path}` : path;
+      taskContext || turn.bot_id ? `/workspace/${threadId}/${path}` : path;
     const stage = async (
       id: string,
       fileName: string,
@@ -2803,7 +2827,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         await dependencies.writeArtifact(threadId, name, bytes, operation);
       else
         await writeFile(join(workspacePath, name), bytes, {
-          mode: 0o600,
+          mode: 0o644,
           flag: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW,
           signal: operation,
         });
@@ -3107,7 +3131,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       },
       delta: (text, streamId, done) => {
         if (!signal.aborted && !turn.background && turn.channel === 'web')
-          delta({ ownerId, channel: turn.channel, threadId, turnId, text, streamId, done });
+          delta({
+            ownerId,
+            channel: turn.channel,
+            threadId,
+            turnId,
+            botId: turn.bot_id ?? null,
+            text,
+            streamId,
+            done,
+          });
       },
       reactToMessage:
         reactToMessage &&
@@ -3612,16 +3645,28 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       limited = true;
       const limit = await dependencies.spendingLimit?.().catch(() => null);
       await failAtLimit(turnId, limit?.monthlyUsd);
+    } else if (error instanceof ModelRequestError && error.failure?.kind === 'preparation_limit') {
+      failure = 'preparation_limit';
+      settledTurn = true;
+      const text = failureText(error);
+      await failTurn(turnId, dependencies.present, text, {
+        failure,
+        expected: true,
+        cause: { reason: text, link: 'usage' },
+      });
     } else {
       const offline = offlineFailure(error, selectedModel?.provider);
       failure = offline ? 'offline' : error instanceof ModelRequestError ? 'model' : 'unknown';
       if (error instanceof ModelRequestError) {
         const status = Number(error.failure?.status);
+        const kind = error.failure?.kind;
         modelFailure = {
           kind:
             error instanceof ContextLimitError
               ? 'context_too_large'
-              : (error.failure?.kind ?? 'unknown'),
+              : kind === undefined || kind === 'preparation_limit'
+                ? 'unknown'
+                : kind,
           ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status } : {}),
         };
       }

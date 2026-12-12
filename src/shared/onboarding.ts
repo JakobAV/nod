@@ -109,7 +109,7 @@ export type SuggestedTask = {
   daily?: boolean;
   pitch?: string;
   request?: string;
-  origin?: 'learned' | 'common' | 'fixed';
+  origin?: 'learned' | 'common' | 'fixed' | 'helper';
 };
 export type TaskSuggestions = {
   intro: string;

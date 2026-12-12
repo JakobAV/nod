@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AppState, Message, MessageHistoryPage } from '../../shared/contracts';
+import type { AppState, Artifact, Message, MessageHistoryPage } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { Button, Notice } from '../components/ui';
 import { ChatTop } from '../components/bots';
 import { ChatBot, type Bot } from '../lib/bots';
+import { streamsForChat, type ActiveStream } from '../lib/streams';
 import { Chat } from './chat';
 
 const loadedPages = new Map<string, MessageHistoryPage>();
@@ -13,6 +14,7 @@ export function BotChat({
   ownerId,
   state,
   streams,
+  onMessagesLoaded,
   connected,
   refresh,
   visible,
@@ -23,11 +25,14 @@ export function BotChat({
   onReturnToMemory,
   requestedMessage,
   onRequestHandled,
+  requestedAttachment,
+  onAttachmentHandled,
 }: {
   bot: Bot;
   ownerId: string;
   state: AppState;
-  streams: Record<string, string>;
+  streams: Record<string, ActiveStream>;
+  onMessagesLoaded?(messages: Message[], settledTurnIds: string[]): void;
   connected?: boolean;
   refresh(): Promise<void>;
   visible: boolean;
@@ -38,6 +43,8 @@ export function BotChat({
   onReturnToMemory?(): void;
   requestedMessage?: { id: string; text: string };
   onRequestHandled?(id: string): void;
+  requestedAttachment?: { id: string; artifact: Artifact };
+  onAttachmentHandled?(id: string): void;
 }) {
   const [page, setPage] = useState<MessageHistoryPage | null>(
     () => loadedPages.get(bot.id) ?? null,
@@ -47,12 +54,37 @@ export function BotChat({
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const request = useRef(0);
   const chatTurns = state.turns.filter((turn) => turn.botId === bot.id);
-  const version = `${chatTurns.map((turn) => `${turn.id}${turn.status}`).join()}:${bot.status}:${bot.latestReply?.id ?? ''}:${bot.lastMessage?.text ?? ''}:${bot.question ?? ''}`;
+  const passTargets = new Set(
+    (page?.messages ?? []).flatMap((message) =>
+      message.presentation?.type === 'pass' && !message.passed ? [message.presentation.botId] : [],
+    ),
+  );
+  const passedTurns = passTargets.size
+    ? state.turns
+        .filter((turn) => turn.botId && passTargets.has(turn.botId))
+        .map((turn) => turn.id)
+        .join()
+    : '';
+  const version = `${chatTurns.map((turn) => `${turn.id}${turn.status}`).join()}:${passedTurns}:${bot.status}:${bot.latestReply?.id ?? ''}:${bot.lastMessage?.text ?? ''}:${bot.question ?? ''}`;
+  const onLoaded = useRef(onMessagesLoaded);
+  onLoaded.current = onMessagesLoaded;
+  const activeTurnIds = useRef(new Set<string>());
+  activeTurnIds.current = new Set(
+    chatTurns
+      .filter((turn) => turn.status === 'queued' || turn.status === 'running')
+      .map((turn) => turn.id),
+  );
+  const activeStreams = useRef(streams);
+  activeStreams.current = streams;
   useEffect(() => {
     const current = ++request.current;
     void api<MessageHistoryPage>(`/api/bots/${bot.id}/messages`)
       .then((next) => {
         if (request.current !== current) return;
+        const settledTurnIds = Object.values(activeStreams.current)
+          .filter((stream) => stream.botId === bot.id && !activeTurnIds.current.has(stream.turnId))
+          .map((stream) => stream.turnId);
+        onLoaded.current?.(next.messages, settledTurnIds);
         loadedPages.set(bot.id, next);
         setPage(next);
         setFailure('');
@@ -82,9 +114,6 @@ export function BotChat({
     window.addEventListener('keydown', leave, true);
     return () => window.removeEventListener('keydown', leave, true);
   }, [visible, onNavigate]);
-  const turnIds = new Set(
-    (state.activity ?? []).filter((item) => item.botId === bot.id).map((item) => item.turnId),
-  );
   const scoped = useMemo<AppState>(
     () => ({
       ...state,
@@ -103,11 +132,7 @@ export function BotChat({
     }),
     [state, page, bot.id],
   );
-  const chatStreams = Object.fromEntries(
-    Object.entries(streams).filter(([id]) =>
-      [...turnIds].some((turnId) => id === `turn:${turnId}` || id.includes(turnId)),
-    ),
-  );
+  const chatStreams = useMemo(() => streamsForChat(streams, bot.id), [streams, bot.id]);
   return (
     <div className="bot-chat-route chat-surface">
       <ChatTop bot={bot} toolsRef={setTools} />
@@ -137,6 +162,8 @@ export function BotChat({
             onFeedback={onFeedback}
             requestedMessage={requestedMessage}
             onRequestHandled={onRequestHandled}
+            requestedAttachment={requestedAttachment}
+            onAttachmentHandled={onAttachmentHandled}
           />
         </ChatBot.Provider>
       )}

@@ -203,43 +203,43 @@ body {
   background: var(--canvas);
 }
 
-.app-shell[data-tone='tangerine'] {
+:is(.app-shell, .bot-tone)[data-tone='tangerine'] {
   --tone-l: 0.79;
   --tone-c: 0.14;
   --tone-h: 55;
 }
-.app-shell[data-tone='butter'] {
+:is(.app-shell, .bot-tone)[data-tone='butter'] {
   --tone-l: 0.88;
   --tone-c: 0.14;
   --tone-h: 96;
 }
-.app-shell[data-tone='leaf'] {
+:is(.app-shell, .bot-tone)[data-tone='leaf'] {
   --tone-l: 0.81;
   --tone-c: 0.15;
   --tone-h: 142;
 }
-.app-shell[data-tone='mint'] {
+:is(.app-shell, .bot-tone)[data-tone='mint'] {
   --tone-l: 0.82;
   --tone-c: 0.1;
   --tone-h: 183;
 }
-.app-shell[data-tone='sky'] {
+:is(.app-shell, .bot-tone)[data-tone='sky'] {
   --tone-l: 0.79;
   --tone-c: 0.11;
   --tone-h: 238;
 }
-.app-shell[data-tone='iris'] {
+:is(.app-shell, .bot-tone)[data-tone='iris'] {
   --tone-l: 0.75;
   --tone-c: 0.13;
   --tone-h: 292;
 }
-.app-shell[data-tone='ink'] {
+:is(.app-shell, .bot-tone)[data-tone='ink'] {
   --tone-l: 0.75;
   --tone-c: 0;
   --tone-h: 0;
 }
 
-.app-shell[data-tone]:where(:not([data-tone='pink'])) {
+:is(.app-shell, .bot-tone)[data-tone]:where(:not([data-tone='pink'])) {
   --accent: oklch(0.44 calc(var(--tone-c) * 0.85) var(--tone-h));
   --accent-soft: oklch(0.95 calc(var(--tone-c) * 0.25) var(--tone-h));
   --accent-border: oklch(0.86 calc(var(--tone-c) * 0.5) var(--tone-h));
@@ -262,7 +262,7 @@ body {
   --chart-line-3: color-mix(in srgb, var(--accent) 30%, var(--primary));
 }
 
-:root[data-theme='dark'] .app-shell[data-tone]:where(:not([data-tone='pink'])) {
+:root[data-theme='dark'] :is(.app-shell, .bot-tone)[data-tone]:where(:not([data-tone='pink'])) {
   --accent: oklch(0.83 calc(var(--tone-c) * 0.85) var(--tone-h));
   --accent-soft: oklch(0.32 calc(var(--tone-c) * 0.45) var(--tone-h));
   --accent-border: oklch(0.42 calc(var(--tone-c) * 0.6) var(--tone-h));
@@ -270,7 +270,7 @@ body {
   --chat-sent: oklch(0.34 calc(var(--tone-c) * 0.55) var(--tone-h));
 }
 
-.app-shell[data-tone='ink'] {
+:is(.app-shell, .bot-tone)[data-tone='ink'] {
   --accent: oklch(0.29 0 0);
   --accent-soft: oklch(0.93 0 0);
   --accent-border: oklch(0.84 0 0);
@@ -285,7 +285,7 @@ body {
   --selection: oklch(0.86 0 0);
 }
 
-:root[data-theme='dark'] .app-shell[data-tone='ink'] {
+:root[data-theme='dark'] :is(.app-shell, .bot-tone)[data-tone='ink'] {
   --accent: oklch(0.93 0 0);
   --accent-soft: oklch(0.33 0 0);
   --accent-border: oklch(0.45 0 0);
