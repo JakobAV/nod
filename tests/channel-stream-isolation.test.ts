@@ -210,8 +210,17 @@ test(
         type: 'persisted',
         threadId: String(botWire?.threadId ?? ''),
         streamIds: [],
-        discardedTurnIds: [botTurnId],
+        discardedTurnIds: [],
         activeBotIds: [botId],
+      });
+      assert.deepEqual(streamsForChat(botStreamState.active, botId), {
+        [botStreamId]: 'Bot-only reply',
+      });
+      botStreamState = streamReducer(botStreamState, {
+        type: 'persisted',
+        botId,
+        streamIds: [botStreamId],
+        discardedTurnIds: [botTurnId],
       });
       assert.deepEqual(streamsForChat(botStreamState.active, null), {});
       assert.deepEqual(streamsForChat(botStreamState.active, botId), {});

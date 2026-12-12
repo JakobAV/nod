@@ -27,6 +27,7 @@ export type StreamAction =
       streamIds: string[];
       discardedTurnIds?: string[];
       activeBotIds?: string[];
+      botId?: string;
       threadId?: string;
     }
   | { type: 'thread'; threadId: string };
@@ -98,14 +99,17 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
   if (action.type === 'persisted') {
     const discarded = new Set(action.discardedTurnIds ?? []);
     const activeBots = action.activeBotIds ? new Set(action.activeBotIds) : null;
+    const onlyBot = action.botId;
     return closeStreams(state, [
       ...action.streamIds,
       ...Object.entries(state.active)
-        .filter(
-          ([, stream]) =>
+        .filter(([, stream]) => {
+          if (onlyBot !== undefined && stream.botId !== onlyBot) return false;
+          return (
             discarded.has(stream.turnId) ||
-            (activeBots !== null && stream.botId !== null && !activeBots.has(stream.botId)),
-        )
+            (activeBots !== null && stream.botId !== null && !activeBots.has(stream.botId))
+          );
+        })
         .map(([id]) => id),
     ]);
   }

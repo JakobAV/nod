@@ -98,12 +98,7 @@ export function useAppState(accountId?: string) {
             message.streamId ? [message.streamId] : [],
           ),
           discardedTurnIds: next.turns
-            .filter(
-              (turn) =>
-                turn.status === 'failed' ||
-                turn.status === 'cancelled' ||
-                (Boolean(turn.botId) && (turn.status === 'succeeded' || turn.status === 'waiting')),
-            )
+            .filter((turn) => turn.status === 'failed' || turn.status === 'cancelled')
             .map((turn) => turn.id),
           activeBotIds: (next.bots ?? []).map((bot) => bot.id),
         });
@@ -265,6 +260,19 @@ export function useAppState(accountId?: string) {
     };
   }, [state]);
 
+  const persistBotStreams = useCallback(
+    (botId: string, messages: AppState['messages'], settledTurnIds: string[]) => {
+      flushDeltas();
+      dispatchStream({
+        type: 'persisted',
+        botId,
+        streamIds: messages.flatMap((message) => (message.streamId ? [message.streamId] : [])),
+        discardedTurnIds: settledTurnIds,
+      });
+    },
+    [flushDeltas],
+  );
+
   const streams = streamState.active;
-  return { state, streams, error, connected, refresh, resetConversation };
+  return { state, streams, error, connected, refresh, resetConversation, persistBotStreams };
 }

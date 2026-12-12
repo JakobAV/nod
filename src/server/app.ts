@@ -832,14 +832,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       if (!outcome.ok) return outcome;
       if (outcome.alreadySelected) return outcome;
       const text = choiceAnswerText(outcome.selected);
-      const botId = (
-        await client.query<{ bot_id: string | null }>(
-          'SELECT bot_id FROM messages WHERE id=$1 AND owner_id=$2',
-          [outcome.interaction.messageId, ownerId],
-        )
-      ).rows[0]?.bot_id;
       const submitted = await (dependencies.submitMessage ?? submitUserMessage)(text, [], {
-        ...(botId ? { botId } : {}),
         replyToMessageId: outcome.interaction.messageId,
         questionAnswer: { choiceIds: outcome.selected.map((opt) => opt.id) },
         botId: outcome.interaction.botId ?? undefined,
@@ -1010,7 +1003,8 @@ export async function createApp(dependencies: AppDependencies = {}) {
         `SELECT 1 FROM turns u
          WHERE u.owner_id=$1 AND u.thread_id=$2 AND u.session_id=$3
            AND ((u.status='waiting' AND NOT ${laterSupersedingTurnSql})
-             OR EXISTS (SELECT 1 FROM approvals a WHERE a.owner_id=$1 AND a.turn_id=u.id AND a.status='pending'))
+             OR (u.status IN ('running','waiting')
+               AND EXISTS (SELECT 1 FROM approvals a WHERE a.owner_id=$1 AND a.turn_id=u.id AND a.status='pending')))
          LIMIT 1`,
         [ownerId, thread.id, target.id],
       );

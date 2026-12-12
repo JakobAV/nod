@@ -54,14 +54,17 @@ export function createBotThemes(options: {
   curator: MemoryCurator;
   memory(): Promise<{ enabled: boolean; sensitive: boolean }>;
   limitReached(): Promise<boolean>;
+  allowed?: () => Promise<boolean>;
+  signal?: AbortSignal;
   run<T>(work: () => Promise<T>): Promise<T>;
 }) {
   const { pool, ownerId } = options;
 
   async function offer(botId: string) {
-    if (!options.curator.configured) return;
+    if (options.signal?.aborted || !options.curator.configured) return;
+    if (options.allowed && !(await options.allowed())) return;
     const memory = await options.memory();
-    if (!memory.enabled || (await options.limitReached())) return;
+    if (options.signal?.aborted || !memory.enabled || (await options.limitReached())) return;
     const [recent, helpers, bot] = await Promise.all([
       pool.query<{ text: string }>(
         `${learnableText} ORDER BY m.created_at DESC,m.id DESC LIMIT ${recentMessages}`,
@@ -71,27 +74,35 @@ export function createBotThemes(options: {
         'SELECT name,job FROM bots WHERE owner_id=$1 AND id<>$2 AND archived_at IS NULL',
         [ownerId, botId],
       ),
-      pool.query<{ name: string }>(
-        `SELECT name FROM bots b WHERE owner_id=$1 AND id=$2 AND archived_at IS NULL
-         AND (SELECT count(*) FROM messages m WHERE m.owner_id=b.owner_id AND m.bot_id=b.id)=1`,
+      pool.query<{ name: string; thread_id: string }>(
+        `SELECT b.name,m.thread_id FROM bots b
+         JOIN messages m ON m.owner_id=b.owner_id AND m.bot_id=b.id
+         JOIN threads t ON t.id=m.thread_id AND t.owner_id=m.owner_id AND t.archived_at IS NULL
+         WHERE b.owner_id=$1 AND b.id=$2 AND b.archived_at IS NULL
+           AND (SELECT count(*) FROM messages o WHERE o.owner_id=b.owner_id AND o.bot_id=b.id AND o.thread_id=t.id)=1`,
         [ownerId, botId],
       ),
     ]);
-    const name = bot.rows[0]?.name;
-    if (!name) return;
+    const row = bot.rows[0];
+    if (!row || options.signal?.aborted) return;
     let room = inputLimit;
     const messages = recent.rows
-      .map((row) => row.text)
+      .map((item) => item.text)
       .filter((text) => !unsafe(text) && (room -= text.length) >= 0)
       .reverse();
     if (!messages.length) return;
     const raw = await options.run(() =>
-      options.curator.curate({
-        task: 'ideas',
-        instructions: instructions(memory.sensitive),
-        input: { messages, helpers: helpers.rows },
-      }),
+      options.curator.curate(
+        {
+          task: 'ideas',
+          instructions: instructions(memory.sensitive),
+          input: { messages, helpers: helpers.rows },
+          automatic: true,
+        },
+        options.signal,
+      ),
     );
+    if (options.signal?.aborted) return;
     const themes = checkedThemes(raw, memory.sensitive);
     if (!themes) {
       logFailure(
@@ -114,18 +125,22 @@ export function createBotThemes(options: {
              'intro', format('Hi, I’m %s. Let’s find where I can be most useful to you.', b.name),
              'tasks', $3::jsonb
            )
-       FROM bots b
-       WHERE m.owner_id=$1 AND m.bot_id=$2 AND b.owner_id=m.owner_id AND b.id=m.bot_id AND b.archived_at IS NULL
+       FROM bots b, threads t
+       WHERE m.owner_id=$1 AND m.bot_id=$2 AND m.thread_id=$4
+         AND b.owner_id=m.owner_id AND b.id=m.bot_id AND b.archived_at IS NULL
+         AND t.id=m.thread_id AND t.owner_id=m.owner_id AND t.archived_at IS NULL
          AND m.role='assistant' AND m.turn_id IS NULL AND m.suggestions IS NULL
-         AND NOT EXISTS (SELECT 1 FROM messages o WHERE o.owner_id=m.owner_id AND o.bot_id=m.bot_id AND o.id<>m.id)`,
-      [ownerId, botId, JSON.stringify(tasks)],
+         AND NOT EXISTS (SELECT 1 FROM messages o WHERE o.owner_id=m.owner_id AND o.bot_id=m.bot_id AND o.thread_id=m.thread_id AND o.id<>m.id)`,
+      [ownerId, botId, JSON.stringify(tasks), row.thread_id],
     );
     if (offered.rowCount) refresh();
   }
 
   return {
     offer(botId: string) {
-      return offer(botId).catch((error) => logFailure('bot_themes_failed', error));
+      return offer(botId).catch((error) => {
+        if (!options.signal?.aborted) logFailure('bot_themes_failed', error);
+      });
     },
   };
 }

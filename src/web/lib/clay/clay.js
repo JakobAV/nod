@@ -1123,6 +1123,8 @@ void main(){
 
 let gl = null;
 let glCanvas = null;
+let glProgram = null;
+let glShaders = [];
 let uni = {};
 let state = 'untried';
 let initTimer = 0;
@@ -1153,7 +1155,29 @@ function failedRecently() {
   }
 }
 
-function fail() {
+function releaseGl() {
+  if (glCanvas) glCanvas.removeEventListener('webglcontextlost', onContextLost);
+  if (gl) {
+    try {
+      if (!gl.isContextLost()) {
+        for (const shader of glShaders) gl.deleteShader(shader);
+        if (glProgram) gl.deleteProgram(glProgram);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    } catch {}
+  }
+  glShaders = [];
+  glProgram = null;
+  uni = {};
+  gl = null;
+  glCanvas = null;
+}
+
+function onContextLost() {
+  fail(true);
+}
+
+function fail(persist = true) {
   if (initTimer) {
     window.clearTimeout(initTimer);
     initTimer = 0;
@@ -1162,7 +1186,8 @@ function fail() {
     window.clearTimeout(pollTimer);
     pollTimer = 0;
   }
-  if (!drawn) {
+  releaseGl();
+  if (persist && !drawn) {
     try {
       window.localStorage.setItem(FAILED_KEY, String(Date.now()));
     } catch {}
@@ -1242,6 +1267,7 @@ function finishProgram(prog, vs, fs) {
     }
     gl.deleteShader(vs);
     gl.deleteShader(fs);
+    glShaders = [];
     uni = {};
     gl.useProgram(prog);
     gl.bindVertexArray(gl.createVertexArray());
@@ -1268,7 +1294,7 @@ function startInit() {
       fail();
       return;
     }
-    glCanvas.addEventListener('webglcontextlost', fail);
+    glCanvas.addEventListener('webglcontextlost', onContextLost);
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const vs = gl.createShader(gl.VERTEX_SHADER);
     gl.shaderSource(vs, VERT);
@@ -1277,6 +1303,8 @@ function startInit() {
     gl.shaderSource(fs, FRAG);
     gl.compileShader(fs);
     const prog = gl.createProgram();
+    glShaders = [vs, fs];
+    glProgram = prog;
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
     gl.linkProgram(prog);
@@ -1297,7 +1325,7 @@ function startInit() {
       }
       if (performance.now() - started > COMPILE_TIMEOUT) {
         console.error('Clay renderer timed out compiling shaders');
-        fail();
+        fail(false);
         return;
       }
       pollTimer = window.setTimeout(poll, 50);

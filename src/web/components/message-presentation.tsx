@@ -164,9 +164,9 @@ function PassCard({
             </button>
           </div>
         ) : null
-      ) : (
+      ) : sent || onPass ? (
         <p className="pass-gone">{sent ? 'Sent to a removed bot.' : 'This bot was removed.'}</p>
-      )}
+      ) : null}
       {issue && (
         <Notice kind={issue.waiting ? 'info' : 'error'}>
           {issue.text}

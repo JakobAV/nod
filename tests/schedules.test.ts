@@ -3867,13 +3867,15 @@ test(
       await admin.query(`DROP SCHEMA ${schema} CASCADE`);
       await admin.end();
     });
-    await pool.query(`CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text,thread_id uuid,turn_id uuid,role text,text text,
+    await pool.query(`CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text,archived_at timestamptz);
+      CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text,thread_id uuid,turn_id uuid,role text,text text,
         attachments jsonb NOT NULL DEFAULT '[]',approval_answer text,suggestions jsonb,bot_id uuid,created_at timestamptz);
       CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text,message_id uuid,withdrawn boolean NOT NULL DEFAULT false);
       CREATE TABLE approvals(owner_id text,source_message_id uuid,action text);
       CREATE TABLE preferences(owner_id text,time_zone text);
       CREATE TABLE bots(id uuid PRIMARY KEY,owner_id text,name text,job text,archived_at timestamptz);`);
     const thread = randomUUID();
+    await pool.query('INSERT INTO threads VALUES($1,$2,NULL)', [thread, 'owner-a']);
     const say = async (
       owner: string,
       role: string,
@@ -3889,11 +3891,11 @@ test(
       );
       return id;
     };
-    const [penny, nova, quill] = [randomUUID(), randomUUID(), randomUUID()];
+    const [penny, nova, quill, archived] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     await pool.query(
       `INSERT INTO bots VALUES($1,'owner-a','Penny','Track my bills',NULL),($2,'owner-a','Nova','',NULL),
-       ($3,'owner-a','Quill','',NULL),($4,'owner-b','Other','Other synthetic job',NULL)`,
-      [penny, nova, quill, randomUUID()],
+       ($3,'owner-a','Quill','',NULL),($4,'owner-a','Archived','',NULL),($5,'owner-b','Other','Other synthetic job',NULL)`,
+      [penny, nova, quill, archived, randomUUID()],
     );
     await say('owner-a', 'user', 'I run a synthetic gym on weekends.', 90);
     await say('owner-a', 'user', 'Fresh synthetic message.', 1);
@@ -3901,8 +3903,11 @@ test(
     const greeting = await say('owner-a', 'assistant', 'Hi, I’m Nova.', 0, nova);
     await say('owner-a', 'assistant', 'Hi, I’m Quill.', 0, quill);
     await say('owner-a', 'user', 'Watch my synthetic flights', 0, quill);
+    const archivedGreeting = await say('owner-a', 'assistant', 'Hi, I’m Archived.', 0, archived);
     const inputs: unknown[] = [];
     let memory = { enabled: false, sensitive: false };
+    let allowed = false;
+    const shutdown = new AbortController();
     const { createBotThemes } = await import('../src/server/bot-themes.ts');
     const themes = createBotThemes({
       pool,
@@ -3910,10 +3915,14 @@ test(
       curator: {
         id: 'fixture',
         configured: true,
-        async curate({ task, input }) {
+        async curate({ task, input, automatic }, signal) {
           assert.equal(task, 'ideas');
+          assert.equal(automatic, true);
+          assert.equal(signal, shutdown.signal);
           inputs.push(input);
-          await pool.query('UPDATE bots SET name=$2 WHERE id=$1', [nova, 'Nova Two']);
+          if (inputs.length === 1)
+            await pool.query('UPDATE bots SET name=$2 WHERE id=$1', [nova, 'Nova Two']);
+          else await pool.query('UPDATE threads SET archived_at=now() WHERE id=$1', [thread]);
           return {
             themes: [
               { title: 'Help me run the gym', sensitive: false },
@@ -3925,8 +3934,13 @@ test(
       },
       memory: async () => memory,
       limitReached: async () => false,
+      allowed: async () => allowed,
+      signal: shutdown.signal,
       run: (work) => work(),
     });
+    await themes.offer(nova);
+    assert.deepEqual(inputs, []);
+    allowed = true;
     await themes.offer(nova);
     assert.deepEqual(inputs, []);
     memory = { enabled: true, sensitive: false };
@@ -3938,8 +3952,22 @@ test(
       helpers: [
         { name: 'Penny', job: 'Track my bills' },
         { name: 'Quill', job: '' },
+        { name: 'Archived', job: '' },
       ],
     });
+    await themes.offer(archived);
+    assert.equal(inputs.length, 2);
+    assert.equal(
+      (
+        await pool.query('SELECT 1 FROM messages WHERE id=$1 AND suggestions IS NOT NULL', [
+          archivedGreeting,
+        ])
+      ).rowCount,
+      0,
+    );
+    shutdown.abort();
+    await themes.offer(archived);
+    assert.equal(inputs.length, 2);
     const offered = (
       await pool.query('SELECT bot_id,text,suggestions FROM messages WHERE suggestions IS NOT NULL')
     ).rows;

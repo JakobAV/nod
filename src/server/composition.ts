@@ -1468,12 +1468,19 @@ async function initializeApplication(
     curator,
     memory: () => memory.load(),
     limitReached: async () => Boolean(await ledger.reachedLimit()),
+    allowed: () =>
+      adapters.models
+        ? adapters.models.automaticRequestsAllowed({ kind: 'background' }, true)
+        : Promise.resolve(true),
+    signal: closing.signal,
     run: (work) => analytics.withSystemWork(ownerId, 'bot_themes', work),
   });
   const bots = createBots({
     pool,
     ownerId,
-    offerThemes: (id) => void botThemes.offer(id),
+    offerThemes: (id) => {
+      void admission.run(() => botThemes.offer(id));
+    },
     nodModel: () => adapters.models?.view().selection ?? null,
     clearBrowser: (id) => adapters.computer.clear(id),
     removeSchedule: (id) => personal.removeSchedule(id),

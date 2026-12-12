@@ -874,9 +874,16 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
               <p className="ob-brain-expired">
                 Your {modelSource(c.expired)} connection for{' '}
                 <span data-analytics-private>{c.expired.label}</span> needs attention.{' '}
-                {c.expired.method === 'api_key'
-                  ? 'Add the connection again to keep using it.'
-                  : 'Sign in again to keep using it.'}
+                {c.expired.issue?.reason ? (
+                  <>
+                    <span data-analytics-private>{c.expired.issue.reason}</span>{' '}
+                  </>
+                ) : null}
+                {c.expired.managed
+                  ? 'Update the server setting or add another connection.'
+                  : c.expired.method === 'api_key'
+                    ? 'Add the connection again to keep using it.'
+                    : 'Sign in again to keep using it.'}
               </p>
             )}
             {view === 'list' && expanded ? (

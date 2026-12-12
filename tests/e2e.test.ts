@@ -632,6 +632,25 @@ test(
       });
       await nod.settle();
 
+      await nod.send(`call: bot {"action":"update","id":"${ivy.id}","name":"IvyStopped"}`, {
+        botId: penny.id,
+      });
+      await nod.settle();
+      const [stoppedApproval] = await nod.query<{ id: string; turn_id: string }>(
+        "SELECT id,turn_id FROM approvals WHERE status='pending' ORDER BY created_at DESC LIMIT 1",
+      );
+      await nod.query("UPDATE turns SET status='cancelled' WHERE id=$1", [
+        stoppedApproval!.turn_id,
+      ]);
+      assert.equal(
+        (
+          await nod.query<{ status: string }>('SELECT status FROM approvals WHERE id=$1', [
+            stoppedApproval!.id,
+          ])
+        )[0]?.status,
+        'pending',
+      );
+
       const storm = await Promise.all(
         Array.from({ length: 8 }, () =>
           nod.api<{
