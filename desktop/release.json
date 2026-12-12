@@ -1,7 +1,10 @@
 {
-  "version": "0.10.14",
-  "previousTag": "nod-v0.10.13",
-  "source": "280cc45150a478983dbe671180406061d5e3a7c5",
-  "highlights": "## Fixed in this release\n\n- **Reconnecting a Claude plan:** **Reconnect** now always opens Anthropic's sign-in page, even when Claude Code says you're already signed in. This replaces a Claude Code login that has expired.\n- **Claude plan sign-in that doesn't start:** If Claude Code doesn't start sign-in within 15 seconds, Nod now tells you so. Try connecting again.\n- **Bots and skills:** Bots no longer try to save or change skills and fail. They still read and follow Nod's skills, and only Nod saves or changes them.\n\n## Also in this release\n\n- **Tell your bots apart:** A bot with a 3D avatar now colors its chat in its avatar's color. You can see at a glance whose chat you're in.\n- **Pick the right account:** When you choose a bot's model, the list names the account each model comes from. Two connections to the same provider no longer look alike.",
-  "video": null
+  "version": "0.10.15",
+  "previousTag": "nod-v0.10.14",
+  "source": "0cff86a5f667c76f99aff4af50cc87c7017d6c83",
+  "highlights": "## 📨 Pass work to another bot\n\nWhen Nod or a bot writes something another bot should work on, such as a draft for your writing bot, it now shows the text with a **Send to** button in that bot's color. Select it to send the text to that bot's chat without leaving the one you're in. The button then reads **Sent to**, which opens that chat. Read the text before you send it: it counts as your own words.\n\n## 🧠 Bots learn skills too\n\nBots now save and fix skills the same way Nod does. When a skill's steps stop working and a bot or Nod finds another way, the skill is corrected, so every chat gets the fix. Skills you wrote or edited stay as they are.\n\n## Also in this release\n\n- **A new bot suggests where to start:** If memory is on, a new bot can offer up to three things it could help with, taken from your recent messages. Pick one or type your own.\n- **Model problems are easier to spot:** In **Settings → Models**, a connection with a problem shows **Needs attention** with an alert icon. The Settings menu shows a dot beside **Models**.\n\n## Fixed in this release\n\n- **Bot chats:** Picking an answer on a bot's question card works again. Bot replies now appear only in the bot's own chat and stream as they're written.\n- **Private computer stuck at start:** If the private computer stopped suddenly, it could stay on \"Starting your private computer…\" and fail after 10 minutes. Nod now recovers it.\n- **Updates that kept failing:** If Nod's saved runtime files were damaged, updates stopped with \"The installed runtime could not be verified.\" Nod now downloads them again.\n- **Claude plan sign-in:** Nod now finds Claude Code when you installed it with npm or a Node version manager.",
+  "video": {
+    "url": "https://github.com/user-attachments/assets/d42826fb-9cd6-4594-ba42-969ea081868a",
+    "releaseSha256": "b10dc014eeeb7504e6cccde9334ac2a9156aaa34b0da0149175fc19592136775"
+  }
 }
