@@ -19,6 +19,8 @@ import { MessagingAttachmentError, type MessagingTransport } from '../src/ports/
 import { telegramAttachments, telegramMessage } from '../src/providers/chat-sdk/telegram.ts';
 import {
   createWhatsAppLinkedTransport,
+  isNodMessageId,
+  nodMessageId,
   type WhatsAppDrop,
 } from '../src/providers/chat-sdk/whatsapp.ts';
 import { combineMessagingTransports } from '../src/providers/chat-sdk/combined.ts';
@@ -836,6 +838,7 @@ test(
               type: 'notify',
               messages: [
                 envelope('owner'),
+                envelope(nodMessageId('24681357@s.whatsapp.net')),
                 envelope('intruder', '87654321@s.whatsapp.net', false),
                 envelope('group', '12345678@g.us'),
                 {
@@ -939,6 +942,10 @@ test(
                   ],
             );
             assert.ok(dropped.some((drop) => drop.reason === 'resend_ignored'));
+            assert.deepEqual(
+              dropped.filter((drop) => drop.reason === 'other_nod'),
+              [{ reason: 'other_nod', addressing: 'phone', suppressed: 0 }],
+            );
             assert.doesNotMatch(JSON.stringify(dropped), /\d{5,}|@/);
             assert.equal(collected[2].replyToMessageId, 'task-prompt');
             assert.deepEqual(reacted, ['task-prompt']);
@@ -1081,6 +1088,9 @@ test(
             assert.ok(afterReply.includes('unavailable'));
             assert.equal(afterReply.includes('paused'), mode !== 'own-number');
             assert.equal(sent[0].content.text, '*Task complete*');
+            assert.ok(sent.every((message) => isNodMessageId(message.id)));
+            assert.equal(isNodMessageId('3EB0' + '0'.repeat(18)), false);
+            assert.equal(isNodMessageId('3EB00123456789C96191F8'), true);
             assert.equal(sent[1].content.ptt, true);
             assert.equal(sent[1].content.mimetype, 'audio/ogg; codecs=opus');
             assert.deepEqual(

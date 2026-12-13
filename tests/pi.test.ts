@@ -15528,7 +15528,8 @@ const emit = (row) => process.stdout.write(JSON.stringify(row) + '\n');
 const frames = [];
 let queried;
 async function send(messages, attempt) {
-  const body = JSON.stringify(Object.assign({ model, messages, system: [{ type: 'text', text: system }], stream: true }, extra));
+  const context_management = { edits: [{ type: 'clear_thinking_20251015', keep: 'all' }, { type: 'clear_tool_uses_20250919' }] };
+  const body = JSON.stringify(Object.assign({ model, messages, system: [{ type: 'text', text: system }], stream: true, context_management }, extra));
   const response = await fetch(base + '/v1/messages?beta=true', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer fixture-native-token', 'anthropic-beta': 'oauth-2025-04-20' }, body });
   if (response.status === 401 && attempt === 0) { const text = await response.text(); if (text.includes('authentication_error')) return send(messages, 1); }
   if (response.status !== 200) { const text = await response.text(); emit({ type: 'result', subtype: 'error_max_turns', is_error: true, num_turns: 1, result: text }); process.exit(1); }
@@ -15795,6 +15796,15 @@ test(
       .result();
     assert.equal(third.stopReason, 'stop');
     assert.equal(requests.length, 4);
+    assert.deepEqual(
+      requests[0].body.context_management.edits.map((edit: { type: string }) => edit.type),
+      ['clear_thinking_20251015', 'clear_tool_uses_20250919'],
+    );
+    assert.equal(requests[2].body.thinking, undefined);
+    assert.deepEqual(
+      requests[2].body.context_management.edits.map((edit: { type: string }) => edit.type),
+      ['clear_tool_uses_20250919'],
+    );
     const fourth = await runtime
       .streamSimple(
         model,

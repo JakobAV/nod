@@ -219,6 +219,7 @@ const messageSchema = z
       .optional(),
     sentAt: z.date(),
     replyToMessageId: z.string().min(1).optional(),
+    quotesUnknownNod: z.boolean().optional(),
   })
   .refine((message) => Boolean(message.text || message.attachments?.length));
 const reactionSchema = z.object({
@@ -877,6 +878,17 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
     if (!permitted(identity)) return dropped('not_linked');
     let media: Awaited<ReturnType<ChannelMedia['prepare']>> | undefined;
     try {
+      if (
+        parsed.data.quotesUnknownNod &&
+        !(
+          await pool.query(
+            `SELECT 1 FROM channel_outbox o JOIN channel_inbox i ON i.source_id=o.source_id
+             WHERE i.owner_id=$1 AND i.provider=$2 AND $3=ANY(o.provider_message_ids) LIMIT 1`,
+            [ownerId, channelId, replyToMessageId],
+          )
+        ).rowCount
+      )
+        return dropped('other_nod');
       const sourceId = `channel:${channelId}:${accountId}:${messageId}`;
       const recorded = (
         await pool.query('SELECT state FROM channel_inbox WHERE source_id=$1 AND owner_id=$2', [

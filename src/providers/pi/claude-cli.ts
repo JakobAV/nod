@@ -622,10 +622,27 @@ function lastBlock(message: { content?: unknown } | undefined): Block | undefine
 
 function stabilize(raw: string, host: Block[][]): string {
   try {
-    const body = JSON.parse(raw) as { messages?: Array<{ role?: string; content?: unknown }> };
+    const body = JSON.parse(raw) as {
+      messages?: Array<{ role?: string; content?: unknown }>;
+      thinking?: { type?: string };
+      context_management?: { edits?: Array<{ type?: string }> };
+    };
     const messages = body.messages;
     if (!Array.isArray(messages) || !messages.length) return raw;
     let changed = false;
+    const edits = body.context_management?.edits;
+    if (
+      Array.isArray(edits) &&
+      body.thinking?.type !== 'enabled' &&
+      body.thinking?.type !== 'adaptive'
+    ) {
+      const kept = edits.filter((edit) => !edit.type?.startsWith('clear_thinking'));
+      if (kept.length !== edits.length) {
+        if (kept.length) body.context_management!.edits = kept;
+        else delete body.context_management;
+        changed = true;
+      }
+    }
     const last = messages.at(-1)!;
     const firstSystem = messages.find((message) => message.role === 'system');
     const trailing = blockText(last);
