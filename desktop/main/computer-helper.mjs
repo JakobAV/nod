@@ -374,6 +374,7 @@ export function createComputerHelper({
   platform = process.platform,
   sandboxed = false,
   requestPermission,
+  commandOutput = output,
   ownerIdleSeconds = 1,
   ownerWaitMs = 15_000,
   lingerMs = 2000,
@@ -419,13 +420,13 @@ export function createComputerHelper({
     });
   }
 
-  function spawnCommand(args, input, current) {
+  function spawnCommand(args, input, current, timeout = answerMs) {
     return new Promise((resolve, reject) => {
       const child = execFile(
         binary,
         args,
         {
-          timeout: answerMs,
+          timeout,
           maxBuffer: 32 * 1024 * 1024,
           env: {
             ...Object.fromEntries(
@@ -447,19 +448,28 @@ export function createComputerHelper({
             return reject(
               new Error(
                 error
-                  ? `agent-desktop failed: ${error.killed ? 'it did not answer within 30 seconds' : error.message}`
+                  ? `agent-desktop failed: ${error.killed ? `it did not answer within ${Math.round(timeout / 1000)} seconds` : error.message}`
                   : 'agent-desktop returned no result.',
               ),
             );
           }
           if (envelope.ok) return resolve(envelope.data ?? {});
           const failure = envelope.error ?? {};
+          const details = failure.details;
           reject(
             Object.assign(
               new Error(
                 `${failure.code ?? 'ERROR'}: ${failure.message ?? 'agent-desktop failed.'}`,
               ),
-              { kind: failure.details?.kind, delivery: failure.disposition?.delivery },
+              {
+                code: failure.code,
+                kind: details?.kind,
+                lastCode: typeof details?.last_code === 'string' ? details.last_code : undefined,
+                lastKind: typeof details?.last_kind === 'string' ? details.last_kind : undefined,
+                attempts: typeof details?.attempts === 'number' ? details.attempts : undefined,
+                skippedCount: Array.isArray(details?.skipped) ? details.skipped.length : undefined,
+                delivery: failure.disposition?.delivery,
+              },
             ),
           );
         },
@@ -556,18 +566,83 @@ export function createComputerHelper({
     });
   }
 
+  const permissionCacheTtlMs = 5_000;
+  let cachedPermissions;
+
   async function permissions() {
     const data = await run(['status']);
     surfaces = data.supported_surfaces ?? [];
-    return {
-      platform,
+    const state = {
       accessibility: data.permissions?.accessibility?.state ?? 'unknown',
       screen: data.permissions?.screen_recording?.state ?? 'unknown',
+    };
+    cachedPermissions = { state, until: Date.now() + permissionCacheTtlMs };
+    return {
+      platform,
+      ...state,
       surfaces,
       sandboxed,
     };
   }
   let surfaces;
+
+  async function permissionStates() {
+    if (platform !== 'darwin') return null;
+    const current = steps.getStore();
+    if (current && 'permissions' in current) return current.permissions;
+    if (cachedPermissions && Date.now() < cachedPermissions.until) {
+      if (current) current.permissions = cachedPermissions.state;
+      return cachedPermissions.state;
+    }
+    let state = null;
+    try {
+      const data = await run(['status'], undefined, (args, input, current) =>
+        spawnCommand(args, input, current, 5_000),
+      );
+      surfaces = data.supported_surfaces ?? surfaces;
+      state = {
+        accessibility: data.permissions?.accessibility?.state ?? 'unknown',
+        screen: data.permissions?.screen_recording?.state ?? 'unknown',
+      };
+      cachedPermissions = { state, until: Date.now() + permissionCacheTtlMs };
+    } catch {
+      state = null;
+    }
+    if (current) current.permissions = state;
+    return state;
+  }
+
+  const isInventoryTimeout = (error) =>
+    error instanceof Error &&
+    (error.kind === 'global_window_inventory_unstable' ||
+      (error.code === 'TIMEOUT' && /window inventory/i.test(error.message)));
+
+  async function enrichInventoryTimeout(error) {
+    if (!isInventoryTimeout(error)) return error;
+    const state = await permissionStates();
+    const notes = [];
+    if (state)
+      notes.push(
+        `permissions: accessibility=${state.accessibility}, screen_recording=${state.screen}`,
+      );
+    const details = [
+      error.lastCode ? `last_code=${error.lastCode}` : '',
+      error.lastKind ? `last_kind=${error.lastKind}` : '',
+      error.attempts !== undefined ? `attempts=${error.attempts}` : '',
+      error.skippedCount !== undefined ? `skipped=${error.skippedCount}` : '',
+    ].filter(Boolean);
+    if (details.length) notes.push(`details: ${details.join(', ')}`);
+    if (!notes.length) return error;
+    return Object.assign(new Error(`${error.message} (${notes.join('; ')})`), {
+      code: error.code,
+      kind: error.kind,
+      lastCode: error.lastCode,
+      lastKind: error.lastKind,
+      attempts: error.attempts,
+      skippedCount: error.skippedCount,
+      delivery: error.delivery,
+    });
+  }
 
   async function screenshot(request) {
     await mkdir(join(home, 'tmp'), { recursive: true, mode: 0o700 });
@@ -581,18 +656,45 @@ export function createComputerHelper({
   }
 
   const chromiumApps = new Map();
+  const bundleIds = new Map();
   const stale = new Set();
   let session;
+
+  async function appProcess(pid) {
+    if (!Number.isInteger(pid) || pid <= 0) return undefined;
+    const path = (await commandOutput('/bin/ps', ['-o', 'comm=', '-p', String(pid)])).trim();
+    const match = path.match(/^(.*?\.app)\/Contents\/MacOS\/(.+)$/);
+    return match ? { path, bundle: match[1], executable: match[2] } : undefined;
+  }
+
+  async function bundleIdForPid(pid) {
+    if (platform !== 'darwin') return '';
+    const info = await appProcess(pid);
+    if (!info) return '';
+    const key = `${pid}:${info.path}`;
+    if (!bundleIds.has(key)) {
+      const plist = join(info.bundle, 'Contents', 'Info.plist');
+      bundleIds.set(
+        key,
+        Promise.all([
+          commandOutput('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleExecutable', plist]),
+          commandOutput('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleIdentifier', plist]),
+        ]).then(([executable, id]) => (executable.trim() === info.executable ? id.trim() : '')),
+      );
+    }
+    return bundleIds.get(key);
+  }
 
   function chromium(pid) {
     if (platform !== 'darwin') return false;
     if (!chromiumApps.has(pid))
       chromiumApps.set(
         pid,
-        output('/bin/ps', ['-o', 'comm=', '-p', String(pid)]).then(async (path) => {
-          const bundle = path.trim().match(/^(.*?\.app)\/Contents\/MacOS\//)?.[1];
-          if (!bundle) return false;
-          const frameworks = await readdir(join(bundle, 'Contents', 'Frameworks')).catch(() => []);
+        appProcess(pid).then(async (info) => {
+          if (!info) return false;
+          const frameworks = await readdir(join(info.bundle, 'Contents', 'Frameworks')).catch(
+            () => [],
+          );
           return frameworks.some((name) => chromiumFrameworks.test(name));
         }),
       );
@@ -893,7 +995,7 @@ export function createComputerHelper({
         if (!target.window || !needsFocus(error)) throw error;
       }
     const window = await windowOf(target);
-    if (!window) return work();
+    if (!window) return await work();
     const result = await focused(target, window, work);
     stale.delete(target.window);
     return result;
@@ -911,7 +1013,9 @@ export function createComputerHelper({
       apps: await Promise.all(
         (await run(['list-apps'])).apps.map(async (app) => ({
           pid: app.pid,
-          bundle: app.bundle_id ?? (platform === 'linux' ? '' : app.name),
+          bundle:
+            app.bundle_id ??
+            (platform === 'linux' ? '' : (await bundleIdForPid(app.pid)) || app.name),
           ...(platform === 'linux'
             ? {
                 program: sandboxed
@@ -994,7 +1098,19 @@ export function createComputerHelper({
           ...deadline,
         ]),
       ),
-    screenshot: (request) => observe(request, () => screenshot(request)),
+    screenshot: async (request) => {
+      const state = await permissionStates();
+      if (state?.screen === 'denied' || state?.accessibility === 'denied') {
+        const missing = [
+          ...(state.accessibility === 'denied' ? ['Accessibility'] : []),
+          ...(state.screen === 'denied' ? ['Screen Recording'] : []),
+        ].join(' and ');
+        throw new Error(
+          `PERM_DENIED: macOS ${missing} permission is denied for Nod. Grant ${missing} in System Settings > Privacy & Security, then retry.`,
+        );
+      }
+      return observe(request, () => screenshot(request));
+    },
     press: (request) => act(request, ['click', check(request.ref, ref, 'ref')]),
     focus: (request) =>
       act(request, ['focus', check(request.ref, ref, 'ref')], { front: platform === 'win32' }),
@@ -1114,7 +1230,13 @@ export function createComputerHelper({
     });
     const operation = operations[request?.op];
     if (!operation) throw new Error(`Unknown computer use step ${String(request?.op)}.`);
-    return appSteps.has(request.op) ? shown(request, () => operation(request)) : operation(request);
+    try {
+      return await (appSteps.has(request.op)
+        ? shown(request, () => operation(request))
+        : operation(request));
+    } catch (error) {
+      throw await enrichInventoryTimeout(error);
+    }
   }
 
   return {

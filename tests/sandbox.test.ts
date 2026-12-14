@@ -3347,6 +3347,93 @@ test('computer use lists apps when one opened app cannot list its windows', asyn
   await assert.rejects(computer.prepare(turn, 'COMPUTER_SNAPSHOT', { pid: 62 }), /TIMEOUT/);
 });
 
+test('computer use reads menu bar and ref snapshots without listing windows and avoids duplicate window queries', async () => {
+  const pool = {
+    query: async (sql: string) => {
+      if (sql.startsWith('SELECT computer_use'))
+        return { rows: [{ computer_use: true, computer_keep_out: [] }] };
+      if (sql.startsWith('WITH RECURSIVE'))
+        return {
+          rows: [{ id: 'root-turn', source: 'user', message_id: 'message', proactive: false }],
+        };
+      assert.fail(`Unexpected query: ${sql}`);
+    },
+  } as unknown as Pool;
+  const apps = [
+    { pid: 32966, bundle: 'com.apple.Preview', name: 'Preview' },
+    { pid: 61, bundle: 'com.apple.TextEdit', name: 'TextEdit' },
+    { pid: 63, bundle: 'org.python.python', name: 'Python' },
+  ];
+  const windowCalls: number[] = [];
+  const computer = createComputerUse(pool, 'owner', {
+    platform: 'darwin',
+    desktop: {
+      request: async (request) => {
+        if (request.op === 'apps') return { apps };
+        if (request.op === 'windows') {
+          windowCalls.push(Number(request.pid));
+          if (request.pid === 32966)
+            throw new Error(
+              'TIMEOUT: Global application window inventory did not stabilize before deadline',
+            );
+          return { windows: [{ id: 'w-61', title: 'Draft' }] };
+        }
+        if (request.op === 'snapshot')
+          return {
+            tree: {
+              role: 'menubar',
+              name: 'Preview',
+              children: [
+                { role: 'menuitem', name: 'Apple' },
+                { role: 'menuitem', name: 'Preview' },
+                { role: 'menuitem', name: 'File', ref_id: '@sprev01:e1' },
+              ],
+            },
+          };
+        if (request.op === 'screenshot') return { image: 'cG5n' };
+        throw new Error(`Unexpected ${request.op}`);
+      },
+    },
+  });
+  const turn = { turnId: 'turn', threadId: 'thread' };
+  for (const bundle of ['com.apple.Preview', 'com.apple.TextEdit'])
+    await computer.execute(
+      turn,
+      'COMPUTER_OPEN',
+      await computer.prepare(turn, 'COMPUTER_OPEN', { bundle }),
+    );
+  windowCalls.length = 0;
+
+  const menu = (await computer.execute(
+    turn,
+    'COMPUTER_SNAPSHOT',
+    await computer.prepare(turn, 'COMPUTER_SNAPSHOT', { pid: 32966, menu: true }),
+  )) as { tree: string };
+  assert.match(menu.tree, /File/);
+  assert.deepEqual(windowCalls, []);
+
+  const drill = (await computer.execute(
+    turn,
+    'COMPUTER_SNAPSHOT',
+    await computer.prepare(turn, 'COMPUTER_SNAPSHOT', { pid: 32966, ref: '@sprev01:e1' }),
+  )) as { tree: string };
+  assert.match(drill.tree, /File/);
+  assert.deepEqual(windowCalls, []);
+
+  const shot = (await computer.execute(
+    turn,
+    'COMPUTER_SCREENSHOT',
+    await computer.prepare(turn, 'COMPUTER_SCREENSHOT', { pid: 61 }),
+  )) as { image: string };
+  assert.equal(shot.image, 'cG5n');
+  assert.deepEqual(windowCalls, [61]);
+
+  await assert.rejects(
+    computer.prepare(turn, 'COMPUTER_OPEN', { bundle: 'org.python.python' }),
+    /runs scripts or commands/,
+  );
+});
+
 if (process.env.NOD_TEST_WORKSPACE_IMAGE)
   test(
     'workspace egress through native helpers ignores user startup and PATH hooks',

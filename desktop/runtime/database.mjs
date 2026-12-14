@@ -13,22 +13,73 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, win32 } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { availablePort, execute } from './assets.mjs';
 
 const stateVersion = 1;
+const windowsDllNotFound = 0xc0000135;
 
-function toolEnvironment() {
-  if (process.platform !== 'win32') return { PATH: '/usr/bin:/bin', HOME: homedir() };
+export const WINDOWS_POSTGRES_REQUIRED_FILES = [
+  'initdb.exe',
+  'postgres.exe',
+  'pg_ctl.exe',
+  'libpq.dll',
+  'libintl-9.dll',
+  'libiconv-2.dll',
+  'libcrypto-3-x64.dll',
+  'libssl-3-x64.dll',
+  'icuuc67.dll',
+  'icudt67.dll',
+  'vcruntime140.dll',
+  'vcruntime140_1.dll',
+  'msvcp140.dll',
+];
+
+export function toolEnvironment(tools, platform = process.platform, sourceEnv = process.env) {
+  if (platform !== 'win32') return { PATH: '/usr/bin:/bin', HOME: homedir() };
   const environment = Object.fromEntries(
     ['SYSTEMROOT', 'USERPROFILE', 'LOCALAPPDATA', 'TEMP', 'TMP'].flatMap((key) =>
-      process.env[key] ? [[key, process.env[key]]] : [],
+      sourceEnv[key] ? [[key, sourceEnv[key]]] : [],
     ),
   );
-  environment.PATH = join(environment.SYSTEMROOT || 'C:\\Windows', 'System32');
+  const system32 = win32.join(environment.SYSTEMROOT || 'C:\\Windows', 'System32');
+  environment.PATH = tools ? `${tools};${system32}` : system32;
   return environment;
+}
+
+export async function missingWindowsDatabaseFiles(tools) {
+  const missing = [];
+  for (const file of WINDOWS_POSTGRES_REQUIRED_FILES)
+    if (!(await exists(join(tools, file)))) missing.push(file);
+  return missing;
+}
+
+export async function databaseFailure(
+  code,
+  message,
+  cause,
+  { tools, details, platform = process.platform } = {},
+) {
+  if (platform === 'win32' && tools) {
+    const missing = await missingWindowsDatabaseFiles(tools).catch(() => []);
+    if (missing.length)
+      return failure(
+        'NOD_DATABASE_RUNTIME_MISSING',
+        `${message} Required database files are missing from the Nod installation (${missing.join(', ')}). Reinstall Nod or check whether security software quarantined files in the Nod folder.`,
+        cause,
+        details,
+      );
+    if (cause?.exitCode === windowsDllNotFound)
+      return failure(
+        code,
+        `${message} Windows could not load a required library (0xC0000135). Reinstall Nod or check whether security software is blocking Nod's database files.`,
+        cause,
+        details,
+      );
+  }
+  return failure(code, message, cause, details);
 }
 
 async function exists(path) {
@@ -189,7 +240,6 @@ async function stopLeftover({ data, password, pgCtl, env, signal }) {
 export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent }) {
   const root = join(resolve(dataRoot), 'database');
   const statePath = join(root, 'state.json');
-  const env = toolEnvironment();
   await mkdir(root, { recursive: true, mode: 0o700 });
   for (const entry of await readdir(root))
     if (/\.[a-f0-9]{12}\.(?:tmp|password)$/.test(entry))
@@ -208,6 +258,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
   const data = join(nativeRoot, 'data');
   const log = join(nativeRoot, 'postgres.log');
   const tools = await nativePath(join(resolve(resourcesPath), 'postgres', 'bin'));
+  const env = toolEnvironment(tools);
   const tool = (name) => join(tools, process.platform === 'win32' ? `${name}.exe` : name);
   const pgCtl = tool('pg_ctl');
   if (!(await exists(join(data, 'PG_VERSION')))) {
@@ -249,7 +300,12 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
       await rm(temporary, { recursive: true, force: true }).catch(() => {});
       signal?.throwIfAborted();
       await checkSpace(root);
-      throw failure('NOD_DATABASE_SETUP_FAILED', 'Nod could not create its database.', cause);
+      throw await databaseFailure(
+        'NOD_DATABASE_SETUP_FAILED',
+        'Nod could not create its database.',
+        cause,
+        { tools },
+      );
     } finally {
       await rm(passwordFile, { force: true });
     }
@@ -318,11 +374,11 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
         continue;
       }
       await checkSpace(root);
-      throw failure(
+      throw await databaseFailure(
         'NOD_DATABASE_START_FAILED',
         'Nod could not start its database.',
         cause,
-        details,
+        { tools, details },
       );
     }
   }

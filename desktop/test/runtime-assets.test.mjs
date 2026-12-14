@@ -6548,3 +6548,104 @@ setInterval(() => {}, 1000);`,
     assert.equal(holderExited, true, 'Expected holder process to exit on parent SIGKILL');
   },
 );
+
+test('Windows database runtime checks bundled binaries, prepends tools to PATH, and keeps NSIS verification aligned', async (t) => {
+  const { WINDOWS_POSTGRES_REQUIRED_FILES, databaseFailure, toolEnvironment } =
+    await import('../runtime/database.mjs');
+  const { startupErrorFacts } = await import('../../src/shared/startup-feedback-facts.mjs');
+
+  const envWithTools = toolEnvironment('C:\\Nod\\resources\\engine\\postgres\\bin', 'win32', {
+    SYSTEMROOT: 'C:\\Windows',
+  });
+  assert.equal(
+    envWithTools.PATH,
+    'C:\\Nod\\resources\\engine\\postgres\\bin;C:\\Windows\\System32',
+  );
+  assert.equal(
+    toolEnvironment(undefined, 'win32', { SYSTEMROOT: 'C:\\Windows' }).PATH,
+    'C:\\Windows\\System32',
+  );
+
+  const tools = await mkdtemp(join(tmpdir(), 'nod-pg-bin-private-user-'));
+  t.after(() => rm(tools, { recursive: true, force: true }));
+  for (const file of WINDOWS_POSTGRES_REQUIRED_FILES) await writeFile(join(tools, file), '');
+
+  const dllCause = Object.assign(new Error('Nod runtime command failed (3221225781).'), {
+    exitCode: 3221225781,
+  });
+  const intactError = await databaseFailure(
+    'NOD_DATABASE_SETUP_FAILED',
+    'Nod could not create its database.',
+    dllCause,
+    { tools, platform: 'win32' },
+  );
+  assert.equal(intactError.code, 'NOD_DATABASE_SETUP_FAILED');
+  assert.match(intactError.message, /0xC0000135/);
+  assert.match(intactError.message, /Reinstall Nod/);
+  assert.equal(intactError.message.includes('nod-pg-bin-private-user'), false);
+  assert.deepEqual(startupErrorFacts(intactError), {
+    detailsOmitted: true,
+    class: 'Error',
+    code: 'NOD_DATABASE_SETUP_FAILED',
+    exitCode: 3221225781,
+  });
+
+  await rm(join(tools, 'vcruntime140.dll'));
+  await rm(join(tools, 'msvcp140.dll'));
+  const missingDllError = await databaseFailure(
+    'NOD_DATABASE_SETUP_FAILED',
+    'Nod could not create its database.',
+    dllCause,
+    { tools, platform: 'win32' },
+  );
+  assert.equal(missingDllError.code, 'NOD_DATABASE_RUNTIME_MISSING');
+  assert.match(missingDllError.message, /vcruntime140\.dll, msvcp140\.dll/);
+  assert.equal(missingDllError.message.includes('nod-pg-bin-private-user'), false);
+  assert.deepEqual(startupErrorFacts(missingDllError), {
+    detailsOmitted: true,
+    class: 'Error',
+    code: 'NOD_DATABASE_RUNTIME_MISSING',
+    exitCode: 3221225781,
+  });
+
+  await writeFile(join(tools, 'vcruntime140.dll'), '');
+  await writeFile(join(tools, 'msvcp140.dll'), '');
+  await rm(join(tools, 'postgres.exe'));
+  const missingPostgresError = await databaseFailure(
+    'NOD_DATABASE_START_FAILED',
+    'Nod could not start its database.',
+    Object.assign(new Error('pg_ctl start failed (1).'), { exitCode: 1 }),
+    { tools, platform: 'win32' },
+  );
+  assert.equal(missingPostgresError.code, 'NOD_DATABASE_RUNTIME_MISSING');
+  assert.match(missingPostgresError.message, /postgres\.exe/);
+
+  const notDirectory = join(tools, 'initdb.exe');
+  const unreadableError = await databaseFailure(
+    'NOD_DATABASE_SETUP_FAILED',
+    'Nod could not create its database.',
+    dllCause,
+    { tools: notDirectory, details: 'postgres log tail', platform: 'win32' },
+  );
+  assert.equal(unreadableError.code, 'NOD_DATABASE_SETUP_FAILED');
+  assert.equal(unreadableError.cause, dllCause);
+  assert.match(unreadableError.message, /0xC0000135/);
+  assert.match(unreadableError.details, /postgres log tail/);
+
+  const repository = fileURLToPath(new URL('../../', import.meta.url));
+  const installer = await readFile(
+    join(repository, 'desktop/scripts/windows-installer.nsi'),
+    'utf8',
+  );
+  const verificationSection = installer.slice(
+    installer.indexOf('File /r "${APP_DIR}\\*"'),
+    installer.indexOf('install_verified:'),
+  );
+  for (const file of WINDOWS_POSTGRES_REQUIRED_FILES)
+    assert.ok(
+      verificationSection.includes(
+        `IfFileExists "$INSTDIR\\resources\\engine\\postgres\\bin\\${file}" 0 install_failed`,
+      ),
+      `Expected NSIS verification to check ${file}`,
+    );
+});

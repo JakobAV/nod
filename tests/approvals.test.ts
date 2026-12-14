@@ -5657,6 +5657,114 @@ test(
         },
       );
 
+      await t.test(
+        'web chat answers a pending external-channel scheduled approval unless a later visible message intervenes',
+        async (t) => {
+          const scheduled = await begin('Synthetic morning brief', {
+            source: 'schedule',
+            channel: 'whatsapp',
+          });
+          const scheduleId = randomUUID();
+          await db.pool.query(
+            `INSERT INTO schedules(id,owner_id,title,prompt,cron,time_zone,kind)
+             VALUES($1,$2,'Synthetic morning brief','Fetch synthetic news via Outlook.','30 6 * * *','Europe/Berlin','recurring')`,
+            [scheduleId, ownerId],
+          );
+          await db.pool.query(
+            `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority)
+             VALUES($1,$2,$3,1,$4,'Synthetic morning brief',$5,'2026-12-11T05:30:00Z','Europe/Berlin',jsonb_build_object('messages',jsonb_build_array(jsonb_build_object('id',null,'at',now(),'text','Send a daily morning brief at 06:30 using Outlook.'::text))))`,
+            [randomUUID(), ownerId, scheduleId, randomUUID(), scheduled.turnId],
+          );
+          const turnIds = [scheduled.turnId];
+          const messageIds: string[] = [];
+          t.after(async () => {
+            if (messageIds.length)
+              await db.pool.query('DELETE FROM messages WHERE id=ANY($1::uuid[])', [messageIds]);
+            await db.pool.query(
+              "UPDATE turns SET status='cancelled',finished_at=now() WHERE id=ANY($1::uuid[]) AND status IN ('queued','running','waiting')",
+              [turnIds],
+            );
+            await db.pool.query('DELETE FROM schedule_runs WHERE schedule_id=$1', [scheduleId]);
+            await db.pool.query('DELETE FROM schedules WHERE id=$1', [scheduleId]);
+          });
+          aligned = false;
+          await approvals.request(scheduled, 'OUTLOOK_LIST_MESSAGES', { top: 200 });
+          const pending = await proposal(scheduled.turnId);
+          await finish(scheduled.turnId);
+          assert.deepEqual(
+            await approvals.chat.answer({
+              threadId: scheduled.threadId,
+              channel: 'web',
+              text: 'Yes.',
+            }),
+            { approvalId: pending.id, approved: true },
+          );
+          const statusId = randomUUID();
+          messageIds.push(statusId);
+          await db.pool.query(
+            "INSERT INTO messages(id,owner_id,thread_id,role,text,delivered_channel,created_at) VALUES($1,$2,$3,'assistant','Synthetic status','whatsapp',now()+interval '1 second')",
+            [statusId, ownerId, scheduled.threadId],
+          );
+          assert.equal(
+            await approvals.chat.answer({
+              threadId: scheduled.threadId,
+              channel: 'web',
+              text: 'Yes.',
+            }),
+            undefined,
+          );
+          assert.deepEqual(
+            await approvals.chat.answer({
+              threadId: scheduled.threadId,
+              channel: 'web',
+              text: 'Yes.',
+              seenMessageId: pending.confirmation_message_id,
+            }),
+            { approvalId: pending.id, approved: true },
+          );
+          await db.pool.query('DELETE FROM messages WHERE id=$1', [statusId]);
+          messageIds.pop();
+          const later = await begin('Synthetic later schedule', {
+            source: 'schedule',
+            channel: 'whatsapp',
+          });
+          turnIds.push(later.turnId);
+          const laterMessageId = randomUUID();
+          messageIds.push(laterMessageId);
+          await db.pool.query(
+            "INSERT INTO messages(id,owner_id,thread_id,turn_id,role,text,created_at) VALUES($1,$2,$3,$4,'assistant','Synthetic later update',now()+interval '2 seconds')",
+            [laterMessageId, ownerId, scheduled.threadId, later.turnId],
+          );
+          await finish(later.turnId, 'succeeded');
+          assert.equal(
+            await approvals.chat.answer({
+              threadId: scheduled.threadId,
+              channel: 'web',
+              text: 'Yes.',
+            }),
+            undefined,
+          );
+          assert.deepEqual(
+            await approvals.chat.answer({
+              threadId: scheduled.threadId,
+              channel: 'web',
+              text: 'Yes.',
+              replyToMessageId: pending.confirmation_message_id,
+            }),
+            { approvalId: pending.id, approved: true },
+          );
+          const accepted = await messages.submit('Yes.', [], {
+            channel: 'web',
+            replyToMessageId: pending.confirmation_message_id,
+          });
+          turnIds.push(accepted.turnId);
+          const confirmed = await proposal(scheduled.turnId);
+          assert.equal(confirmed.status, 'confirmed');
+          assert.equal(confirmed.execution_turn_id, accepted.turnId);
+          await finish(accepted.turnId, 'cancelled');
+        },
+      );
+
       await t.test('artifacts are owned and published only from inside the workspace', async () => {
         const { threadId: id } = await newTurn('succeeded');
         const workspace = join(dataRoot, 'workspaces', id);
