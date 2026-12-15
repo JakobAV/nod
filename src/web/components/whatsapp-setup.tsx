@@ -3,7 +3,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import type { ChannelLinkStatus, ChannelSetupSummary } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { Check, LoaderCircle } from './icons';
-import { Button, Checkbox, Notice } from './ui';
+import { Checkbox } from './check-controls';
+import { Button, Notice } from './ui';
 
 export type WhatsAppSetupStep = 'start' | 'link' | 'linked' | 'hello' | 'done' | 'reconnect';
 

@@ -264,7 +264,6 @@ export function PersonalConnection({
                     <Button
                       variant="secondary"
                       size="sm"
-                      aria-label={`${reconnect ? 'Reconnect' : 'Connect'} ${name}${reconnect ? '' : ' via Composio'}`}
                       disabled={!canConnect(slug) || Boolean(pending)}
                       onClick={() => connect(slug)}
                     >
@@ -278,6 +277,7 @@ export function PersonalConnection({
                           {action}
                         </>
                       )}
+                      <span className="sr-only">{` for ${name}`}</span>
                     </Button>
                   )
                 }

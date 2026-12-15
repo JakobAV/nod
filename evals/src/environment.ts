@@ -193,7 +193,7 @@ export async function doctor(root: string, fix: boolean) {
   const variable = (keyVariables as Record<string, string | undefined>)[provider];
   const ready =
     Boolean(variable && environment[variable]) &&
-    (provider !== 'openrouter' || Boolean(environment.LLM_MODEL));
+    ((provider !== 'openrouter' && provider !== 'bifrost') || Boolean(environment.LLM_MODEL));
   const others = Object.entries(keyVariables)
     .filter(([name, key]) => name !== provider && environment[key])
     .map(([name]) => name);

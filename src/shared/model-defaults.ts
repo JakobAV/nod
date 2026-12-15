@@ -49,6 +49,7 @@ export const memoryModels: Partial<Record<ModelProvider, string>> = {
   hostinger: 'gpt-6-luna',
   google: 'gemini-3.8-flash',
   'google-vertex': 'gemini-3.8-flash',
+  bifrost: 'anthropic/claude-haiku-5-5',
   mistral: 'mistral-small-latest',
   opencode: 'gpt-6-luna',
   'vercel-ai-gateway': 'openai/gpt-6-luna',

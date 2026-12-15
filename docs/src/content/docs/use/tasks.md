@@ -7,7 +7,7 @@ sidebar:
 
 In chat, a chip under Nod's message and one tasks line at the end of the chat show what your tasks are doing and what needs your attention. The **Scheduled** page holds open and finished tasks, schedules and their recent runs. Select **New schedule** to open chat, where Nod helps you decide what to do and when.
 
-Nod keeps quick answers, simple lookups such as flight searches, status questions and short work in your connected apps, such as reading, drafting, sending, forwarding or deleting a few emails, in chat. It starts a saved task for substantial work, including multi-step work it can finish in one sitting, such as research across sources, checked comparisons or report creation, and for an outside wait, such as a person, a reply or an action elsewhere, or work you ask it to track. You never pick an execution mode: Nod starts the task itself and lets it finish the assigned work.
+Nod keeps quick answers, simple lookups and status questions in chat. It also uses chat to set up [schedules and reminders](/use/schedules/) or to do short work in your apps, such as sending a few emails. It starts a saved task for substantial work, including multi-step work it can finish in one sitting, such as research across sources, checked comparisons or report creation, and for an outside wait, such as a person, a reply or an action elsewhere, or work you ask it to track. Nod starts the task and lets it finish the assigned work.
 
 | You write                              | What Nod does                    |
 | -------------------------------------- | -------------------------------- |
@@ -22,6 +22,10 @@ The main chat stays available while tasks work. Each task keeps its goal and his
 Tasks share one [workspace](/use/workspace/#one-workspace-for-all-tasks) and owner memory. Each task has its own working folder and saved session. See [Task sessions](/how-it-works/task-sessions/) for the architecture.
 
 ## Scheduled work
+
+When you ask Nod to check something at a later time, it saves a [schedule](/use/schedules/). For example, you can ask Nod to send a message now and check for a reply in ten minutes. The first task can finish before the check runs.
+
+An open task can also have a **Next check** for work in progress. Nod uses one of these methods for each check. It does not need both.
 
 Open **Scheduled** to review upcoming schedules and tasks. Schedules come first, then open tasks that aren't running in chat, such as a task that needs you, is waiting on someone or checks back later, or one Nod started on its own. A queued or working task stays on the chat's tasks line. Expand **Finished** for tasks that are done or stopped, and **Inactive** for paused schedules. Select a schedule’s name for its runs. See [Schedules](/use/schedules/).
 
@@ -43,9 +47,7 @@ Select **Rules** to ask Nod in chat to show the rules that apply to every task. 
 
 When Nod starts a task, a chip under its message says **Task started** with the task's title. The chip follows the task's [status](#statuses), such as **Needs you**, **Finishing**, **Task done**, **Task failed** or **Task stopped**. Select it while the task is active to open the task or, once it's done and has an answer, to jump to that answer. A task that is waiting, checking back, failed or finished keeps its chip in chat, and its card with every control is on **Scheduled**.
 
-While tasks that started in the chat run, one line at the end of the chat sums them up, such as "2 tasks running · 1 needs you". It sits on the right of Nod's own status line, on its last line, and takes that line on its own when Nod isn't working on anything else. Select it to list the tasks, then select one to open its card. With one task, the card opens at once. The card shows the task's question when it needs you or what it is doing now, its plan as a checklist with how many steps are done, **Details** for when it counts as done, **Reply** and **Stop**. Nod's status line stays on one line until you open it. Hover over it or select it to read a long step in full. Selecting it also shows its recent steps.
-
-When your message goes to a task, the status line's place shows that task's title and current step under your message. This happens when you reply to one of the task's messages or answer its question, or when Nod sends your message to the task. The task's progress stays there until it posts a message, finishes or needs you. Select it to open the task. When you start a new task, its progress stays on its card.
+Open tasks show at the bottom of the chat, next to Nod's avatar. When Nod isn't replying in the chat, that line shows one task: its title and current step, or that it needs you and its question. A task that needs you comes first. Select the line to open that task's card. A small badge on Nod's avatar counts the other open tasks, and shows **?** when one of them needs you. While Nod replies, the line shows the reply and the badge counts every open task. Select the badge, or the count at the top of the chat, to open Nod's panel with all its tasks. The card shows the task's question when it needs you or what it is doing now, its plan as a checklist with how many steps are done, **Details** for when it counts as done, **Reply** and **Stop**. Nod's status line stays on one line until you open it. Hover over it or select it to read a long step in full. Selecting it also shows its recent steps.
 
 The live line keeps up to four recent completed steps, with the newest first. Tool calls under the same progress update share one entry; calls without a progress update appear separately. These details start closed for each turn. Select the line to show or hide them. This control works separately from the task's details.
 
@@ -154,7 +156,7 @@ stateDiagram-v2
   needs --> Stopped: you move on
 ```
 
-A question stays **Needs you** until you reply to it or continue its session. An unrelated chat message does not answer it. Select a failed task's title to open its details and controls. A task that stops without a plan or a result shows **Needs you** with a note to reply to continue. A task that fails, including one Nod started on its own, says so in chat with the task's name and what stopped it. When a task reaches its spending check-in, it shows **Needs you** with the check-in question. A stopped task shows **Stopped**. Reply to the task to continue the same saved session. While a task works on your reply, the chat shows that Nod is working. In the web and desktop apps, the bottom of the chat shows the task's title and current step until it posts a message, finishes or needs you.
+A question stays **Needs you** until you reply to it or continue its session. An unrelated chat message does not answer it. Select a failed task's title to open its details and controls. A task that stops without a plan or a result shows **Needs you** with a note to reply to continue. A task that fails, including one Nod started on its own, says so in chat with the task's name and what stopped it. When a task reaches its spending check-in, it shows **Needs you** with the check-in question. A stopped task shows **Stopped**. Reply to the task to continue the same saved session. While a task works on your reply, the chat shows that Nod is working. In the web and desktop apps, the bottom of the chat shows the task's title and current step while it works.
 
 If you ask a question in main chat after a task's yes/no approval without replying directly, Nod closes that approval without running its action. The task remains open with a message that says its current work stopped. Reply to that message to continue what is unfinished.
 

@@ -1,4 +1,4 @@
-import { botIdOf } from './bots';
+import { botIdOf } from '../../shared/app-links';
 
 export const feedbackClient: {
   sources: EventSource[];

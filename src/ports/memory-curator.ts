@@ -25,6 +25,7 @@ export interface MemoryCurator {
         | 'check';
       instructions: string;
       input: object;
+      varies?: string;
       responseSchema?: Record<string, unknown>;
       images?: AgentImage[];
       automatic?: boolean;

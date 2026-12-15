@@ -354,7 +354,6 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
               variant="outline"
               size="sm"
               className="voice-access-button"
-              aria-label="Allow microphone access"
               disabled={!recorder.supported || recorder.discovering}
               onClick={() =>
                 permission === 'denied'
@@ -362,7 +361,13 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
                   : void recorder.discoverMicrophones()
               }
             >
-              {recorder.discovering ? 'Waiting for permission…' : 'Allow access'}
+              {recorder.discovering ? (
+                'Waiting for permission…'
+              ) : (
+                <>
+                  Allow access<span className="sr-only"> to the microphone</span>
+                </>
+              )}
             </Button>
           )}
         </div>

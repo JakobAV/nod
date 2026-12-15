@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, ExternalLink, MapPin, UserRound } from './icons';
-import { contactCards, sharedLocation, type SharedLocation } from '../../shared/channel-content';
+import type { contactCards, SharedLocation } from '../../shared/channel-content';
 import { textPreviewBytes } from '../lib/attachment-kind';
 import { apiBytes } from '../lib/api';
 import { ownedArtifactUrl } from '../lib/attachment-url';
@@ -27,8 +27,11 @@ export function SharedMessageCard({
       setFailed(true);
       return;
     }
-    void apiBytes(item.url, limit, { signal: controller.signal, redirect: 'error' })
-      .then((bytes) => {
+    void Promise.all([
+      apiBytes(item.url, limit, { signal: controller.signal, redirect: 'error' }),
+      import('../../shared/channel-content'),
+    ])
+      .then(([bytes, { sharedLocation, contactCards }]) => {
         if (controller.signal.aborted) return;
         const text = new TextDecoder().decode(bytes);
         if (locationFile) setContent({ location: sharedLocation.parse(JSON.parse(text)) });

@@ -22,10 +22,10 @@ import type { ChannelProvider, ChannelSetupSummary } from '../../shared/contract
 import { telegramState, useChannelSettings } from '../hooks/use-channel-settings';
 import { channelSetupBody, telegramBotUrl } from '../lib/secondary-pages';
 import { formatDateTime } from '../lib/date-format';
+import { Checkbox } from '../components/check-controls';
 import {
   AlertDialog,
   Button,
-  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,

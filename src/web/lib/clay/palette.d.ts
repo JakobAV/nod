@@ -4,10 +4,8 @@ export interface ClayColorEntry {
   id: ClayAvatarConfig['color'];
   label: string;
   base: string;
-  shade: string;
-  line: string;
-  onLine: string;
-  light: string;
+  ramp: string[];
+  ink: string;
 }
 
 export const COLORS: ClayColorEntry[];

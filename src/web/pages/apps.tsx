@@ -13,7 +13,7 @@ import { Tabs } from '../components/tabs';
 import { Tooltip } from '../components/tooltip';
 import { AppAccountManager } from '../components/app-account-manager';
 import { api, ApiError, errorMessage } from '../lib/api';
-import { connectionUrl, readSetup } from '../lib/connection-url';
+import { connectionUrl, openSignInWindow, readSetup } from '../lib/connection-url';
 import { searchApps } from '../lib/app-search';
 import { navigate } from '../lib/navigation';
 import { desktopLinksAvailable, openConnection } from '../lib/desktop';
@@ -354,9 +354,7 @@ export function Apps({
     capture('app_connect_clicked', { entry, result: 'opened' });
     const request = new AbortController();
     const external = desktopLinksAvailable();
-    const popup = external
-      ? null
-      : window.open('', 'nod-connect-app', 'popup,width=520,height=720');
+    const popup = external ? null : openSignInWindow(connection, '', 'nod-connect-app');
     try {
       if (popup) {
         popup.opener = null;

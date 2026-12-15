@@ -246,11 +246,10 @@
   text-align: left;
   transition: background-color 120ms ease;
 }
-.choice-card-options {
-  display: contents;
+.choice-card-footer:empty {
+  display: none;
 }
-.choice-card-row ~ .choice-card-row::before,
-.choice-card-options ~ .choice-card-row::before {
+.choice-card-row ~ .choice-card-row::before {
   content: '';
   position: absolute;
   top: 0;

@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { CreditCard, Globe } from './icons';
 import type { VaultEntry, VaultEntryDetails, VaultListEntry } from '../../shared/contracts';
 import { api, ApiError } from '../lib/api';
-import { Button, Checkbox, Field, Input, Notice } from './ui';
+import { Checkbox } from './check-controls';
+import { Button, Field, Input, Notice } from './ui';
 import { suggestLoginName } from '../lib/vault-name';
 import { VaultTitle } from './vault-surface';
 

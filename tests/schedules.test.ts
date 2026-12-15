@@ -3423,7 +3423,7 @@ test('waiting scheduled runs open their pending question without starting anothe
   let releaseSchedules = () => {};
   let scheduleWait: Promise<void> | undefined;
   let oneTime: Schedule | undefined;
-  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options?: RequestInit) => {
+  const fetchPage = async (input: RequestInfo | URL, options?: RequestInit) => {
     const path = String(input);
     const method = options?.method ?? 'GET';
     if (method !== 'GET') {
@@ -3456,7 +3456,12 @@ test('waiting scheduled runs open their pending question without starting anothe
     if (path === '/api/tasks') return Response.json([]);
     assert.equal(path, historyPath);
     return Response.json(history);
+  };
+  t.mock.method(globalThis, 'fetch', fetchPage).mock.mockImplementationOnce(async () => {
+    pageDataCache.revalidateActive('/api/schedules');
+    return Response.json([]);
   });
+  await pageDataCache.refresh('/api/schedules');
   const asked: string[] = [];
   const focused: unknown[] = [];
   dom.window.addEventListener('nod:focus-message', (event) =>

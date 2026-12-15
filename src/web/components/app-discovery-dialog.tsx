@@ -153,6 +153,7 @@ export function AppDiscoveryDialog({
         if (!loaded.current) {
           loaded.current = true;
           setInstanceUrl(value.localAddress ?? '');
+          if (value.oauthError) setError(value.oauthError);
         }
         if (editing.current) return;
         const current = pending.current;
@@ -263,7 +264,7 @@ export function AppDiscoveryDialog({
           method: 'POST',
           body: JSON.stringify({
             instanceUrl: typed,
-            ...(token ? { token } : {}),
+            ...(token ? { token } : clientId.trim() ? { clientId: clientId.trim() } : {}),
             returnTo: external ? 'desktop' : 'window',
           }),
           signal: controller.signal,
@@ -409,7 +410,7 @@ export function AppDiscoveryDialog({
   }
 
   function retry() {
-    if (paths[0]?.clientIdRequired && pending.current?.outcome) {
+    if (discovery?.callbackUrl && pending.current?.outcome) {
       editing.current = true;
       show(undefined);
       setError('');
@@ -417,6 +418,36 @@ export function AppDiscoveryDialog({
     }
     void authorize();
   }
+
+  const required = paths[0]?.clientIdRequired;
+  const registration = discovery?.callbackUrl && (
+    <>
+      <Field
+        label={required ? 'Client ID' : 'Client ID (optional)'}
+        hint={
+          discovery.hints?.clientId ??
+          (required
+            ? undefined
+            : 'Leave blank for automatic registration, or enter a registered public client ID.')
+        }
+      >
+        <Input
+          name="clientId"
+          value={clientId}
+          onChange={(event) => setClientId(event.target.value)}
+          required={required}
+          maxLength={500}
+          spellCheck={false}
+          disabled={saving}
+        />
+      </Field>
+      <p>
+        Callback URL for registration
+        <br />
+        <code>{discovery.callbackUrl}</code>
+      </p>
+    </>
+  );
 
   if (signIn)
     return (
@@ -567,6 +598,7 @@ export function AppDiscoveryDialog({
                   disabled={saving}
                 />
               </Field>
+              {registration}
               <details className="app-discovery-methods">
                 <summary>Use an access token instead</summary>
                 <Field label="MCP access token" hint={discovery.hints?.token}>
@@ -587,20 +619,7 @@ export function AppDiscoveryDialog({
             </form>
           ) : oauth ? (
             <form onSubmit={(event) => void authorize(event)} autoComplete="off">
-              {paths[0]?.clientIdRequired && (
-                <Field label="Client ID" hint={discovery.hints?.clientId}>
-                  <Input
-                    name="clientId"
-                    value={clientId}
-                    onChange={(event) => setClientId(event.target.value)}
-                    required
-                    maxLength={500}
-                    autoComplete="off"
-                    disabled={saving}
-                  />
-                </Field>
-              )}
-              {discovery.callbackUrl && <p>Set the app callback URL to {discovery.callbackUrl}.</p>}
+              {registration}
               <Button type="submit" disabled={saving}>
                 {saving ? 'Opening sign-in…' : `Continue to ${discovery.name}`}
               </Button>

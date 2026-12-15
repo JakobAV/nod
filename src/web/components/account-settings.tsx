@@ -2,15 +2,8 @@ import { focusMessage } from '../lib/bots';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from './icons';
 import type { AccountControls, AccountTab } from './account-menu';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  Notice,
-  Switch,
-} from './ui';
+import { Switch } from './check-controls';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Notice } from './ui';
 import { DataSharing } from './data-sharing';
 import { LocalFilesSettings } from './local-files-settings';
 import { ComputerUseSettings } from './computer-use-settings';
@@ -31,7 +24,6 @@ import { captureAnalytics, type AnalyticsProperties } from '../lib/analytics';
 import { errorMessage } from '../lib/api';
 
 import { isSettingsPage, settingsSections } from '../lib/settings-sections';
-export { isSettingsPage, settingsSections };
 
 export function AccountSettings({
   account,

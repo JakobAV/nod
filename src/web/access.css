@@ -1,0 +1,21 @@
+@layer base;
+@import 'tailwindcss/preflight.css' layer(base);
+@import './base.css';
+@import './theme.css';
+@import './components/tooltip.css';
+
+.server-access .ob-glyph {
+  display: block;
+  overflow: visible;
+}
+#reveal-hint {
+  position: fixed;
+  z-index: 400;
+  pointer-events: none;
+}
+
+.access-loading {
+  display: block;
+  margin: 40vh auto 0;
+  text-align: center;
+}

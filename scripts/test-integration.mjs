@@ -55,7 +55,7 @@ if (process.argv.includes('--run')) {
   const tests = run({
     files,
     concurrency: Math.max(1, Math.floor(availableParallelism() / 2)),
-    execArgv: ['--import', 'tsx'],
+    execArgv: ['--expose-gc', '--import', 'tsx'],
   });
   const timings = {};
   tests.on('test:summary', ({ success, counts, file, duration_ms }) => {
@@ -133,6 +133,7 @@ if (process.argv.includes('--run')) {
       'public',
       'desktop/main',
       'desktop/preload',
+      'desktop/runtime',
       'desktop/ui',
       'deployment/self-host',
       'tsconfig.json',

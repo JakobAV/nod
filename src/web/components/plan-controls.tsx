@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Toast } from '@base-ui/react/toast';
 import { LoaderCircle, Pencil, Plus } from './icons';
 import type { PhoneOffer, Schedule } from '../../shared/contracts';
+import { Switch } from './check-controls';
 import {
   Button,
   Dialog,
@@ -11,7 +12,6 @@ import {
   Field,
   Input,
   Notice,
-  Switch,
 } from './ui';
 import { PhoneOfferCard } from './phone-offer';
 import { SearchPicker, type PickerOption } from './search-picker';
@@ -27,6 +27,7 @@ import {
 } from '../lib/schedule-reconciliation';
 import { formatDateTime, useDateFormat } from '../lib/date-format';
 import {
+  newPlanPrompt,
   readSchedule,
   scheduleExpression,
   scheduleLocalTime,
@@ -438,9 +439,6 @@ function ScheduleEditorForm({
       controller.abort();
     };
   }, [draft.frequency, draft.time, draft.day, draft.date, draft.timeZone, timingDirty, schedule]);
-  const zones = [
-    ...new Set([schedule.timeZone, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])]),
-  ].sort();
   const update = (value: Partial<typeof draft>) => {
     setDraft((previous) => ({ ...previous, ...value }));
     setError('');
@@ -583,7 +581,7 @@ function ScheduleEditorForm({
               </span>
               <TimeZonePicker
                 value={draft.timeZone}
-                zones={zones}
+                savedZone={schedule.timeZone}
                 disabled={locked}
                 labelledBy={timeZoneLabel}
                 onChange={(timeZone) => update({ timeZone })}
@@ -855,13 +853,7 @@ function TaskScheduleForm({
               </span>
               <TimeZonePicker
                 value={timeZone}
-                zones={[
-                  ...new Set([
-                    format.timeZone,
-                    'UTC',
-                    ...(Intl.supportedValuesOf?.('timeZone') ?? []),
-                  ]),
-                ].sort()}
+                savedZone={format.timeZone}
                 disabled={busy}
                 labelledBy={zoneLabel}
                 onChange={setTimeZone}
@@ -938,9 +930,6 @@ export function ScheduleTask({ taskId, onCreated }: { taskId: string; onCreated?
     </div>
   );
 }
-
-export const newPlanPrompt =
-  'Help me create a schedule. Ask me one question at a time to work out what to do and when.';
 
 export function NewPlan({ onAsk }: { onAsk(text: string): void }) {
   return (

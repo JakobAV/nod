@@ -7,7 +7,7 @@ import {
   type InputHTMLAttributes,
 } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { clsx as cn } from 'clsx';
 import { Tooltip } from './tooltip';
 
 export const PasswordInput = forwardRef<

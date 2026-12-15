@@ -1,9 +1,10 @@
-import { Component, createRef, type ReactNode } from 'react';
+import { Component, Suspense, createRef, type ReactNode } from 'react';
+import { hideOpening } from '../lib/opening';
 import { useSession } from '../hooks/use-session';
 import { desktopRendererReady } from '../lib/desktop';
 import { captureAnalytics } from '../lib/analytics';
 import { recordFeedbackError } from '../lib/feedback-errors';
-import { FeedbackDialog } from './feedback';
+import { FeedbackDialog } from './feedback-dialog';
 
 class AppBoundary extends Component<
   { children: ReactNode; ownerId: string | null },
@@ -15,6 +16,7 @@ class AppBoundary extends Component<
     return { failed: true };
   }
   componentDidCatch(error: Error) {
+    hideOpening();
     recordFeedbackError('render', error);
     desktopRendererReady();
     captureAnalytics('ui_error', { area: 'application', action: 'render' });
@@ -40,12 +42,14 @@ class AppBoundary extends Component<
               >
                 Report bug
               </button>
-              <FeedbackDialog
-                ownerId={this.props.ownerId}
-                open={this.state.feedbackOpen}
-                onOpenChange={(feedbackOpen) => this.setState({ feedbackOpen })}
-                returnFocus={() => this.feedbackTrigger.current}
-              />
+              <Suspense fallback={null}>
+                <FeedbackDialog
+                  ownerId={this.props.ownerId}
+                  open={this.state.feedbackOpen}
+                  onOpenChange={(feedbackOpen) => this.setState({ feedbackOpen })}
+                  returnFocus={() => this.feedbackTrigger.current}
+                />
+              </Suspense>
             </>
           )}
         </main>

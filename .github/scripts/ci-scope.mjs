@@ -133,7 +133,13 @@ export function selectChecks(paths, event = 'workflow_dispatch') {
       if (/^desktop\/runtime\/|^desktop\/test\/runtime-assets\.test\.mjs$/.test(path))
         enable('network');
       if (path === 'desktop/main/updates.mjs') enable('n8n');
-      if (path === 'desktop/scripts/check-browser-image.mjs') enable('images');
+      if (
+        path === 'desktop/licenses/speech.md' ||
+        /^desktop\/scripts\/(check-browser-image|engine-dependencies|speech-sources)\.mjs$/.test(
+          path,
+        )
+      )
+        enable('images');
       continue;
     }
     if (path.startsWith('deployment/n8n/')) {

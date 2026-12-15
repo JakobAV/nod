@@ -112,7 +112,9 @@ function createPageDataCache(
     subscribe(path: string, listener: () => void) {
       const value = entry(path);
       expirePrefetch(value);
+      const prefetched = !value.visited && !value.snapshot.error && value.fetchedAt !== undefined;
       value.visited = true;
+      if (!value.listeners.size && !prefetched) void refresh(path);
       value.listeners.add(listener);
       return () => {
         value.listeners.delete(listener);
@@ -140,7 +142,7 @@ function createPageDataCache(
       for (const [path, value] of entries) {
         if (!path.startsWith(prefix)) continue;
         if (!value.listeners.size) {
-          if (!value.visited && !value.pending) {
+          if (!value.visited || value.pending) {
             value.generation++;
             value.controller?.abort();
             value.controller = undefined;

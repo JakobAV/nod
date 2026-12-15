@@ -1,4 +1,4 @@
-import { Extension, InputRule, Mark, type Editor } from '@tiptap/core';
+import { Extension, InputRule, Mark, Editor, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -7,7 +7,7 @@ import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { AllSelection, Plugin, TextSelection } from '@tiptap/pm/state';
-import { safeMessageLink } from './message-links';
+import { safeMessageLink } from './safe-link';
 
 const touchKeyboardQuery = '(hover: none) and (pointer: coarse)';
 
@@ -200,4 +200,31 @@ export function createComposerExtensions(callbacks: {
       },
     }),
   ];
+}
+
+export type ComposerActions = {
+  submit(): void;
+  upload(files: File[]): void;
+  placeholder(): string;
+};
+
+export function createChatEditor(name: string, content: JSONContent, actions: ComposerActions) {
+  return new Editor({
+    extensions: createComposerExtensions({
+      submit: () => actions.submit(),
+      upload: (files) => actions.upload(files),
+      placeholder: () => actions.placeholder(),
+    }),
+    content,
+    textDirection: 'auto',
+    editorProps: {
+      attributes: {
+        role: 'textbox',
+        'aria-label': `Message ${name}`,
+        'aria-multiline': 'true',
+        'aria-describedby': 'composer-keyboard-hint',
+        class: 'composer-editor message-text',
+      },
+    },
+  });
 }

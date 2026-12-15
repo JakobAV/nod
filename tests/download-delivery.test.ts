@@ -3,9 +3,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
+import { brotliCompressSync, brotliDecompressSync, gunzipSync } from 'node:zlib';
+import fastifyStatic from '@fastify/static';
+import Fastify from 'fastify';
 import pg from 'pg';
+import { registerCompression } from '../src/server/compression.ts';
 import { parseIntoClientConfig } from 'pg-connection-string';
 import type { Agent, RuntimeContext, RuntimeResult } from '../src/ports/agent.ts';
 import type { Artifact, AppState, MessageHistoryPage } from '../src/shared/contracts.ts';
@@ -15,7 +20,7 @@ import { createAgentRuntime } from '../src/runtime/index.ts';
 import { createChannels } from '../src/server/channels.ts';
 import { browserDownloadPdf, createBrowserDownloadFixture } from './browser-download-fixture.ts';
 import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
-import { accessCookie, accessKey } from '../src/server/access.ts';
+import { accessCookie, accessKey, registerLocalAccess } from '../src/server/access.ts';
 
 const native = process.env.NOD_TEST_NATIVE_DOWNLOAD === 'true';
 const pdfHash = createHash('sha256').update(browserDownloadPdf).digest('hex');
@@ -25,6 +30,133 @@ const telegram = {
   TELEGRAM_WEBHOOK_SECRET_TOKEN: 'fixture-browser-download-webhook-secret',
   TELEGRAM_ALLOWED_USER_ID: '123456',
 };
+
+test('web assets and the entry page use compression but only versioned assets stay in the cache', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'nod-static-'));
+  const app = Fastify();
+  const desktop = Fastify();
+  const remote = Fastify();
+  try {
+    await mkdir(join(root, 'assets'));
+    const file = 'assets/app-BpKM12_k.js';
+    const source = Buffer.from('const items = [' + '1,'.repeat(6000) + '];');
+    await writeFile(join(root, file), source);
+    const font = await readFile(new URL('../src/web/fonts/Geist-Core.woff2', import.meta.url));
+    const fontPath = 'assets/Geist-Core-Lve0G_6c.woff2';
+    await writeFile(join(root, fontPath), font);
+    const page = Buffer.from('<!doctype html><main>' + 'Nod '.repeat(500) + '</main>');
+    await writeFile(join(root, 'index.html'), page);
+    const brotli = brotliCompressSync(source);
+    await writeFile(join(root, file + '.br'), brotli);
+    await registerCompression(app, { root });
+    await rm(join(root, file + '.br'));
+    await app.register(fastifyStatic, { root, wildcard: false });
+    app.setNotFoundHandler((_request, reply) => reply.sendFile('index.html'));
+    app.get('/api/download', (_, reply) =>
+      reply
+        .type('application/javascript')
+        .header('cache-control', 'private, no-store')
+        .send(Readable.from(source)),
+    );
+    for (const url of ['/', '/index.html', '/settings']) {
+      const response = await app.inject({ url, headers: { 'accept-encoding': 'br' } });
+      assert.equal(response.headers['content-encoding'], 'br');
+      assert.match(String(response.headers.vary), /Accept-Encoding/i);
+      assert.doesNotMatch(String(response.headers['cache-control']), /immutable/);
+      assert.deepEqual(brotliDecompressSync(response.rawPayload), page);
+    }
+    const typeface = await app.inject({
+      url: '/' + fontPath,
+      headers: { 'accept-encoding': 'br, gzip' },
+    });
+    assert.match(String(typeface.headers['cache-control']), /immutable/);
+    assert.equal(typeface.headers['content-encoding'], undefined);
+    assert.deepEqual(typeface.rawPayload, font);
+    const url = '/' + file;
+    for (const encoding of ['br', 'gzip', 'identity']) {
+      const response = await app.inject({ url, headers: { 'accept-encoding': encoding } });
+      assert.equal(response.statusCode, 200);
+      assert.match(String(response.headers.vary), /Accept-Encoding/i);
+      assert.match(String(response.headers['cache-control']), /immutable/);
+      assert.equal(
+        response.headers['content-encoding'],
+        encoding === 'identity' ? undefined : encoding,
+      );
+      const bytes = response.rawPayload;
+      assert.deepEqual(
+        encoding === 'br'
+          ? brotliDecompressSync(bytes)
+          : encoding === 'gzip'
+            ? gunzipSync(bytes)
+            : bytes,
+        source,
+      );
+    }
+    const prebuilt = await app.inject({ url, headers: { 'accept-encoding': 'br, gzip' } });
+    assert.equal(prebuilt.headers['content-encoding'], 'br');
+    assert.deepEqual(prebuilt.rawPayload, brotli);
+    const gzip = await app.inject({ url, headers: { 'accept-encoding': 'br;q=0, gzip' } });
+    assert.equal(gzip.headers['content-encoding'], 'gzip');
+    assert.deepEqual(gunzipSync(gzip.rawPayload), source);
+    const signIn = Buffer.from('<!doctype html><form>' + 'Access '.repeat(200) + '</form>');
+    await mkdir(join(root, 'src/web'), { recursive: true });
+    const chat = Buffer.from('<!doctype html><main>' + 'Chat '.repeat(240) + '</main>');
+    await writeFile(join(root, 'src/web/chat.html'), chat);
+    await writeFile(join(root, 'src/web/access.html'), signIn);
+    await registerCompression(remote);
+    const key = randomUUID();
+    registerLocalAccess(remote, 4310, { key });
+    await remote.register(fastifyStatic, { root, wildcard: false });
+    remote.setNotFoundHandler((_request, reply) => reply.sendFile('index.html'));
+    const navigation = {
+      host: 'localhost:4310',
+      'sec-fetch-mode': 'navigate',
+      'sec-fetch-dest': 'document',
+      'accept-encoding': 'br',
+    };
+    for (const path of ['/', '/settings', '/?message=fixture']) {
+      const locked = await remote.inject({ url: path, headers: navigation });
+      assert.deepEqual(brotliDecompressSync(locked.rawPayload), signIn);
+      assert.match(String(locked.headers['cache-control']), /no-store/);
+      const signedIn = await remote.inject({
+        url: path,
+        headers: { ...navigation, cookie: `${accessCookie(4310)}=${key}` },
+      });
+      assert.deepEqual(brotliDecompressSync(signedIn.rawPayload), path === '/' ? chat : page);
+      assert.match(String(signedIn.headers['cache-control']), /no-store/);
+    }
+    const privacy = await remote.inject({ url: '/privacy', headers: navigation });
+    assert.deepEqual(brotliDecompressSync(privacy.rawPayload), page);
+    assert.equal(
+      (await remote.inject({ url: '/api/session', headers: navigation })).statusCode,
+      401,
+    );
+    await registerCompression(desktop, { root, compressAssets: false });
+    await desktop.register(fastifyStatic, { root, wildcard: false });
+    const entry = await desktop.inject({ url: '/', headers: { 'accept-encoding': 'br' } });
+    assert.equal(entry.headers['content-encoding'], undefined);
+    assert.deepEqual(entry.rawPayload, page);
+    const local = await desktop.inject({ url, headers: { 'accept-encoding': 'br, gzip' } });
+    assert.equal(local.headers['content-encoding'], undefined);
+    assert.match(String(local.headers['cache-control']), /immutable/);
+    assert.deepEqual(local.rawPayload, source);
+    const range = await app.inject({
+      url,
+      headers: { 'accept-encoding': 'br', range: 'bytes=4-1200' },
+    });
+    assert.equal(range.statusCode, 206);
+    assert.deepEqual(range.rawPayload, source.subarray(4, 1201));
+    const download = await app.inject({
+      url: '/api/download',
+      headers: { 'accept-encoding': 'br' },
+    });
+    assert.equal(download.headers['cache-control'], 'private, no-store');
+    assert.deepEqual(download.rawPayload, source);
+  } finally {
+    await Promise.all([app.close(), desktop.close(), remote.close()]);
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test(
   'browser downloads pass through runtime publication, owned HTTP delivery and Telegram multipart',

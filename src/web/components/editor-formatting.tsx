@@ -4,7 +4,7 @@ import { Toolbar } from '@base-ui/react/toolbar';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import type { FormattingCommand, FormattingControls } from './formatting';
 import {
   Bold,
   Check,
@@ -14,11 +14,9 @@ import {
   List,
   ListOrdered,
   Underline,
-  Unlink,
-  X,
-} from './icons';
+} from './common-icons';
 import { formatSelectedText } from '../lib/editor-formatting';
-import { safeMessageLink } from '../lib/message-links';
+import { EditorLink } from './editor-link';
 import { Tooltip } from './tooltip';
 import { useUnmountOnClose } from './unmount-on-close';
 import { isPrimaryModifier, shortcutLabel } from '../lib/navigation';
@@ -40,53 +38,26 @@ function activeBlock(editor: Editor) {
   return editor.isActive('paragraph') && !editor.isActive('taskList') ? 'paragraph' : 'other';
 }
 
-function linkHref(value: string) {
-  const text = value.trim();
-  if (!text) return null;
-  return (
-    safeMessageLink(
-      text.startsWith('/') || /^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`,
-      window.location.origin,
-    )?.href ?? null
-  );
-}
-
-export function EditorFormatting({
-  editor,
-  active = true,
-  underlineShortcut = true,
-}: {
-  editor: Editor | null;
-  active?: boolean;
-  underlineShortcut?: boolean;
-}) {
-  return editor ? (
-    <FormattingMenu editor={editor} active={active} underlineShortcut={underlineShortcut} />
-  ) : null;
-}
-
-function FormattingMenu({
+export function FormattingMenu({
   editor,
   active,
+  controls,
   underlineShortcut,
 }: {
   editor: Editor;
   active: boolean;
+  controls: FormattingControls;
   underlineShortcut: boolean;
 }) {
   const id = useId();
   const pluginKey = `formatting-${id}`;
   const [panel, setPanel] = useState<'styles' | 'link' | null>(null);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
-  const [url, setUrl] = useState('');
-  const [linkError, setLinkError] = useState(false);
-  const dismissed = useRef(false);
   const toolbar = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  const urlInput = useRef<HTMLInputElement>(null);
   const styleMenu = useUnmountOnClose(panel === 'styles');
   const actions = useRef({
-    keyDown: (_event: KeyboardEvent): boolean => false,
+    open: (_command: FormattingCommand) => {},
     escape: () => {},
   });
   const state = useEditorState({
@@ -122,13 +93,13 @@ function FormattingMenu({
       return (
         active &&
         editor.isEditable &&
-        !dismissed.current &&
+        !controls.dismissed &&
         !selection.empty &&
         !!doc.textBetween(selection.from, selection.to).trim() &&
         (editor.isFocused || element.contains(document.activeElement))
       );
     },
-    [active, editor],
+    [active, controls, editor],
   );
 
   function reveal() {
@@ -140,26 +111,18 @@ function FormattingMenu({
   }
   function closePanel() {
     setPanel(null);
-    editor.commands.focus(undefined, { scrollIntoView: false });
+    editor.view.focus();
   }
   function dismiss() {
-    dismissed.current = true;
+    controls.dismissed = true;
     setPanel(null);
     editor.view.focus();
     editor.view.dispatch(editor.state.tr.setMeta(pluginKey, 'hide'));
   }
   function openLink() {
-    setUrl(editor.getAttributes('link').href ?? '');
-    setLinkError(false);
-    dismissed.current = false;
+    controls.dismissed = false;
     reveal();
     setPanel('link');
-  }
-  function applyLink() {
-    const href = linkHref(url);
-    if (!href) return setLinkError(true);
-    editor.chain().focus().extendMarkRange('link').unsetMark('rawPaste').setLink({ href }).run();
-    closePanel();
   }
   function applyStyle(value: (typeof styles)[number][0]) {
     if (state.block !== value) {
@@ -181,67 +144,22 @@ function FormattingMenu({
     }
     closePanel();
   }
-  actions.current.keyDown = (event) => {
-    if (
-      !active ||
-      !editor.isEditable ||
-      event.defaultPrevented ||
-      event.isComposing ||
-      editor.view.composing ||
-      event.keyCode === 229
-    )
-      return false;
-    const { doc, selection } = editor.state;
-    if (selection.empty || !doc.textBetween(selection.from, selection.to).trim()) return false;
-    if (
-      isPrimaryModifier(event) &&
-      !event.altKey &&
-      !event.shiftKey &&
-      event.key.toLowerCase() === 'k'
-    ) {
-      event.preventDefault();
-      openLink();
-      return true;
-    }
-    if (
-      event.key === 'Tab' &&
-      !event.shiftKey &&
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !dismissed.current
-    ) {
-      event.preventDefault();
+  actions.current.open = (command) => {
+    if (command === 'link') openLink();
+    else {
       reveal();
       toolbar.current?.querySelector('button')?.focus();
-      return true;
     }
-    if (event.key === 'Escape' && menuVisible()) {
-      event.preventDefault();
-      event.stopPropagation();
-      dismiss();
-      return true;
-    }
-    return false;
   };
   actions.current.escape = () => {
     panel ? closePanel() : dismiss();
   };
 
   useEffect(() => {
-    const key = new PluginKey(`${pluginKey}-keys`);
-    editor.registerPlugin(
-      new Plugin({
-        key,
-        props: {
-          handleKeyDown: (_view, event) => actions.current.keyDown(event),
-        },
-      }),
-      (plugin, plugins) => [plugin, ...plugins],
-    );
-    const select = () => {
-      dismissed.current = false;
-    };
+    controls.open = (command) => actions.current.open(command);
+    if (controls.focusPending && editor.isFocused && !editor.state.selection.empty)
+      controls.open('focus');
+    controls.focusPending = false;
     const reposition = (event: Event) => {
       if (event.target !== editor.view.dom && menuVisible())
         editor.view.dispatch(editor.state.tr.setMeta(pluginKey, 'updatePosition'));
@@ -267,31 +185,36 @@ function FormattingMenu({
         actions.current.escape();
       }
     };
-    editor.on('selectionUpdate', select);
     window.addEventListener('keydown', escape, true);
     document.addEventListener('scroll', reposition, true);
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('focusin', outside, true);
     return () => {
-      editor.off('selectionUpdate', select);
+      controls.open = undefined;
       window.removeEventListener('keydown', escape, true);
       document.removeEventListener('scroll', reposition, true);
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('focusin', outside, true);
-      if (!editor.isDestroyed) editor.unregisterPlugin(key);
     };
-  }, [editor, pluginKey]);
+  }, [controls, editor, pluginKey]);
   useEffect(() => {
     if (!active) editor.view.dispatch(editor.state.tr.setMeta(pluginKey, 'hide'));
   }, [active, editor, pluginKey]);
   useEffect(() => {
-    if (panel === 'link') urlInput.current?.focus();
     const frame = requestAnimationFrame(() => {
-      if (!editor.isDestroyed)
-        editor.view.dispatch(editor.state.tr.setMeta(pluginKey, 'updatePosition'));
+      if (editor.isDestroyed) return;
+      const element = toolbar.current;
+      if (
+        element &&
+        !element.isConnected &&
+        element.style.visibility === 'visible' &&
+        shouldShow({ element })
+      )
+        appendTo().appendChild(element);
+      editor.view.dispatch(editor.state.tr.setMeta(pluginKey, 'updatePosition'));
     });
     return () => cancelAnimationFrame(frame);
-  }, [panel, editor, pluginKey]);
+  }, [panel, editor, pluginKey, appendTo, shouldShow]);
 
   function menuKeyDown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
@@ -316,10 +239,6 @@ function FormattingMenu({
       event.preventDefault();
       event.stopPropagation();
       panel ? closePanel() : dismiss();
-    } else if (panel === 'link' && event.key === 'Enter' && event.target === urlInput.current) {
-      event.preventDefault();
-      event.stopPropagation();
-      applyLink();
     } else if (event.key === 'Tab') {
       const controls = [
         ...(toolbar.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input') ?? []),
@@ -348,57 +267,7 @@ function FormattingMenu({
       onKeyDown={(event) => menuKeyDown(event.nativeEvent ?? event)}
     >
       {panel === 'link' ? (
-        <div className="editor-link-panel">
-          <Link2 size={16} />
-          <input
-            ref={urlInput}
-            type="text"
-            aria-label="Link URL"
-            placeholder="Type or paste a link"
-            value={url}
-            onChange={(event) => {
-              setUrl(event.target.value);
-              setLinkError(false);
-            }}
-            aria-invalid={linkError}
-            aria-describedby={linkError ? `${id}-link-error` : undefined}
-          />
-          {state.link && (
-            <button
-              type="button"
-              className="editor-format-tool"
-              aria-label="Remove link"
-              onClick={() => {
-                editor.chain().focus().extendMarkRange('link').unsetLink().run();
-                closePanel();
-              }}
-            >
-              <Unlink size={16} />
-            </button>
-          )}
-          <button
-            type="button"
-            className="editor-apply-link"
-            aria-label="Apply link"
-            disabled={!url.trim()}
-            onClick={applyLink}
-          >
-            <Check size={16} />
-          </button>
-          <button
-            type="button"
-            className="editor-format-tool"
-            aria-label="Cancel link"
-            onClick={closePanel}
-          >
-            <X size={15} />
-          </button>
-          {linkError && (
-            <div id={`${id}-link-error`} className="editor-link-error" role="alert">
-              Enter a valid website link.
-            </div>
-          )}
-        </div>
+        <EditorLink editor={editor} closePanel={closePanel} />
       ) : (
         <Toolbar.Root ref={bar} className="editor-format-bar" aria-label="Text formatting">
           <Tooltip content="Link" shortcut={shortcutLabel('k', mac)}>

@@ -1,7 +1,9 @@
 import type { AccountUpdate, SessionResponse } from '../../shared/account';
-import { api, ApiError, apiResponse, errorMessage, setRequestAccount } from './api';
+import type { AppState } from '../../shared/contracts';
+import { shorten } from '../../shared/text.ts';
+import { api, ApiError, apiResponse, responseError, errorMessage, setRequestAccount } from './api';
 import { pageDataCache } from './page-data-cache';
-import { applyAccountTheme } from './theme';
+import { applyAccountTheme } from './theme-state';
 
 interface SessionSnapshot {
   session: SessionResponse | null;
@@ -52,6 +54,7 @@ function createSessionStore(
     error: '',
     epoch: 0,
   };
+  let initialState: AppState | undefined;
   const listeners = new Set<() => void>();
   let version = 0;
   let read: AbortController | undefined;
@@ -63,7 +66,8 @@ function createSessionStore(
     snapshot = { ...snapshot, ...change };
     for (const listener of listeners) listener();
   }
-  function accept(session: SessionResponse) {
+  function accept(session: SessionResponse, chat?: AppState) {
+    initialState = chat;
     if (session.user && session.settings && usageRevoked.has(session.user.id))
       session = {
         ...session,
@@ -89,6 +93,7 @@ function createSessionStore(
     });
   }
   function invalidate(error = '', locked = false) {
+    initialState = undefined;
     version++;
     read?.abort();
     mutation?.abort();
@@ -125,9 +130,11 @@ function createSessionStore(
     accept(snapshot.session);
   }
   async function refresh({
+    chat = false,
     conceal = false,
     grantUsageData,
-  }: { conceal?: boolean; grantUsageData?: string } = {}) {
+  }: { chat?: boolean; conceal?: boolean; grantUsageData?: string } = {}) {
+    initialState = undefined;
     if (conceal) invalidate();
     read?.abort();
     const controller = new AbortController();
@@ -136,15 +143,17 @@ function createSessionStore(
     const usageVersion = grantUsageData ? usageVersions.get(grantUsageData) : undefined;
     if (!snapshot.session || conceal) publish({ loading: true, error: '' });
     try {
-      const session = await request<SessionResponse>('/api/session', {
+      const data = await request<SessionResponse & { initialState?: AppState }>('/api/session', {
+        headers: chat ? { 'X-Nod-Initial-State': 'chat' } : undefined,
         signal: controller.signal,
         cache: 'no-store',
       });
       if (controller.signal.aborted || current !== version) return false;
-      if (!validSession(session) || (snapshot.locked && !session.user)) {
+      if (!validSession(data) || (snapshot.locked && !data.user)) {
         invalidate('Your account could not be opened. Try again.', snapshot.locked);
         return false;
       }
+      const { initialState: state, ...session } = data;
       if (
         grantUsageData &&
         session.user?.id === grantUsageData &&
@@ -153,7 +162,7 @@ function createSessionStore(
         usageVersions.get(grantUsageData) === usageVersion
       )
         usageRevoked.delete(grantUsageData);
-      accept(session);
+      accept(session, chat && session.settings?.onboardingCompleted ? state : undefined);
       return true;
     } catch (cause) {
       if (controller.signal.aborted || current !== version) return false;
@@ -215,6 +224,14 @@ function createSessionStore(
       };
     },
     getSnapshot: () => snapshot,
+    initialChat(owner: string) {
+      return owner === snapshot.session?.user?.id ? initialState : undefined;
+    },
+    takeInitialState(owner?: string) {
+      const state = initialState;
+      initialState = undefined;
+      return owner && owner === snapshot.session?.user?.id ? state : undefined;
+    },
     refresh,
     revokeUsageData,
     update,
@@ -234,6 +251,14 @@ export const sessionStore = createSessionStore(
   },
 );
 
+function requestAccess(key: string) {
+  return apiResponse('/api/access', {
+    method: 'POST',
+    redirect: 'error',
+    body: JSON.stringify({ key }),
+  });
+}
+
 export async function claimAccess() {
   const key = new URLSearchParams(window.location.hash.slice(1)).get('access');
   if (!key) return false;
@@ -242,11 +267,25 @@ export async function claimAccess() {
     '',
     window.location.pathname + window.location.search,
   );
-  const response = await apiResponse('/api/access', {
-    method: 'POST',
-    redirect: 'error',
-    body: JSON.stringify({ key }),
-  }).catch(() => undefined);
-  if (!response?.ok) return false;
-  return true;
+  const response = await requestAccess(key).catch(() => undefined);
+  return Boolean(response?.ok);
+}
+
+export async function connectToServer(value: string, onConnected: () => Promise<boolean>) {
+  const key = value.trim();
+  const reason = (message: string) => shorten(message.replaceAll(key, '[redacted]'), 200);
+  try {
+    const response = await requestAccess(key);
+    if (!response.ok) {
+      if (response.status === 401) return 'Check your token and try again.';
+      const { message } = await responseError(response);
+      return `Could not connect (HTTP ${response.status}): ${reason(message)}`;
+    }
+    if (!(await onConnected())) return 'The server session could not be opened.';
+    return '';
+  } catch (cause) {
+    return cause instanceof Error
+      ? `Could not connect: ${reason(cause.message)}`
+      : 'Could not connect. Try again.';
+  }
 }

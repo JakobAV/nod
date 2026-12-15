@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ApprovalState, MessageApproval } from '../../shared/contracts';
 import { errorMessage } from '../lib/api';
-import { ChoiceBadge, ChoiceCopy } from './answer-choices';
-import { AlertCircle, ArrowDown, Check, LoaderCircle, X } from './icons';
+import { ChoiceBadge, ChoiceCopy } from './choice';
+import { AlertCircle, ArrowDown, Check, LoaderCircle, X } from './common-icons';
 import { ServiceLogo } from './service-logo';
 import { Button } from './ui';
 

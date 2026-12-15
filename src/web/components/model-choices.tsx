@@ -103,9 +103,3 @@ export function BotModel({ bot }: { bot: Bot }) {
   if (!data) return null;
   return <ModelPicker manageConnections={false} target={botTarget(data, bot)} />;
 }
-
-export function NodModelName() {
-  const models = useModels();
-  const data = models.data;
-  return <>{data ? (modelOf(data, data.selection)?.name ?? 'Model unavailable') : '…'}</>;
-}

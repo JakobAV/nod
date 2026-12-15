@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ComponentProps } from 'react';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { post } from '../lib/api';
-import { ArrowUpRight } from './icons';
+import { ArrowUpRight } from './common-icons';
 import { useUnmountOnClose } from './unmount-on-close';
 
 const collisionAvoidance = { fallbackAxisSide: 'none' } as const;

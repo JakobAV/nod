@@ -10,6 +10,9 @@ export {
   type ScheduleFrequency,
 } from '../../shared/schedule-timing';
 
+export const newPlanPrompt =
+  'Help me create a schedule. Ask me one question at a time to work out what to do and when.';
+
 export function scheduleExpression(
   frequency: ScheduleFrequency,
   time: string,

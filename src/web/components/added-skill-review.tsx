@@ -5,7 +5,7 @@ import {
   skillTitle,
   type AddedSkillPreview,
 } from '../../shared/memory';
-import { cn } from '../lib/utils';
+import { clsx as cn } from 'clsx';
 import { ChevronDown, FileCode } from './icons';
 import { Notice } from './ui';
 

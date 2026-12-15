@@ -456,7 +456,7 @@ jobs:
         run: node desktop/scripts/build-windows.mjs
       - name: Check WSL recovery and occupied install locations
         run: node desktop/scripts/check-windows.mjs
-      - name: Set up on the latest release, update to this build and start again
+      - name: Install the latest release, update, restart and check the sidebar and picker avatars
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

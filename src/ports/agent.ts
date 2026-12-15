@@ -145,6 +145,7 @@ export interface RuntimeContext {
     attachments?: MessageAttachment[];
   };
   history: Array<{
+    id?: string;
     role: string;
     text: string;
     audioCaption?: string;
@@ -389,6 +390,7 @@ export interface AgentSessionOptions extends ExecutionScope {
   contextRestart?: string;
   keepWarm?(): Promise<boolean>;
   systemPrompt: string;
+  sharedSystemPrompt?: string;
   ownerContext?: string;
   compactInstructions?: { systemPrompt: string; ownerContext?: string };
   tools: AgentTool[];

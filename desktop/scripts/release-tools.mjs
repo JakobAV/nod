@@ -1,8 +1,19 @@
 import { spawn } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
-import { cp, mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  lstat,
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { runtimePlatform } from './runtime-inputs.mjs';
@@ -238,6 +249,23 @@ export function signingArguments(configuration) {
     configuration.keychain,
     configuration.mode === 'developer-id' ? '--timestamp' : '--timestamp=none',
   ];
+}
+
+export async function linkDuplicateFiles(paths) {
+  const seen = new Map();
+  for (const path of paths) {
+    if (!(await lstat(path)).isFile()) continue;
+    const hash = createHash('sha256')
+      .update(await readFile(path))
+      .digest('hex');
+    const original = seen.get(hash);
+    if (!original) {
+      seen.set(hash, path);
+      continue;
+    }
+    await rm(path);
+    await symlink(relative(dirname(path), original), path);
+  }
 }
 
 export async function nativeFiles(root) {

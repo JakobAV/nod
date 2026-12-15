@@ -1,21 +1,11 @@
-import {
-  Blocks,
-  CalendarClock,
-  FileText,
-  Gauge,
-  MessageCircle,
-  Send,
-  Vault,
-} from '../components/icons';
-
 export const sidebarItems = [
-  { path: '/', label: 'Chat', key: '1', icon: MessageCircle },
-  { path: '/artifacts', label: 'Artifacts', key: '7', icon: FileText },
-  { path: '/tasks', label: 'Scheduled', key: '2', icon: CalendarClock },
-  { path: '/apps', label: 'Apps', key: '3', icon: Blocks },
-  { path: '/channels', label: 'Channels', key: '4', icon: Send },
-  { path: '/usage', label: 'Usage', key: '5', icon: Gauge },
-  { path: '/vault', label: 'Vault', key: '6', icon: Vault },
+  { path: '/', label: 'Chat', key: '1' },
+  { path: '/artifacts', label: 'Artifacts', key: '7' },
+  { path: '/tasks', label: 'Scheduled', key: '2' },
+  { path: '/apps', label: 'Apps', key: '3' },
+  { path: '/channels', label: 'Channels', key: '4' },
+  { path: '/usage', label: 'Usage', key: '5' },
+  { path: '/vault', label: 'Vault', key: '6' },
 ] as const;
 
 type NavigationGuard = (path: string, proceed: () => void) => boolean;
@@ -153,17 +143,7 @@ export function navigate(path: string) {
   if (!navigationGuard || navigationGuard(path, proceed)) proceed();
 }
 
-export function isEditingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    (Boolean(
-      target.closest(
-        'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"], [role="combobox"]',
-      ),
-    ) ||
-      isEditingTarget(target.shadowRoot?.activeElement ?? null))
-  );
-}
+export { isEditingTarget } from './focus';
 
 export function isPrimaryModifier(
   event: Pick<KeyboardEvent, 'metaKey' | 'ctrlKey'>,

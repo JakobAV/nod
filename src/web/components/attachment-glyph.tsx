@@ -9,7 +9,7 @@ import {
   FileVideo,
   Presentation,
   Workflow,
-} from './icons';
+} from './common-icons';
 import { attachmentKind } from '../lib/attachment-kind';
 
 export function FileGlyph({

@@ -1,0 +1,11 @@
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!patches/**
+!docs/src/content/docs/**
+!desktop/scripts/postgres-binaries.mjs
+!desktop/scripts/release-tools.mjs
+!desktop/scripts/runtime-inputs.mjs
+!desktop/scripts/runtime-build-lock.json
+!desktop/licenses/postgresql.md

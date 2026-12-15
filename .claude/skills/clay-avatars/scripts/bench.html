@@ -17,10 +17,11 @@
       const q = Object.fromEntries(new URLSearchParams(location.search));
       const out = { run: q.run, sizes: [], stills: {}, lost: false };
       try {
-        const { createClay, clayAvailable, subscribeClayAvailability } =
-          await import('./clay/clay.js');
+        const { createClay } = await import('./clay/clay.js');
+        const avatarModule = await import('./clay/avatar.js');
+        const { clayAvailable, subscribeClayAvailability } = avatarModule;
         const { restPose } = await import('./clay/rig.js');
-        const { CHARACTERS, HEAD, FACE, BODY } = await import('./clay/catalog.js');
+        const { CHARACTERS, HEAD, FACE, BODY, NOD_CHARACTER } = await import('./clay/catalog.js');
         const { COLORS } = await import('./clay/palette.js');
         const probe = document.createElement('canvas').getContext('webgl2');
         const info = probe && probe.getExtension('WEBGL_debug_renderer_info');
@@ -62,12 +63,10 @@
           body: 'none',
           ...extra,
         });
-        const timed = [
-          look('blob', 0, { head: 'cap' }),
-          look('owl', 5, { face: 'shades', body: 'bowtie' }),
-          look('robot', 3, { head: 'headphones' }),
-          look('diamond', 6),
-        ].filter((l) => l.character in CHARACTERS);
+        const timed = ['owl', 'blob', 'fox', 'robot', 'planet', 'diamond']
+          .filter((character) => character in CHARACTERS)
+          .slice(0, 4)
+          .map((character, i) => look(character, i + 3));
         const N = Number(q.n);
         const mount = (size, cfg) => {
           const host = document.createElement('div');
@@ -164,24 +163,34 @@
         }
 
         if (q.stills === '1') {
-          const looks = Object.keys(CHARACTERS).map((c, i) => [c, look(c, i)]);
+          const characters = [
+            ...Object.keys(CHARACTERS),
+            ...(NOD_CHARACTER ? [NOD_CHARACTER] : []),
+          ];
+          const looks = characters.map((c, i) => [c, look(c, i)]);
           for (const [part, ids] of [
             ['head', HEAD],
             ['face', FACE],
             ['body', BODY],
           ]) {
-            for (const id of Object.keys(ids).filter((k) => k !== 'none'))
+            for (const id of Object.keys(ids ?? {}).filter((k) => k !== 'none'))
               looks.push([`blob+${id}`, look('blob', 0, { [part]: id })]);
           }
-          for (const [name, cfg] of looks) {
-            for (const size of [38, 136]) {
-              const { host, clay, canvas } = mount(size, cfg);
-              clay.render(restPose(), 0);
-              out.stills[`${name}@${size}`] = canvas.toDataURL('image/png');
-              clay.destroy();
-              host.remove();
+          const finishes = avatarModule.setFinish ? ['paper', 'flat'] : [''];
+          for (const finish of finishes) {
+            if (finish) avatarModule.setFinish(finish);
+            for (const [name, cfg] of looks) {
+              for (const size of [38, 136]) {
+                const { host, clay, canvas } = mount(size, cfg);
+                clay.render(restPose(), 0);
+                out.stills[`${name}${finish === 'flat' ? ' flat' : ''}@${size}`] =
+                  canvas.toDataURL('image/png');
+                clay.destroy();
+                host.remove();
+              }
             }
           }
+          if (avatarModule.setFinish) avatarModule.setFinish('paper');
         }
         out.lost = !clayAvailable();
       } catch (err) {

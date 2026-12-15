@@ -91,7 +91,7 @@ export function createMemoryRecall(options: {
         delete bounded.audioCaption;
         return bounded;
       });
-    if (!notes.length && !recent.length && !context.relatedConversation?.length) return;
+    if (!notes.length && !context.relatedConversation?.length) return;
     const planDeadline = AbortSignal.timeout(1_000);
     const parsed = planSchema.safeParse(
       options.curator.configured && canContinue()

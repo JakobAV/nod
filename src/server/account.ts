@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AccountUpdate, AccountUser, SessionResponse } from '../shared/account.ts';
 import { logFailure } from '../ports/failure-log.ts';
+import type { AppState } from '../shared/contracts.ts';
 import type { AccountStore } from './account-store.ts';
 import { analyticsModel, snapshotAnalytics, type Analytics } from './analytics.ts';
 import { captureSettingChanges } from './analytics-settings.ts';
@@ -193,10 +194,37 @@ export function createAccountSession(options: {
       return false;
     }
   }
-  function register(app: FastifyInstance) {
-    app.get('/api/session', async (_request, reply) => {
+  function register(
+    app: FastifyInstance,
+    chat?: { ownerId: string; readState(): Promise<AppState> },
+  ) {
+    app.get('/api/session', async (request, reply) => {
       reply.header('cache-control', 'no-store');
-      return response();
+      if (!guard(request, reply)) return;
+      const version = accountVersion;
+      const session = await response();
+      if (
+        request.headers['x-nod-initial-state'] !== 'chat' ||
+        !session.settings?.onboardingCompleted ||
+        chat?.ownerId !== owner
+      )
+        return session;
+      let initialState: AppState | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        initialState = await Promise.race([
+          chat.readState(),
+          new Promise<undefined>((resolve) => {
+            timer = setTimeout(() => resolve(undefined), 100);
+          }),
+        ]);
+      } catch (cause) {
+        logFailure('initial_chat_failed', cause);
+      } finally {
+        clearTimeout(timer);
+      }
+      if (version !== accountVersion || pending) return response();
+      return initialState ? { ...session, initialState } : session;
     });
     app.post('/api/account/model-setup', async (request, reply) => {
       if (!guard(request, reply)) return;

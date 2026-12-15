@@ -1,3 +1,4 @@
+import './browser.css';
 import { Monitor } from '../components/icons';
 import { BrowserScreen } from '../components/browser-screen';
 import { Loading, Notice } from '../components/ui';

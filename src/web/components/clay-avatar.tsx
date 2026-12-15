@@ -14,7 +14,7 @@ export function ClayAvatar({
   animated = true,
   paused = false,
   ground = false,
-  ghost = false,
+  arrive = false,
   bleed = 1,
   pokeable = false,
   instant = false,
@@ -27,7 +27,7 @@ export function ClayAvatar({
   animated?: boolean;
   paused?: boolean;
   ground?: boolean;
-  ghost?: boolean;
+  arrive?: boolean;
   bleed?: number;
   pokeable?: boolean;
   instant?: boolean;
@@ -40,9 +40,7 @@ export function ClayAvatar({
   const initialConfig = useRef(config);
   const initialState = useRef(state);
   const initialPaused = useRef(paused);
-  const prevKey = useRef(
-    `${config.character}:${config.color}:${config.head}:${config.face}:${config.body}`,
-  );
+  const prevKey = useRef(`${config.character}:${config.color}`);
   initialConfig.current = config;
   initialState.current = state;
   initialPaused.current = paused;
@@ -51,28 +49,28 @@ export function ClayAvatar({
     const host = hostRef.current;
     if (!host || !available) return;
     const current = initialConfig.current;
-    prevKey.current = `${current.character}:${current.color}:${current.head}:${current.face}:${current.body}`;
+    prevKey.current = `${current.character}:${current.color}`;
     const instance = createAvatar(
       host,
       { ...current, state: initialState.current },
-      { animated, paused: initialPaused.current, ground, ghost, bleed },
+      { animated, paused: initialPaused.current, ground, arrive, bleed },
     );
     avatarRef.current = instance;
     return () => {
       instance.destroy();
       avatarRef.current = null;
     };
-  }, [available, animated, ground, ghost, bleed]);
+  }, [available, animated, ground, arrive, bleed]);
 
   useEffect(() => {
     const instance = avatarRef.current;
     if (!instance) return;
-    const key = `${config.character}:${config.color}:${config.head}:${config.face}:${config.body}`;
+    const key = `${config.character}:${config.color}`;
     if (key !== prevKey.current) {
       prevKey.current = key;
       instance.set(config, { instant });
     }
-  }, [config.character, config.color, config.head, config.face, config.body, instant]);
+  }, [config.character, config.color, instant]);
 
   useEffect(() => {
     const instance = avatarRef.current;

@@ -1,6 +1,6 @@
 import { useId, useRef } from 'react';
 import { Popover } from '@base-ui/react/popover';
-import { Bug, X } from './icons';
+import { Bug, X } from './common-icons';
 import { BrandMark } from './brand';
 import { Button, PopoverPositioner } from './ui';
 import { useUnmountOnClose } from './unmount-on-close';
@@ -32,7 +32,10 @@ export function FeedbackLauncher({
         title="Report bug"
         aria-describedby={shown ? description : undefined}
         data-discovery={shown || undefined}
-        onClick={onFeedback}
+        onClick={() => {
+          launcher.current?.focus({ preventScroll: true });
+          onFeedback();
+        }}
       >
         <Bug size={16} aria-hidden="true" />
       </Button>

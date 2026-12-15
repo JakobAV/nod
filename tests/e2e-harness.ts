@@ -27,7 +27,14 @@ export type NodState = {
   threadId: string;
   messages: NodMessage[];
   tasks: NodTask[];
-  bots: Array<{ id: string; name: string; job: string; status: string }>;
+  bots: Array<{
+    id: string;
+    name: string;
+    job: string;
+    status: string;
+    question: string | null;
+    lastMessage: { text: string } | null;
+  }>;
   turns: Array<{ id: string; status: string; error: string | null }>;
 };
 
@@ -56,11 +63,13 @@ const requestData = (text: string) => {
 
 function scriptedReply(messages: Entry[]): {
   hold?: string;
+  fail?: string;
   call?: { name: string; arguments: Parameters<typeof fauxToolCall>[1] };
   text?: string;
 } {
   const finished = messages.findLastIndex(
-    (entry) => entry.role === 'assistant' && entry.stopReason === 'stop',
+    (entry) =>
+      entry.role === 'assistant' && ['stop', 'aborted', 'error'].includes(entry.stopReason ?? ''),
   );
   const current = messages.slice(finished + 1);
   let task: { id: string } | undefined;
@@ -69,15 +78,16 @@ function scriptedReply(messages: Entry[]): {
   let note = '';
   let background = false;
   const pending: OwnerRequest[] = [];
-  for (const entry of current) {
+  for (const [index, entry] of messages.entries()) {
     if (entry.role !== 'user') continue;
     const data = requestData(textOf(entry));
-    const text = data?.currentInstruction;
-    const id = data?.messageId ?? data?.currentMessageId;
-    if (data?.task && typeof data.task === 'object') task = data.task as { id: string };
     if (data?.bot && typeof data.bot === 'object') bot = data.bot as { id: string; name: string };
     if (Array.isArray(data?.bots)) bots = data.bots as Array<{ name: string }>;
     note = /Yours is (team\/[\w-]+\.md)/.exec(textOf(entry))?.[1] ?? note;
+    if (index <= finished) continue;
+    const text = data?.currentInstruction;
+    const id = data?.messageId ?? data?.currentMessageId;
+    if (data?.task && typeof data.task === 'object') task = data.task as { id: string };
     if (data?.mode === 'background') background = true;
     if (typeof text === 'string') pending.push({ id: typeof id === 'string' ? id : '', text });
   }
@@ -94,26 +104,32 @@ function scriptedReply(messages: Entry[]): {
   });
   const said = pending.map((request) => request.text).join(' / ');
   const usedBotTool = calls.some((call) => call.includes('tools.bot('));
-  if (bot && !task && !background && !said.startsWith('task:')) {
-    const steer = /^steer: ([0-9a-f-]{36})$/.exec(said);
-    if (steer)
-      return calls.some((call) => call.includes('\\"reply\\"'))
-        ? {
-            text: `Steer: ${current
-              .filter((entry) => entry.role === 'toolResult')
-              .map(textOf)
-              .join(' ')}`,
-          }
-        : { call: tool('task', { action: 'reply', ids: [steer[1]] }) };
+  const results = () =>
+    current
+      .filter((entry) => entry.role === 'toolResult')
+      .map(textOf)
+      .join(' ');
+  if (!task && !background) {
+    if (said.startsWith('fail:')) return { fail: said };
+    const probe = /^seen: (\S+)$/.exec(said);
+    if (probe) {
+      const needle = [...probe[1]!].reverse().join('');
+      const places = new Set<string>();
+      messages.forEach((entry, index) => {
+        const text = textOf(entry);
+        if (!text.includes(needle)) return;
+        const fields = Object.entries(requestData(text) ?? {}).filter(([, value]) =>
+          JSON.stringify(value).includes(needle),
+        );
+        const names = fields.length ? fields.map(([field]) => field) : [entry.role];
+        for (const name of names) places.add(`${index > finished ? 'now' : 'past'}.${name}`);
+      });
+      return { text: `Seen: ${places.size ? [...places].sort().join(' ') : 'no'}` };
+    }
     const direct = /^call: (\w+) (\{.*\})$/.exec(said);
     if (direct)
       return calls.some((call) => call.includes(`tools.${direct[1]}(`))
-        ? {
-            text: `Result: ${current
-              .filter((entry) => entry.role === 'toolResult')
-              .map(textOf)
-              .join(' ')}`,
-          }
+        ? { text: `Result: ${results()}` }
         : {
             call: {
               name: 'codemode',
@@ -122,6 +138,24 @@ function scriptedReply(messages: Entry[]): {
               },
             },
           };
+    if (said.startsWith('remember:'))
+      return calls.some((call) => call.includes('memory_learn'))
+        ? { text: `Remembered: ${results()}` }
+        : {
+            call: {
+              name: 'codemode',
+              arguments: {
+                code: `try { console.log(JSON.stringify(await tools.memory({ action: 'memory_learn', args: {} }))); } catch (error) { console.log(String(error?.message ?? error)); }`,
+              },
+            },
+          };
+  }
+  if (bot && !task && !background && !said.startsWith('task:')) {
+    const steer = /^steer: ([0-9a-f-]{36})$/.exec(said);
+    if (steer)
+      return calls.some((call) => call.includes('\\"reply\\"'))
+        ? { text: `Steer: ${results()}` }
+        : { call: tool('task', { action: 'reply', ids: [steer[1]] }) };
     const rename = /^rename yourself: (.+)$/.exec(said);
     if (rename && !usedBotTool)
       return { call: tool('bot', { action: 'update', id: bot.id, name: rename[1] }) };
@@ -142,7 +176,7 @@ function scriptedReply(messages: Entry[]): {
             }),
           };
     return {
-      hold: said.startsWith('hold:') ? said : undefined,
+      hold: pending.find((request) => request.text.startsWith('hold:'))?.text,
       text: `${bot.name}: ${said} | note ${note} | bots ${bots.map(({ name }) => name).join(',')}`,
     };
   }
@@ -210,6 +244,10 @@ for (const id of ids) await tools.nod({ action: 'schedule_pause', args: { id } }
         },
       };
     if (gmailCheck.text.includes('Use the fixture page if Gmail is unavailable.')) {
+      if (!requestCalls.some((part) => part.name === 'nod_tool_search'))
+        return {
+          call: { name: 'nod_tool_search', arguments: { query: 'nod_browser' } },
+        };
       if (!requestCalls.some((part) => part.name === 'nod_browser'))
         return {
           call: { name: 'nod_browser', arguments: { action: 'open', url: 'https://example.com/' } },
@@ -397,6 +435,33 @@ async function serve() {
         : { run: false };
     },
   };
+  const memory = {
+    id: 'scripted-memory',
+    configured: true,
+    async curate(request: { task: string; input: object }) {
+      const input = request.input as { current?: { m: number; text: string } };
+      const fact = /^remember: (.+)$/.exec(input.current?.text ?? '')?.[1];
+      if (request.task !== 'remember' || !fact) return { ops: [] };
+      return {
+        ops: [
+          {
+            op: 'add',
+            sensitive: false,
+            area: 'about',
+            slug: fact
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-|-$/g, '')
+              .slice(0, 40),
+            text: fact,
+            fact: { kind: 'fact', entities: [] },
+            m: [input.current!.m],
+            quote: fact,
+          },
+        ],
+      };
+    },
+  };
   const traces = createModelTraces();
   const application = await createApplication(
     {
@@ -417,6 +482,17 @@ async function serve() {
               if (next.hold && !(await waitForGate(gate(directory, next.hold), signal))) {
                 const aborted = fauxAssistantMessage('', { stopReason: 'aborted' });
                 stream.push({ type: 'error', reason: 'aborted', error: aborted });
+                return;
+              }
+              if (next.fail) {
+                stream.push({
+                  type: 'error',
+                  reason: 'error',
+                  error: fauxAssistantMessage('', {
+                    stopReason: 'error',
+                    errorMessage: `Scripted failure for ${next.fail}`,
+                  }),
+                });
                 return;
               }
               const message = next.call
@@ -455,6 +531,7 @@ async function serve() {
       keyStore: { id: 'scripted', configured: true, getKey: async () => key },
       model: { provider: 'openai', name: 'scripted', configured: true },
       ...(process.env.NOD_E2E_CHECKER === '1' ? { onboardingCurator: checker } : {}),
+      ...(process.env.NOD_E2E_MEMORY === '1' ? { memoryCurator: memory } : {}),
     },
     { heartbeat: false },
   );
@@ -473,6 +550,7 @@ async function freePort() {
 export async function startNod(
   options: {
     checker?: boolean;
+    memory?: boolean;
     nodeEnv?: string;
     appOutage?: 'session' | 'search';
   } = {},
@@ -508,6 +586,7 @@ export async function startNod(
         PORT: String(port),
         NODE_ENV: options.nodeEnv ?? 'test',
         ...(options.checker ? { NOD_E2E_CHECKER: '1' } : {}),
+        ...(options.memory ? { NOD_E2E_MEMORY: '1' } : {}),
         ...(options.appOutage ? { NOD_E2E_APP_OUTAGE: options.appOutage } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],

@@ -11,7 +11,7 @@ import { formatCardExpiry, VaultItemForm } from '../components/vault-item-form';
 import { VaultCardPayments } from '../components/vault-card';
 import { VaultImportDialog } from '../components/vault-import-dialog';
 import { originLabel } from '../lib/vault-name';
-import { cn } from '../lib/utils';
+import { clsx as cn } from 'clsx';
 import { Loading, Notice, SearchField } from '../components/ui';
 
 function subtitle(item: VaultListEntry) {

@@ -473,8 +473,7 @@
   overflow-wrap: anywhere;
 }
 .chat-page .working-text > div:not([hidden]),
-.chat-page .working-text > .live-line-current,
-.chat-page .working-details > .message-work {
+.chat-page .working-text > .live-line-current {
   display: flex;
   align-items: center;
   min-height: 28px;
@@ -491,6 +490,73 @@
   background-clip: text;
   -webkit-text-fill-color: transparent;
   animation: working-shine 2.4s linear infinite;
+}
+.chat-page .working-text > .working-task {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 28px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chat-page .working-task:is(:hover, :focus-visible) .working-task-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chat-page .working-task[data-needs] .working-task-title {
+  color: var(--accent);
+}
+.chat-page .working-avatar {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.chat-page .working-avatar:has(.working-badge) {
+  margin-right: 6px;
+}
+.chat-page .working-badge {
+  position: absolute;
+  right: -8px;
+  bottom: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--foreground);
+  box-shadow: 0 0 0 2px var(--background);
+  color: var(--background);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+  cursor: pointer;
+  transition: scale 0.15s ease;
+  animation: working-badge-in 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.chat-page .working-badge:is(:hover, [aria-expanded='true']) {
+  scale: 1.12;
+}
+.chat-page .working-badge[data-needs] {
+  background: var(--accent);
+}
+@keyframes working-badge-in {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 .chat-page .working-receipt {
   color: var(--muted-foreground);
@@ -509,6 +575,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .chat-page .working-badge {
+    animation: none;
+  }
   .chat-page .working-text .live-line-current {
     animation: none;
     background: none;
@@ -1426,4 +1495,12 @@ button.task-chip:is(:hover, :focus-visible) {
   .task-mark-orbit {
     animation: none;
   }
+}
+
+.chat-bottom .model-setup {
+  min-height: 0;
+  padding: 24px 0;
+}
+.chat-bottom .model-setup > .brand-glyph {
+  display: none;
 }

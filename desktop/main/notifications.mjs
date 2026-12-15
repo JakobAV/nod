@@ -317,12 +317,7 @@ export function watchAssistantMessages({ request, onMessage, onState, retryMs = 
           message: {
             id,
             role: 'assistant',
-            text:
-              bot.status === 'needs_you' && bot.question
-                ? bot.question
-                : bot.lastMessage?.from === 'bot'
-                  ? bot.lastMessage.text
-                  : '',
+            text: bot.lastMessage?.from === 'bot' ? bot.lastMessage.text : '',
           },
           bot: { id: bot.id, name: bot.name },
         });

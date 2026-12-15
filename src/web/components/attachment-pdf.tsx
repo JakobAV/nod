@@ -221,21 +221,27 @@ export default function PdfPreview({
   useEffect(() => {
     const element = scroll.current;
     if (!element) return;
+    let frame = 0;
     const resize = () => {
-      if (element.clientWidth && element.clientHeight)
+      const { clientWidth: width, clientHeight: height } = element;
+      if (width && height) {
         setSize((current) =>
-          current.width === element.clientWidth && current.height === element.clientHeight
-            ? current
-            : { width: element.clientWidth, height: element.clientHeight },
+          current.width === width && current.height === height ? current : { width, height },
         );
+      }
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(resize);
     };
     resize();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
     observer?.observe(element);
-    window.addEventListener('resize', resize);
+    if (!observer) window.addEventListener('resize', schedule);
     return () => {
       observer?.disconnect();
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', schedule);
+      cancelAnimationFrame(frame);
     };
   }, [document, failed]);
   const fail = useRef(() => setFailed(true)).current;

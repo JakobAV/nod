@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Menu } from '@base-ui/react/menu';
-import { cn } from '../lib/utils';
+import { clsx as cn } from 'clsx';
 import { useUnmountOnClose } from './unmount-on-close';
 
 const collisionAvoidance = { fallbackAxisSide: 'none' } as const;
@@ -123,6 +123,7 @@ export function ActionMenuPopup({
   side = 'bottom',
   sideOffset = 8,
   anchor,
+  search,
   children,
   ...props
 }: Omit<Menu.Popup.Props, 'className' | 'finalFocus' | 'ref' | 'onKeyDownCapture'> & {
@@ -134,6 +135,7 @@ export function ActionMenuPopup({
   side?: Menu.Positioner.Props['side'];
   sideOffset?: number;
   anchor?: Menu.Positioner.Props['anchor'];
+  search?: ReactElement;
 }) {
   return (
     <Menu.Portal>
@@ -149,10 +151,18 @@ export function ActionMenuPopup({
         <Menu.Popup
           {...props}
           {...menu.popup}
+          role={search ? 'dialog' : 'menu'}
           aria-label={label}
           className={cn('menu action-menu-surface', className)}
         >
-          {children}
+          {search}
+          {search ? (
+            <div className="menu-list" role="menu" aria-label={label}>
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </Menu.Popup>
       </Menu.Positioner>
     </Menu.Portal>

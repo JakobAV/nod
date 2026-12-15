@@ -1,19 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { FileActions, fileDrag, prepareFile } from './file-actions';
-import type { Artifact, Message } from '../../shared/contracts';
-import { presentationSchema } from '../../shared/presentation';
+import type { Artifact } from '../../shared/contracts';
+import { messageFiles } from './attachment-files';
 import { attachmentKind, fileSize, fileType } from '../lib/attachment-kind';
 import { FileGlyph } from './attachment-glyph';
-import { AudioPlayer } from './audio-player';
+import { AudioPlayer } from './media-players';
 import { SharedMessageCard } from './shared-message-card';
 import { useArtifactDrawer } from './artifact-context';
 import { observeAnalyticsView } from '../lib/analytics';
-import {
-  ImageGallery,
-  ownedArtifactUrl,
-  type AttachmentTrigger,
-  type ImagePreview,
-} from './attachment-images';
+import { ImageGallery, type AttachmentTrigger, type ImagePreview } from './attachment-images';
 import type { loadPreviewPdf, PreviewPdfDocument, PreviewPdfLoading } from './attachment-pdf';
 
 type LoadPdf = typeof loadPreviewPdf;
@@ -240,57 +235,6 @@ function DocumentCard({
   );
 }
 
-function messageFiles(attachments: Artifact[]) {
-  const owned = [...new Map(attachments.map((artifact) => [artifact.id, artifact])).values()]
-    .filter((artifact) => ownedArtifactUrl(artifact.url))
-    .map((artifact): ImagePreview => ({ ...artifact, downloadUrl: artifact.url }));
-  const animated = owned.some(
-    (item) =>
-      item.source === 'sticker' &&
-      ['sticker', 'video'].includes(attachmentKind(item.mimeType ?? '', item.name) ?? ''),
-  );
-  const preview = (item: ImagePreview) =>
-    animated &&
-    (item.source === 'sticker-preview' ||
-      (item.source === 'sticker' &&
-        item.name === 'sticker-preview.jpg' &&
-        item.mimeType === 'image/jpeg'));
-  const all = owned.filter((item) => !preview(item));
-  const visual = all.filter((item) =>
-    ['image', 'video', 'sticker'].includes(attachmentKind(item.mimeType ?? '', item.name) ?? ''),
-  );
-  return {
-    all,
-    visual,
-    rest: all.filter((item) => !visual.includes(item)),
-  };
-}
-
-export function conversationFiles(
-  messages: (Pick<Message, 'attachments'> & Partial<Pick<Message, 'id' | 'presentation'>>)[],
-) {
-  const files = messages.flatMap((message) => {
-    const { all } = messageFiles(message.attachments);
-    const parsed = presentationSchema.safeParse(message.presentation);
-    const presentation: ImagePreview[] =
-      message.id &&
-      parsed.success &&
-      !['image', 'apps', 'pass', 'bug-report', 'schedule-run'].includes(parsed.data.type)
-        ? [
-            {
-              id: `presentation:${message.id}`,
-              url: '',
-              name: parsed.data.title,
-              size: 0,
-              presentation: parsed.data,
-            },
-          ]
-        : [];
-    return [...presentation, ...all];
-  });
-  return [...new Map(files.map((file) => [file.id, file])).values()];
-}
-
 export function MessageAttachments({
   attachments,
   loadDocument = defaultLoadPdf,
@@ -300,7 +244,13 @@ export function MessageAttachments({
 }) {
   const drawer = useArtifactDrawer();
   const container = useRef<HTMLDivElement>(null);
-  const { visual, rest } = messageFiles(attachments);
+  const visual: ImagePreview[] = [];
+  const rest: ImagePreview[] = [];
+  for (const file of messageFiles(attachments)) {
+    const kind = attachmentKind(file.mimeType ?? '', file.name);
+    if (kind === 'image' || kind === 'video' || kind === 'sticker') visual.push(file);
+    else rest.push(file);
+  }
   const exposure = JSON.stringify(
     [...visual.slice(0, 4), ...rest].map((item) => [item.id, item.mimeType, item.name]),
   );

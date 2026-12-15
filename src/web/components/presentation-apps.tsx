@@ -27,6 +27,7 @@ export function ConnectApps({
     Boolean(apps.data?.some((item) => item.slug === slug && item.status === 'connected'));
   const signIn = useAppSignIn({
     entry: 'chat',
+    connection: entry,
     name,
     onSettled: () => void apps.refresh(),
     onSetup: (url) => navigate(url),

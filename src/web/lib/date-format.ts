@@ -4,7 +4,7 @@ import {
   clockOptions,
   formattingLocale,
   localeRegion,
-  timeZoneRegion,
+  regionTimeZones,
 } from '../../shared/date-locale';
 
 export interface DateFormat {
@@ -90,9 +90,25 @@ function browserTimeZone() {
   return validTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? current.timeZone;
 }
 
-export function resolveBrowserRegion() {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (!browserRegions.has(timeZone)) browserRegions.set(timeZone, timeZoneRegion(timeZone));
+export function* resolveBrowserRegion() {
+  const timeZone = browserTimeZone();
+  if (!browserRegions.has(timeZone)) {
+    let match = null;
+    if (timeZone !== 'UTC' && !timeZone.startsWith('Etc/')) {
+      let start = performance.now();
+      for (const [region, zones] of regionTimeZones([browserRegion(), ...regions])) {
+        if (zones.includes(timeZone)) {
+          match = region;
+          break;
+        }
+        if (performance.now() - start >= 3) {
+          yield;
+          start = performance.now();
+        }
+      }
+    }
+    browserRegions.set(timeZone, match);
+  }
   for (const listener of listeners) listener();
 }
 

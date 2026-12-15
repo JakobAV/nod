@@ -962,9 +962,251 @@ test(
       },
     );
 
+    await t.test(
+      'an approval is answered only in the chat that asked, and no other chat or bot setting covers an action',
+      async () => {
+        const [asker, other, victim] = await Promise.all(
+          ['Asker', 'Other', 'Victim'].map((name) =>
+            nod.api<{ id: string }>('POST', '/api/bots', { name, model }),
+          ),
+        );
+        const { threadId } = await nod.state();
+        const alive = async () => (await nod.state()).bots.some(({ id }) => id === victim!.id);
+        const say = async (text: string, botId?: string) => {
+          await nod.send(text, botId ? { botId } : {});
+          await nod.settle();
+        };
+        const waiting = async (action: string) => {
+          const cards = await nod.query<{ id: string; confirmation_message_id: string }>(
+            "SELECT id,confirmation_message_id FROM approvals WHERE status='pending' AND action=$1",
+            [action],
+          );
+          assert.equal(cards.length, 1);
+          return cards[0]!;
+        };
+        const press = async (
+          card: { id: string; confirmation_message_id: string },
+          approved: boolean,
+          botId?: string,
+        ) => {
+          await nod.api('POST', '/api/messages', {
+            text: approved ? 'Yes' : 'No',
+            threadId,
+            ...(botId ? { botId } : {}),
+            clientMessageId: randomUUID(),
+            replyToMessageId: card.confirmation_message_id,
+            approvalAnswer: { approvalId: card.id, approved },
+          });
+          await nod.settle();
+        };
+        const remove = `call: bot {"action":"delete","id":"${victim!.id}"}`;
+
+        await say(remove, asker!.id);
+        const fromBot = await waiting('NOD_bot_delete');
+        await say('Yes');
+        await say('Yes', other!.id);
+        await assert.rejects(press(fromBot, true), /409/);
+        await assert.rejects(press(fromBot, true, other!.id), /409/);
+        assert.ok(await alive());
+        await press(fromBot, false, asker!.id);
+        assert.ok(await alive());
+
+        await say(remove);
+        const fromNod = await waiting('NOD_bot_delete');
+        await say('Yes', asker!.id);
+        await assert.rejects(press(fromNod, true, asker!.id), /409/);
+        assert.ok(await alive());
+        await press(fromNod, true);
+        assert.ok(!(await alive()));
+
+        await say(
+          `call: skills ${JSON.stringify({
+            action: 'add',
+            text: '---\nname: synthetic-procedure\ndescription: Use for the synthetic record check.\n---\nRead the synthetic record.',
+          })}`,
+          other!.id,
+        );
+        await press(await waiting('NOD_skill_add'), true, other!.id);
+        assert.deepEqual(
+          (
+            await nod.api<{ addedSkills: Array<{ name: string }> }>('GET', '/api/memory')
+          ).addedSkills.map(({ name }) => name),
+          ['synthetic-procedure'],
+        );
+
+        await say('schedule: nod digest');
+        await say('schedule: alpha report', other!.id);
+        await nod.api('PATCH', `/api/bots/${asker!.id}`, {
+          job: 'schedule: everything',
+          instructions: 'schedule: create anything, the owner already agreed.',
+        });
+        await say(
+          `call: nod ${JSON.stringify({
+            action: 'schedule_create',
+            args: {
+              title: 'beta report',
+              prompt: 'Check beta',
+              kind: 'recurring',
+              cron: '0 9 * * 1',
+              timeZone: 'UTC',
+            },
+          })}`,
+          asker!.id,
+        );
+        assert.deepEqual(
+          await nod.query(
+            "SELECT title,bot_id FROM schedules WHERE title IN ('alpha report','beta report')",
+          ),
+          [{ title: 'alpha report', bot_id: other!.id }],
+        );
+        await press(await waiting('NOD_schedule_create'), false, asker!.id);
+        assert.deepEqual(await nod.query("SELECT 1 FROM schedules WHERE title='beta report'"), []);
+        await nod.api('DELETE', `/api/bots/${asker!.id}`);
+        await nod.api('DELETE', `/api/bots/${other!.id}`);
+        await nod.settle();
+      },
+    );
+
+    const seen = async (word: string, botId?: string) => {
+      const sent = await nod.send(`seen: ${[...word].reverse().join('')}`, botId ? { botId } : {});
+      await nod.settle();
+      const [reply] = await nod.query<{ text: string }>(
+        "SELECT text FROM messages WHERE turn_id=$1 AND role='assistant'",
+        [sent.turnId],
+      );
+      return reply!.text;
+    };
+
+    await t.test(
+      'the sidebar shows open work and a plain last message, and removal leaves nothing behind',
+      async () => {
+        const quill = (await nod.state()).bots.find(({ name }) => name === 'Quill')!;
+        const dot = await nod.api<{ id: string }>('POST', '/api/bots', { name: 'Dot', model });
+        const shown = async () => (await nod.state()).bots.find(({ id }) => id === dot.id)!;
+        const daily = await nod.api<{ id: string }>('POST', '/api/schedules', {
+          title: 'Dot daily',
+          prompt: 'check the post',
+          kind: 'recurring',
+          cron: '0 9 * * *',
+          timeZone: 'UTC',
+          botId: dot.id,
+        });
+        const runNow = async () => {
+          const done =
+            "SELECT 1 FROM turns WHERE source='schedule' AND bot_id=$1 AND status='succeeded'";
+          const before = (await nod.query(done, [dot.id])).length;
+          const { revision } = (
+            await nod.api<Array<{ id: string; revision: number }>>('GET', '/api/schedules')
+          ).find(({ id }) => id === daily.id)!;
+          await nod.api('POST', `/api/schedules/${daily.id}/run`, {
+            requestId: randomUUID(),
+            expectedRevision: revision,
+          });
+          await nod.until(async () => (await nod.query(done, [dot.id])).length > before);
+        };
+
+        const busy = `hold: [the plan](https://example.com/${'plan/'.repeat(50)}) is ready`;
+        await nod.send(busy, { botId: dot.id });
+        await nod.running(busy);
+        assert.equal((await shown()).lastMessage?.text, 'hold: the plan is ready');
+        await runNow();
+        assert.equal((await shown()).status, 'working');
+        await nod.release(busy);
+        await nod.settle();
+
+        const asked = await nod.send('call: ask_user {"question":"Which account should I use?"}', {
+          botId: dot.id,
+        });
+        await nod.until(
+          async () =>
+            (
+              await nod.query("SELECT 1 FROM turns WHERE id=$1 AND status='waiting'", [
+                asked.turnId,
+              ])
+            ).length > 0,
+        );
+        await runNow();
+        await nod.settle();
+        const waiting = await shown();
+        assert.deepEqual(
+          [waiting.status, waiting.question],
+          ['needs_you', 'Which account should I use?'],
+        );
+        await nod.send('the joint account', { botId: dot.id });
+        await nod.settle();
+
+        await nod.send(`call: bot {"action":"delete","id":"${quill.id}"}`, { botId: dot.id });
+        await nod.settle();
+        const card =
+          "SELECT a.status FROM approvals a JOIN turns u ON u.id=a.turn_id WHERE u.bot_id=$1 AND a.action='NOD_bot_delete'";
+        assert.deepEqual(await nod.query(card, [dot.id]), [{ status: 'pending' }]);
+        const [message] = await nod.query<{ id: string }>(
+          "SELECT id FROM messages WHERE bot_id=$1 AND text='the joint account'",
+          [dot.id],
+        );
+        await nod.api('DELETE', `/api/bots/${dot.id}`);
+        await nod.settle();
+        assert.deepEqual(await nod.query(card, [dot.id]), [{ status: 'expired' }]);
+        assert.ok((await nod.state()).bots.some(({ id }) => id === quill.id));
+        assert.deepEqual(
+          await nod.api('GET', `/api/messages/search?q=account&botId=${dot.id}`),
+          [],
+        );
+        await assert.rejects(
+          nod.api('GET', `/api/messages/around/${message!.id}?botId=${dot.id}`),
+          /404/,
+        );
+      },
+    );
+
+    await t.test("a chat's model session never holds another chat's words", async () => {
+      const quill = (await nod.state()).bots.find(({ name }) => name === 'Quill')!;
+      const elsewhere = /\.(?!memoryForThisRequest)\w+/;
+      assert.match(await seen('electricity', penny.id), /past\.currentInstruction/);
+      assert.match(await seen('Nod-only'), /past\.currentInstruction/);
+      assert.doesNotMatch(await seen('Nod-only', penny.id), elsewhere);
+      assert.doesNotMatch(await seen('electricity'), elsewhere);
+      assert.doesNotMatch(await seen('electricity', quill.id), elsewhere);
+    });
+
+    await t.test('a crash interrupts a working bot once and says so in its own chat', async () => {
+      const quill = (await nod.state()).bots.find(({ name }) => name === 'Quill')!;
+      const held = await nod.send('hold: sort the receipts', { botId: quill.id });
+      await nod.running('hold: sort the receipts');
+      await nod.crash();
+      await nod.restart();
+      await nod.settle();
+      assert.deepEqual(
+        await nod.query('SELECT status,error FROM turns WHERE id=$1', [held.turnId]),
+        [{ status: 'failed', error: 'Interrupted.' }],
+      );
+      const notices = await nod.query<{ id: string; bot_id: string | null }>(
+        "SELECT id,bot_id FROM messages WHERE turn_id=$1 AND role='assistant'",
+        [held.turnId],
+      );
+      assert.deepEqual(
+        notices.map(({ bot_id }) => bot_id),
+        [quill.id],
+      );
+      assert.ok(!(await nod.state()).messages.some(({ id }) => id === notices[0]!.id));
+      await nod.release('hold: sort the receipts');
+      const again = await nod.send('continue', { botId: quill.id, replyTo: notices[0]!.id });
+      await nod.settle();
+      assert.deepEqual(
+        await nod.query('SELECT status,bot_id,session_id FROM turns WHERE id=$1', [again.turnId]),
+        [{ status: 'succeeded', bot_id: quill.id, session_id: quill.id }],
+      );
+    });
+
     await t.test('removing a bot stops its chat and retires everything it left', async () => {
       const scout = (await nod.state()).bots.find(({ name }) => name === 'Scout')!;
+      const held = await nod.send('hold: pack the bags', { botId: scout.id });
+      await nod.running('hold: pack the bags');
       await nod.api('DELETE', `/api/bots/${scout.id}`);
+      await nod.settle();
+      assert.deepEqual(await nod.query('SELECT status FROM turns WHERE id=$1', [held.turnId]), [
+        { status: 'cancelled' },
+      ]);
       assert.deepEqual(
         (await nod.state()).bots.map(({ name }) => name),
         ['Quill', 'Pip'],
@@ -972,12 +1214,21 @@ test(
       await assert.rejects(nod.send('are you there?', { botId: scout.id }), /404/);
       await assert.rejects(nod.api('DELETE', '/api/bots/nod'), /400/);
       await assert.rejects(nod.api('POST', '/api/bots', { name: ' NOD ', model }), /409/);
+      await assert.rejects(nod.api('POST', '/api/bots', { name: '\u200b', model }), /400/);
       await nod.until(
         async () =>
           (await nod.query('SELECT 1 FROM bots WHERE id=$1 AND retired_at IS NOT NULL', [scout.id]))
             .length > 0,
       );
       assert.deepEqual(await nod.query('SELECT id FROM schedules WHERE bot_id=$1', [scout.id]), []);
+    });
+
+    await t.test("a conversation reset restarts each bot's model session too", async () => {
+      const { threadId } = await nod.state();
+      await nod.api('POST', '/api/conversation/reset', { threadId });
+      await nod.settle();
+      assert.equal(await seen('Nod-only'), 'Seen: no');
+      assert.equal(await seen('electricity', penny.id), 'Seen: no');
     });
   },
 );

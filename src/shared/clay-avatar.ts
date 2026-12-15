@@ -1,51 +1,19 @@
 export const clayCharacters = [
-  'blob',
-  'diamond',
-  'pill',
-  'bolt',
-  'star',
-  'ghost',
   'drop',
-  'cube',
-  'sphere',
-  'clover',
-  'hexagon',
-  'triangle',
-  'robot',
-  'pet',
-  'rover',
-  'computer',
-  'ufo-2',
-  'helmet',
-  'bear',
+  'ball',
+  'ghost',
+  'heart',
+  'flower',
+  'planet',
+  'crystal',
+  'pencil',
+  'fox',
+  'cat',
   'dog',
-  'penguin-2',
-  'duck',
-  'mushroom',
-  'floppy',
   'owl',
-  'elephant',
-  'octopus',
-  'hedgehog',
-  'phone',
-  'tv',
-  'monitor',
-  'handheld',
-  'top',
-  'unicycle',
-  'floppy-bot',
-  'cloud',
-  'crystal-kite',
-  'crystal-scoop-wide',
-  'invader',
-  'pixel-heart',
-  'pixel-skull',
-  'pixel-cat',
-  'pixel-slime',
-  'pixel-rocket',
-  'pixel-cactus',
-  'pixel-potion',
-  'pixel-star',
+  'frog',
+  'penguin',
+  'duck',
 ] as const;
 
 export const clayColors = [
@@ -59,65 +27,58 @@ export const clayColors = [
   'ink',
 ] as const;
 
-export const clayHeadAccessories = [
-  'none',
-  'cap',
-  'beanie',
-  'headband',
-  'headphones',
-  'pencil',
-] as const;
-
-export const clayFaceAccessories = ['none', 'goggles', 'shades', 'cateye'] as const;
-
-export const clayBodyAccessories = ['none', 'bowtie'] as const;
-
-export type ClayCharacter = (typeof clayCharacters)[number];
+export type ClayCharacter = (typeof clayCharacters)[number] | 'nod';
 export type ClayColor = (typeof clayColors)[number];
-export type ClayHeadAccessory = (typeof clayHeadAccessories)[number];
-export type ClayFaceAccessory = (typeof clayFaceAccessories)[number];
-export type ClayBodyAccessory = (typeof clayBodyAccessories)[number];
 
 export interface ClayAvatarConfig {
   character: ClayCharacter;
   color: ClayColor;
-  head: ClayHeadAccessory;
-  face: ClayFaceAccessory;
-  body: ClayBodyAccessory;
 }
 
-export const defaultNodClayAvatar: ClayAvatarConfig = {
-  character: 'blob',
-  color: 'pink',
-  head: 'cap',
-  face: 'none',
-  body: 'none',
+export const defaultNodClayAvatar: ClayAvatarConfig = { character: 'nod', color: 'pink' };
+export const defaultBotClayAvatar: ClayAvatarConfig = { character: 'ball', color: 'pink' };
+
+const formerLookalikes: Record<string, ClayCharacter> = {
+  sphere: 'ball',
+  diamond: 'crystal',
+  'crystal-kite': 'crystal',
+  'crystal-scoop-wide': 'crystal',
+  clover: 'flower',
+  bear: 'dog',
+  'penguin-2': 'penguin',
+  'pixel-heart': 'heart',
+  'pixel-cat': 'cat',
 };
 
-const characterSet = new Set<string>(clayCharacters);
-const colorSet = new Set<string>(clayColors);
-const headSet = new Set<string>(clayHeadAccessories);
-const faceSet = new Set<string>(clayFaceAccessories);
-const bodySet = new Set<string>(clayBodyAccessories);
-
-const bareStyles = new Set<string>([
+const formerCharacters = new Set([
+  'blob',
+  'pill',
+  'bolt',
+  'star',
+  'cube',
+  'hexagon',
+  'triangle',
   'robot',
   'pet',
+  'rover',
+  'computer',
+  'ufo-2',
+  'helmet',
+  'mushroom',
+  'floppy',
+  'elephant',
+  'octopus',
+  'hedgehog',
   'phone',
   'tv',
-  'computer',
-  'helmet',
   'monitor',
-  'rover',
   'handheld',
   'top',
   'unicycle',
   'floppy-bot',
-  'ufo-2',
+  'cloud',
   'invader',
-  'pixel-heart',
   'pixel-skull',
-  'pixel-cat',
   'pixel-slime',
   'pixel-rocket',
   'pixel-cactus',
@@ -125,76 +86,32 @@ const bareStyles = new Set<string>([
   'pixel-star',
 ]);
 
-const creatures = new Set<string>([
-  'bear',
-  'dog',
-  'penguin-2',
-  'owl',
-  'duck',
-  'elephant',
-  'octopus',
-  'hedgehog',
-]);
-const creatureWear = new Set<string>(['pencil', 'goggles', 'shades', 'cateye']);
-
-export function clayCanWear(character: string) {
-  return !bareStyles.has(character);
+function formerCharacter(saved: string, value: string): ClayCharacter | null {
+  if (Object.hasOwn(formerLookalikes, saved)) return formerLookalikes[saved]!;
+  if (!formerCharacters.has(saved)) return null;
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+  return clayCharacters[(hash >>> 0) % clayCharacters.length]!;
 }
 
-export function clayCanWearItem(character: string, item: string) {
-  if (!clayCanWear(character)) return false;
-  return !creatures.has(character) || creatureWear.has(item);
-}
-
-export function clayFitAccessories(config: ClayAvatarConfig): ClayAvatarConfig {
-  const fits = (item: string) => item === 'none' || clayCanWearItem(config.character, item);
-  return {
-    ...config,
-    head: fits(config.head) ? config.head : 'none',
-    face: fits(config.face) ? config.face : 'none',
-    body: fits(config.body) ? config.body : 'none',
-  };
-}
+const characterSet = new Set<string>(clayCharacters);
+const colorSet = new Set<string>(clayColors);
+const formerAccessory = /^[hfb]=[a-z]+$/;
 
 export function formatClayAvatar(config: ClayAvatarConfig): string {
-  const { head, face, body } = clayFitAccessories(config);
-  const parts = [`clay:${config.character}:${config.color}`];
-  if (head !== 'none') parts.push(`h=${head}`);
-  if (face !== 'none') parts.push(`f=${face}`);
-  if (body !== 'none') parts.push(`b=${body}`);
-  return parts.join(':');
+  return `clay:${config.character}:${config.color}`;
 }
 
 export function parseClayAvatar(value: string): ClayAvatarConfig | null {
   if (!value.startsWith('clay:')) return null;
-  const parts = value.split(':');
-  if (parts.length < 3 || parts.length > 6) return null;
-  const [, character, color, ...rest] = parts;
-  if (!character || !color || !characterSet.has(character) || !colorSet.has(color)) return null;
-  if (!clayCanWear(character) && rest.length > 0) return null;
-  let head: ClayHeadAccessory = 'none';
-  let face: ClayFaceAccessory = 'none';
-  let body: ClayBodyAccessory = 'none';
-  const seen = new Set<string>();
-  for (const part of rest) {
-    const eq = part.indexOf('=');
-    if (eq !== 1) return null;
-    const slot = part[0]!;
-    const item = part.slice(2);
-    if (item === 'none' || seen.has(slot)) return null;
-    seen.add(slot);
-    if (slot === 'h' && headSet.has(item)) head = item as ClayHeadAccessory;
-    else if (slot === 'f' && faceSet.has(item)) face = item as ClayFaceAccessory;
-    else if (slot === 'b' && bodySet.has(item)) body = item as ClayBodyAccessory;
-    else return null;
-  }
-  return clayFitAccessories({
-    character: character as ClayCharacter,
-    color: color as ClayColor,
-    head,
-    face,
-    body,
-  });
+  const [, saved, color, ...rest] = value.split(':');
+  if (!saved || !color || !colorSet.has(color) || rest.length > 3) return null;
+  if (!rest.every((part) => formerAccessory.test(part))) return null;
+  const character = characterSet.has(saved)
+    ? (saved as ClayCharacter)
+    : formerCharacter(saved, value);
+  if (!character) return null;
+  return { character, color: color as ClayColor };
 }
 
 export function isClayAvatar(value: string): boolean {
@@ -202,15 +119,15 @@ export function isClayAvatar(value: string): boolean {
 }
 
 export const defaultBotClayPresets: readonly string[] = [
-  'bear:mint',
-  'owl:sky',
-  'robot:tangerine',
-  'ghost:iris',
-  'hedgehog:leaf',
-  'star:butter',
-  'dog:tangerine',
-  'clover:mint',
+  'owl:mint',
+  'fox:tangerine',
   'duck:butter',
+  'dog:sky',
+  'cat:iris',
+  'frog:leaf',
+  'ghost:ink',
+  'penguin:sky',
+  'flower:pink',
 ].map((preset) => `clay:${preset}`);
 
 export function pickBotClayAvatar(usedAvatars: readonly string[]): string {

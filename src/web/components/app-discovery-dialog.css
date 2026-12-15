@@ -26,6 +26,9 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.app-discovery-dialog form > p > code {
+  user-select: all;
+}
 .app-discovery-setup {
   display: flex;
   width: fit-content;
@@ -98,11 +101,4 @@
 }
 .app-discovery-details .app-discovery-setup {
   margin: 12px 0 0 -12px;
-}
-.app-discovery-client {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  font-size: var(--text-control);
 }

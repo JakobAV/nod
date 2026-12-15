@@ -9,20 +9,25 @@ import {
   botJobLimit,
   botName,
   botNameLimit,
+  botOpenSources,
+  type BotOpenSource,
   type Bot,
   avatarUpload,
   type BotStatus,
 } from '../shared/bots.ts';
 import { pickBotClayAvatar } from '../shared/clay-avatar.ts';
+import { plainText } from '../shared/plain-text.ts';
 import type { ModelSelection } from '../shared/models.ts';
 import { modelSelectionInput } from './models.ts';
 import { activeThreadSql } from './history.ts';
 import { cancellationTransaction } from './db.ts';
 import { afterCommit, transaction } from './transaction.ts';
 import { activeThread, cancelTurns, lockThread } from './thread.ts';
+import { waitingTurnSql } from './turn-chain.ts';
 import { refresh } from './events.ts';
 import { localArtifacts } from './artifacts.ts';
 import { logFailure } from './failure-log.ts';
+import { snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 
 type Queryable = Pick<PoolClient, 'query'>;
 
@@ -60,12 +65,8 @@ export const botDelete = z.object({ id: z.uuid() }).strict();
 
 type BotChange = z.infer<typeof botChange>;
 
-function failure(message: string, statusCode = 400, code?: string) {
-  return Object.assign(new Error(message), {
-    statusCode,
-    notRun: true,
-    ...(code ? { code } : {}),
-  });
+function failure(message: string, statusCode = 400) {
+  return Object.assign(new Error(message), { statusCode, notRun: true });
 }
 
 const statusOf = (status: string | null): BotStatus =>
@@ -77,8 +78,31 @@ const statusOf = (status: string | null): BotStatus =>
         ? 'failed'
         : 'idle';
 
+const setup = (job: string, instructions: string) => ({
+  job: job.trim() !== '',
+  instructions: (!instructions.trim()
+    ? 'none'
+    : instructions.trim().length < 200
+      ? 'short'
+      : 'long') as 'none' | 'short' | 'long',
+});
+
+const ageOf = (created: Date) => {
+  const hours = (Date.now() - created.getTime()) / 3_600_000;
+  return hours < 1
+    ? 'under_hour'
+    : hours < 24
+      ? 'under_day'
+      : hours < 168
+        ? 'under_week'
+        : 'week_or_more';
+};
+
+const turnsOf = (count: number) =>
+  count === 0 ? 'none' : count < 3 ? 'one_to_two' : count < 10 ? 'three_to_nine' : 'ten_or_more';
+
 const line = (text: string, limit: number) => {
-  const flat = text.replace(/\s+/gu, ' ').trim();
+  const flat = plainText(text.slice(0, 4000));
   return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
 };
 
@@ -91,6 +115,7 @@ export function createBots(options: {
   removeSchedule?: (id: string) => Promise<unknown>;
   retireWorkspace?: (bot: { id: string; uid: number }) => Promise<unknown>;
   offerThemes?: (id: string) => void;
+  analytics?: CaptureAnalytics;
 }) {
   const { pool, ownerId } = options;
 
@@ -115,7 +140,8 @@ export function createBots(options: {
          last.role AS last_role,last.text AS last_text,last.created_at AS last_at,latest.id AS latest_id,latest.created_at AS latest_at
        FROM bots b
        LEFT JOIN LATERAL (SELECT u.id,u.status FROM turns u WHERE u.owner_id=b.owner_id AND u.bot_id=b.id
-         ORDER BY u.created_at DESC,u.id DESC LIMIT 1) t ON true
+         ORDER BY CASE WHEN ${waitingTurnSql('u')} THEN 0 WHEN u.status='running' THEN 1 ELSE 2 END,
+           u.created_at DESC,u.id DESC LIMIT 1) t ON true
        LEFT JOIN LATERAL (SELECT m.text FROM messages m WHERE t.status='waiting' AND m.owner_id=b.owner_id
          AND m.turn_id=t.id AND m.role='assistant' AND m.hidden_at IS NULL AND m.text<>''
          ORDER BY m.created_at DESC,m.id DESC LIMIT 1) q ON true
@@ -173,11 +199,7 @@ export function createBots(options: {
       )
     ).rows[0];
     if (taken || name.toLowerCase() === 'nod')
-      throw failure(
-        `${taken?.name ?? 'Nod'} is already taken. Pick another name.`,
-        409,
-        'bot_name_in_use',
-      );
+      throw failure(`${taken?.name ?? 'Nod'} is already taken. Pick another name.`, 409);
     return name;
   }
 
@@ -215,7 +237,9 @@ export function createBots(options: {
       avatar?: string;
       model?: ModelSelection;
     },
+    source?: BotOpenSource | 'chat',
   ) {
+    const capture = snapshotAnalytics(options.analytics);
     const name = await freeName(client, profile.name);
     let avatar = profile.avatar;
     if (avatar === undefined) {
@@ -256,6 +280,15 @@ export function createBots(options: {
        VALUES($1,$2,'assistant',$3,$4,$5,clock_timestamp())`,
       [randomUUID(), ownerId, greeting, thread.id, id],
     );
+    afterCommit(client, () =>
+      capture?.({
+        event: 'bot_created',
+        properties: {
+          ...(source ? { source } : {}),
+          ...setup(profile.job ?? '', profile.instructions ?? ''),
+        },
+      }),
+    );
     return id;
   }
 
@@ -284,12 +317,16 @@ export function createBots(options: {
     );
   }
 
-  async function remove(client: PoolClient, threadId: string, id: string) {
-    const current = await client.query(
-      'SELECT 1 FROM bots WHERE id=$1 AND owner_id=$2 AND archived_at IS NULL',
-      [id, ownerId],
-    );
-    if (!current.rowCount) throw failure('This bot was already removed.', 404);
+  async function remove(client: PoolClient, threadId: string, id: string, actor: 'user' | 'agent') {
+    const capture = snapshotAnalytics(options.analytics);
+    const current = (
+      await client.query<{ created_at: Date; turns: number }>(
+        `SELECT b.created_at,(SELECT count(*)::int FROM turns t WHERE t.owner_id=b.owner_id AND t.bot_id=b.id) AS turns
+         FROM bots b WHERE b.id=$1 AND b.owner_id=$2 AND b.archived_at IS NULL`,
+        [id, ownerId],
+      )
+    ).rows[0];
+    if (!current) throw failure('This bot was already removed.', 404);
     const { browsers } = await cancelTurns(client, threadId, { botId: id });
     await client.query(
       'UPDATE bots SET archived_at=now(),updated_at=now() WHERE id=$1 AND owner_id=$2',
@@ -303,7 +340,16 @@ export function createBots(options: {
       'UPDATE schedules SET enabled=false,revision=revision+1 WHERE bot_id=$1 AND owner_id=$2',
       [id, ownerId],
     );
+    await client.query(
+      `UPDATE approvals a SET status='expired' FROM turns u
+       WHERE u.id=a.turn_id AND u.owner_id=a.owner_id AND a.owner_id=$2 AND u.bot_id=$1 AND a.status='pending'`,
+      [id, ownerId],
+    );
     afterCommit(client, () => {
+      capture?.({
+        event: 'bot_deleted',
+        properties: { actor, age: ageOf(current.created_at), turns: turnsOf(current.turns) },
+      });
       for (const browser of browsers.filter((item) => item !== id))
         void options
           .clearBrowser?.(browser)
@@ -342,12 +388,14 @@ export function createBots(options: {
           name: z.string(),
           avatar: botAvatarSchema.optional(),
           model: modelSelectionInput.optional(),
+          source: z.enum(botOpenSources).optional(),
         })
         .strict()
         .parse(request.body ?? {});
+      const { source, ...rest } = profile;
       const id = await transaction(async (client) => {
         await lockThread(client, ownerId);
-        return create(client, profile);
+        return create(client, rest, source);
       }, pool);
       refresh();
       options.offerThemes?.(id);
@@ -370,7 +418,7 @@ export function createBots(options: {
           ownerId,
           id,
         ]);
-        await remove(client, (await lockThread(client, ownerId)).id, id);
+        await remove(client, (await lockThread(client, ownerId)).id, id, 'user');
       }, pool);
       refresh();
       return { ok: true };

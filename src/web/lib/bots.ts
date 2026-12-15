@@ -1,13 +1,11 @@
 import { createContext } from 'react';
 import type { Activity } from '../../shared/contracts';
 import type { Bot } from '../../shared/bots';
-import { plainText } from './markdown';
 
 export type { Bot };
 
 export const botPath = (id: string) => `/bot/${id}`;
-export const botIdOf = (path: string) =>
-  /^\/bot\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(path)?.[1];
+export { botIdOf } from '../../shared/app-links';
 
 const cursorKey = (ownerId: string) => `nod.bot-cursors.${ownerId}`;
 
@@ -39,13 +37,6 @@ export function botActivity(activity: Activity[] | undefined, id: string) {
   return activity?.find((item) => item.botId === id);
 }
 
-export function botLine(bot: Bot) {
-  if (bot.status === 'needs_you' && bot.question) return `Needs you: ${plainText(bot.question)}`;
-  const last = bot.lastMessage;
-  if (!last) return bot.job || 'No messages yet';
-  return last.from === 'owner' ? `You: ${plainText(last.text)}` : plainText(last.text);
-}
-
 export const ChatBot = createContext<string | undefined>(undefined);
 
 export function focusMessage(messageId: string, botId?: string) {
@@ -55,3 +46,9 @@ export function focusMessage(messageId: string, botId?: string) {
 }
 
 export const ChatBots = createContext<Bot[]>([]);
+
+export function toast(text: string) {
+  window.dispatchEvent(new CustomEvent('nod:toast', { detail: text }));
+}
+
+export const botsChanged = () => window.dispatchEvent(new Event('nod:bots-changed'));

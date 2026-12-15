@@ -694,10 +694,8 @@
   gap: 12px;
   justify-content: space-between;
   min-width: 0;
-  min-height: 52px;
   padding: 8px 10px;
   border: 0;
-  border-radius: var(--menu-item-radius);
   color: var(--foreground);
   background: transparent;
   font-size: var(--text-control);

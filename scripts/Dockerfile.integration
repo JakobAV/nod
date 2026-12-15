@@ -7,6 +7,11 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 RUN corepack enable && pnpm install --frozen-lockfile && pnpm store prune
+COPY desktop/scripts/ ./desktop/scripts/
+COPY desktop/licenses/postgresql.md ./desktop/licenses/
+RUN apt-get update && apt-get install -y --no-install-recommends xz-utils \
+    && node desktop/scripts/postgres-binaries.mjs \
+    && rm -rf /root/.cache/nod/postgres /var/lib/apt/lists/*
 COPY docs/src/content/docs ./docs/src/content/docs
 RUN chmod -R a+rX /app/docs
 USER node

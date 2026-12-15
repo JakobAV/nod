@@ -38,12 +38,13 @@ export async function loadWaitingTurnSql(source: string): Promise<(alias: string
   return legacy.waitingTurnSql ?? ((alias) => `${alias}.status='waiting'`);
 }
 
-export type Provider = 'openai' | 'anthropic' | 'openrouter';
+export type Provider = 'openai' | 'anthropic' | 'openrouter' | 'bifrost';
 
 export interface Model {
   provider: Provider;
   name: string;
   apiKey: string;
+  baseUrl?: string;
   effort?: ModelEffort;
 }
 
@@ -51,7 +52,10 @@ export const keyVariables: Record<Provider, string> = {
   openai: 'OPENAI_API_KEY',
   anthropic: 'ANTHROPIC_API_KEY',
   openrouter: 'OPENROUTER_API_KEY',
+  bifrost: 'BIFROST_API_KEY',
 };
+
+export const defaultBifrostBaseUrl = 'https://bifrost.n8n.cloud';
 
 export async function loadEnvironment() {
   return {
@@ -65,17 +69,33 @@ function selectModel(
   provider: string = environment.LLM_PROVIDER || 'openai',
   name = environment.LLM_MODEL,
 ): Model {
-  if (provider !== 'openai' && provider !== 'anthropic' && provider !== 'openrouter')
+  if (
+    provider !== 'openai' &&
+    provider !== 'anthropic' &&
+    provider !== 'openrouter' &&
+    provider !== 'bifrost'
+  )
     throw new Error(
-      'Choose the openai, anthropic or openrouter provider, for example openai/gpt-6.1-sol or openrouter/moonshotai/kimi-k3.',
+      'Choose the openai, anthropic, openrouter or bifrost provider, for example openai/gpt-6.1-sol or bifrost/anthropic/claude-opus-5-5.',
     );
   const apiKey = environment[keyVariables[provider]];
   if (!apiKey) throw new Error(`Set ${keyVariables[provider]} to run ${provider} models.`);
-  if (provider === 'openrouter' && !name)
-    throw new Error('Name the OpenRouter model, for example openrouter/moonshotai/kimi-k3.');
+  if ((provider === 'openrouter' || provider === 'bifrost') && !name)
+    throw new Error(
+      provider === 'bifrost'
+        ? 'Name the Bifrost model, for example bifrost/anthropic/claude-opus-5-5.'
+        : 'Name the OpenRouter model, for example openrouter/moonshotai/kimi-k3.',
+    );
   const model = name || agentModels[provider];
   if (!model) throw new Error(`Name the ${provider} model.`);
-  return { provider, name: model, apiKey };
+  return {
+    provider,
+    name: model,
+    apiKey,
+    ...(provider === 'bifrost'
+      ? { baseUrl: environment.BIFROST_BASE_URL || defaultBifrostBaseUrl }
+      : {}),
+  };
 }
 
 export async function approvalOrder(pool: pg.Pool) {
@@ -204,6 +224,7 @@ export async function startStack(options: {
   process.env.NODE_ENV = 'production';
   process.env.DEV_INSPECTOR = 'true';
   process.env[keyVariables[model.provider]] = model.apiKey;
+  if (model.baseUrl) process.env.BIFROST_BASE_URL = model.baseUrl;
   process.chdir(appSource);
 
   let containerStarted = false;
@@ -404,7 +425,10 @@ export async function startStack(options: {
         provider: model.provider,
         model: model.name,
         credentials: {
-          [model.provider]: { type: 'api_key', key: model.apiKey },
+          [model.provider]:
+            model.provider === 'bifrost'
+              ? { type: 'endpoint', url: model.baseUrl ?? defaultBifrostBaseUrl, key: model.apiKey }
+              : { type: 'api_key', key: model.apiKey },
         },
       },
     });
@@ -471,6 +495,7 @@ export async function startStack(options: {
             model: model.name,
             apiKey: model.apiKey,
             resolve: (choice) => models.resolve(false, choice),
+            resolveLight: (choice) => models.resolveClassification(false, choice),
             sessionRoot,
           }),
         ),
@@ -515,7 +540,7 @@ export async function startStack(options: {
               ).createOpenAIRelevanceClassifier({ apiKey: environment.OPENAI_API_KEY }),
             }
           : {}),
-        ...((typesafe || model.provider !== 'anthropic') &&
+        ...((typesafe || (model.provider !== 'anthropic' && model.provider !== 'bifrost')) &&
         existsSync(join(appSource, 'src/providers/decisions.ts'))
           ? {
               decisions: (

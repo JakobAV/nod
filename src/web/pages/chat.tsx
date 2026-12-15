@@ -15,7 +15,14 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { ArrowDown, Check, CornerUpLeft, LoaderCircle, Repeat, Route } from '../components/icons';
+import {
+  ArrowDown,
+  Check,
+  CornerUpLeft,
+  LoaderCircle,
+  Repeat,
+  Route,
+} from '../components/common-icons';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 
 const TraceDrawer = lazy(() =>
@@ -29,28 +36,31 @@ import type {
   Message,
   MessageHistoryPage,
   SubmitMessageResponse,
+  Task,
 } from '../../shared/contracts';
+import { taskHeadline } from '../../shared/task-status';
 import type { SuggestedTask, TaskSuggestions } from '../../shared/onboarding';
 import type { TrustView } from '../../shared/trust';
 import { describeModelFailure } from '../../shared/model-quota';
 import { appPages } from '../../shared/app-links';
-import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
-import { AnswerChoices } from '../components/answer-choices';
+import { choiceAnswerText } from '../../shared/answer-text';
+import type { QuestionAnswer } from '../../shared/answer-choices';
 import { integrationMetadata, integrationServices } from '../../shared/integrations';
 import { moreIdeasLead, senderApps, senderOfferClose } from '../../shared/sender-apps';
 import { reconnectable } from '../../shared/onboarding';
 import { SignInActions, signInIssue } from '../components/connect-row';
 import { useAppSignIn } from '../hooks/use-app-sign-in';
 import { navigate } from '../lib/navigation';
-import { presentationChoices, presentationText } from '../../shared/presentation';
+import { usePresentations } from '../hooks/use-presentations';
 import { classifyVerificationReply, securityCodeIn } from '../../shared/verification-code';
 import { ChatTools } from '../components/chat-tools';
 import { ServiceLogo } from '../components/service-logo';
 import { Composer, type ComposerHandle, type ComposerSendResult } from '../components/composer';
 import type { Bot } from '../lib/bots';
-import { MessageBubble, WorkLabel, type MessageWork } from '../components/message';
-import { conversationFiles } from '../components/attachment-card';
-import { ArtifactWorkspace } from '../components/artifact-drawer';
+import { usePanel } from '../components/bots';
+import { AnswerChoices, MessageBubble, type MessageWork } from '../components/message';
+import { conversationFiles, reuseFile } from '../components/attachment-files';
+import { ArtifactWorkspace } from '../components/artifact-workspace';
 import { PrivateEntryWorkspace } from '../components/private-entry';
 import { PhoneOfferCard } from '../components/phone-offer';
 import { BrandMark } from '../components/brand';
@@ -75,7 +85,7 @@ import { TaskChip } from '../components/task-stack';
 import { recordingSource } from '../lib/recording';
 import { money } from '../lib/money';
 import type { ImagePreview } from '../components/attachment-images';
-import { reuseFile } from '../components/file-actions';
+
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import {
   hasUnreadHistory,
@@ -154,29 +164,96 @@ function Welcome() {
     </div>
   );
 }
-function WorkingAvatar({ chat }: { chat?: Bot }) {
-  return chat ? (
-    <BotAvatar name={chat.name} avatar={chat.avatar} size="md" state="thinking" />
-  ) : (
-    <NodAvatar size="md" state="thinking" />
+const asksYou = (task: Task) => task.status === 'needs_you' || task.status === 'failed';
+const askWords = (task: Task) =>
+  task.status === 'failed' ? `${task.title} failed` : `${task.title} needs you`;
+
+function openTask(task: Task, botId?: string) {
+  const opened = !window.dispatchEvent(
+    new CustomEvent('nod:open-task', { detail: { taskId: task.id }, cancelable: true }),
+  );
+  if (!opened && task.messageId)
+    window.dispatchEvent(
+      new CustomEvent('nod:focus-message', {
+        detail: { messageId: task.messageId, taskId: task.id, ...(botId ? { botId } : {}) },
+      }),
+    );
+}
+
+function TaskBadge({ tasks }: { tasks: Task[] }) {
+  const panel = usePanel();
+  const asking = tasks.find(asksYou);
+  const words = asking
+    ? askWords(asking)
+    : tasks.length === 1
+      ? `${tasks[0]!.title} is running`
+      : `${tasks.length} tasks running`;
+  return (
+    <Tooltip content={words}>
+      <button
+        type="button"
+        className="working-badge"
+        data-needs={asking ? true : undefined}
+        aria-label={`${words}. Show tasks`}
+        aria-expanded={panel.shown}
+        aria-controls="bot-panel"
+        onClick={panel.toggle}
+      >
+        {asking ? '?' : tasks.length}
+      </button>
+    </Tooltip>
   );
 }
+
+function WorkingAvatar({ chat, tasks = [] }: { chat?: Bot; tasks?: Task[] }) {
+  return (
+    <span className="working-avatar">
+      {chat ? (
+        <BotAvatar name={chat.name} avatar={chat.avatar} size="md" state="thinking" />
+      ) : (
+        <NodAvatar size="md" state="thinking" />
+      )}
+      {tasks.length > 0 && (
+        <TaskBadge key={tasks.map((task) => `${task.id}:${asksYou(task)}`).join()} tasks={tasks} />
+      )}
+    </span>
+  );
+}
+
+function TaskLine({ task, item, bot }: { task: Task; item?: Activity; bot?: Bot }) {
+  const asking = asksYou(task);
+  const step = asking ? taskHeadline(task) : item?.step || task.now;
+  return (
+    <Tooltip content="Go to task">
+      <button
+        type="button"
+        className={`working-task${asking ? '' : ' live-line-current'}`}
+        data-needs={asking ? true : undefined}
+        onClick={() => openTask(task, bot?.id)}
+      >
+        <span className="working-task-title">{asking ? askWords(task) : task.title}</span>
+        {step && <span className="working-task-step"> · {step}</span>}
+      </button>
+    </Tooltip>
+  );
+}
+
 function Working({
   bot,
   items = [],
+  tasks = [],
   label,
   sending = false,
   writing = false,
   quiet = true,
-  routed,
 }: {
   bot?: Bot;
   items?: Activity[];
+  tasks?: Task[];
   label?: string;
   sending?: boolean;
   writing?: boolean;
   quiet?: boolean;
-  routed?: MessageWork;
 }) {
   const found = items.find((item) => !item.background && !item.taskId);
   const chat = found?.doing === 'queued' ? undefined : found;
@@ -184,19 +261,22 @@ function Working({
   const receipt = items.some((item) => !item.background && !item.taskId && item.received)
     ? 'Got your message. I’ll read it after this step.'
     : null;
-  if (!thinking && !label && !receipt && routed)
+  const lead = tasks[0];
+  if (!thinking && !label && !receipt && !writing && lead)
     return (
       <div className="thinking">
-        <WorkingAvatar chat={bot} />
+        <WorkingAvatar chat={bot} tasks={tasks.slice(1)} />
         <div className="working-details">
-          <WorkLabel work={routed} mark={false} />
+          <div className="working-text">
+            <TaskLine task={lead} item={items.find((item) => item.taskId === lead.id)} bot={bot} />
+          </div>
         </div>
       </div>
     );
   if (!thinking && !label && !receipt && !found) return null;
   return (
     <div className="thinking" hidden={!thinking && !label && !receipt}>
-      <WorkingAvatar chat={bot} />
+      <WorkingAvatar chat={bot} tasks={tasks} />
       <div className="working-details">
         <div className="working-text">
           <div hidden={!thinking}>
@@ -223,6 +303,7 @@ function SenderOffer({ apps, standalone }: { apps: string[]; standalone?: boolea
   const catalog = usePageData<Connection[]>('/api/apps/catalog');
   const signIn = useAppSignIn({
     entry: 'suggestions',
+    connection: (slug) => connections.data?.find((item) => item.slug === slug),
     name: (slug) => senderApps[slug]?.name ?? slug,
     onSettled: () => void connections.refresh(),
     onSetup: (url) => navigate(url),
@@ -1159,22 +1240,9 @@ export function Chat({
   const chatWork = connected
     ? live.find((item) => !item.background && !item.taskId && !item.runId)
     : undefined;
-  const lastOwner = allMessages.findLast((message) => message.role === 'user');
-  const routedWork =
-    !chat && !chatWork && lastOwner?.work?.kind === 'task' ? lastOwner.work : undefined;
-  const routedItem = routedWork
-    ? live.find(
-        (entry) =>
-          entry.taskId === routedWork.id &&
-          (entry.turnId === routedWork.turnId || entry.turnId === lastOwner!.turnId) &&
-          !allMessages.some(
-            (message) =>
-              message.role === 'assistant' &&
-              message.turnId === entry.turnId &&
-              message.createdAt > lastOwner!.createdAt,
-          ),
-      )
-    : undefined;
+  const panel = usePanel();
+  const openTasks = connected ? panel.open : [];
+  const bottomTaskId = chatWork ? undefined : openTasks[0]?.id;
   const startedTask = (message: Message) =>
     message.role === 'assistant'
       ? state.tasks?.find((task) => task.messageId === message.id)
@@ -1195,28 +1263,9 @@ export function Chat({
       status,
       ...(task?.status === 'done' ? { done: true } : {}),
       live: item,
-      ...(task?.messageId
-        ? {
-            onOpen: () => {
-              const opened = !window.dispatchEvent(
-                new CustomEvent('nod:open-task', { detail: { taskId: task.id }, cancelable: true }),
-              );
-              if (!opened)
-                window.dispatchEvent(
-                  new CustomEvent('nod:focus-message', {
-                    detail: {
-                      messageId: task.messageId,
-                      taskId: task.id,
-                      ...(chat ? { botId: chat.id } : {}),
-                    },
-                  }),
-                );
-            },
-          }
-        : {}),
+      ...(task?.messageId ? { onOpen: () => openTask(task, chat?.id) } : {}),
     };
   };
-  const routed = routedWork && routedItem ? labelOf(routedWork, 'working', routedItem) : undefined;
   const lastChatWork = useRef<{ threadId: string; item: Activity } | null>(null);
   if (chatWork) lastChatWork.current = { threadId, item: chatWork };
   const finishing = lastChatWork.current?.threadId === threadId ? lastChatWork.current.item : null;
@@ -1343,11 +1392,22 @@ export function Chat({
           (message) => message.role === 'assistant' && message.turnId === phoneOfferTurn,
         )?.id
       : undefined);
+  const hasPresentations = useMemo(
+    () => visiblePersistedMessages.some((message) => message.presentation),
+    [visiblePersistedMessages],
+  );
+  const presentations = usePresentations(hasPresentations);
   const cardChoices = useMemo(() => {
     const optionTexts = new Map<string, Set<string>>();
     for (const message of visiblePersistedMessages) {
-      if (message.role !== 'assistant' || !message.presentation || message.answerChoices) continue;
-      const choices = presentationChoices(message.presentation);
+      if (
+        !presentations ||
+        message.role !== 'assistant' ||
+        !message.presentation ||
+        message.answerChoices
+      )
+        continue;
+      const choices = presentations.presentationChoices(message.presentation);
       if (choices.length)
         optionTexts.set(
           message.id,
@@ -1367,14 +1427,14 @@ export function Chat({
       )
         chosen.set(message.replyTo.id, message.text);
     return chosen;
-  }, [visiblePersistedMessages]);
+  }, [visiblePersistedMessages, presentations]);
   const lastOwnerIndex = useMemo(
     () => visiblePersistedMessages.findLastIndex((message) => message.role === 'user'),
     [visiblePersistedMessages],
   );
   const files = useMemo(
-    () => conversationFiles(visiblePersistedMessages),
-    [visiblePersistedMessages],
+    () => conversationFiles(visiblePersistedMessages, presentations?.presentationSchema),
+    [visiblePersistedMessages, presentations],
   );
   const planning =
     state.planningTasks === true && !allMessages.some((message) => message.suggestions);
@@ -2769,7 +2829,9 @@ export function Chat({
         message.audioCaption ??
         message.text;
       const text =
-        preview.trim() || !message.presentation ? preview : presentationText(message.presentation);
+        preview.trim() || !message.presentation || !presentations
+          ? preview
+          : presentations.presentationText(message.presentation);
       setReplyTo({
         ...message,
         ...(message.answerChoicesPending ? { answerQuestion: true as const } : {}),
@@ -2798,7 +2860,7 @@ export function Chat({
               work.kind === 'task' ? entry.taskId === work.id : entry.runId === work.id,
             )
           : undefined;
-        const workMoved = work?.kind === 'task' && routedItem?.taskId === work.id;
+        const workMoved = work?.kind === 'task' && bottomTaskId === work.id;
         const workStatus: MessageWork['status'] | undefined = work
           ? message.approval?.state === 'pending' || message.answerChoicesPending
             ? 'needs_you'
@@ -3003,7 +3065,7 @@ export function Chat({
       phoneOfferMessageId,
       optimistic,
       finishing,
-      routedItem,
+      bottomTaskId,
       codeRequests,
       chat?.name,
     ],
@@ -3229,7 +3291,7 @@ export function Chat({
                   sending={sending}
                   writing={Boolean(streamEntries.length) && finishing?.doing !== 'tool'}
                   quiet={!streamEntries.length}
-                  routed={connected ? routed : undefined}
+                  tasks={openTasks}
                 />
               )}
             </div>

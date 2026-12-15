@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { apiResponse, responseError } from '../lib/api';
-import { shorten } from '../../shared/text.ts';
+import { EyeOff } from 'lucide-react';
+import { connectToServer, sessionStore } from '../lib/session';
 import { NodGlyph } from './motion';
-import { Button, Field, Input, Notice } from './ui';
+import { Button, Field, Input, Notice } from './controls';
 
 export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> }) {
   const [key, setKey] = useState('');
@@ -13,32 +13,15 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
     if (busy || !key.trim()) return;
     setBusy(true);
     setError('');
-    try {
-      const response = await apiResponse('/api/access', {
-        method: 'POST',
-        redirect: 'error',
-        body: JSON.stringify({ key: key.trim() }),
-      });
-      if (!response.ok) {
-        const { message } = await responseError(response);
-        setError(
-          response.status === 401
-            ? 'Check your token and try again.'
-            : `Could not connect (HTTP ${response.status}): ${shorten(message, 200)}`,
-        );
-        return;
-      }
-      if (!(await onConnected())) throw new Error('The server session could not be opened.');
-      setKey('');
-    } catch {
-      setError('Could not connect. Try again.');
-    } finally {
-      setBusy(false);
-    }
+    const failure = await connectToServer(key, onConnected);
+    if (failure) setError(failure);
+    else setKey('');
+    setBusy(false);
   }
   return (
     <main className="server-access-page">
       <form
+        method="post"
         className="server-access"
         aria-labelledby="server-access-title"
         onSubmit={(event) => void connect(event)}
@@ -82,5 +65,21 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
         </p>
       </form>
     </main>
+  );
+}
+
+export function AccessTemplate() {
+  return (
+    <>
+      <template id="access">
+        <ServerAccess onConnected={sessionStore.refresh} />
+      </template>
+      <template id="hide-token">
+        <EyeOff size={18} aria-hidden="true" />
+      </template>
+      <template id="access-error">
+        <Notice>{null}</Notice>
+      </template>
+    </>
   );
 }

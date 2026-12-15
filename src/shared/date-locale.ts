@@ -7,6 +7,28 @@ export function localeRegion(value: string | null | undefined) {
   }
 }
 
+function* regionCodes(preferred: string[]) {
+  yield* preferred;
+  for (let first = 65; first <= 90; first++) {
+    for (let second = 65; second <= 90; second++) yield String.fromCharCode(first, second);
+  }
+}
+
+export function* regionTimeZones(preferred: string[] = []) {
+  const checked = new Set<string>();
+  for (const code of regionCodes(preferred)) {
+    if (checked.has(code) || code.length !== 2) continue;
+    checked.add(code);
+    const locale = new Intl.Locale(`und-${code}`) as Intl.Locale & {
+      getTimeZones?: () => string[] | undefined;
+      timeZones?: string[];
+    };
+    if (!locale.getTimeZones && !('timeZones' in locale)) return;
+    const zones = locale.getTimeZones ? locale.getTimeZones() : locale.timeZones;
+    yield [locale.region!, zones ?? []] as const;
+  }
+}
+
 let timeZoneRegions: Map<string, string> | undefined;
 
 export function timeZoneRegion(value: string) {
@@ -15,20 +37,11 @@ export function timeZoneRegion(value: string) {
   } catch {
     return null;
   }
+  if (value === 'UTC' || value.startsWith('Etc/')) return null;
   if (!timeZoneRegions) {
     timeZoneRegions = new Map();
-    for (let first = 65; first <= 90; first++) {
-      for (let second = 65; second <= 90; second++) {
-        const locale = new Intl.Locale(
-          `und-${String.fromCharCode(first, second)}`,
-        ) as Intl.Locale & {
-          getTimeZones?: () => string[] | undefined;
-          timeZones?: string[];
-        };
-        if (!locale.getTimeZones && !('timeZones' in locale)) return null;
-        const zones = locale.getTimeZones ? locale.getTimeZones() : locale.timeZones;
-        for (const zone of zones ?? []) timeZoneRegions.set(zone, locale.region!);
-      }
+    for (const [region, zones] of regionTimeZones()) {
+      for (const zone of zones) timeZoneRegions.set(zone, region);
     }
   }
   return timeZoneRegions.get(value) ?? null;

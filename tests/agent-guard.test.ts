@@ -4426,6 +4426,11 @@ describe('memory evidence resend', () => {
     );
     assert.equal(second.alreadyInConversation, 2);
     assert.equal(second.searches.length, 1);
+    const corrected = { ...message('a'), text: 'Updated text.' };
+    const update = { ...brief([]), messages: [corrected, message('b')] };
+    assert.deepEqual(unsentMemory('s1', update, 'reuse').messages, [corrected]);
+    assert.deepEqual(unsentMemory('s1', update, 'reuse').messages, []);
+    assert.deepEqual(unsentMemory('s1', brief(['a', 'b']), 'reuse').messages, [message('a')]);
   });
 
   test('a fresh session resends everything and sessions do not share state', () => {
@@ -4506,6 +4511,7 @@ describe('memory evidence resend', () => {
       unsentMemory(session, withFacts(dentist), 'record');
       const next = unsentMemory(session, withFacts({ ...dentist, ...change }), 'reuse');
       assert.equal(next.facts.length, 1);
+      assert.deepEqual(unsentMemory(session, withFacts(dentist), 'reuse').facts, [dentist]);
     });
 
   test('facts rendered in shortened form are not sent again next turn', () => {
@@ -4664,6 +4670,22 @@ describe('memory evidence resend through the runtime', () => {
     const second = await turn({ ids: ['a', 'b', 'c'] });
     assert.deepEqual(ids(second), ['c']);
     assert.equal(memory(second)?.alreadyInConversation, 2);
+  });
+
+  test('a new excerpt matters when the full source is missing or has changed', async (t) => {
+    const { turn } = await harness(t);
+    const history = [{ id: 'a', role: 'user', text: 'First item. Second item.' }];
+    const selection = (text: string) => ({
+      ids: [],
+      messages: ['a', 'b'].map((id) => ({ ...message(id), text, shortened: true })),
+    });
+    const first = await turn({ ...selection('First item.'), resumed: false }, { history });
+    assert.deepEqual(ids(first), ['a', 'b']);
+    const next = await turn(selection('Second item.'), { history });
+    assert.deepEqual(ids(next), ['b']);
+    history[0]!.text = 'First item. Revised item.';
+    const changed = await turn(selection('Revised item.'), { history });
+    assert.deepEqual(ids(changed), ['a', 'b']);
   });
 
   test('a compact turn resets the record, so the next normal turn sends everything', async (t) => {

@@ -9,7 +9,7 @@ import type { Artifact, ArtifactEntry, ArtifactVersion } from '../../shared/cont
 import type { Bot } from '../lib/bots';
 import { ActionMenu, ActionMenuItem } from '../components/action-menu';
 import { useArtifactDrawer } from '../components/artifact-context';
-import { ArtifactWorkspace } from '../components/artifact-drawer';
+import { ArtifactWorkspace } from '../components/artifact-workspace';
 import { AttachTargets } from '../components/file-actions';
 import { DataThumbnail, thumbnailKinds } from '../components/attachment-card';
 import { FileGlyph } from '../components/attachment-glyph';
@@ -43,6 +43,7 @@ import { attachmentKind } from '../lib/attachment-kind';
 import { formatDateTime, useDateFormat } from '../lib/date-format';
 import { navigate } from '../lib/navigation';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
+import '../components/attachment-card.css';
 import './artifacts.css';
 
 type ThumbnailKind = ComponentProps<typeof DataThumbnail>['kind'];

@@ -1,7 +1,18 @@
-import type { AppSetupStatus } from '../../shared/contracts';
+import type { AppSetupStatus, Connection } from '../../shared/contracts';
+import { managedAddress } from '../../shared/managed-callback';
 import { api, post } from './api';
 
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+export function openSignInWindow(connection: Connection | undefined, url: string, name: string) {
+  if (
+    !connection?.direct &&
+    !connection?.accessPaths?.length &&
+    !managedAddress(new URL('/', window.location.href))
+  )
+    return null;
+  return window.open(url, name, 'popup,width=520,height=720');
+}
 
 function sameInstance(url: URL, instance?: string) {
   const typed = instance ? URL.parse(instance) : null;

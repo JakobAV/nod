@@ -1,3 +1,4 @@
+import './presentation-places.css';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { mapLocationUrl, type Presentation } from '../../shared/presentation';
 import { ExternalLink, MapPin } from './icons';

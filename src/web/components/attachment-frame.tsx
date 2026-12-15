@@ -84,7 +84,7 @@ export function documentFrame(body: string, stage: string) {
     `<style>
       :root { color-scheme: light; }
       html { background: ${stage}; }
-      body { margin: 0; padding: 32px 24px 56px; color: #191919; font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      body { margin: 0; padding: 32px 24px 56px; color: #191919; font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
       main { box-sizing: border-box; max-width: 816px; min-height: calc(100vh - 88px); margin: 0 auto; padding: 72px 80px; background: #fff; border-radius: 4px; box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 12px 32px rgb(0 0 0 / 8%); overflow-wrap: anywhere; }
       main > :first-child { margin-top: 0; }
       h1, h2, h3, h4, h5, h6 { font-weight: 600; line-height: 1.3; margin: 1.6em 0 0.5em; text-wrap: balance; }

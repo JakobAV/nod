@@ -19,8 +19,30 @@ export async function createLlm(model: Model): Promise<Llm> {
     refreshOnCreate: false,
     allowModelNetwork: false,
   });
-  await runtime.setRuntimeApiKey(model.provider, model.apiKey);
-  const resolved = runtime.getModel(model.provider, model.name);
+  await runtime.setRuntimeApiKey(
+    model.provider === 'bifrost' ? 'openai' : model.provider,
+    model.apiKey,
+  );
+  const resolved =
+    model.provider === 'bifrost'
+      ? ({
+          id: model.name,
+          name: model.name,
+          api: 'openai-completions',
+          provider: 'openai',
+          baseUrl: `${(model.baseUrl ?? 'https://bifrost.n8n.cloud').replace(/\/+$/, '')}/v1`,
+          compat: {
+            supportsStore: false,
+            supportsDeveloperRole: false,
+            maxTokensField: 'max_tokens',
+          },
+          reasoning: false,
+          input: ['text'],
+          contextWindow: 1_000_000,
+          maxTokens: 16_384,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        } as any)
+      : runtime.getModel(model.provider, model.name);
   if (!resolved)
     throw new Error(`${model.provider}/${model.name} is not in the installed Pi catalog.`);
   let tokens = 0;
@@ -178,11 +200,15 @@ Return only JSON: {"verdicts":[{"id":"<criterion id>","reasoning":"<one or two s
 export async function judgeCriteria(llm: Llm, input: JudgeInput): Promise<JudgeVerdict[]> {
   if (!input.criteria.length) return [];
   let last = '';
+  const transcript =
+    input.transcript.length > 80_000
+      ? `${input.transcript.slice(0, 15_000)}\n\n[... middle of long transcript omitted for grading ...]\n\n${input.transcript.slice(-65_000)}`
+      : input.transcript;
   const grade = async (criteria: JudgeInput['criteria']) => {
     const text = await llm.complete(
       judgePrompt,
-      `${input.standard ? `Product standard the assistant is held to (its own style guide):\n${input.standard}\n\n` : ''}Task given to the assistant:\n${input.task}\n\nGround truth (exact):\n${input.groundTruth}\n\nTranscript:\n${input.transcript}\n\nCriteria:\n${criteria.map((item) => `- ${item.id}: ${item.criterion}`).join('\n')}`,
-      4096,
+      `${input.standard ? `Product standard the assistant is held to (its own style guide):\n${input.standard}\n\n` : ''}Task given to the assistant:\n${input.task}\n\nGround truth (exact):\n${input.groundTruth}\n\nTranscript:\n${transcript}\n\nCriteria:\n${criteria.map((item) => `- ${item.id}: ${item.criterion}`).join('\n')}`,
+      8192,
     );
     const parsed = parseJson(text);
     const verdicts = Array.isArray(parsed?.verdicts) ? parsed.verdicts : [];

@@ -3,7 +3,7 @@ import { useAnalyticsView } from '../hooks/use-analytics-view';
 import { analyticsForCurrentSession, type SleepNoticeSettings } from '../lib/analytics';
 import { errorMessage, post } from '../lib/api';
 import { useDesktopSettings } from './desktop-settings';
-import { Button } from './ui';
+import { Button } from './controls';
 
 let due = false;
 const listeners = new Set<() => void>();

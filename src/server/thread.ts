@@ -172,15 +172,23 @@ async function cardMap(
 
 const running = new Map<string, AbortController>();
 const runningFences = new Map<string, { fenceToken: number; markLeaseLost: () => void }>();
+const streamedTurns = new Set<string>();
+export function turnStreamedReply(turnId: string): boolean {
+  return streamedTurns.has(turnId);
+}
+export function runningTurnFence(turnId: string): number | undefined {
+  return runningFences.get(turnId)?.fenceToken;
+}
 const inflight = new Set<Promise<void>>();
 let stopping = false;
 let nextStop = new AbortController();
 let chatStop = new AbortController();
-const chatIntakes = new WeakMap<AbortSignal, AbortSignal>();
+const intakeSignals = new WeakMap<AbortSignal, { stop: AbortSignal; chat: AbortSignal }>();
 export const stopSignal = () => {
-  const signal = AbortSignal.any([nextStop.signal]);
-  chatIntakes.set(signal, chatStop.signal);
-  return signal;
+  const signals = { stop: nextStop.signal, chat: chatStop.signal };
+  const arrival = AbortSignal.any([signals.stop]);
+  intakeSignals.set(arrival, signals);
+  return arrival;
 };
 
 const burstCoalesceMs = (() => {
@@ -881,7 +889,7 @@ export async function messageIntakeSignal(
   >,
   database: Pool | PoolClient = pool,
 ) {
-  const chat = chatIntakes.get(arrival);
+  const chat = intakeSignals.get(arrival)?.chat;
   if (input.botId || (!chat && input.chatClearedAt === undefined)) return undefined;
   const threadId = input.threadId ?? (await activeThread(database)).id;
   if (await repliesOutsideChat(database, threadId, input.replyToMessageId)) return undefined;
@@ -2294,7 +2302,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       `WITH seen AS (SELECT max(started_at) AS at FROM turns
          WHERE owner_id=$1 AND thread_id=$2 AND session_id=$6 AND id<>$4),
        ${backgroundBoundarySql('$1', '$2', '$4')}
-       SELECT role,text,audio_caption AS "audioCaption",created_at AS "createdAt",reaction,attachments,presentation,answer_choices AS "answerChoices",unseen,turn_id AS "turnId" FROM (
+       SELECT id,role,text,audio_caption AS "audioCaption",created_at AS "createdAt",reaction,attachments,presentation,answer_choices AS "answerChoices",unseen,turn_id AS "turnId" FROM (
        SELECT m.role,m.text,m.audio_caption,m.created_at,m.id,m.reaction,m.attachments,m.presentation,m.answer_choices,m.turn_id,
        COALESCE(u.background AND m.created_at > COALESCE(seen.at,'-infinity'),false) AS unseen
        FROM messages m JOIN threads th ON th.id=m.thread_id CROSS JOIN seen CROSS JOIN boundary
@@ -2331,7 +2339,13 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
           'SELECT chat_restarted_at AS at FROM threads WHERE id=$1 AND owner_id=$2',
           [threadId, ownerId],
         )
-      : undefined,
+      : turn.bot_id && turn.session_id === turn.bot_id
+        ? pool.query<{ at: Date | null }>(
+            `SELECT th.created_at AS at FROM threads th JOIN bots b ON b.owner_id=th.owner_id AND b.id=$3
+             WHERE th.id=$1 AND th.owner_id=$2 AND th.created_at>b.created_at`,
+            [threadId, ownerId, turn.bot_id],
+          )
+        : undefined,
     loadConversationLanguage(
       pool,
       ownerId,
@@ -2490,6 +2504,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       ? providerChannel
       : 'other') as 'web' | 'telegram' | 'whatsapp' | 'other',
     background: Boolean(turn.background),
+    chat: (turn.bot_id ? 'bot' : 'nod') as 'nod' | 'bot',
     ...model,
   };
   let outcome: Extract<AnalyticsEvent, { event: 'turn_completed' }>['properties']['outcome'] =
@@ -3130,7 +3145,8 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         });
       },
       delta: (text, streamId, done) => {
-        if (!signal.aborted && !turn.background && turn.channel === 'web')
+        if (!signal.aborted && !turn.background && turn.channel === 'web') {
+          if (text) streamedTurns.add(turnId);
           delta({
             ownerId,
             channel: turn.channel,
@@ -3141,6 +3157,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             streamId,
             done,
           });
+        }
       },
       reactToMessage:
         reactToMessage &&
@@ -3817,6 +3834,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       });
     running.delete(turnId);
     runningFences.delete(turnId);
+    streamedTurns.delete(turnId);
   }
 }
 

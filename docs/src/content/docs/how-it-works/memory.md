@@ -53,7 +53,7 @@ flowchart TD
 Notes hold what lasts. For everything else, Pi searches the conversation itself with `history_search`, which reads every message of the active thread, the owner's and Nod's.
 
 - A query matches any of its words, in any word form ("properties" finds "property"), and the best matches come first, each with its date and the message before and after it.
-- `from` and `to` keep matches between two dates in the owner's time zone; alone, they list that period's messages.
+- `from` and `to` set the start and end of a search. Use calendar dates in the owner's time zone or ISO timestamps with a UTC offset. Both limits are inclusive. Without a query, Nod lists the messages in that period.
 - `around` returns one message with the five before and after it, such as the reply to a question.
 
 Before a turn started by an owner message, the server gives Pi six older owner messages that share words with the request. It also prepares evidence for the current question:
@@ -74,7 +74,7 @@ The full note index stays available. The selected evidence appears next to the c
 
 For totals and comparisons, Nod can select up to 100 facts. Other requests use up to 12 selected facts. Automatic retrieval follows up to five pages per search. It uses up to five searches and keeps at most 100 messages. A history excerpt has at most 1,200 characters. A saved support quote has at most 400 characters. Each model input is bounded at 256,000 characters. The packet marks omitted records when retrieval reaches its limit. A shortened message remains marked so Pi can read the full source. Ranking can select fewer records. Pi receives a smaller packet when its model has a small context window. A shortened packet keeps source references and requires further reads for complete evidence.
 
-On a resumed conversation turn, Nod skips unchanged facts and messages it already sent in that session and notes how many it left out. Items cut by the 32,000-character packet budget stay queued for a later turn. Scheduled, proactive, and other automatic turns always carry the full packet and clear the session record, and compaction, a new session (such as after `/clear`) or a server restart resets it too.
+On a resumed conversation turn, Nod skips unchanged facts and messages it already sent in that session and notes how many it left out. If a selected fact or message has changed since Nod last sent it, Nod sends it again. This includes a change back to a previous value. If the full message is in recent chat, Nod compares the full text. A search that finds another excerpt from that same message does not add the source again. Without the full message, Nod sends a new excerpt if it differs from the last one. Items cut by the 32,000-character packet budget stay queued for a later turn. Scheduled, proactive, and other automatic turns always carry the full packet and clear the session record, and compaction, a new session (such as after `/clear`) or a server restart resets it too.
 
 `history_search` returns `totalMatches`, `nextCursor` and `complete`. Continue with `cursor: nextCursor`, keeping the same query, dates and order. `before` limits the message date; it is not a relevance-page cursor. `order` can be `relevance` or `newest`. Dates filter when messages were sent, not when their events happened. A reset conversation is not searched.
 
@@ -117,7 +117,9 @@ This is one call to the memory model per save, about $0.0002 with GPT-6 Luna, ma
 
 So a fact from a web page, an email, a tool result or Nod's own reply can't be saved, even when it fools Pi, and neither can an event or scheduled run, or a session that started from one.
 
-Saves are silent: no notice appears in chat or on Telegram or WhatsApp. A note that repeats an existing one adds the new message as evidence to it, and confirms it if it was only learned in the background.
+Nod saves notes without a notice in chat, Telegram or WhatsApp. The memory model keeps an exception as a separate note. For example, a different start time on Fridays keeps the usual start time for the other days. A correction can replace a note if the whole note is out of date.
+
+A note that repeats an existing one adds the new message as evidence to it, and confirms it if it was only learned in the background.
 
 :::caution[Memory is context, not permission]
 A saved note never authorizes an action. For `memory_learn`, the sensitive-topic rule is a model instruction: the memory model saves sensitive topics only when they're turned on or the owner explicitly asks it to remember them, and the server checks the cited messages, not the topic.

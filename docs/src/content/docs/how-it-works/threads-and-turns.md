@@ -189,7 +189,7 @@ The thread, workspace, browser, independent tasks, schedules, memory, accounts a
 
 ### Start a new conversation
 
-Reset is available through the development API at `POST /api/conversation/reset`. It archives the thread, cancels its turns and closes its open task records. The next turn starts a new Pi session, workspace and browser tab.
+Reset is available through the development API at `POST /api/conversation/reset`. It archives the thread, cancels its turns and closes its open task records. The next turn starts a new Pi session, workspace and browser tab. [Bots](/use/bots/) stay, and each bot's chat starts a new Pi session too.
 
 | Archived                                             | Deleted                             | Kept                                                       |
 | ---------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------- |

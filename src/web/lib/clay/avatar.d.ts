@@ -9,6 +9,8 @@ export type ClayAvatarState =
   | 'stuck'
   | 'sleeping';
 
+export type ClayFinish = 'paper' | 'flat';
+
 export interface ClayAvatarInstance {
   set(
     patch: Partial<ClayAvatarConfig> & { state?: ClayAvatarState },
@@ -22,12 +24,6 @@ export interface ClayAvatarInstance {
   destroy(): void;
 }
 
-export interface ClayOptionGroup {
-  key: 'character' | 'head' | 'face' | 'body';
-  label: string;
-  items: Array<{ id: string; label: string }>;
-}
-
 export function createAvatar(
   host: HTMLElement,
   config: ClayAvatarConfig & { state?: ClayAvatarState },
@@ -35,13 +31,16 @@ export function createAvatar(
     animated?: boolean;
     paused?: boolean;
     ground?: boolean;
-    ghost?: boolean;
+    arrive?: boolean;
     bleed?: number;
   },
 ): ClayAvatarInstance;
 export function clayAvailable(): boolean;
 export function subscribeClayAvailability(listener: () => void): () => void;
-export const OPTIONS: ClayOptionGroup[];
-export const STYLES: Record<string, string>;
-export function styleOf(character: string): string;
+export const CHARACTER_OPTIONS: Array<{ id: string; label: string }>;
+export const NOD_CHARACTER: string;
 export const STATES: readonly ClayAvatarState[];
+export const FINISHES: Array<{ id: ClayFinish; label: string }>;
+export function finish(): ClayFinish;
+export function setFinish(next: ClayFinish): void;
+export function onFinish(listener: (next: ClayFinish) => void): () => void;

@@ -34,6 +34,7 @@ export interface ChatMessage {
   text: string;
   at: number;
   turnId: string | null;
+  botId?: string;
   presentation?: unknown;
   answerChoices?: unknown;
   attachments?: Array<{ name: string; mimeType: string }>;
@@ -70,6 +71,7 @@ export interface Run {
     waiting?: boolean;
     proactive?: boolean;
     parentTurnId?: string | null;
+    botId?: string;
     agentStarted?: boolean;
     screened?: boolean;
     startedAt?: number;
@@ -91,6 +93,7 @@ export interface Run {
     enabled: boolean;
     kind: string;
     runAt: number | null;
+    botId?: string;
   }>;
   scheduleRuns: Array<{ title: string; observation: any; turnId: string | null }>;
   memory: string;
@@ -437,7 +440,7 @@ export async function collect(options: {
   const usage = await collectUsage(stack.pool);
   const messages = (
     await stack.pool.query(
-      `SELECT m.role,m.text,m.turn_id,m.created_at,to_jsonb(m)->'presentation' AS presentation,to_jsonb(m)->'answer_choices' AS answer_choices,to_jsonb(m)->'attachments' AS attachments,
+      `SELECT m.role,m.text,m.turn_id,m.created_at,to_jsonb(m)->>'bot_id' AS bot_id,to_jsonb(m)->'presentation' AS presentation,to_jsonb(m)->'answer_choices' AS answer_choices,to_jsonb(m)->'attachments' AS attachments,
         m.role='assistant' AND m.id=(SELECT l.id FROM messages l JOIN turns u ON u.id=l.turn_id WHERE l.turn_id=m.turn_id AND l.role='assistant' AND u.handoff_browser_id IS NOT NULL ORDER BY l.created_at DESC,l.id DESC LIMIT 1) AS handoff
        FROM messages m ORDER BY m.created_at, m.id`,
     )
@@ -446,6 +449,7 @@ export async function collect(options: {
     text: row.text ?? '',
     at: new Date(row.created_at).getTime(),
     turnId: row.turn_id,
+    ...(row.bot_id ? { botId: row.bot_id as string } : {}),
     ...(row.handoff ? { handoff: true } : {}),
     ...(row.presentation ? { presentation: row.presentation } : {}),
     ...(row.answer_choices ? { answerChoices: row.answer_choices } : {}),
@@ -463,7 +467,7 @@ export async function collect(options: {
   ).rows.map((row) => ({ id: row.id as string, threadId: row.thread_id as string | null }));
   const turns = (
     await stack.pool.query(
-      `SELECT t.id,t.status,t.source,t.prompt,t.error,t.background,t.waiting_reason,t.parent_turn_id,t.started_at,t.finished_at,${stack.waiting('t')} AS waiting,
+      `SELECT t.id,t.status,t.source,t.prompt,t.error,t.background,t.waiting_reason,t.parent_turn_id,t.started_at,t.finished_at,to_jsonb(t)->>'bot_id' AS bot_id,${stack.waiting('t')} AS waiting,
       COALESCE((to_jsonb(t)->>'proactive')::boolean,false) AS proactive,
       (EXISTS (SELECT 1 FROM turn_events e WHERE e.turn_id=t.id AND e.type='agent_start')
         OR EXISTS (SELECT 1 FROM model_usage m WHERE m.turn_id=t.id AND m.owner_id=t.owner_id
@@ -471,21 +475,24 @@ export async function collect(options: {
       EXISTS (SELECT 1 FROM turn_events e WHERE e.turn_id=t.id AND e.type='source_screened') AS screened
       FROM turns t ORDER BY t.created_at, t.id`,
     )
-  ).rows.map(({ parent_turn_id, started_at, finished_at, agent_started, prompt, ...turn }) => ({
-    ...turn,
-    ...(typeof prompt === 'string' && prompt.trim() ? { prompt } : {}),
-    ...(parent_turn_id ? { parentTurnId: parent_turn_id as string } : {}),
-    agentStarted: agent_started,
-    startedAt: started_at ? new Date(started_at).getTime() : undefined,
-    finishedAt: finished_at ? new Date(finished_at).getTime() : undefined,
-  }));
+  ).rows.map(
+    ({ parent_turn_id, started_at, finished_at, agent_started, prompt, bot_id, ...turn }) => ({
+      ...turn,
+      ...(typeof prompt === 'string' && prompt.trim() ? { prompt } : {}),
+      ...(parent_turn_id ? { parentTurnId: parent_turn_id as string } : {}),
+      ...(bot_id ? { botId: bot_id as string } : {}),
+      agentStarted: agent_started,
+      startedAt: started_at ? new Date(started_at).getTime() : undefined,
+      finishedAt: finished_at ? new Date(finished_at).getTime() : undefined,
+    }),
+  );
   requireBackgroundPrompts(turns, stack.prompts);
 
   tools.push(...handedReads(stack.prompts, turns));
   tools.sort((a, b) => a.at - b.at);
   const schedules = (
     await stack.pool.query(
-      'SELECT title,prompt,cron,time_zone,enabled,kind,run_at FROM schedules ORDER BY created_at',
+      "SELECT title,prompt,cron,time_zone,enabled,kind,run_at,to_jsonb(s)->>'bot_id' AS bot_id FROM schedules s ORDER BY created_at",
     )
   ).rows.map((row) => ({
     title: row.title as string,
@@ -495,6 +502,7 @@ export async function collect(options: {
     enabled: row.enabled as boolean,
     kind: row.kind as string,
     runAt: row.run_at ? new Date(row.run_at).getTime() : null,
+    ...(row.bot_id ? { botId: row.bot_id as string } : {}),
   }));
   const scheduleRuns = (
     await stack.pool.query(
@@ -536,7 +544,10 @@ export async function collect(options: {
   }));
   const firstUser = messages.find((message) => message.role === 'user');
   const firstAnswer = messages.find(
-    (message) => message.role === 'assistant' && Boolean(replyText(message)),
+    (message) =>
+      message.role === 'assistant' &&
+      !(message.botId && !message.turnId) &&
+      Boolean(replyText(message)),
   );
   const firstReplySeconds =
     firstUser && firstAnswer ? Math.max(0, (firstAnswer.at - firstUser.at) / 1000) : null;
@@ -605,10 +616,12 @@ export async function collect(options: {
       return (await session.workspace.read(filePath(path)))?.toString('utf8') ?? '';
     },
     transcript(limit = 60_000) {
-      const scope = (turnId?: string | null, call?: ToolCall) => {
+      const scope = (turnId?: string | null, call?: ToolCall, botId?: string) => {
         const turn = turns.find((item) => item.id === turnId);
+        const chat = botId ?? turn?.botId;
         const context = {
           ...(call?.id ? { toolCallId: call.id } : {}),
+          ...(chat ? { botChat: chat } : {}),
           ...(turnId ? { turnId } : {}),
           ...(call?.sessionId ? { sessionId: call.sessionId } : {}),
           ...(call?.runId ? { runId: call.runId } : {}),
@@ -623,7 +636,7 @@ export async function collect(options: {
             .filter((m) => m.text.trim() || m.presentation || m.attachments)
             .map((m) => ({
               at: m.at,
-              text: `${m.role === 'user' ? 'USER' : 'ASSISTANT'}${scope(m.turnId)}: ${m.text}${m.presentation ? `\nPRESENTATION: ${JSON.stringify(m.presentation)}` : ''}${m.attachments ? `\nATTACHMENTS: ${JSON.stringify(m.attachments)}` : ''}`,
+              text: `${m.role === 'user' ? 'USER' : 'ASSISTANT'}${scope(m.turnId, undefined, m.botId)}: ${m.text}${m.presentation ? `\nPRESENTATION: ${JSON.stringify(m.presentation)}` : ''}${m.attachments ? `\nATTACHMENTS: ${JSON.stringify(m.attachments)}` : ''}`,
             })),
           ...turns
             .filter(
@@ -671,7 +684,7 @@ export async function collect(options: {
         `Assistant messages shown to the user: ${shown.length}.`,
         ...shown.map(
           (message) =>
-            `Shown assistant message at ${new Date(message.at).toISOString()}: ${JSON.stringify(message.text)}${message.presentation ? `, with this native visual: ${clip(JSON.stringify(message.presentation), 8000)}` : ''}${message.attachments ? `, with attached files: ${JSON.stringify(message.attachments)}` : ''}`,
+            `Shown assistant message at ${new Date(message.at).toISOString()}${message.botId ? ` in the chat of bot ${message.botId}` : ''}: ${JSON.stringify(message.text)}${message.presentation ? `, with this native visual: ${clip(JSON.stringify(message.presentation), 8000)}` : ''}${message.attachments ? `, with attached files: ${JSON.stringify(message.attachments)}` : ''}`,
         ),
         ...(ownerFiles.length ? [`Files the owner attached: ${JSON.stringify(ownerFiles)}`] : []),
         `Questions the assistant asked the user: ${session.interactions.filter((i) => i.kind === 'question').length}. Follow-up questions asked in chat that the simulated user answered afterwards: ${session.interactions.filter((i) => i.kind === 'chat').length}.`,

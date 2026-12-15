@@ -1,13 +1,35 @@
 import type { MouseEvent } from 'react';
-import { settingsSections } from './account-settings';
+import { settingsSections } from '../lib/settings-sections';
 import type { AccountControls } from './account-menu';
-import { Gauge, Vault } from './icons';
+import {
+  Bell,
+  Brain,
+  Gauge,
+  KeyRound,
+  ListChecks,
+  Mic,
+  Monitor,
+  Settings,
+  ShieldCheck,
+  Vault,
+} from './common-icons';
 import { usePageData } from '../hooks/use-page-data';
 import { modelsNeedAttention, type ModelsResponse } from '../../shared/models';
 
 const plain = (event: MouseEvent) =>
   !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
 
+const sectionIcons = {
+  general: Settings,
+  notifications: Bell,
+  models: KeyRound,
+  voice: Mic,
+  memory: Brain,
+  skills: ListChecks,
+  computer: Monitor,
+  privacy: ShieldCheck,
+};
+const sections = settingsSections.map((item) => ({ ...item, icon: sectionIcons[item.id] }));
 const settingsPages = [
   { path: '/usage', label: 'Usage', icon: Gauge },
   { path: '/vault', label: 'Vault', icon: Vault },
@@ -29,7 +51,7 @@ export function SettingsNav({
       <div className="settings-nav-links">
         {account && (
           <ul>
-            {settingsSections.map((item) => (
+            {sections.map((item) => (
               <li key={item.id}>
                 <a
                   href={item.path}

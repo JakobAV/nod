@@ -1,20 +1,10 @@
 import { createHash } from 'node:crypto';
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
-import { run } from './release-tools.mjs';
+import { linkDuplicateFiles, run } from './release-tools.mjs';
 
 export const postgresVersion = '17.12.0';
 
@@ -103,27 +93,18 @@ async function files(directory) {
 }
 
 async function thinMac(root, architecture) {
-  for (const path of await files(root)) {
+  const binaries = await files(root);
+  for (const path of binaries) {
     const archs = await run('/usr/bin/lipo', ['-archs', path]).catch(() => '');
     if (!archs.trim().includes(' ')) continue;
     await run('/usr/bin/lipo', [path, '-thin', architecture, '-output', `${path}.thin`]);
     await rename(`${path}.thin`, path);
   }
-  const seen = new Map();
-  const libraries = (await readdir(join(root, 'lib'), { withFileTypes: true }))
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(root, 'lib', entry.name))
-    .sort((left, right) => left.length - right.length || left.localeCompare(right));
-  for (const path of libraries) {
-    const hash = sha256(await readFile(path));
-    const original = seen.get(hash);
-    if (!original) {
-      seen.set(hash, path);
-      continue;
-    }
-    await rm(path);
-    await symlink(relative(dirname(path), original), path);
-  }
+  await linkDuplicateFiles(
+    binaries
+      .filter((path) => dirname(path) === join(root, 'lib'))
+      .sort((left, right) => left.length - right.length || left.localeCompare(right)),
+  );
 }
 
 export async function copyPostgres({

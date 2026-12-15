@@ -8,7 +8,8 @@ import {
 import { errorMessage } from '../lib/api';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { sessionStore } from '../lib/session';
-import { Button, Notice, Switch } from './ui';
+import { Switch } from './check-controls';
+import { Button, Notice } from './ui';
 import { analyticsForCurrentSession } from '../lib/analytics';
 
 export function useNotificationChoice(ownerId: string) {

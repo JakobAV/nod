@@ -31,7 +31,7 @@ To update an added skill, import its new version with the same name: paste it, o
 
 ## Add a skill from the chat
 
-You can also paste a skill in the chat, or send a link to a `SKILL.md` file or a GitHub folder that holds one, and ask Nod to add it. Nod answers with a short message: the skill's name, where it came from, when to use it, its first three steps, what it left out and any warning. Select **Add** to keep it or **Cancel** to drop it. This works in the Nod app and in your chat apps. The full text is in **Settings → Skills** after you add it. Nod reads a link only when you sent it in that chat. A skill Nod wrote itself in the chat, such as a shorter version of a long one, shows as written by Nod. When the skill has the name of one you added, the message lists what changes and Nod replaces the skill only when you select **Update**.
+You can also paste a skill in the chat, or send a link to a `SKILL.md` file or a GitHub folder that holds one, and ask Nod to add it. A [bot](/use/bots/) adds one from its own chat the same way. Nod answers with a short message: the skill's name, where it came from, when to use it, its first three steps, what it left out and any warning. Select **Add** to keep it or **Cancel** to drop it. This works in the Nod app and in your chat apps. The full text is in **Settings → Skills** after you add it. Nod reads a link only when you sent it in that chat. A skill Nod wrote itself in the chat, such as a shorter version of a long one, shows as written by Nod. When the skill has the name of one you added, the message lists what changes and Nod replaces the skill only when you select **Update**.
 
 ## When 40 skills are saved
 

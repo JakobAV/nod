@@ -2,6 +2,31 @@
 
 Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](https://github.com/n8n-io/nod/releases).
 
+## 0.10.16 - 2026-12-14
+
+### Fixes
+
+- **bots:** Keep chat status, approvals and notifications in sync. [#2242](https://github.com/n8n-io/nod/pull/2242) (632137a)
+- **desktop:** Verify Windows PostgreSQL runtime files and improve 0xC0000135 diagnostics. [#2149](https://github.com/n8n-io/nod/pull/2149) (6cd4e57)
+- **computer-use:** Resolve macOS bundle IDs, surface permissions on inventory timeouts, and skip unnecessary window queries. [#2151](https://github.com/n8n-io/nod/pull/2151) (cf7df86)
+- **trust:** Clarify read-only query scope in trust check and add WhatsApp web-reply regression test. [#2150](https://github.com/n8n-io/nod/pull/2150) (b5a21be)
+- **whatsapp:** Stop two Nods from answering each other. [#2229](https://github.com/n8n-io/nod/pull/2229) (36e61cd)
+- **models:** Drop clear\_thinking context edits when Claude plan thinking is off. [#2227](https://github.com/n8n-io/nod/pull/2227) (f9afda4)
+
+### Performance
+
+- **runtime:** Cut token cost 32% and latency 33% via prompt cache unification, hybrid codemode, and tighter context. [#2224](https://github.com/n8n-io/nod/pull/2224) (fe1e059)
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.10.15...fe1e05985011779fa87e73124dbfc7d42b2d42cc)
+
+<details>
+<summary>Build details</summary>
+
+Source: `fe1e05985011779fa87e73124dbfc7d42b2d42cc`
+Previous release: `nod-v0.10.15`
+
+</details>
+
 ## 0.10.15 - 2026-12-12
 
 ### Features

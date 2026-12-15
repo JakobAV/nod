@@ -19,31 +19,6 @@
 .ob strong {
   font-weight: 500;
 }
-.ob a:not(.button),
-.ob-link {
-  color: var(--link);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.ob a:not(.button):hover,
-.ob-link:hover:not(:disabled) {
-  color: var(--link-hover);
-}
-.ob a:focus-visible,
-.ob-link:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-.ob-link {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-.ob-link:disabled {
-  opacity: 0.45;
-}
 .ob-header {
   display: grid;
   flex-shrink: 0;

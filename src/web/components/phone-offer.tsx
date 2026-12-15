@@ -3,8 +3,8 @@ import type { ChannelProvider, PhoneOffer } from '../../shared/contracts';
 import { analyticsForCurrentSession, observeAnalyticsView } from '../lib/analytics';
 import { errorMessage, post } from '../lib/api';
 import { navigate } from '../lib/navigation';
-import { ChoiceBadge, ChoiceCopy } from './answer-choices';
-import { ChevronRight } from './icons';
+import { ChoiceBadge, ChoiceCopy } from './choice';
+import { ChevronRight } from './common-icons';
 
 const names: Record<ChannelProvider, string> = { telegram: 'Telegram', whatsapp: 'WhatsApp' };
 

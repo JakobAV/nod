@@ -18,6 +18,7 @@ import remarkStringify from 'remark-stringify';
 import remarkInlineLinks from 'remark-inline-links';
 import { SKIP, visit } from 'unist-util-visit';
 import { rehypeLocalLinks } from './markdown';
+import { plainContent, plainDraft } from './plain-draft';
 import { safeMessageLink } from './message-links';
 
 const markdown = unified()
@@ -30,12 +31,17 @@ const markdown = unified()
     fences: true,
     listItemIndent: 'one',
   });
-const linkify = new LinkifyIt({ fuzzyLink: true });
+let linkify: LinkifyIt | undefined;
 const formatted = ['delete', 'emphasis', 'inlineCode', 'link', 'strong'];
 let verdicts = new Map<string, boolean>();
 let previousVerdicts = verdicts;
 const entity = /&#x([0-9a-f]+);/iy;
 const linkedTails = new Map<string, string>();
+
+function links(value: string) {
+  linkify ??= new LinkifyIt({ fuzzyLink: true });
+  return linkify.match(value) ?? [];
+}
 
 function literal(value: string): PhrasingContent[] {
   if (!value.startsWith('/') && safeMessageLink(value, window.location.origin))
@@ -55,7 +61,7 @@ function literal(value: string): PhrasingContent[] {
   };
   const result: PhrasingContent[] = [];
   let offset = 0;
-  for (const link of linkify.match(value) ?? []) {
+  for (const link of links(value)) {
     if (!safeMessageLink(link.url, window.location.origin)) continue;
     result.push(...local(value.slice(offset, link.index)));
     result.push({ type: 'link', url: link.url, children: [{ type: 'text', value: link.raw }] });
@@ -372,6 +378,20 @@ function linkTail(tail: string) {
 
 function serializeComposerMarkdown(document: ProseMirrorNode, display = false) {
   const content: JSONContent[] = document.toJSON().content ?? [];
+  const [paragraph] = content;
+  if (content.length === 1 && paragraph.type === 'paragraph') {
+    const children = paragraph.content ?? [];
+    if (!children.length) return '';
+    const [node] = children;
+    if (
+      children.length === 1 &&
+      node.type === 'text' &&
+      !node.marks?.length &&
+      node.text &&
+      plainDraft(node.text)
+    )
+      return node.text;
+  }
   const tree: Root = { type: 'root', children: blocks(content, display) };
   if (!display) [previousVerdicts, verdicts] = [verdicts, new Map()];
   const escape = (run: string) => run.replace(/./g, '\\$&');
@@ -553,6 +573,8 @@ function readBlocks(nodes: RootContent[]): JSONContent[] {
 }
 
 export function parseComposerMarkdown(value: string): JSONContent {
+  const plain = plainContent(value);
+  if (plain) return plain;
   if (!value.startsWith('/') && safeMessageLink(value, window.location.origin))
     return { type: 'doc', content: readBlocks([{ type: 'paragraph', children: literal(value) }]) };
   let parsed = markdown.parse(value);
@@ -577,7 +599,7 @@ export function parseComposerMarkdown(value: string): JSONContent {
   });
   let offset = 0;
   let source = '';
-  for (const link of linkify.match(value) ?? []) {
+  for (const link of links(value)) {
     if (
       !safeMessageLink(link.raw, window.location.origin) ||
       protectedRanges.some(([start, end]) => link.index < end && link.lastIndex > start)

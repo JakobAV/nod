@@ -10,13 +10,24 @@ import { useAnalyticsView } from '../hooks/use-analytics-view';
 import { captureAnalytics } from '../lib/analytics';
 import { Button, Notice } from './ui';
 
+export {
+  presentationChoices,
+  presentationImages,
+  presentationSchema,
+  presentationText,
+  scheduleRunText,
+} from '../../shared/presentation';
+
 const BotAvatar = lazy(() => import('./bot-avatar').then((m) => ({ default: m.BotAvatar })));
 const ConnectApps = lazy(() =>
   import('./presentation-apps').then((m) => ({ default: m.ConnectApps })),
 );
 const Booking = lazy(() => import('./presentation-booking').then((m) => ({ default: m.Booking })));
 const PresentationChart = lazy(() =>
-  import('./presentation-chart').then((m) => ({ default: m.PresentationChart })),
+  Promise.all([
+    import('./presentation-chart'),
+    import.meta.env?.SSR === false && import('./presentation-chart.css'),
+  ]).then(([m]) => ({ default: m.PresentationChart })),
 );
 const Flights = lazy(() => import('./presentation-travel').then((m) => ({ default: m.Flights })));
 const Seats = lazy(() => import('./presentation-travel').then((m) => ({ default: m.Seats })));

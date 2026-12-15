@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { NodGlyph, prefersReducedMotion } from '../../components/motion';
 import { Button } from '../../components/ui';
-import { cn } from '../../lib/utils';
+import { clsx as cn } from 'clsx';
 
 export type RevealStep = { wait?: number; typing?: number };
 

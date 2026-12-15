@@ -4,6 +4,7 @@ import { Copy, Download, List, Plus } from './icons';
 import type { Artifact } from '../../shared/contracts';
 import type { Bot } from '../lib/bots';
 import type { ImagePreview } from './attachment-images';
+import { artifactFromPreview, reuseFile } from './attachment-files';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import { copyImage, selectedText } from '../lib/clipboard';
 import { desktopFileAction, desktopFilesAvailable, nativeFileMenu } from '../lib/desktop';
@@ -18,22 +19,6 @@ export const AttachTargets = createContext<{
   bots: Bot[];
   onAttach(artifact: Artifact, botId?: string): void;
 } | null>(null);
-
-export function reuseFile(
-  item: ImagePreview,
-  location: 'message' | 'drawer' | 'commands' | 'composer',
-  capture = analyticsForCurrentSession(),
-) {
-  const artifact = artifactFromPreview(item);
-  if (!ownedArtifactUrl(artifact.url)) return false;
-  window.dispatchEvent(new CustomEvent('nod:attach-artifact', { detail: artifact }));
-  capture('artifact_action', {
-    kind: attachmentKind(artifact.mimeType, artifact.name) ?? 'file',
-    location,
-    action: 'reuse_requested',
-  });
-  return true;
-}
 
 export function fileDrag(event: React.DragEvent, item: ImagePreview) {
   const artifact = artifactFromPreview(item);
@@ -451,16 +436,4 @@ export function FileActions({
       </Popover.Portal>
     </PopoverRoot>
   );
-}
-
-export function artifactFromPreview(item: ImagePreview): Artifact {
-  const url = item.downloadUrl && ownedArtifactUrl(item.downloadUrl) ? item.downloadUrl : item.url;
-  return {
-    id: ownedArtifactUrl(url) ? url.slice('/api/artifacts/'.length) : item.id,
-    name: item.name,
-    mimeType: item.mimeType ?? 'application/octet-stream',
-    size: item.size,
-    url,
-    ...(item.version ? { version: item.version } : {}),
-  };
 }

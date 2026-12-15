@@ -35,7 +35,8 @@ test(
     const thread = await import('../src/server/thread.ts');
     const { createApp } = await import('../src/server/app.ts');
     const { createPersonalService } = await import('../src/server/personal.ts');
-    const { port } = await import('../src/server/config.ts');
+    const { createTasks } = await import('../src/server/tasks.ts');
+    const { ownerId, port } = await import('../src/server/config.ts');
     const { events } = await import('../src/server/events.ts');
     const contexts = new Map<string, RuntimeContext>();
     const releases = new Map<string, (value: RuntimeResult) => void>();
@@ -67,6 +68,7 @@ test(
         refresh() {},
       });
       await personal.initialize({ workers: false });
+      await createTasks({ pool: db.pool, ownerId }).initialize();
       await thread.startThreadWorkers({
         browserStep: async () => 'run',
         async runTurn(context) {
@@ -89,6 +91,15 @@ test(
         },
       });
       const origin = await app.listen({ host: '127.0.0.1', port: 0 });
+      const stateRevision = async () => {
+        const result = await app.inject({ url: '/api/state', headers });
+        assert.equal(result.statusCode, 200);
+        return result.json().eventRevision;
+      };
+      const initial = await stateRevision();
+      events.emit('event', { type: 'refresh' });
+      const changed = await stateRevision();
+      assert.ok(changed && changed !== initial);
       const response = await new Promise<IncomingMessage>((resolve, reject) => {
         get(`${origin}/api/events`, { headers, signal: controller.signal }, resolve).on(
           'error',
@@ -119,6 +130,11 @@ test(
         if (!controller.signal.aborted) throw error;
       });
       await waitFor(() => wire.some((event) => event.type === 'refresh'));
+      assert.equal(wire.find((event) => event.type === 'refresh')?.eventRevision, changed);
+      events.emit('event', { type: 'activity', ownerId: 'another-owner', items: [] });
+      assert.equal(await stateRevision(), changed);
+      events.emit('event', { type: 'activity', ownerId, items: [] });
+      assert.notEqual(await stateRevision(), changed);
       const modes = [
         { channel: 'telegram:account_one:sender_one', source: 'user', marker: 'telegram-one' },
         { channel: 'telegram:account_two:sender_two', source: 'user', marker: 'telegram-two' },

@@ -2,15 +2,17 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type SetStateAction,
 } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent } from '@tiptap/react';
 import { Progress } from '@base-ui/react/progress';
-import type { JSONContent } from '@tiptap/core';
+import { openingEditor, takeOpening } from '../lib/opening';
+import type { Editor, JSONContent } from '@tiptap/core';
 import {
   ArrowUp,
   Paperclip,
@@ -21,7 +23,7 @@ import {
   Mic,
   LoaderCircle,
   CircleAlert,
-} from './icons';
+} from './common-icons';
 import type { Artifact, Message } from '../../shared/contracts';
 import { fileBytes } from '../../shared/files';
 import { messageTextLimit, messageTooLongError } from '../../shared/message-limits';
@@ -29,24 +31,20 @@ import { api, errorMessage } from '../lib/api';
 import { isEditingTarget, shortcutLabel } from '../lib/navigation';
 import { Tooltip } from './tooltip';
 import { captureAnalytics } from '../lib/analytics';
-import {
-  createComposerExtensions,
-  subscribeTouchKeyboard,
-  touchKeyboard,
-} from '../lib/composer-editor';
+import { createChatEditor, subscribeTouchKeyboard, touchKeyboard } from '../lib/composer-editor';
 import {
   composerDisplayMarkdown,
   composerMarkdown,
   parseComposerMarkdown,
 } from '../lib/composer-markdown';
-import { EditorFormatting } from './editor-formatting';
+import { EditorFormatting } from './formatting';
 import { Button, Notice } from './ui';
-import { ownedArtifactUrl, type ImagePreview } from './attachment-images';
+import type { ImagePreview } from './attachment-images';
 import { FileGlyph } from './attachment-glyph';
 import { attachmentKind, fileSize, localPreviewable } from '../lib/attachment-kind';
 import { readChatDraft, writeChatDraft } from '../lib/chat-draft';
-import { artifactFromPreview, reuseFile } from './file-actions';
-import { ownedArtifactUrl as validArtifact } from '../lib/attachment-url';
+import { artifactFromPreview, reuseFile } from './attachment-files';
+import { ownedArtifactUrl } from '../lib/attachment-url';
 import { useArtifactDrawer } from './artifact-context';
 import { usePageData } from '../hooks/use-page-data';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
@@ -210,43 +208,69 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const placeholder = busy
     ? `Send another message to ${name}…`
     : (emptyPlaceholder ?? `Message ${name}…`);
-  const currentPlaceholder = useRef(placeholder);
-  currentPlaceholder.current = placeholder;
-  const extensions = useMemo(
-    () =>
-      createComposerExtensions({
-        submit: () => actions.current.submit(),
-        upload: (files) => actions.current.upload(files, 'paste'),
-        placeholder: () => currentPlaceholder.current,
-      }),
-    [],
-  );
   const touch = useSyncExternalStore(subscribeTouchKeyboard, touchKeyboard, () => false);
-  const editor = useEditor({
-    extensions,
-    content: parseComposerMarkdown(text),
-    immediatelyRender: false,
-    textDirection: 'auto',
-    editorProps: {
-      attributes: {
-        role: 'textbox',
-        'aria-label': `Message ${name}`,
-        'aria-multiline': 'true',
-        'aria-describedby': 'composer-keyboard-hint',
-        class: 'composer-editor message-text',
-      },
-    },
-    onUpdate: ({ editor: current }) => {
-      const value = composerMarkdown(current.state.doc);
-      lastDocMarkdown.current = { doc: current.state.doc, markdown: value };
-      lastText.current = value;
-      setText(value);
-    },
-    onBlur: flushDraft,
-  });
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const starting = useRef<ReturnType<typeof takeOpening>>(undefined);
+  const options = useRef({ placeholder, setText });
+  options.current = { placeholder, setText };
+  useLayoutEffect(() => {
+    let instance: Editor | undefined;
+    let frame: number | undefined;
+    const waiting = openingEditor(draftKey);
+    const dom = waiting?.view.dom;
+    const begin = () => {
+      const opened = takeOpening(draftKey);
+      starting.current = opened;
+      const handlers = {
+        submit: () => actions.current.submit(),
+        upload: (files: File[]) => actions.current.upload(files, 'paste'),
+        placeholder: () => options.current.placeholder,
+      };
+      if (opened) Object.assign(opened.actions, handlers);
+      const current =
+        opened?.editor ?? createChatEditor(name, parseComposerMarkdown(text), handlers);
+      const changed = () => {
+        const value = composerMarkdown(current.state.doc);
+        lastDocMarkdown.current = { doc: current.state.doc, markdown: value };
+        lastText.current = value;
+        options.current.setText(value);
+      };
+      current.on('update', changed);
+      current.on('blur', flushDraft);
+      if (opened) {
+        restoredOnce.current = true;
+        changed();
+        restoringText.current = Boolean(lastText.current);
+      }
+      instance = current;
+      setEditor(current);
+    };
+    const complete = () => {
+      frame = requestAnimationFrame(begin);
+    };
+    if (waiting?.view.composing)
+      waiting.view.dom.addEventListener('compositionend', complete, { once: true });
+    else begin();
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      dom?.removeEventListener('compositionend', complete);
+      instance?.destroy();
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const opened = starting.current;
+    if (!editor || editor !== opened?.editor) return;
+    starting.current = undefined;
+    if (!active || privateReply) return;
+    if (opened.focus || opened.queued) editor.view.focus();
+    if (opened.files.length) actions.current.upload(opened.files, 'paste');
+    else if (opened.queued) actions.current.submit();
+  }, [editor]);
   useEffect(() => {
-    if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
-  }, [editor, placeholder]);
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dispatch(editor.state.tr);
+    editor.view.dom.setAttribute('aria-label', `Message ${name}`);
+  }, [editor, placeholder, name]);
   function focus() {
     if (editor && !editor.isDestroyed)
       editor.commands.focus(editor.isEmpty ? 'end' : undefined, { scrollIntoView: false });
@@ -384,7 +408,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     handledAttachment.current = requestedAttachment.id;
     onAttachmentHandled?.(requestedAttachment.id);
     const { artifact } = requestedAttachment;
-    if (!validArtifact(artifact.url)) return;
+    if (!ownedArtifactUrl(artifact.url)) return;
     if (
       !attachmentValues.current.some(
         (value) => value.id === artifact.id || value.artifact?.id === artifact.id,
@@ -402,7 +426,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     const receive = (event: Event) => {
       if (!active && window.location.pathname !== '/artifacts') return;
       const item = (event as CustomEvent<ImagePreview>).detail;
-      if (!item || !validArtifact(item.url)) return;
+      if (!item || !ownedArtifactUrl(item.url)) return;
       const artifact = artifactFromPreview(item);
       if (
         attachmentValues.current.some(
@@ -1086,7 +1110,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             event.stopPropagation();
             try {
               const item = JSON.parse(internal);
-              if (item && validArtifact(item.url)) reuseFile(item, 'composer');
+              if (item && ownedArtifactUrl(item.url)) reuseFile(item, 'composer');
             } catch {}
             return;
           }

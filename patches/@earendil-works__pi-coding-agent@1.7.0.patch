@@ -1,3 +1,31 @@
+diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
+--- a/dist/core/agent-session.js
++++ b/dist/core/agent-session.js
+@@ -2512,6 +2512,11 @@
+         // compaction boundary. This prevents a stale pre-compaction usage/error
+         // from retriggering compaction on the first prompt after compaction.
+-        const compactionEntry = getLatestCompactionEntry(this.sessionManager.getBranch());
+-        const assistantIsFromBeforeCompaction = compactionEntry !== null && assistantMessage.timestamp <= new Date(compactionEntry.timestamp).getTime();
++        const branch = this.sessionManager.getBranch();
++        const compactionEntry = getLatestCompactionEntry(branch);
++        const assistantEntryId = this._findPersistedMessageEntryId(assistantMessage);
++        const assistantIndex = assistantEntryId ? branch.findIndex((entry) => entry.id === assistantEntryId) : -1;
++        const assistantIsFromBeforeCompaction = compactionEntry !== null && (assistantIndex >= 0
++            ? assistantIndex < branch.indexOf(compactionEntry)
++            : assistantMessage.timestamp <= new Date(compactionEntry.timestamp).getTime());
+         if (assistantIsFromBeforeCompaction) {
+             return false;
+@@ -2521,10 +2526,7 @@
+         // independent of the configured context size or any context-clamped provider request limit.
+         const currentProjection = this.sessionManager.buildSessionProjection();
+-        const assistantEntryId = this._findPersistedMessageEntryId(assistantMessage);
+         const assistantIsProjected = assistantEntryId === undefined ||
+             currentProjection.entries.some((entry) => entry.sourceEntry.id === assistantEntryId &&
+                 entry.messages.some((message) => message.role === "assistant"));
+-        const branch = this.sessionManager.getBranch();
+-        const assistantIndex = assistantEntryId ? branch.findIndex((entry) => entry.id === assistantEntryId) : -1;
+         const entriesAfterAssistant = assistantIndex >= 0 ? branch.slice(assistantIndex + 1) : [];
+         const hasPostAssistantContextEdit = entriesAfterAssistant.some((entry) => entry.type === "context_edit");
 diff --git a/dist/extensions/codemode/execute.js b/dist/extensions/codemode/execute.js
 index f8df8bd49d5017240fffdfcce17ebb3064db9d6c..7d74d844fe6dc86bb71a88589824defcf612a15b 100644
 --- a/dist/extensions/codemode/execute.js

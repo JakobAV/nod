@@ -2744,6 +2744,8 @@ test('managed integration requests bind SDK calls to a private persisted install
       '[2001:db8::1]',
       '192.0.2.1',
       'server',
+      'a'.repeat(64) + '.example',
+      Array(4).fill('a'.repeat(63)).join('.'),
     ].map((host) => `https://${host}/api/apps/callback?state=${state}`),
   ]) {
     await assert.rejects(session.authorize('gmail', callbackUrl), callbackUrl);
@@ -9458,7 +9460,12 @@ function composioProxyFixture(
   };
 }
 
-async function managedReconnectFixture(t: TestContext, watchRequested = true, service = 'gmail') {
+async function managedReconnectFixture(
+  t: TestContext,
+  watchRequested = true,
+  service = 'gmail',
+  baseUrl = 'http://localhost:4310',
+) {
   const database = await hostedDatabase();
   const pool = database.pool;
   const app = Fastify();
@@ -9636,7 +9643,7 @@ async function managedReconnectFixture(t: TestContext, watchRequested = true, se
   const integrations = await createIntegrations(pool, {
     ownerId,
     provider,
-    baseUrl: 'http://localhost:4310',
+    baseUrl,
     wake: async () => {},
     resumeConnection: async (turnId, service) => {
       resumed.push({ turnId, service });
@@ -9736,6 +9743,24 @@ test(
         assert.deepEqual(f.profiles, ['old-account', different.accountId, attempt.accountId]);
         assert.deepEqual(f.executed, []);
       });
+  },
+);
+
+test(
+  'managed sign-in rejects an unsupported server before it starts or replaces a connection',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const f = await managedReconnectFixture(t, true, 'gmail', 'https://192.0.2.10');
+    const before = await f.row();
+    const start = await f.app.inject({ method: 'POST', url: '/api/apps/gmail/connect' });
+    const reconnect = await f.reconnect();
+    for (const response of [start, reconnect]) {
+      assert.equal(response.statusCode, 422, response.body);
+      assert.match(response.json().error, /NOD_PUBLIC_URL/);
+    }
+    assert.deepEqual(await f.row(), before);
+    assert.equal(f.links.length, 0);
+    assert.equal((await f.pool.query('SELECT id FROM app_connections')).rowCount, 1);
   },
 );
 
@@ -10199,6 +10224,7 @@ test(
     const create = (payload: Record<string, unknown>) =>
       app.inject({ method: 'POST', url: '/api/apps/mcp', payload });
     const input = { name: 'Fixture MCP', endpoint: 'https://93.184.216.34/mcp', auth: 'oauth' };
+    assert.equal((await app.inject('/oauth/client-metadata.json')).statusCode, 404);
     for (const endpoint of [
       'https://127.0.0.1/mcp',
       'https://192.168.1.1/mcp',
@@ -10307,9 +10333,168 @@ test(
       assert.deepEqual(view.json().paths, [
         { kind: 'mcp', endpoint: `https://93.184.216.34/${auth}`, auth },
       ]);
-      assert.equal(Object.hasOwn(view.json(), 'callbackUrl'), false);
+      assert.equal(
+        view.json().callbackUrl,
+        auth === 'oauth' ? 'http://127.0.0.1:4310/api/apps/callback' : undefined,
+      );
     }
     assert.equal((await pool.query('SELECT id FROM discovered_connections')).rowCount, 0);
+  },
+);
+
+test(
+  'MCP OAuth follows the challenge and completes with a public client ID or an HTTPS client document',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const database = await hostedDatabase();
+    const app = Fastify();
+    t.after(async () => {
+      await app.close();
+      await database.close();
+    });
+    const ownerId = 'fixture-mcp-owner';
+    const baseUrl = 'https://nod.example.test';
+    const callback = baseUrl + '/api/apps/callback';
+    const document = baseUrl + '/oauth/client-metadata.json';
+    const issuer = 'https://auth.example.test';
+    const endpoint = 'https://resource.example.test/mcp';
+    const host = new URL(baseUrl).host;
+    const headers = { host, authorization: 'Bearer synthetic-server-token' };
+    registerLocalAccess(app, 4310, {
+      key: 'synthetic-server-token',
+      origin: baseUrl,
+      bearer: true,
+    });
+    let client = '';
+    let challenge = '';
+    let probes = 0;
+    let registrations = 0;
+    let exchanges = 0;
+    const oauth = createDiscoveredOAuth(
+      async (input, init) => {
+        const request = new Request(input, init);
+        if (request.url === endpoint) {
+          assert.equal(request.method, 'POST');
+          assert.equal(request.headers.has('authorization'), false);
+          assert.equal((await request.json()).method, 'initialize');
+          probes++;
+          return new Response(null, {
+            status: 401,
+            headers: {
+              'WWW-Authenticate': 'Bearer resource_metadata="https://resource.example.test/custom"',
+            },
+          });
+        }
+        if (request.url === 'https://resource.example.test/custom')
+          return Response.json({ resource: endpoint, authorization_servers: [issuer] });
+        if (request.url === issuer + '/.well-known/oauth-authorization-server')
+          return Response.json({
+            issuer,
+            authorization_endpoint: issuer + '/authorize',
+            token_endpoint: issuer + '/token',
+            response_types_supported: ['code'],
+            code_challenge_methods_supported: ['S256'],
+            client_id_metadata_document_supported: client === document,
+            ...(client === 'synthetic-allowed'
+              ? { registration_endpoint: issuer + '/register' }
+              : {}),
+          });
+        if (request.url === issuer + '/register') {
+          registrations++;
+          return Response.json(
+            {
+              error: 'invalid_client_metadata',
+              error_description: 'Redirect URI refused. Bearer synthetic-private-value',
+            },
+            { status: 400 },
+          );
+        }
+        assert.equal(request.url, issuer + '/token');
+        const body = new URLSearchParams(await request.text());
+        assert.equal(body.get('client_id'), client);
+        assert.equal(body.get('redirect_uri'), callback);
+        assert.equal(
+          createHash('sha256').update(body.get('code_verifier')!).digest('base64url'),
+          challenge,
+        );
+        exchanges++;
+        return Response.json({ access_token: 'synthetic-access', token_type: 'Bearer' });
+      },
+      async (url) => url,
+    );
+    const sample = bundledApps.get('notion')!;
+    assert(sample.kind === 'mcp');
+    const discovered = await createDiscoveredConnections(database.pool, {
+      ownerId,
+      baseUrl,
+      oauth,
+      apps: new Map([['example', { ...sample, name: 'Example', slug: 'example', endpoint }]]),
+      grantVault: await createAppGrantVault(database.pool, {
+        ownerId,
+        keyStore: installationKeyStore,
+      }),
+      transport: {
+        validateEndpoint: async (url) => url,
+        http: async () => assert.fail('Unexpected API request'),
+        listTools: async () => ({ tools: [{ name: 'list_records', inputSchema: {} }] }),
+        callTool: async () => assert.fail('Unexpected tool call'),
+      },
+    });
+    discovered.registerRoutes(app);
+    for (client of ['synthetic-registered', 'synthetic-allowed', document]) {
+      const start = await discovered.authorize('example');
+      assert.ok(start.url);
+      let consent = new URL(start.url, baseUrl);
+      if (client !== document) {
+        assert.equal(consent.pathname, '/apps');
+        const setup = '/api/apps/discovery/' + consent.searchParams.get('connect');
+        assert.equal((await app.inject({ url: setup, headers: { host } })).statusCode, 401);
+        const view = (await app.inject({ url: setup, headers })).json();
+        assert.equal(view.callbackUrl, callback);
+        assert.match(
+          view.oauthError,
+          client === 'synthetic-allowed' ? /Redirect URI refused/ : /registration/i,
+        );
+        assert.doesNotMatch(view.oauthError, /synthetic-private-value/);
+        const retry = await app.inject({
+          method: 'POST',
+          url: setup + '/authorize',
+          headers,
+          payload: { clientId: client, restart: true, restartAttempt: null },
+        });
+        assert.equal(retry.statusCode, 200, retry.body);
+        consent = new URL(retry.json().url);
+      } else {
+        const url = '/oauth/client-metadata.json';
+        assert.equal(
+          (await app.inject({ url, headers: { host: 'other.example.test' } })).statusCode,
+          403,
+        );
+        const metadata = await app.inject({ url, headers: { host } });
+        assert.equal(metadata.statusCode, 200, metadata.body);
+        assert.equal(metadata.json().client_id, document);
+        assert.deepEqual(metadata.json().redirect_uris, [callback]);
+        assert.deepEqual(Object.keys(metadata.json()).sort(), [
+          'client_id',
+          'client_name',
+          'grant_types',
+          'redirect_uris',
+          'response_types',
+          'token_endpoint_auth_method',
+        ]);
+      }
+      assert.equal(consent.origin, issuer);
+      assert.equal(consent.searchParams.get('client_id'), client);
+      assert.equal(consent.searchParams.get('redirect_uri'), callback);
+      assert.equal(consent.searchParams.get('code_challenge_method'), 'S256');
+      challenge = consent.searchParams.get('code_challenge')!;
+      const state = consent.searchParams.get('state');
+      const result = await discovered.completeOAuth({ state, code: 'synthetic-code' });
+      assert.equal(result?.outcome, 'connected');
+    }
+    assert.equal(probes, 5);
+    assert.equal(registrations, 1);
+    assert.equal(exchanges, 3);
   },
 );
 
@@ -12797,6 +12982,15 @@ test('large Gmail searches hydrate visible schemas and exact names without loadi
   assert.ok(slugs.slice(3).every((slug) => broad[slug]?.hasFullSchema === false));
 
   requests.length = 0;
+  const discovery = (await session.search('Find recent messages', undefined, 20)).tools as Record<
+    string,
+    { inputSchema?: unknown }
+  >;
+  assert.deepEqual(requests, [slugs.slice(0, 20)]);
+  assert.deepEqual(discovery[slugs[18]!]!.inputSchema, { type: 'object' });
+  assert.equal(discovery[slugs[20]!]!.inputSchema, undefined);
+
+  requests.length = 0;
   const exact = (await session.search(slugs[18]!)).tools as Record<
     string,
     { hasFullSchema?: boolean }
@@ -12979,17 +13173,98 @@ test('Composio failure envelopes reject with the provider error', async (t) => {
     gmail: 'fixture-account',
     slack: 'fixture-account',
   });
-  for (const failure of [
-    { data: {}, error: 'Fixture rate limit', logId: 'log-fixture', resultType: 'failed' },
-    { data: {}, error: null, logId: 'log-fixture', resultType: 'failed' },
-    {
-      data: { successful: false, error: 'Fixture rate limit' },
-      error: null,
-      resultType: 'completed',
-    },
-  ]) {
+  for (const [action, failure, expectedStatus] of [
+    [
+      'GMAIL_SEND_EMAIL',
+      { data: {}, error: 'Fixture rate limit', logId: 'log-fixture', resultType: 'failed' },
+      undefined,
+    ],
+    [
+      'GMAIL_SEND_EMAIL',
+      { data: {}, error: null, logId: 'log-fixture', resultType: 'failed' },
+      undefined,
+    ],
+    [
+      'GMAIL_SEND_EMAIL',
+      {
+        data: { successful: false, status: 429, error: 'Fixture rate limit' },
+        error: null,
+        resultType: 'completed',
+      },
+      429,
+    ],
+    [
+      'SLACK_LIST_ALL_CHANNELS',
+      {
+        data: { ok: false, error: 'Slack API error: ratelimited' },
+        error: null,
+        resultType: 'completed',
+      },
+      429,
+    ],
+    [
+      'GMAIL_FETCH_EMAILS',
+      {
+        data: { successful: false, status_code: 503, error: 'Service unavailable' },
+        error: null,
+        resultType: 'completed',
+      },
+      503,
+    ],
+    [
+      'GMAIL_FETCH_EMAILS',
+      {
+        data: { successful: false, error: 'Mentioned HTTP 429 inside an email body' },
+        error: null,
+        resultType: 'completed',
+      },
+      undefined,
+    ],
+    [
+      'GMAIL_FETCH_EMAILS',
+      {
+        data: { successful: false, error: { code: 429, message: 'Quota exceeded' } },
+        error: null,
+        resultType: 'completed',
+      },
+      429,
+    ],
+    [
+      'GMAIL_FETCH_EMAILS',
+      {
+        data: { successful: false, error: 'Google API error 502: Bad gateway' },
+        error: null,
+        resultType: 'completed',
+      },
+      undefined,
+    ],
+    [
+      'GMAIL_FETCH_EMAILS',
+      {
+        data: { successful: false, code: 401, error: { code: 403, message: 'Forbidden' } },
+        error: null,
+        resultType: 'completed',
+      },
+      undefined,
+    ],
+    [
+      'GMAIL_FETCH_EMAILS',
+      {
+        data: { successful: false, code: 500, error: 'Internal vendor error' },
+        error: null,
+        resultType: 'completed',
+      },
+      undefined,
+    ],
+  ] as const) {
     result = failure;
-    await assert.rejects(session.execute('GMAIL_SEND_EMAIL', {}, 'fixture-account'));
+    await assert.rejects(
+      session.execute(action, {}, 'fixture-account'),
+      (error: Error & { status?: number }) => {
+        assert.equal(error.status, expectedStatus);
+        return true;
+      },
+    );
   }
   for (const failure of [
     { error: 'HTTP 403: Permission denied.', data: {} },
@@ -15767,7 +16042,8 @@ test(
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
     const owner = 'local-development';
-    const f = await appsFixture(t);
+    const captured: import('../src/server/analytics.ts').AnalyticsEvent[] = [];
+    const f = await appsFixture(t, {}, { analytics: (event) => captured.push(event) });
     f.provider.supportedServices = [...integrationServiceIds, 'github'];
     await f.pool.query(
       `INSERT INTO app_connections(owner_id,slug,pending_account_id,callback_hash,callback_expires,provider_id)
@@ -15830,6 +16106,33 @@ test(
           f.session.execute = execute;
         }
       });
+    await t.test('beforeDispatch abort emits no service_used event and marks notRun', async () => {
+      const beforeEvents = captured.filter((event) => event.event === 'service_used').length;
+      const beforeExecutions = f.executed.length;
+      await assert.rejects(
+        f.service.executeApproved(
+          owner,
+          'GITHUB_LIST_REPOSITORIES',
+          prepared,
+          undefined,
+          undefined,
+          undefined,
+          async () => {
+            throw Object.assign(new Error('Synthetic retry blocked before dispatch.'), {
+              status: 429,
+            });
+          },
+        ),
+        (error: Error & { notRun?: boolean; upstreamStatus?: number }) => {
+          assert.match(error.message, /Synthetic retry blocked before dispatch/);
+          assert.equal(error.notRun, true);
+          assert.equal(error.upstreamStatus, 429);
+          return true;
+        },
+      );
+      assert.equal(f.executed.length, beforeExecutions);
+      assert.equal(captured.filter((event) => event.event === 'service_used').length, beforeEvents);
+    });
     const execute = f.session.execute;
     for (const status of [400, 429, 503]) {
       f.session.execute = async () => {

@@ -79,11 +79,13 @@ export function SearchPicker(props: SearchPickerProps) {
   };
   useEffect(() => {
     if (disabled) setOpen(false);
-    else if (restoreFocus.current) {
+    if (open || disabled || !restoreFocus.current) return;
+    const frame = requestAnimationFrame(() => {
       restoreFocus.current = false;
       if (document.activeElement === document.body) trigger.current?.focus({ preventScroll: true });
-    }
-  }, [disabled]);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, disabled]);
   return (
     <Combobox.Root<string, boolean | undefined>
       items={values}
@@ -91,7 +93,10 @@ export function SearchPicker(props: SearchPickerProps) {
       value={props.value}
       onValueChange={(next) => {
         if (props.multiple) props.onChange(Array.isArray(next) ? next : []);
-        else if (typeof next === 'string') props.onChange(next);
+        else if (typeof next === 'string') {
+          restoreFocus.current = true;
+          props.onChange(next);
+        }
       }}
       inputValue={query}
       onInputValueChange={(next, details) => {
@@ -208,6 +213,7 @@ export function SearchPicker(props: SearchPickerProps) {
                   key={value}
                   value={value}
                   nativeButton
+                  tabIndex={-1}
                   render={<button type="button" />}
                   className="menu-item search-picker-option"
                 >

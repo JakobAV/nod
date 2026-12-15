@@ -2480,9 +2480,10 @@ const {setAnalyticsClient,configureAnalytics,analyticsForCurrentSession}=await i
 const {setRequestAccount}=await import('./src/web/lib/api.ts');
 const {createElement,act}=await import('react');
 const {createRoot}=await import('react-dom/client');
-const {MessagePresentation}=await import('./src/web/components/message-presentation.tsx');
-const {ArtifactWorkspace}=await import('./src/web/components/artifact-drawer.tsx');
-const {MessageAttachments,conversationFiles}=await import('./src/web/components/attachment-card.tsx');
+const {MessagePresentation,presentationSchema}=await import('./src/web/components/message-presentation.tsx');
+const {ArtifactWorkspace}=await import('./src/web/components/artifact-workspace.tsx');
+const {conversationFiles}=await import('./src/web/components/attachment-files.ts');
+const {MessageAttachments}=await import('./src/web/components/attachment-card.tsx');
 const {FileActions}=await import('./src/web/components/file-actions.tsx');
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 setRequestAccount('synthetic-owner-one');
@@ -2557,7 +2558,7 @@ client.capture('answer_choices_selected',{multiple:true,option_count:3,selected_
 check('UI7-choices-bounded',events.at(-1).properties.option_count===3&&events.at(-1).properties.selected_count===2&&!JSON.stringify(events.at(-1)).includes(privateValue)&&!JSON.stringify(events.at(-1)).includes(file.id));
 
 const presentationMessage={id:'private-presentation-message',attachments:[],presentation:chart};
-const presentationWorkspace=()=>createElement(ArtifactWorkspace,{files:conversationFiles([presentationMessage]),className:'test-workspace'},createElement(MessagePresentation,{value:chart,messageId:presentationMessage.id}));
+const presentationWorkspace=()=>createElement(ArtifactWorkspace,{files:conversationFiles([presentationMessage],presentationSchema),className:'test-workspace'},createElement(MessagePresentation,{value:chart,messageId:presentationMessage.id}));
 await render(presentationWorkspace());
 const beforePresentation=count('presentation_viewed');
 await act(async()=>visible('.message-presentation'));
@@ -3071,7 +3072,8 @@ assert.ok(notification);
 notificationCurrent=false;notification.onclick();check('NO1-stale-owner',count('notification_opened')===0);
 notificationCurrent=true;configureAnalytics(undefined);notification.onclick();check('NO1-consent-off',count('notification_opened')===0);
 configureAnalytics(config,'web');notification.onclick();check('NO1-current-click',count('notification_opened')===1);
-const {FileActions,reuseFile}=await import('./src/web/components/file-actions.tsx');
+const {FileActions}=await import('./src/web/components/file-actions.tsx');
+const {reuseFile}=await import('./src/web/components/attachment-files.ts');
 const reused=[];window.addEventListener('nod:attach-artifact',event=>reused.push(event.detail));
 const reuseEvents=()=>events.filter(event=>event.event==='artifact_action'&&event.properties.action==='reuse_requested');
 const artifact={id:'00000000-0000-4000-8000-000000000713',url:'/api/artifacts/00000000-0000-4000-8000-000000000713',name:'SYNTHETIC_PRIVATE_COPY_89271.txt',mimeType:'text/plain',size:12};

@@ -1864,6 +1864,12 @@ test('an aborted or offline reopen during handoff view does not fence or poison 
       },
     });
     try {
+      await assert.rejects(
+        reopened.control('fixture', { type: 'text', text: 'stale input' }),
+        (error: unknown) =>
+          error instanceof BrowserActionError && error.code === 'browser_not_open',
+      );
+      assert.equal(reopenedFixture.pages.size, 0);
       mode = 'abort';
       const controller = new AbortController();
       const pending = reopened.view!('fixture', controller.signal)[Symbol.asyncIterator]().next();
@@ -1980,6 +1986,17 @@ test('an aborted live handoff url poll does not kill or fence the browser', asyn
     assert.equal(snapshot.url, 'https://1.1.1.1/login');
     assert.ok((await browser.computer.screenshot('fixture'))?.length);
     assert.equal(browser.computer.screenStatus!('fixture').state, 'live');
+    releaseUrlPoll.resolve();
+    const active = new AbortController();
+    const stream = browser.computer.view('fixture', active.signal)[Symbol.asyncIterator]();
+    try {
+      assert.equal((await stream.next()).done, false);
+      assert.equal(browser.computer.canCheckpoint(), false);
+    } finally {
+      active.abort();
+      await stream.return?.();
+    }
+    assert.equal(browser.computer.canCheckpoint(), true);
   } finally {
     releaseUrlPoll.resolve();
     for (const socket of sockets) socket.destroy();
@@ -2316,15 +2333,57 @@ test('a browser that fails to start reports why through the workspace browser', 
           'The workspace browser could not start, so no page opened. The browser said: Chrome exited early (exit code: 21) for [browser data] and [browser data]',
       },
     );
-    failure = () => 'Navigation failed: net::ERR_NAME_NOT_RESOLVED';
+    failure = () => 'Navigation failed: net::ERR_NAME_NOT_RESOLVED https://private.example.test/';
     ownerStarts = true;
     await assert.rejects(
       fixture.client(directory).act('fixture', { action: 'open', url: 'https://example.com/' }),
-      { message: new BrowserActionError('browser_navigation_failed').message },
+      (error: unknown) => {
+        assert.ok(error instanceof BrowserActionError);
+        assert.equal(error.code, 'browser_navigation_failed');
+        assert.equal(error.detail, 'net::ERR_NAME_NOT_RESOLVED');
+        assert.doesNotMatch(error.message, /private.example.test/);
+        return true;
+      },
     );
   } finally {
     await fixture.close();
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('navigation reports only known network errors and sends the request once', async () => {
+  for (const [message, detail] of [
+    ['Navigation failed: net::ERR_CONNECTION_REFUSED', 'net::ERR_CONNECTION_REFUSED'],
+    ['Navigation failed: net::ERR_PRIVATE_SITE', undefined],
+    ['Navigation timed out', 'Navigation timed out.'],
+  ] as const) {
+    const browser = await transportFixture();
+    const bridge = await harness({ computer: browser.computer });
+    try {
+      const client = bridge.client('/synthetic/failed-navigation');
+      await client.act('fixture', { action: 'open', url: 'https://prior.example.test/' });
+      const before = browser.actions.length;
+      browser.fail('navigate', message + ' https://private.example.test/');
+      await assert.rejects(
+        client.act('fixture', { action: 'open', url: 'https://example.test/' }),
+        (error: unknown) => {
+          assert.ok(error instanceof BrowserActionError);
+          assert.equal(error.code, 'browser_navigation_failed');
+          assert.equal(error.detail, detail);
+          assert.doesNotMatch(error.message, /private.example.test|ERR_PRIVATE_SITE/);
+          return true;
+        },
+      );
+      assert.equal(
+        browser.actions.slice(before).filter((action) => action === 'navigate').length,
+        1,
+      );
+      await assert.rejects(client.screenshot('fixture'), { code: 'browser_navigation_failed' });
+    } finally {
+      browser.fail();
+      await bridge.close();
+      await browser.cleanup();
+    }
   }
 });
 
@@ -6160,6 +6219,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       let delayedCopySignal;
       let nextInputReceived;
       let closeHandoffStream;
+      const connected = Promise.withResolvers();
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
         value: { writeText: async text => { clipboardText = text; clipboardWrites.push(text); } },
@@ -6171,7 +6231,10 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
             closeHandoffStream = () => controller.error(new DOMException('Handoff ended.', 'AbortError'));
             options.signal.addEventListener('abort', () => controller.error(options.signal.reason), { once: true });
           } }));
-        if (path === '/api/browser-handoff/frame-ack') return Response.json({ ok: true });
+        if (path === '/api/browser-handoff/frame-ack') {
+          await connected.promise;
+          return Response.json({ ok: true });
+        }
         assert.equal(path, '/api/browser-handoff');
         const inputs = JSON.parse(options.body).inputs;
         received.push(...inputs);
@@ -6205,6 +6268,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
         await act(async () => frame.dispatchEvent(new Event('load')));
         let screen = document.querySelector('.browser-handoff-screen');
+        await act(async () => screen.dispatchEvent(new KeyboardEvent('keydown', {key: 'x', bubbles: true})));
+        assert.deepEqual(received, []);
+        await act(async () => connected.resolve());
         assert.equal(screen.getAttribute('aria-disabled'), 'false');
         const press = async (type, button, clientX = 50) => {
           let allowed;
@@ -6232,6 +6298,20 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           { type: 'mouse', event: 'down', x: 0.5, y: 0.5, button: 'left' },
           { type: 'mouse', event: 'up', x: 0.5, y: 0.5, button: 'left' },
         ]);
+        received.length = 0;
+        frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100 });
+        await press('mousedown', 0, 100);
+        await press('mouseup', 0, 185);
+        assert.deepEqual(received, [
+          { type: 'mouse', event: 'down', x: 0.5, y: 0.5, button: 'left' },
+          { type: 'mouse', event: 'up', x: 1, y: 0.5, button: 'left' },
+        ]);
+        assert.equal(document.activeElement, screen);
+        received.length = 0;
+        await press('mousedown', 0, 185);
+        await press('mouseup', 0, 100);
+        assert.deepEqual(received, []);
+        frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
         let dispatchingKey = false;
         const key = async (key, options = {}, sameTask) => {
           const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
@@ -6596,7 +6676,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const trigger = () => document.querySelector('.voice-picker-trigger');
       const dialog = label => [...document.querySelectorAll('[role="dialog"]')].find(element =>
         element.getAttribute('aria-labelledby')?.split(/\s+/).some(id => document.getElementById(id)?.textContent === label));
-      const picker = () => document.querySelector('[role="menu"][aria-label="Choose voice"]');
+      const picker = () => document.querySelector('[role="dialog"][aria-label="Choose voice"]');
       const close = async () => {
         await act(async () => picker().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
         await settle(() => !picker());
@@ -7076,10 +7156,10 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       consent(true);
       assert.equal(viewed().length, 3);
       const count = pending.length;
+      assert.equal(document.querySelector('.answer-choices-done'), null);
       await click('.answer-choice');
-      assert.equal(pending.length, count);
-      await click('.answer-choices-done');
-      await click('.answer-choices-done');
+      assert.deepEqual(pending.at(-1).selection, { choiceIds: ['PRIVATE_OPTION_0'] });
+      await click('.answer-choice:nth-child(2)');
       assert.equal(pending.length, count + 1);
       assert.equal(selected().length, 0);
       await finish(true);
@@ -7115,8 +7195,6 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       assert.equal(selected().at(-1).properties.option_count, 6);
       assert.equal(selected().at(-1).properties.selected_count, 1);
       await mount('typed');
-      assert.equal(document.querySelector('.answer-choices-done').getAttribute('aria-disabled'), 'true');
-      await click('.answer-choice');
       await type(' PRIVATE_TYPED ');
       await click('.answer-choices-done');
       assert.deepEqual(pending.at(-1).selection, { custom: true });
@@ -7127,13 +7205,11 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       for (const [index, outcome] of ['unavailable', false, new Error('Synthetic rejection')].entries()) {
         await mount('rejected-' + index);
         await click('.answer-choice');
-        await click('.answer-choices-done');
         await finish(outcome);
         assert.equal(selected().length, 2);
       }
       await mount('late-consent');
       await click('.answer-choice');
-      await click('.answer-choices-done');
       consent(false);
       consent(true);
       await finish(true);
@@ -7141,7 +7217,6 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       await mount('late-account');
       await intersect(true);
       await click('.answer-choice');
-      await click('.answer-choices-done');
       const oldViews = viewed().length;
       setRequestAccount('synthetic-owner-two');
       await intersect(true);
@@ -7150,7 +7225,6 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       assert.equal(selected().length, 2);
       await mount('accepted-after-unmount');
       await click('.answer-choice');
-      await click('.answer-choices-done');
       const observer = observations.at(-1);
       await act(() => root.render(null));
       observer.intersect(true);
@@ -7637,6 +7711,30 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       renewable.push(artifact);
       let closed = false;
       try {
+        const { createChatEditor } = await import('./src/web/lib/composer-editor.ts');
+        const { showOpening } = await import('./src/web/lib/opening.ts');
+        for (const key of ['other-owner.thread', 'owner.other-thread', 'owner.thread']) {
+          const actions = { submit() {}, upload() {}, placeholder: () => '' };
+          const editor = createChatEditor('Nod', parseComposerMarkdown('Synthetic draft'), actions);
+          const field = editor.view.dom;
+          const host = document.body.appendChild(document.createElement('div'));
+          host.append(field);
+          showOpening({ key, editor, actions, files: [], queued: true, close: () => host.remove() });
+          result = { sent: true };
+          await act(async () => root.render(createElement(Fixture, { draftKey: 'owner.thread' })));
+          await settle(() => document.querySelector('[contenteditable]'));
+          if (key === 'owner.thread') {
+            assert.equal(document.querySelector('[contenteditable]'), field);
+            assert.equal(sends.length, 1);
+            assert.equal(sends.pop().text, 'Synthetic draft');
+          } else {
+            assert.equal(editor.isDestroyed, true);
+            assert.equal(sends.length, 0);
+          }
+          assert.equal(currentText, '');
+          await act(async () => root.render(null));
+        }
+        result = { sent: false, restoreText: true };
         localStorage.setItem('nod.send-with-enter', 'false');
         await act(async () => root.render(createElement(StrictMode, null, createElement(Fixture))));
         await settle(() => document.querySelector('[contenteditable]'));
@@ -7969,6 +8067,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(requests.length, 0);
         assert.equal(sends.length, 0);
         await settle(() => document.querySelector('[aria-label="Underline"]'));
+        await act(async () => new Promise((resolve) => requestAnimationFrame(() => resolve())));
         const underline = document.querySelector('[aria-label="Underline"]');
         assert.ok(underline);
         assert.equal(document.querySelector('form').contains(underline), false);
@@ -8085,7 +8184,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await settle(() => drafts[0]?.downloadUrl === artifact.url);
         const native = [];
         window.nodDesktop = { fileAction: async (...args) => { native.push(args); } };
-        const { prepareFile, reuseFile } = await import('./src/web/components/file-actions.tsx');
+        const { prepareFile } = await import('./src/web/components/file-actions.tsx');
+        const { reuseFile } = await import('./src/web/components/attachment-files.ts');
         prepareFile(drafts[0]);
         assert.deepEqual(native, [[artifact.id, 'prepare']]);
         await act(async () => reuseFile(drafts[0]));
@@ -8818,7 +8918,6 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await mountQuestion(true, { text: 'Unrelated draft stays here', attachments: [artifact] });
         choiceOutcome = 'question_unavailable';
         await act(async () => document.querySelector('.answer-choice').click());
-        await act(async () => document.querySelector('.answer-choices-done').click());
         await settle(() => choiceRequests.length === 4 && !document.querySelector('.answer-choices'));
         assert.equal(document.querySelector('[role="alert"]'), null);
         assert.equal(document.querySelector('[contenteditable]').textContent, 'Unrelated draft stays here');
@@ -9528,6 +9627,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       });
       globalThis.fetch = async (path, options = {}) => {
         if (path === '/api/session') return Response.json({
+          ...(options.headers.get('X-Nod-Initial-State') === 'chat' && {
+            initialState: { ...state([message('startup-' + ownerId, 'Synthetic initial reply')]), eventRevision: 'startup' },
+          }),
           user: { id: ownerId, name: 'Synthetic', email: null, avatarUrl: null },
           settings: { theme: 'system', onboardingCompleted: true, usageData: false, traces: false },
           capabilities: { developer: false, turnTraces: false, traces: false },
@@ -9561,16 +9663,34 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const complete = (read, value) => act(async () => read.resolve(Response.json(value)));
       try {
         await act(async () => root.render(createElement(Screen)));
-        const first = reads[0];
         await act(async () => sources[0].onopen());
+        await act(async () => event({ type: 'refresh', eventRevision: 'same' }));
+        await complete(reads[0], {
+          ...state([message('initial', 'Synthetic initial reply')]), eventRevision: 'same',
+        });
+        assert.ok(document.querySelector('[data-message-id="initial"]'));
+        assert.equal(reads.length, 1);
+        await act(async () => sources[0].onopen());
+        await act(async () => event({ type: 'refresh', eventRevision: 'same' }));
+        assert.equal(reads.length, 2);
+        await act(async () => root.unmount());
+        root = createRoot(document.getElementById('root'));
+        reads.length = 0;
+        await act(async () => root.render(createElement(Screen)));
+        const first = reads[0];
+        await act(async () => sources.at(-1).onopen());
+        await act(async () => event({ type: 'refresh', eventRevision: 'newer' }));
+        await complete(first, { ...state([]), eventRevision: 'older' });
+        assert.equal(reads.length, 2);
+        const duringRefresh = reads.at(-1);
         for (let index = 0; index < 20; index++)
           await act(async () => event({ type: 'refresh' }));
         const saved = message('saved-reply', 'Synthetic saved reply');
-        await complete(first, state([saved]));
+        await complete(duringRefresh, state([saved]));
         assert.ok(document.querySelector('[data-message-id="saved-reply"]'),
           'The completed state read must show its saved reply during repeated updates.');
-        assert.equal(first.signal.aborted, false);
-        assert.equal(reads.length, 2);
+        assert.equal(duringRefresh.signal.aborted, false);
+        assert.equal(reads.length, 3);
         let refreshed = false;
         const awaitedRefresh = app.refresh().then(() => { refreshed = true; });
         assert.equal(refreshed, false);
@@ -9579,7 +9699,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => event({ type: 'activity', items: activity }));
         const approval = { ...message('pending-approval', 'Synthetic pending change'),
           approval: { id: 'synthetic-approval', state: 'pending', title: 'Save change', app: 'Nod', slug: 'nod' } };
-        await complete(reads[1], state([saved, message('newer-reply', 'Synthetic newer reply'), approval]));
+        await complete(reads.at(-1), state([saved, message('newer-reply', 'Synthetic newer reply'), approval]));
         assert.ok(document.querySelector('[data-message-id="newer-reply"]'));
         assert.ok(document.querySelector('[data-message-id="pending-approval"] button'));
         assert.deepEqual(app.state.activity, activity);
@@ -9637,7 +9757,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => root.unmount());
         assert.equal(unmounted.signal.aborted, true);
         const count = reads.length;
-        const retiredSource = sources[0];
+        const retiredSource = sources.at(-1);
+        await sessionStore.refresh({ chat: true });
         sessionStore.invalidate();
         ownerId = 'other-synthetic-owner';
         await sessionStore.refresh();
@@ -9656,6 +9777,25 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(document.querySelector('[data-message-id="abandoned-reply"]'), null);
         assert.equal(document.querySelector('[data-message-id="unmounted-reply"]'), null);
         assert.equal(document.querySelector('[data-message-id="saved-reply"]'), null);
+        assert.equal(document.querySelector('[data-message-id="startup-synthetic-owner"]'), null);
+        await act(async () => root.unmount());
+        await sessionStore.refresh({ chat: true });
+        assert.equal(sessionStore.getSnapshot().session.initialState, undefined);
+        root = createRoot(document.getElementById('root'));
+        await act(async () => root.render(createElement(Screen)));
+        assert.ok(document.querySelector('[data-message-id="startup-other-synthetic-owner"]'));
+        const beforeChange = reads.length;
+        await act(async () => event({ type: 'refresh', eventRevision: 'changed-during-startup' }));
+        assert.equal(reads.length, beforeChange + 1);
+        await complete(reads.at(-1), state([message('current-reply', 'Current synthetic reply')], nextThreadId));
+        assert.equal(app.state.threadId, nextThreadId);
+        assert.ok(document.querySelector('[data-message-id="current-reply"]'));
+        assert.ok(!document.querySelector('[data-message-id="startup-other-synthetic-owner"]'));
+        await act(async () => root.unmount());
+        root = createRoot(document.getElementById('root'));
+        await act(async () => root.render(createElement(Screen)));
+        assert.equal(reads.length, beforeChange + 2);
+        assert.ok(!document.querySelector('[data-message-id="startup-other-synthetic-owner"]'));
       } finally {
         await act(async () => root.unmount());
         dom.window.close();
@@ -10014,13 +10154,18 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const hash = await setupLinkHash(url);
       const attempt = 'A'.repeat(43);
       let connected = false, statusReads = 0, failure;
-      const requests = [], captured = [];
+      const requests = [], captured = [], restarts = [];
       const app = { slug: 'gmail', name: privateName, status: 'disconnected', triggersEnabled: false, direct: true };
       globalThis.fetch = async (path, options = {}) => {
         requests.push([path, options.method ?? 'GET']);
         if (path === '/api/apps') return Response.json(connected ? [{ ...app, status: 'connected', connectionId: 'private-connection' }] : []);
         if (path === '/api/apps/catalog') return Response.json([app]);
-        if (path === '/api/apps/gmail/connect') return Response.json({ url, attempt });
+        if (path === '/api/apps/gmail/connect') {
+          const { restartAttempt } = JSON.parse(options.body);
+          if (!restartAttempt) return Response.json({ url, attempt });
+          restarts.push(restartAttempt);
+          return Response.json({ error: 'The first sign-in is still open.' }, { status: 409 });
+        }
         if (path === '/api/apps/setup-status') { statusReads++; return Response.json({ completed: connected ? [hash] : [], apps: [{ hash, slug: 'gmail', name: privateName, available: !failure, ...(failure ? { error: failure } : {}) }] }); }
         throw new Error('Unexpected fixture request: ' + path);
       };
@@ -10066,6 +10211,11 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(handoff(), null);
         await act(async () => document.querySelector('[data-connect-service="gmail"]').click());
         await settle(() => statusReads > 0);
+        const restart = () => document.querySelector('.app-connect-actions button + button');
+        await settle(restart);
+        await act(async () => restart().click());
+        await settle(() => restarts.length && restart());
+        assert.deepEqual(restarts, [attempt]);
         connected = true;
         await act(async () => window.dispatchEvent(new Event('focus')));
         await settle(() => handoff());

@@ -1,3 +1,4 @@
+import './privacy.css';
 import { useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import type { PrivacyNoticeResponse } from '../../shared/privacy';

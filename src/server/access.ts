@@ -172,6 +172,15 @@ export function registerLocalAccess(
       )
     )
       return reply.code(403).send({ error: 'Cross-site requests are not permitted.' });
+    if (
+      !desktop &&
+      pageNavigation &&
+      !['/privacy', '/privacy/', '/connected.html'].includes(path) &&
+      typeof reply.sendFile === 'function'
+    ) {
+      if (!matches(presented(request))) return reply.sendFile('src/web/access.html');
+      if (request.url === '/') return reply.sendFile('src/web/chat.html');
+    }
   });
   if (!desktop)
     app.post('/api/access', { bodyLimit: 4096 }, async (request, reply) => {

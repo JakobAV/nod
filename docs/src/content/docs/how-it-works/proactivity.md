@@ -19,7 +19,9 @@ For app events with enough detail, one small model checks the whole batch before
 
 For sources with native readers, the server reads a bounded batch through the normal Trust check. It collects source pages before the model assessment, within 12 page reads and a 96 KB soft input bound. Each source gets a share of the read allowance. Saved cursors keep the remaining pages for later checks. It compares record versions with the last successful assessment. One small model checks the changed records together. It skips only clearly routine activity. Possible needs and uncertain cases reach the observer. There is no separate model assessment for each record. Source content stays untrusted data. Failed reads remain unknown and do not start a larger model. A later check can retry them.
 
-The observer reads current facts and relevant memory, then saves useful work. It keeps its context while the provider cache is warm. Saved matters carry the state between sessions. Events that arrive during a read stay pending for the next check.
+Each page gives the source ID, label and check time once. These details apply to every record on that page. The last page gives the number of reads still available across all sources.
+
+The observer checks current records and recent messages. It can keep recent checks in context while the cache is warm. After a large check, it starts the next check with fresh reads and the saved matters. If it resumes a check, it keeps the current pages. Events that arrive during a read stay pending for the next check.
 
 The observer uses the model for schedules and work Nod starts on its own, which is your selected model unless you choose another. See [Models for each kind of work](/connect/models/#models-for-each-kind-of-work). The batch check uses the existing small classification model. It returns only whether the observer must inspect the batch. It cannot prepare work or grant permission. Due matters and changes to cited records bypass this check. Without that model, changed batches reach the observer directly. An invalid decision reaches the observer. A failed request leaves the batch pending. Oversized or incomplete batches reach the observer directly. Work that needs normal tools starts a separate task. Both stages share the preparation allowance. Server code controls permission, freshness, and delivery.
 
@@ -78,7 +80,7 @@ The observer reads sources with `read_source`, saves work and nudges with `proac
 
 The observer's `read_source` and `proactive_issue` tools use the same input rules as the server. Each takes one required `input` object. A source read selects one mode: recent records, record IDs, tool search, or a tool call. A saved matter requires its identity, primary record, draft, evidence, timing, and type of change. The runtime checks these fields before the server reads or saves data.
 
-A separate task sends a draft only when your words permit it, through the [trust check](/trust/approvals/). An observer task keeps only your current notification rule and rules as its authority. Its generated brief grants no permission.
+The observer can list tasks and start a task. It checks which work Nod already has. For an existing task, it looks for a new risk, a problem or a decision that you need to make. It must not start a copy. It uses the same key for the same source record and change. A separate task sends a draft only when your words permit it, through the [trust check](/trust/approvals/). An observer task keeps only your current notification rule and rules as its authority. Its generated brief grants no permission.
 
 ## Prepare the full result
 
@@ -106,6 +108,8 @@ Channel delivery claims a saved message before it sends. If the channel reply is
 ## Keep one record of each matter
 
 Prepared work is saved per matter, identified by a stable key and its main record, so a repeated signal never opens a second matter. A resolved matter stays closed until its condition really changes. A dismissed one comes back only for a changed condition or a new option, never just because a deadline moved. Closed drafts are deleted after 30 days; their closed state stays so dismissed work doesn't come back. Removing an account deletes everything prepared from it.
+
+A completed task can report that it saved a schedule for the next check. The schedule can run after the task closes. Nod looks for new evidence of a problem before it starts the same work again or warns you about a missed step.
 
 You answer in chat. `prepared_list` shows a draft, and reading it in a turn you started counts as review. `prepared_update` snoozes, closes, dismisses or rates a matter, and runs only in a turn started by your own message.
 

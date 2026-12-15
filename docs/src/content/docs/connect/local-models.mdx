@@ -117,6 +117,20 @@ If the server rejects the model list request, Nod shows its HTTP status and avai
 
 After you pull or load another model, or to change a server’s key, open **Manage** beside **OpenAI-compatible** and add the same address again. Nod updates that connection instead of adding a second one.
 
+## Set a model's price
+
+In **Settings → Models**, open **Manage** beside **OpenAI-compatible**. Select **Pricing** on your connection and choose the model. You can set its price here without editing `.env`.
+
+- **Automatic** is the default. If Nod doesn't know the price, **Usage** shows **No price** and automatic preparation can't use the model.
+- Choose **Free / included** only if you can confirm that requests cost you nothing extra. Nod counts each request as $0, so automatic preparation can use the model. Its requests don't use the allowance, but preparation still stops while it is paused or after the allowance is reached.
+- Choose **Custom** for a paid model. Enter the input, output, cache read, and cache write rates in USD per million tokens. Nod uses those rates to estimate costs for **Usage** and [spending limits](/use/spending/#how-each-model-is-priced).
+
+Refreshing the model list keeps your choice for the same model on that connection. Switch back to **Automatic** to remove it.
+
+:::caution
+Your choice doesn't change what the provider charges. If you enter low rates or mark a paid model as free, your bill can exceed Nod's limits.
+:::
+
 ## Set the server in `.env`
 
 In a source install or self-hosted server, you can set the model server in `.env` instead of in the app. It then shows **Server settings** in **Models**. Remove `OPENAI_COMPATIBLE_BASE_URL` to remove this connection.
@@ -142,16 +156,16 @@ If the server offers Ollama model details, Nod uses its capability list to filte
 
 ## What changes with these connections
 
-| Area                | With a local or OpenAI-compatible model                                                                                                                                                                                                                                                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Spending            | Nod doesn't know the server's prices, so **Usage** shows its requests as **No price**. That usage doesn't count toward the [monthly limit or task check-ins](/use/spending/#how-each-model-is-priced). A paid service still bills you. A [Bifrost connection](/connect/models/#connect-a-service) prices the models that appear in Bifrost's public price list. |
-| Images              | Ollama and LM Studio models that support vision get screenshots and images. Models on other servers get text only.                                                                                                                                                                                                                                              |
-| Thinking levels     | Ollama models offer them, and so do models whose server lists `reasoning.supported_efforts`. Other models use their own default.                                                                                                                                                                                                                                |
-| Decision checks     | Trust uses a separate small model or decision service. Email checks use the background model unless a decision service is available. See [Decision checks](/connect/models/#decision-checks).                                                                                                                                                                   |
-| Background work     | Memory upkeep and other background work use your selected model. [Automatic preparation](/use/spending/#automatic-preparation-allowance) needs a known price, so it doesn't run on a local or otherwise unpriced model.                                                                                                                                         |
-| Slow replies        | A slow first reply is normal. After a quiet minute, the chat shows **Waiting for** and your model's name, with how long it has been quiet. If the server sends nothing at all for 30 minutes, Nod sends the request again, up to three times, and then says it failed. **Stop** ends it sooner.                                                                 |
-| Where requests go   | Chat and confirmation wording requests go to the address you enter. Trust requests go to the checker connection. Web search, websites, apps and chat channels work as before. See [Your data and privacy](/trust/privacy/).                                                                                                                                     |
-| Where your key goes | Keys saved in **Models** are encrypted. Keys from `.env` stay in server configuration and memory. The server adds the key to requests and sends your server key only to the address you entered. See [Where your keys go](/connect/models/#where-your-keys-go).                                                                                                 |
+| Area                | With a local or OpenAI-compatible model                                                                                                                                                                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spending            | Requests with **No price** don't count toward the [monthly limit or task check-ins](/use/spending/#how-each-model-is-priced). You can [set a model's price](#set-a-models-price). A [Bifrost connection](/connect/models/#connect-a-service) uses Bifrost's public price list.                  |
+| Images              | Ollama and LM Studio models that support vision get screenshots and images. Models on other servers get text only.                                                                                                                                                                              |
+| Thinking levels     | Ollama models offer them, and so do models whose server lists `reasoning.supported_efforts`. Other models use their own default.                                                                                                                                                                |
+| Decision checks     | Trust uses a separate small model or decision service. Email checks use the background model unless a decision service is available. See [Decision checks](/connect/models/#decision-checks).                                                                                                   |
+| Background work     | Memory upkeep and other background work use your selected model. [Automatic preparation](/use/spending/#automatic-preparation-allowance) needs a known price, including a zero price you confirm.                                                                                               |
+| Slow replies        | A slow first reply is normal. After a quiet minute, the chat shows **Waiting for** and your model's name, with how long it has been quiet. If the server sends nothing at all for 30 minutes, Nod sends the request again, up to three times, and then says it failed. **Stop** ends it sooner. |
+| Where requests go   | Chat and confirmation wording requests go to the address you enter. Trust requests go to the checker connection. Web search, websites, apps and chat channels work as before. See [Your data and privacy](/trust/privacy/).                                                                     |
+| Where your key goes | Keys saved in **Models** are encrypted. Keys from `.env` stay in server configuration and memory. The server adds the key to requests and sends your server key only to the address you entered. See [Where your keys go](/connect/models/#where-your-keys-go).                                 |
 
 ## Troubleshooting
 

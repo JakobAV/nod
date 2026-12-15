@@ -1213,6 +1213,7 @@ test(
       {
         fetch: async (url, init) => {
           assert.equal(String(url), `https://api.telegram.org/bot${token}/getUpdates`);
+          init?.signal?.throwIfAborted();
           const request = JSON.parse(String(init?.body));
           assert.equal(request.timeout, 25);
           offsets.push(request.offset);

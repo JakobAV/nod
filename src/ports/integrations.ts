@@ -51,7 +51,7 @@ export interface IntegrationAuthorization {
 export interface IntegrationSession {
   id: string;
   authorize(service: IntegrationService, callbackUrl: string): Promise<IntegrationAuthorization>;
-  search(query: string, signal?: AbortSignal): Promise<IntegrationSearch>;
+  search(query: string, signal?: AbortSignal, schemaLimit?: number): Promise<IntegrationSearch>;
   offers?(action: string, signal?: AbortSignal): Promise<boolean>;
   execute(
     action: string,

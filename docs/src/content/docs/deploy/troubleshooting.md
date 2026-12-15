@@ -55,13 +55,31 @@ For a local source install without `NOD_AUTH_TOKEN`, Nod prints a link with `#ac
 
 ## Desktop app
 
+### The window opens but does not respond
+
+You can type in chat while Nod prepares the 3D avatars in a separate worker. If the worker cannot draw an avatar or does not respond for 10 seconds, Nod uses the brand mark or the bot's first letter. You do not need to restart Nod.
+
+If the window still freezes, [report the problem](#report-a-bug-with-a-diagnostic-report) when the window responds again. Include the app version and how long you had to wait. The startup log records when the desktop app detects a freeze and how long it lasts.
+
+### The background service stops during startup on Windows
+
+If Windows reports a native error during launch, Nod shows the exit code and waits for you to select **Try again**. If the service stops again, include the code in your [bug report](#report-a-bug-with-a-diagnostic-report). Keep your profile and the private computer.
+
 ### Linux cannot start its private computer
 
 A local Linux desktop assistant requires hardware virtualization and access to `/dev/kvm`. Check that virtualization is enabled in your firmware and that your Linux account can use KVM. On distributions with a `kvm` group, your account must belong to it. Sign out and back in after a group change, then reopen Nod. Nod does not use software emulation as a fallback.
 
 If an older build reported `copy_file_range failed: invalid argument`, install the latest Nod bundle and retry. Nod now uses normal reads and writes to copy its first guest image. It verifies the complete copy before Lima can use it. An older empty disk is replaced only after Nod checks that every byte is zero and stops the computer. Disks with other data are kept.
 
+### Nod cannot find the settings for an existing private computer
+
+On a Mac or Linux, Nod can find an old private computer after a reinstall. If the settings file is missing and the local database is ready, Nod creates a separate private computer. The old disk stays on your device. Nod does not copy the old workspace files or browser profiles. Sign in to websites again in the new browser.
+
+If Nod still needs to move your saved data, setup stops. Keep the old disk and [report a bug](#report-a-bug-with-a-diagnostic-report).
+
 ### Nod's private computer did not finish booting
+
+If Lima reports that the private computer is in the `Broken` state, Nod stops it and checks that it has stopped. Nod then starts it with the same disk.
 
 On a Mac or Linux, this error (`NOD_COMPUTER_BOOT_STALLED`) means the computer started but its system did not answer within 3 minutes. Nod stops the computer. Select **Try again**. A computer that finished setup keeps its disk. An unfinished first setup is replaced on the next attempt, as described in [Setup fails or stops partway](#setup-fails-or-stops-partway).
 

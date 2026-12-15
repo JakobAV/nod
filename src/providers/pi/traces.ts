@@ -20,6 +20,7 @@ const memoryEvidence = new RegExp(
   `<untrusted_tool_result source=\\\\?"${memoryEvidenceSource}\\\\?">[\\s\\S]*?</untrusted_tool_result>`,
   'g',
 );
+const savedMemory = untrustedParts('saved memory').open;
 const learnedSkill = untrustedParts('learned skill').open;
 const memory = (name: string, args: Record<string, unknown> | undefined) =>
   (name === 'memory' || name === 'manage_personal_context') &&
@@ -265,7 +266,8 @@ export function piModelTrace(
           : chat(message, hidden),
       ),
     ].map((message) =>
-      header && message.role === 'user' && message.content.startsWith(header)
+      message.role === 'user' &&
+      ((header && message.content.startsWith(header)) || message.content.includes(savedMemory))
         ? { ...message, content: omitted }
         : message.role === 'user'
           ? { ...message, content: message.content.replace(memoryEvidence, '[memory omitted]') }

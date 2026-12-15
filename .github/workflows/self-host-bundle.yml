@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/self-host-bundle.yml'
       - '.github/scripts/server-release.mjs'
+      - 'desktop/licenses/speech.md'
+      - 'desktop/scripts/engine-dependencies.mjs'
+      - 'desktop/scripts/speech-sources.mjs'
       - 'desktop/scripts/release-tools.mjs'
       - 'desktop/scripts/runtime-inputs.mjs'
       - 'desktop/scripts/runtime-build-lock.json'

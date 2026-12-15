@@ -24,7 +24,8 @@ export async function copyEngineSource({ root, target, platform = 'darwin' }) {
     await mkdir(dirname(join(target, path)), { recursive: true });
     await copyBundleSource(join(root, path), join(target, path), (file) => {
       const path = relative(root, file).replaceAll('\\', '/');
-      return !/^src\/web(?:\/|$)|\.(?:map|tsbuildinfo)$|\.d\.(?:ts|mts|cts)$/.test(path);
+      if (/^dist\/web\/assets\/Geist(?:Mono)?-Core-[\w-]{8}\.woff2$/.test(path)) return false;
+      return !/^src\/web(?:\/|$)|\.(?:map|tsbuildinfo|br)$|\.d\.(?:ts|mts|cts)$/.test(path);
     });
   }
   const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));

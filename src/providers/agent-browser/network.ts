@@ -34,12 +34,20 @@ function preferIpv4(addresses: Array<{ address: string; family: number }>) {
   return [...addresses].sort((left, right) => left.family - right.family);
 }
 
-async function publicAddress(hostname: string, resolver: AddressResolver) {
+async function resolveAddresses(
+  hostname: string,
+  resolver: AddressResolver,
+  privateNetwork = false,
+) {
   const host = hostname.replace(/^\[|\]$/g, '');
-  const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await resolver(host);
-  if (!addresses.length || addresses.some((item) => !isPublicAddress(item.address)))
+  const family = isIP(host);
+  const addresses = family ? [{ address: host, family }] : await resolver(host);
+  if (
+    !addresses.length ||
+    (!privateNetwork && addresses.some((item) => !isPublicAddress(item.address)))
+  )
     throw new Error('Private network destinations are blocked.');
-  return preferIpv4(addresses)[0].address;
+  return preferIpv4(addresses);
 }
 
 const connectResolver: AddressResolver = (host) =>
@@ -51,12 +59,12 @@ const connectResolver: AddressResolver = (host) =>
 
 export function publicLookup(resolver: AddressResolver = connectResolver): LookupFunction {
   return (hostname, options, callback) => {
-    resolver(hostname).then(
+    resolveAddresses(hostname, resolver).then(
       (answers) => {
-        const addresses = preferIpv4(
-          answers.filter((item) => !options.family || item.family === options.family),
+        const addresses = answers.filter(
+          (item) => !options.family || item.family === options.family,
         );
-        if (!addresses.length || answers.some((item) => !isPublicAddress(item.address)))
+        if (!addresses.length)
           return callback(new Error('Private network destinations are blocked.'), '');
         if (options.all) callback(null, addresses);
         else callback(null, addresses[0].address, addresses[0].family);
@@ -83,7 +91,7 @@ export async function publicUrl(
     (url.port && !['80', '443'].includes(url.port))
   )
     throw new Error('Only public HTTP and HTTPS destinations on ports 80 or 443 are permitted.');
-  return { url, address: await publicAddress(url.hostname, resolver) };
+  return { url, address: (await resolveAddresses(url.hostname, resolver))[0].address };
 }
 
 export function browserUrl(value: string): URL {
@@ -101,10 +109,19 @@ export function browserUrl(value: string): URL {
 export function createBrowserProxy(
   options: { privateNetwork?: boolean; resolver?: AddressResolver } = {},
 ) {
-  const destination = (url: URL) =>
-    options.privateNetwork
-      ? Promise.resolve(url.hostname.replace(/^\[|\]$/g, ''))
-      : publicAddress(url.hostname, options.resolver ?? systemResolver);
+  async function destination(url: URL) {
+    const addresses = await resolveAddresses(
+      url.hostname,
+      options.resolver ?? systemResolver,
+      options.privateNetwork,
+    );
+    if (addresses.length === 1) return { host: addresses[0].address };
+    const lookup: LookupFunction = (_host, opts, done) => {
+      if (opts.all) done(null, addresses);
+      else done(null, addresses[0].address, addresses[0].family);
+    };
+    return { host: url.hostname, lookup, autoSelectFamily: true, agent: false as const };
+  }
   let server: ReturnType<typeof createServer> | undefined;
   let pending: Promise<string> | undefined;
   let disposed = false;
@@ -127,7 +144,7 @@ export function createBrowserProxy(
           delete headers['proxy-connection'];
           const upstream = request(
             {
-              host: await destination(url),
+              ...(await destination(url)),
               port: url.port || 80,
               method: incoming.method,
               path: url.pathname + url.search,
@@ -154,7 +171,7 @@ export function createBrowserProxy(
           const url = browserUrl(`https://${incoming.url}`);
           if (url.pathname !== '/' || url.search || url.hash) throw new Error();
           const upstream = connect({
-            host: await destination(url),
+            ...(await destination(url)),
             port: Number(url.port || 443),
           });
           track(upstream);
@@ -183,7 +200,7 @@ export function createBrowserProxy(
           delete headers['proxy-authorization'];
           delete headers['proxy-connection'];
           const upstream = request({
-            host: await destination(url),
+            ...(await destination(url)),
             port: url.port || 80,
             method: incoming.method,
             path: url.pathname + url.search,

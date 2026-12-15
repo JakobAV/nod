@@ -87,8 +87,10 @@
   padding: 0;
   background: transparent;
 }
-.voice-choice-menu .voice-choice {
+.voice-picker-option .voice-choice {
   min-height: 44px;
+}
+.voice-choice-menu .voice-choice {
   padding: 8px 10px;
   gap: 8px;
   font-size: var(--text-control);
@@ -116,7 +118,7 @@
   padding: 0;
   background: transparent;
 }
-.voice-choice-menu .voice-sample[aria-pressed='true'] {
+.voice-choice-menu .voice-sample[data-active='true'] {
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -183,9 +185,6 @@
 .voice-choice-menu .voice-refresh-option {
   margin-top: 5px;
   border-top: 1px solid var(--border);
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  min-height: 40px;
   font-size: 12px;
   color: var(--muted-foreground);
 }

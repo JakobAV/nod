@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" translate="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google" content="notranslate" />
+    <meta name="theme-color" content="#fafafa" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script src="/theme-init.js"></script>
+    <title>Nod</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <template id="opening">
+      <main class="opening-chat" data-analytics-private>
+        <header><img alt="" width="28" height="28" src="/favicon.svg" /> Nod</header>
+        <section aria-label="Recent messages"></section>
+        <div>
+          <div></div>
+          <span role="status" id="composer-keyboard-hint"></span>
+          <button type="button">Send</button>
+        </div>
+      </main>
+    </template>
+    <script type="module" src="./opening.ts"></script>
+  </body>
+</html>

@@ -5,7 +5,7 @@ import { Plugin } from '@tiptap/pm/state';
 import { feedbackLimits } from '../../shared/feedback';
 import { createComposerExtensions } from '../lib/composer-editor';
 import { composerMarkdown, parseComposerMarkdown } from '../lib/composer-markdown';
-import { EditorFormatting } from './editor-formatting';
+import { EditorFormatting } from './formatting';
 
 export interface FeedbackEditorHandle {
   focus(options?: FocusOptions): void;
@@ -58,9 +58,10 @@ export const FeedbackEditor = forwardRef<FeedbackEditorHandle, FeedbackEditorPro
       ],
       [],
     );
+    const [initialContent] = useState(() => parseComposerMarkdown(value));
     const editor = useEditor({
       extensions,
-      content: parseComposerMarkdown(value),
+      content: initialContent,
       immediatelyRender: false,
       editable: !disabled,
       editorProps: {

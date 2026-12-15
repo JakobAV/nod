@@ -1,11 +1,10 @@
 import { Tooltip } from './tooltip';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Meter } from '@base-ui/react/meter';
-import { Slider } from '@base-ui/react/slider';
 import type { useVoiceRecorder } from '../hooks/use-voice-recorder';
-import { Check, LoaderCircle, Mic, Pause, Play, Trash2, X } from './icons';
+import { Check, LoaderCircle, Mic, Pause, Play, Trash2, X } from './common-icons';
 import { Button, keepFocusInside, PopoverPositioner, PopoverRoot } from './ui';
 import { ActionMenuItem, ActionMenuPopup, focusMenuItem, useActionMenu } from './action-menu';
 
@@ -98,7 +97,7 @@ export function MicrophonePicker({
   useEffect(() => () => recorder.cancelMicrophoneDiscovery(), []);
   return (
     <>
-      <Tooltip content={hint} shortcut={shortcut}>
+      <Tooltip content={hint} shortcut={shortcut} disabled={open || setupOpen}>
         <span
           ref={anchor}
           className="composer-microphone tooltip-disabled-trigger"
@@ -244,6 +243,8 @@ function RecordingWaveform({ levels, progress = 1 }: { levels: number[]; progres
   );
 }
 
+const RecordingSeek = lazy(() => import('./recording-seek'));
+
 function RecordingPreview({
   recording,
   sending,
@@ -260,6 +261,7 @@ function RecordingPreview({
   const [failed, setFailed] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(recording.duration / 1000);
+  const timeLabel = `${recordingTime(current * 1000)} of ${recordingTime(Math.ceil(duration) * 1000)}`;
   const progress = duration ? Math.min(1, current / duration) : 0;
   useEffect(() => {
     const element = audio.current;
@@ -342,35 +344,31 @@ function RecordingPreview({
       <Tooltip
         content={`${recordingTime(current * 1000)} / ${recordingTime(Math.ceil(duration) * 1000)}`}
       >
-        <span
-          className="recording-preview-time"
-          aria-label={`${recordingTime(current * 1000)} of ${recordingTime(Math.ceil(duration) * 1000)}`}
-        >
+        <span className="recording-preview-time" aria-label={timeLabel}>
           {recordingTime((current > 0 || playing ? current : Math.ceil(duration)) * 1000)}
         </span>
       </Tooltip>
-      <Slider.Root
-        className="recording-preview-position"
-        value={Math.min(current, duration)}
-        max={duration || 1}
-        step={0.05}
-        disabled={sending || !duration || failed}
-        onValueChange={(value) => {
-          if (!audio.current) return;
-          audio.current.currentTime = value;
-          setCurrent(audio.current.currentTime);
-        }}
+      <Suspense
+        fallback={
+          <div className="recording-preview-position" aria-busy="true">
+            <RecordingWaveform levels={levels} progress={progress} />
+          </div>
+        }
       >
-        <Slider.Control className="recording-preview-seek">
+        <RecordingSeek
+          current={current}
+          duration={duration}
+          disabled={sending || !duration || failed}
+          label={timeLabel}
+          onSeek={(value) => {
+            if (!audio.current) return;
+            audio.current.currentTime = value;
+            setCurrent(audio.current.currentTime);
+          }}
+        >
           <RecordingWaveform levels={levels} progress={progress} />
-          <Slider.Thumb
-            aria-label="Seek recording"
-            getAriaValueText={() =>
-              `${recordingTime(current * 1000)} of ${recordingTime(Math.ceil(duration) * 1000)}`
-            }
-          />
-        </Slider.Control>
-      </Slider.Root>
+        </RecordingSeek>
+      </Suspense>
       {failed && <p role="alert">Preview unavailable. You can still send this recording.</p>}
     </div>
   );

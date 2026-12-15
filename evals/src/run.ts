@@ -371,7 +371,13 @@ async function checkHarness(
 export async function runSuite(options: RunOptions) {
   const environment = await prepare(options.root);
   const model = options.model ?? defaultModel(environment);
-  const judge = options.judge ?? (environment.ANTHROPIC_API_KEY ? defaultJudge : model);
+  const judge =
+    options.judge ??
+    (environment.ANTHROPIC_API_KEY
+      ? defaultJudge
+      : environment.BIFROST_API_KEY
+        ? 'bifrost/anthropic/claude-sonnet-5-5'
+        : model);
   parseModel(model, environment);
   parseModel(judge, environment);
   const k = options.k ?? options.repeat;

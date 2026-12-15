@@ -1,4 +1,4 @@
-import { Download } from './icons';
+import { Download } from './common-icons';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { FileGlyph } from './attachment-glyph';

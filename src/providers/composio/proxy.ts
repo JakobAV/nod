@@ -15,6 +15,7 @@ import {
   type IntegrationFile,
   type IntegrationConnectionBrowser,
 } from '../../ports/integrations.ts';
+import { managedAddress, managedAddressError } from '../../shared/managed-callback.ts';
 import { parseComposioProxyOrigin } from './metadata.ts';
 import type { CredentialKeyStore } from '../../ports/key-store.ts';
 import type { IntegrationIdentityCheckpoint } from '../../ports/integration-identity.ts';
@@ -455,33 +456,9 @@ export function createComposioProxy(options: {
     ) {
       const callback = new URL(callbackUrl);
       const transactionId = stateSchema.parse(callback.searchParams.get('state'));
-      const host =
-        callback.hostname === 'localhost'
-          ? 'localhost'
-          : callback.hostname === '127.0.0.1'
-            ? 'ipv4'
-            : callback.hostname === '[::1]'
-              ? 'ipv6'
-              : undefined;
-      const port = Number(callback.port || 80);
-      const local = callback.protocol === 'http:' && host !== undefined && port >= 1;
-      const hostname = callback.hostname.replace(/\.$/, '');
-      const publicHttps =
-        callback.protocol === 'https:' &&
-        hostname !== 'localhost' &&
-        !hostname.endsWith('.localhost') &&
-        hostname.includes('.') &&
-        !/^\d+\.\d+\.\d+\.\d+$/.test(hostname) &&
-        !hostname.startsWith('[');
-      if (
-        (!local && !publicHttps) ||
-        callback.pathname !== '/api/apps/callback' ||
-        callback.username ||
-        callback.password ||
-        callback.hash ||
-        callback.href.length > 1500 ||
-        callback.searchParams.size !== 1
-      )
+      const destination = managedAddress(callback);
+      if (!destination) throw new Error(managedAddressError);
+      if (callback.pathname !== '/api/apps/callback' || callback.searchParams.size !== 1)
         throw new Error('The integration callback address is invalid.');
       if (!options.browser) throw new Error('Open Nod on this computer to connect an app.');
       const challenge = randomBytes(32).toString('base64url');
@@ -489,32 +466,19 @@ export function createComposioProxy(options: {
         transactionId,
         origin,
         async (browserKey, uiOrigin, native) => {
-          const browser = new URL(uiOrigin);
+          const browser = managedAddress(new URL(uiOrigin));
+          if (!browser) throw new Error(managedAddressError);
           const result = z
             .object({ redirectUrl: z.url(), transactionId: stateSchema })
             .strict()
             .parse(
               await rpc('/v2/connect/start', {
                 toolkit,
-                callback: local
-                  ? { type: 'loopback', host, port }
-                  : { type: 'https', url: callback.href },
+                callback: destination,
                 transactionId,
                 challenge,
                 browserKey: browserKeySchema.parse(browserKey),
-                uiOrigin:
-                  browser.protocol === 'https:'
-                    ? { type: 'https', url: browser.origin }
-                    : {
-                        type: 'loopback',
-                        host:
-                          browser.hostname === 'localhost'
-                            ? 'localhost'
-                            : browser.hostname === '[::1]'
-                              ? 'ipv6'
-                              : 'ipv4',
-                        port: Number(browser.port || 80),
-                      },
+                uiOrigin: browser,
                 ...(native ? { native } : {}),
                 ...(reconnectAccountId ? { reconnectAccountId } : {}),
               }),

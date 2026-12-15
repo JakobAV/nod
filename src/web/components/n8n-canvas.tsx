@@ -1,3 +1,4 @@
+import './n8n-canvas.css';
 import {
   useCallback,
   useEffect,

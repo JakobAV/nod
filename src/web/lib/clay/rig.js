@@ -1,30 +1,5 @@
-// The rig turns an agent state into a pose, independent of how the avatar is
-// drawn.
-//
-// Nothing is added around the character: each state is a rhythm of the body
-// plus a look in the eyes, so it still reads when the avatar is 20px wide.
-//
-// The body channels are springs, not eased values: a state sets where the body
-// wants to be and gives it the odd kick, and the overshoot and settle come for
-// free. Beats are slightly irregular on purpose. Two extra channels (swing,
-// lift) trail behind the body so ears and hats can follow through.
-//   idle      breathes, blinks, glances around
-//   thinking  rocks slowly side to side, eyes up and wandering, one eye narrowed
-//   working   small uneven dips, eyes down and scanning like reading
-//   asking    looks straight at you, wide-eyed, head tilted, and hops
-//   done      nods twice with happy eyes
-//   stuck     shakes its head, then sinks with flat deadpan eyes
-//   sleeping  eyes closed, slow deep breaths
-
 export const STATES = ['idle', 'thinking', 'working', 'asking', 'done', 'stuck', 'sleeping'];
 
-// Explorations of the thinking state, kept apart from STATES so they can be
-// previewed side by side with the original and the losers deleted cleanly.
-//   think-ponder  gazes at an upper corner for a long while, then drifts to the other
-//   think-sway    a smooth metronome sway, eyes tracing an arc overhead
-//   think-orbit   eyes roll in a slow circle and the head follows them round
-//   think-scan    body still, eyes darting between spots up high
-//   think-focus   head down, narrowed eyes, small nods; then looks up and stretches
 export const THINKING_VARIANTS = ['think-ponder', 'think-sway', 'think-orbit', 'think-scan', 'think-focus'];
 
 const TAU = Math.PI * 2;
@@ -33,22 +8,28 @@ const ease = (v) => v * v * (3 - 2 * v);
 
 export const restPose = () => ({
   breath: 0,
-  bob: 0, // units off the ground, in a 120-unit box
-  shake: 0, // units sideways
-  squash: 0, // 0..1 flatter and wider; negative stretches
-  tilt: 0, // degrees, clockwise
-  swing: 0, // degrees that loose parts trail behind the lean
-  lift: 0, // units that loose parts trail behind vertical motion
-  nod: 0, // 0..1
-  eyeX: 0, // -1..1, right positive
-  eyeY: 0, // -1..1, down positive
-  openL: 1, // each eye separately, so a face can look quizzical
+  bob: 0,
+  shake: 0,
+  squash: 0,
+  tilt: 0,
+  turn: 0,
+  swing: 0,
+  lift: 0,
+  nod: 0,
+  eyeX: 0,
+  eyeY: 0,
+  openL: 1,
   openR: 1,
-  mood: 0, // 1 happy arcs, -1 closed
+  mood: 0,
+  moodL: 0,
+  moodR: 0,
+  scrunchL: 0,
+  scrunchR: 0,
   eyeScale: 1,
+  follow: 1,
+  reach: 0,
 });
 
-// One hop: crouch, leave the ground, land, settle. Returns [height 0..1, squash].
 function hop(t) {
   if (t < 0.12) return [0, ease(t / 0.12) * 0.5];
   if (t < 0.5) {
@@ -89,17 +70,19 @@ export class Rig {
     this.blinkT = 1;
     this.nextGlance = this.t + 1.5;
     this.glance = [0, 0];
-    this.look = null; // optional [x, y] pointer target while idle
+    this.look = null;
     this.pokeT = 9;
     this.sTilt = new Spring();
+    this.sTurn = new Spring();
     this.sSquash = new Spring();
     this.sSwing = new Spring();
     this.sLift = new Spring();
-    this.side = Math.random() < 0.5 ? -1 : 1; // which way it is leaning
+    this.side = Math.random() < 0.5 ? -1 : 1;
     this.lean = 0;
     this.leanAt = 0;
     this.nextBeat = 0;
-    this.spot = [0, -0.6]; // where think-scan is looking
+    this.spot = [0, -0.6];
+    this.squeezeL = this.squeezeR = this.lid = 1;
     this.pose = restPose();
   }
 
@@ -110,14 +93,11 @@ export class Rig {
     this.lean = 0;
   }
 
-  // Holds the eyes forward, so a pose can settle with nothing wandering; or
-  // lets them roam again.
   steady(on) {
     this.nextGlance = on ? Infinity : this.t + 1.5;
     if (on) this.glance = [0, 0];
   }
 
-  // A tap on the avatar: it squishes, blinks and looks pleased for a moment.
   poke() {
     this.sSquash.v += 7;
     this.pokeT = 0;
@@ -133,8 +113,11 @@ export class Rig {
 
     let tilt = 0, bob = 0, shake = 0, squash = 0, nod = 0;
     let ex = 0, ey = 0, openL = 1, openR = 1, mood = 0, es = 1;
+    let moodL = null, moodR = null, scrunchL = 0, scrunchR = 0;
+    let follow = 1, reach = 0;
     let breathRate = 1, breathAmp = 1, eyeK = 10;
-    let tiltF = 8.5, tiltZ = 0.5; // how fast and how bouncy the lean is
+    let tiltF = 8.5, tiltZ = 0.5;
+    let turn = 0, turnF = 8, turnZ = 1;
 
     let blink = 1;
     if (t > this.nextBlink) {
@@ -151,10 +134,8 @@ export class Rig {
 
     switch (state) {
       case 'thinking': {
-        // Looks one way, then leans after its eyes; holds; looks the other way.
-        // One eye stays narrowed: the "hmm" face.
         ey = -0.72;
-        openL = 0.62;
+        scrunchL = 1;
         es = 1.04;
         if (reduced) {
           ex = 0.55;
@@ -173,9 +154,6 @@ export class Rig {
         break;
       }
       case 'think-ponder': {
-        // Stares into an upper corner and stays there. Every few seconds the
-        // eyes glide across to the other corner and the head follows, late and
-        // without any bounce. The eye on the far side narrows a touch.
         ey = -0.7;
         es = 1.03;
         if (reduced) {
@@ -195,13 +173,11 @@ export class Rig {
           tiltF = 4.2;
           tiltZ = 0.85;
         }
-        openL = this.side > 0 ? 0.74 : 0.92;
-        openR = this.side > 0 ? 0.92 : 0.74;
+        scrunchL = this.side > 0 ? 1 : 0;
+        scrunchR = this.side > 0 ? 0 : 1;
         break;
       }
       case 'think-sway': {
-        // A slow metronome. The eyes lead the body and pass over the top of
-        // their arc as the head crosses the middle.
         ey = -0.6;
         openL = openR = 0.9;
         if (reduced) {
@@ -221,8 +197,6 @@ export class Rig {
         break;
       }
       case 'think-orbit': {
-        // The eyes roll round a slow circle, mostly in the upper half, and the
-        // head turns after them: turning something over in its mind.
         es = 1.05;
         openL = openR = 0.92;
         if (reduced) {
@@ -240,31 +214,45 @@ export class Rig {
         break;
       }
       case 'think-scan': {
-        // Quick eye movements between spots overhead, as if reading its own
-        // thoughts. The body hardly moves; now and then it settles on one spot.
-        openL = openR = 0.84;
+        follow = 0;
+        reach = 1;
         if (reduced) {
           ex = -0.4;
           ey = -0.6;
         } else {
-          if (t >= this.nextBeat) {
-            const dir = this.spot[0] > 0.25 ? -1 : this.spot[0] < -0.25 ? 1 : Math.random() < 0.5 ? -1 : 1;
-            const x = Math.max(-0.8, Math.min(0.8, this.spot[0] + dir * (0.4 + Math.random() * 0.7)));
-            this.spot = [x, -0.4 - Math.random() * 0.4];
-            this.nextBeat = t + (Math.random() < 0.22 ? 1.3 + Math.random() * 0.6 : 0.32 + Math.random() * 0.5);
+          const ROWS = 3, JUMPS = 4, HOLD = 0.15, BACK = 0.12, UP = 0.32, TURN = 0.7;
+          const READ = JUMPS * HOLD;
+          const y = (r) => -0.85 + (1.7 * r) / (ROWS - 1);
+          const at = (r, i) => (i === 0 ? 1 : i === JUMPS - 1 ? -1 : 1 - (2 * i) / (JUMPS - 1) + Math.sin(r * 12.9 + i * 78.2) * 0.09);
+          let c = st % (ROWS * READ + (ROWS - 1) * BACK + UP + TURN);
+          let placed = false;
+          for (let r = 0; r < ROWS && !placed; r++) {
+            if (c < READ) {
+              [ex, ey] = [at(r, Math.floor(c / HOLD)), y(r)];
+              eyeK = 48;
+              placed = true;
+            } else if ((c -= READ) < BACK && r < ROWS - 1) {
+              [ex, ey] = [1, y(r + 1)];
+              eyeK = 34;
+              placed = true;
+            } else if (r < ROWS - 1) c -= BACK;
           }
-          [ex, ey] = this.spot;
-          tilt = ex * 2.6;
-          eyeK = 30;
-          tiltF = 5;
-          tiltZ = 0.9;
+          if (!placed && c < TURN) {
+            [ex, ey] = [-1, y(ROWS - 1)];
+            const v = (c - 0.22) / 0.2;
+            if (v > 0 && v < 1) blink = 1 - Math.sin(Math.PI * v);
+            turn = -14;
+            turnF = 6;
+          } else if (!placed) {
+            [ex, ey] = [1, y(0)];
+            eyeK = 9;
+            turnF = 17;
+            turnZ = 0.6;
+          }
         }
         break;
       }
       case 'think-focus': {
-        // Head down and narrowed eyes, with small "mm-hm" nods. Then it looks
-        // up and stretches a little, as if something is nearly there, and goes
-        // back to it on the other side.
         const cycle = 4.8;
         const c = st % cycle;
         const dir = Math.floor(st / cycle) % 2 ? -1 : 1;
@@ -289,8 +277,6 @@ export class Rig {
         break;
       }
       case 'working': {
-        // Head down, busy. The eyes read a line left to right and snap back,
-        // while the body takes small uneven dips, like someone typing.
         ey = 0.8;
         openL = openR = 0.74;
         if (!reduced) {
@@ -306,7 +292,6 @@ export class Rig {
         break;
       }
       case 'asking': {
-        // Looks right at you and hops, the way a dock icon asks for attention.
         tilt = -5;
         es = 1.2;
         ey = -0.12;
@@ -320,7 +305,6 @@ export class Rig {
         break;
       }
       case 'done': {
-        // Nods twice, holds a smile, relaxes, then nods again so the demo keeps reading.
         const c = st % 4.2;
         if (!reduced && c < 0.84) nod = Math.sin((Math.PI * c) / 0.42) ** 2 * (c < 0.42 ? 1 : 0.7);
         mood = c < 2.6 ? 1 : 0;
@@ -328,9 +312,8 @@ export class Rig {
         break;
       }
       case 'stuck': {
-        // A quick "no", then it sinks and looks around for help.
         const c = st % 3.8;
-        openL = openR = 0.34;
+        scrunchL = scrunchR = 1;
         ey = 0.4;
         squash = 0.26;
         tilt = 4;
@@ -350,18 +333,21 @@ export class Rig {
         break;
       default:
         [ex, ey] = this.look || this.glance;
-        tilt = ex * 2.5; // the head follows the eyes a little
+        tilt = ex * 2.5;
     }
 
-    if (this.pokeT < 0.7 && state !== 'sleeping') mood = 1;
+    if (this.pokeT < 0.7 && state !== 'sleeping') {
+      mood = 1;
+      moodL = moodR = null;
+      scrunchL = scrunchR = 0;
+    }
 
-    // Body springs. With reduced motion they are critically damped: no bounce.
     const z = reduced ? 1 : 0;
     p.tilt = this.sTilt.step(tilt, tiltF, z || tiltZ, dt);
+    p.turn = this.sTurn.step(turn, turnF, z || turnZ, dt);
     p.squash = this.sSquash.step(squash, 15, z || 0.42, dt);
     p.bob = damp(p.bob, bob, 30, dt);
     p.shake = damp(p.shake, shake, 40, dt);
-    // Loose parts chase the body with very little damping, so they overshoot.
     const leanNow = p.tilt + p.shake * 1.5;
     const heightNow = p.bob - p.squash * 6;
     p.swing = reduced ? 0 : this.sSwing.step(leanNow, 11, 0.2, dt) - leanNow;
@@ -372,10 +358,19 @@ export class Rig {
     p.nod = damp(p.nod, nod, 30, dt);
     p.eyeX = damp(p.eyeX, ex, eyeK, dt);
     p.eyeY = damp(p.eyeY, ey, eyeK, dt);
-    p.openL = damp(p.openL, openL * blink, 45, dt);
-    p.openR = damp(p.openR, openR * blink, 45, dt);
+    this.squeezeL = damp(this.squeezeL, openL, openL < this.squeezeL ? 5.5 : 10, dt);
+    this.squeezeR = damp(this.squeezeR, openR, openR < this.squeezeR ? 5.5 : 10, dt);
+    this.lid = damp(this.lid, blink, 45, dt);
+    p.openL = this.squeezeL * this.lid;
+    p.openR = this.squeezeR * this.lid;
     p.mood = damp(p.mood, mood, 14, dt);
+    p.moodL = damp(p.moodL, moodL ?? mood, 14, dt);
+    p.moodR = damp(p.moodR, moodR ?? mood, 14, dt);
+    p.scrunchL = damp(p.scrunchL, scrunchL, 14, dt);
+    p.scrunchR = damp(p.scrunchR, scrunchR, 14, dt);
     p.eyeScale = damp(p.eyeScale, es, 12, dt);
+    p.follow = damp(p.follow, follow, 8, dt);
+    p.reach = damp(p.reach, reach, 8, dt);
     p.breath = reduced ? 0 : Math.sin(this.breathPhase) * breathAmp;
     return p;
   }

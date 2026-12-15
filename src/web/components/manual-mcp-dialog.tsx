@@ -3,7 +3,6 @@ import { Link2 } from './icons';
 import { api, errorMessage } from '../lib/api';
 import {
   Button,
-  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -11,8 +10,8 @@ import {
   Field,
   Input,
   Notice,
-  Select,
 } from './ui';
+import Select from './select';
 
 const authOptions = [
   { value: 'oauth', label: 'Sign in through your browser' },
@@ -32,7 +31,6 @@ export function ManualMcpDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [auth, setAuth] = useState('oauth');
-  const [clientIdRequired, setClientIdRequired] = useState(false);
   const request = useRef<AbortController | null>(null);
   const continuing = useRef(false);
   useEffect(() => () => request.current?.abort(), []);
@@ -48,10 +46,7 @@ export function ManualMcpDialog({
     try {
       const result = await api<{ id: string }>('/api/apps/mcp', {
         method: 'POST',
-        body: JSON.stringify({
-          ...Object.fromEntries(values),
-          ...(auth === 'oauth' && clientIdRequired ? { clientIdRequired: true } : {}),
-        }),
+        body: JSON.stringify(Object.fromEntries(values)),
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
@@ -111,16 +106,6 @@ export function ManualMcpDialog({
               disabled={saving}
             />
           </Field>
-          {auth === 'oauth' && (
-            <label className="app-discovery-client">
-              <Checkbox
-                checked={clientIdRequired}
-                onCheckedChange={setClientIdRequired}
-                disabled={saving}
-              />
-              <span>This server requires a client ID</span>
-            </label>
-          )}
           {error && <Notice>{error}</Notice>}
           <Button type="submit" disabled={saving}>
             {saving ? 'Checking server…' : 'Continue'}

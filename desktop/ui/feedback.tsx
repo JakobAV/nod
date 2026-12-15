@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FeedbackReceipt, StartupFeedbackContext } from '../../src/shared/feedback';
 import { feedbackLimits } from '../../src/shared/feedback';
-import { Button, Checkbox, Dialog, DialogContent, DialogTitle } from '../../src/web/components/ui';
+import { Button, Dialog, DialogContent, DialogTitle } from '../../src/web/components/ui';
+import { Checkbox } from '../../src/web/components/check-controls';
 import './feedback.css';
 
 export type StartupFeedbackDesktop = {

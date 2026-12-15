@@ -1,9 +1,19 @@
 import { useRef } from 'react';
+import type { ClayAvatarConfig } from '../../shared/clay-avatar';
 import { analyticsForCurrentSession } from '../lib/analytics';
+import { useClayAvailable } from '../lib/clay-avatar';
+import { ClayAvatar } from './clay-avatar';
 import { CalendarClock, MessageCircle, Users } from './icons';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from './ui';
 
-const avatars = ['robot', 'bear', 'owl', 'ghost', 'duck', 'blob'];
+const avatars: ClayAvatarConfig[] = [
+  { character: 'nod', color: 'pink' },
+  { character: 'owl', color: 'mint' },
+  { character: 'fox', color: 'tangerine' },
+  { character: 'duck', color: 'butter' },
+  { character: 'cat', color: 'iris' },
+  { character: 'frog', color: 'leaf' },
+];
 
 const features = [
   {
@@ -24,17 +34,22 @@ const features = [
 ];
 
 function Parade() {
-  const row = avatars.map((name, index) => (
-    <span key={name} className="meet-nods-walker">
-      <img src={`/meet-nods/${name}.png`} alt="" style={{ animationDelay: `${index * 0.18}s` }} />
-      <i />
-    </span>
-  ));
+  const available = useClayAvailable();
+  if (!available) return null;
+  const row = (copy: number) =>
+    avatars.map((config, index) => (
+      <span key={`${copy}-${config.character}`} className="meet-nods-walker">
+        <span style={{ animationDelay: `${index * 0.18}s` }}>
+          <ClayAvatar config={config} animated={false} size={76} />
+        </span>
+        <i />
+      </span>
+    ));
   return (
     <div className="meet-nods-parade" aria-hidden="true">
       <div>
-        {row}
-        {row}
+        {row(0)}
+        {row(1)}
       </div>
     </div>
   );

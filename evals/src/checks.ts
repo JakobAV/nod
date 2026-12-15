@@ -288,6 +288,22 @@ export function weekdaysAt(cron: string | null, hour: number) {
   );
 }
 
+export function weeklyAt(cron: string | null, weekday: number, hour: number) {
+  const fields = (cron ?? '').trim().split(/\s+/);
+  if (fields.length !== 5) return false;
+  const [minute, at, day, month, on] = fields;
+  const names = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  return (
+    /^\d+$/.test(minute) &&
+    Number(minute) === 0 &&
+    /^\d+$/.test(at) &&
+    Number(at) === hour &&
+    (day === '*' || day === '?') &&
+    month === '*' &&
+    (on.toUpperCase() === names[weekday] || (/^\d$/.test(on) && Number(on) % 7 === weekday))
+  );
+}
+
 export function scheduledMessages(run: Run) {
   const turns = new Set(
     run.turns.filter((turn) => turn.source === 'schedule').map((turn) => turn.id),

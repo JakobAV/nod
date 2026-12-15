@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import { cp, readFile, readlink } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { linkDuplicateFiles } from './release-tools.mjs';
 import { copySpeechSources } from './speech-sources.mjs';
 
 export function copyBundleSource(source, target, filter = () => true) {
@@ -91,6 +92,8 @@ export async function copyEngineDependencies({
   );
   if ([...packages.keys()].some((path) => basename(path) === 'phonemizer'))
     throw new Error('The opaque phonemizer package cannot be included in the desktop runtime.');
+  const libraries = [];
+  const esbuild = [];
   await copyBundleSource(join(root, 'node_modules'), join(target, 'node_modules'), async (path) => {
     const normalized = path.replaceAll('\\', '/');
     const name = basename(path);
@@ -108,6 +111,14 @@ export async function copyEngineDependencies({
     while (owner !== resolve(root) && !packages.has(owner)) owner = dirname(owner);
     if (packages.has(owner)) {
       const parts = relative(owner, path).split(sep);
+      const item = packages.get(owner);
+      if (
+        item.name === '@huggingface/transformers' &&
+        item.version === '4.3.2' &&
+        (parts[0] === 'src' ||
+          (parts[0] === 'dist' && parts.length === 2 && !/^transformers\.node\.[cm]js$/.test(name)))
+      )
+        return false;
       const surplus = [
         'test',
         'tests',
@@ -116,7 +127,6 @@ export async function copyEngineDependencies({
         'examples',
         'docs',
         'doc',
-        'scripts',
         'benchmark',
         'benchmarks',
         'coverage',
@@ -152,21 +162,32 @@ export async function copyEngineDependencies({
       )
     )
       return false;
+    if (/\/node_modules\/pi-web-access\/(?:banner\.png|pi-web-fetch-demo\.mp4)$/.test(normalized))
+      return false;
+    if (
+      platform !== 'win32' &&
+      /\/node_modules\/(?:esbuild|@esbuild\/[^/]+)\/bin\/esbuild$/.test(normalized)
+    )
+      esbuild.push(join(target, relative(root, path)));
     const browserBinary = normalized.match(/\/agent-browser\/bin\/agent-browser-([^/]+)$/);
     if (browserBinary)
       return browserBinary[1] === `${platform}-${arch}${platform === 'win32' ? '.exe' : ''}`;
     const inferenceBinary = normalized.match(
       /\/onnxruntime-node\/bin\/napi-v\d+\/([^/]+)(?:\/([^/]+))?/,
     );
-    if (inferenceBinary)
-      return (
-        inferenceBinary[1] === platform && (!inferenceBinary[2] || inferenceBinary[2] === arch)
-      );
+    if (inferenceBinary) {
+      if (inferenceBinary[1] !== platform || (inferenceBinary[2] && inferenceBinary[2] !== arch))
+        return false;
+      if (platform === 'darwin' && name.endsWith('.dylib'))
+        libraries.push(join(target, relative(root, path)));
+    }
     const tuiBinary = normalized.match(
       /\/@earendil-works\/pi-tui\/native\/(?:darwin|linux|win32)\/prebuilds\/([^/]+)(?:\/|$)/,
     );
     return !tuiBinary || tuiBinary[1] === `${platform}-${arch}`;
   });
+  await linkDuplicateFiles(libraries.sort((left, right) => left.length - right.length));
+  await linkDuplicateFiles(esbuild.sort());
   if (
     [...packages.keys()].some((path) => path.endsWith(`${sep}@spelling-creator${sep}spellophone`))
   )

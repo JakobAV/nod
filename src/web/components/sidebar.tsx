@@ -1,3 +1,4 @@
+import { trackResize } from '../lib/track-resize';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { isEditingTarget, navigationShortcut } from '../lib/navigation';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
@@ -44,8 +45,6 @@ export function Sidebar({
     const left = aside.current?.getBoundingClientRect().left;
     if (left === undefined || event.button !== 0) return;
     event.preventDefault();
-    const handle = event.currentTarget;
-    handle.setPointerCapture(event.pointerId);
     const start = width;
     let latest = width;
     let collapse = panelHidden;
@@ -61,15 +60,12 @@ export function Sidebar({
     };
     const stop = () => {
       document.documentElement.classList.remove('is-resizing-sidebar');
-      handle.removeEventListener('pointermove', follow);
       setPreview(undefined);
       if (collapse) setWidth(start);
       else saveWidth(latest);
       if (collapse !== panelHidden) toggle.current();
     };
-    handle.addEventListener('pointermove', follow);
-    handle.addEventListener('pointerup', stop, { once: true });
-    handle.addEventListener('pointercancel', stop, { once: true });
+    trackResize(event, follow, stop);
   }
   useEffect(() => {
     let focusFrame: number | undefined;

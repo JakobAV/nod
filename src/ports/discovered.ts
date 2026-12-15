@@ -75,6 +75,16 @@ export type DiscoveredOAuthState = {
   discovery?: DiscoveredOAuthDiscovery;
 };
 
+export function publicClientMetadata(redirectUri: string) {
+  return {
+    client_name: 'Nod',
+    redirect_uris: [redirectUri],
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+  };
+}
+
 export interface DiscoveredOAuth {
   begin(
     endpoint: string,
@@ -82,7 +92,8 @@ export interface DiscoveredOAuth {
     state: string,
     scope?: string,
     clientId?: string,
-    metadata?: AppOAuthMetadata,
+    source?:
+      { kind: 'http'; metadata?: AppOAuthMetadata } | { kind: 'mcp'; clientMetadataUrl?: string },
   ): Promise<{ url: string; saved: DiscoveredOAuthState }>;
   finish(
     endpoint: string,

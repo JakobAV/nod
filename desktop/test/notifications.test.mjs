@@ -216,7 +216,7 @@ test('assistant notifications use committed messages without history, delta, or 
   assert.equal(f.streams[0].signal.aborted, true);
 });
 
-test('a bot reply notifies once with its bot and a waiting question shows the question', async (t) => {
+test('a bot reply notifies once with its bot and shows the reply, not an older waiting question', async (t) => {
   const bot = (latestId, extra = {}) => [
     {
       id: 'synthetic-bot',
@@ -240,10 +240,16 @@ test('a bot reply notifies once with its bot and a waiting question shows the qu
   f.send('data: {"type":"refresh"}\n\n');
   await eventually(() => f.snapshots.length === 3);
   assert.equal(f.notifications, 1);
-  f.bots(bot('bot-message-3', { status: 'needs_you', question: 'Synthetic question?' }));
+  f.bots(
+    bot('bot-message-3', {
+      status: 'needs_you',
+      question: 'Synthetic question?',
+      lastMessage: { from: 'bot', text: 'Synthetic later reply' },
+    }),
+  );
   f.send('data: {"type":"refresh"}\n\n');
   await eventually(() => f.notifications === 2);
-  assert.equal(f.delivered[1].text, 'Synthetic question?');
+  assert.equal(f.delivered[1].text, 'Synthetic later reply');
 });
 
 test('notification reconnect reconciles missed messages and stop aborts subscription', async (t) => {

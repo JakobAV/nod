@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes } from 'react';
-import { cn } from '../lib/utils';
+import { clsx as cn } from 'clsx';
 
 export function prefersReducedMotion() {
   return (

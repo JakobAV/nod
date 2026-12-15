@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RotateCcw } from './icons';
+import { RotateCcw } from './common-icons';
 import {
   AlertDialog,
   AlertDialogTrigger,

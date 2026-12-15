@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { appendFile, copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { openDatabase } from '../runtime/database.mjs';
 import { run } from './release-tools.mjs';
 
 assert.equal(process.platform, 'win32', 'Use a disposable Windows runner.');
@@ -40,10 +42,10 @@ async function install(path) {
   assert.ok(await present(application));
 }
 
-async function launch(name, { limit = 900_000, reported = true, attempts = 1 } = {}) {
+async function launch(name, { limit = 900_000, reported = true, attempts = 1, args = [] } = {}) {
   for (let attempt = 1; attempt < attempts; attempt++) {
     try {
-      return await launch(name, { limit, reported });
+      return await launch(name, { limit, reported, args });
     } catch (error) {
       console.log(`${error.message} Trying again, as an owner would.`);
       await close();
@@ -53,7 +55,7 @@ async function launch(name, { limit = 900_000, reported = true, attempts = 1 } =
   const seen = (await lines()).length;
   const started = Date.now();
   console.log(`Opening Nod: ${name}.`);
-  spawn(application, [], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  spawn(application, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref();
   for (;;) {
     const fresh = (await lines()).slice(seen);
     const failed = fresh.find((line) => /Startup failed|Local runtime failed/.test(line));
@@ -109,6 +111,57 @@ async function returning() {
   const path = join(profile, 'settings.json');
   const saved = JSON.parse(await readFile(path, 'utf8'));
   await writeFile(path, JSON.stringify({ ...saved, onboardingPreferenceStep: 'complete' }));
+}
+
+async function checkAvatars() {
+  const resources = join(dirname(application), 'resources');
+  const { ownerId } = JSON.parse(await readFile(join(profile, 'profile.json'), 'utf8'));
+  const database = await openDatabase({
+    dataRoot: profile,
+    resourcesPath: join(resources, 'engine'),
+  });
+  const client = new pg.Client({ connectionString: database.url });
+  try {
+    await client.connect();
+    await client.query(
+      `INSERT INTO account_settings(owner_id,onboarding_completed,bots_intro_seen,usage_data)
+       VALUES ($1,true,true,false) ON CONFLICT (owner_id) DO UPDATE
+       SET onboarding_completed=true,bots_intro_seen=true,usage_data=false`,
+      [ownerId],
+    );
+  } finally {
+    await client.end().finally(() => database.close());
+  }
+  const main = join(resources, 'app/main/main.mjs');
+  const original = await readFile(main);
+  const observer = new URL('./windows-avatar-window.mjs', import.meta.url);
+  const report = join(output, 'windows-avatars.json');
+  await rm(report, { force: true });
+  try {
+    await appendFile(main, `\nimport ${JSON.stringify(observer.href)};\n`);
+    await launch('avatar rendering', {
+      limit: 300_000,
+      args: [
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+        '--disable-gpu-shader-disk-cache',
+      ],
+    });
+    for (let attempt = 0; attempt < 45; attempt++) {
+      if (await present(report)) {
+        receipt.avatars = JSON.parse(await readFile(report, 'utf8'));
+        assert.ok(!receipt.avatars.error, JSON.stringify(receipt.avatars));
+        assert.ok(receipt.avatars.sidebarMs > 0 && receipt.avatars.previewMs > 0);
+        return;
+      }
+      assert.ok(await running(), 'Nod closed during the avatar check.');
+      await delay(1000);
+    }
+    assert.fail('Nod did not report avatar rendering within 45 seconds.');
+  } finally {
+    await writeFile(main, original);
+    if (await running()) await quit();
+  }
 }
 
 assert.equal(await present(application), false, 'Nod is already installed on this runner.');
@@ -176,6 +229,7 @@ try {
     'The background service took too long on a prepared computer.',
   );
   await quit();
+  await checkAvatars();
 } finally {
   await copyFile(log, join(output, 'windows-startup.log')).catch(() => {});
   await writeFile(join(output, 'windows-startup.json'), JSON.stringify(receipt, null, 2));

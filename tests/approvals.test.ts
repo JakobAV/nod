@@ -6204,7 +6204,7 @@ test(
       );
 
       await t.test(
-        'turnStartedSideEffect reports a delivered reply, a confirmed approval or an outside action, scoped to its own turn',
+        'turnStartedSideEffect reports a delivered reply, any approval, a task or an outside action, scoped to its own turn',
         async () => {
           const fresh = await begin('Synthetic side-effect check one', { source: 'schedule' });
           assert.equal(await turnStartedSideEffect(fresh.turnId), false);
@@ -6242,7 +6242,18 @@ test(
              VALUES($1,$2,$3,$4,'GMAIL_SEND_EMAIL','{}'::jsonb,'pending')`,
             [randomUUID(), ownerId, pendingApproval.threadId, pendingApproval.turnId],
           );
-          assert.equal(await turnStartedSideEffect(pendingApproval.turnId), false);
+          assert.equal(await turnStartedSideEffect(pendingApproval.turnId), true);
+
+          const startedTask = await begin('Synthetic side-effect check five', {
+            source: 'schedule',
+          });
+          assert.equal(await turnStartedSideEffect(startedTask.turnId), false);
+          await db.pool.query(
+            `INSERT INTO tasks(id,owner_id,turn_id,title,done_when,now_text,brief)
+             VALUES($1,$2,$3,'Synthetic task','Synthetic done','Synthetic now','Synthetic brief')`,
+            [randomUUID(), ownerId, startedTask.turnId],
+          );
+          assert.equal(await turnStartedSideEffect(startedTask.turnId), true);
         },
       );
 

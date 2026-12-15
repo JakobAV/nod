@@ -91,7 +91,7 @@ To configure a domain before the first start, run `sh setup.sh`, set `NOD_PUBLIC
    docker compose up -d --build --wait
    ```
 
-   The first build downloads dependencies and browser tools. Later starts reuse the images. Keep the terminal open until the command completes.
+   The first build downloads dependencies and browser tools. It also needs access to `codeload.github.com` for two speech source archives. Nod checks the size and SHA-256 hash of each archive. Later starts reuse the images. Keep the terminal open until the command completes.
 
 4. If the server is on another computer, first [open an SSH tunnel](#open-a-remote-server-without-a-domain). Then open `http://localhost:4310` on your computer. For a same-computer install, open that address directly. Copy `NOD_AUTH_TOKEN` from the server's `.env` into the access form. Finish onboarding to connect a model.
 
@@ -190,6 +190,8 @@ Over HTTPS, or at `http://localhost:4310`, your browser can install Nod in its o
 Open **Apps** and select **Connect**. For apps connected through Composio, Nod opens a sign-in page at your configured `NOD_PUBLIC_URL`. Select **Continue to** and the app's name, such as **Continue to Gmail**, and finish authorization in the window it opens. Keep the first page open until the connection finishes. Allow popups for Nod if your browser blocks the sign-in window.
 
 The sign-in page and callback use Nod's normal address and port. The [SSH tunnel](#open-a-remote-server-without-a-domain) or [HTTPS proxy](#add-public-https) you use to open Nod also carries app sign-in. You don't need to forward another port. With HTTPS, set `NOD_PUBLIC_URL` to the exact address you open, such as `https://nod.example.com`.
+
+Managed app sign-in needs an HTTPS domain name with at least one dot, or HTTP on `localhost`, `127.0.0.1` or `[::1]`. An HTTPS IP address or a name such as `https://nod` can serve Nod, but the connection service cannot return to that address. If you have no domain, use the [SSH tunnel](#open-a-remote-server-without-a-domain) with the default `NOD_PUBLIC_URL`. [Apply the changes](/deploy/configuration/#apply-configuration-changes) and open Nod at the new address.
 
 After changing that address or restarting the server, start a fresh connection from **Apps**. Old sign-in pages cannot resume it. These steps also apply when your desktop app connects to the server. A desktop app running its own local assistant keeps its local sign-in flow.
 

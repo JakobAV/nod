@@ -1,8 +1,4 @@
-// Avatar palette. Brand pink is exact; the rest are tuned in OKLCH to sit at the
-// same lightness/chroma so every agent colour feels like a sibling of the pink.
-
-export const INK = '#191919';
-export const PAPER = '#FAFAFA';
+export const INK = '#1b1b1b';
 
 function oklch(L, C, H) {
   const h = (H * Math.PI) / 180;
@@ -30,28 +26,31 @@ function oklch(L, C, H) {
   );
 }
 
-const tone = (id, label, L, C, H, base) => ({
-  id,
-  label,
-  base: base || oklch(L, C, H),
-  shade: oklch(L - 0.1, C + 0.02, H),
-  line: INK,
-  onLine: PAPER,
-  light: PAPER,
-});
+function sheet(id, label, L, C, H, base, look = {}) {
+  const cool = H > 120 && H < 270 ? 6 : -8;
+  return {
+    id,
+    label,
+    base: base || oklch(L, C, H),
+    ramp: look.ramp || [oklch(L - 0.3, C * 0.92 + 0.012, H + cool * 2), oklch(L - 0.145, C * 1.04 + 0.01, H + cool), base || oklch(L, C, H), oklch(Math.min(L + 0.085, 0.975), C * 0.72, H - cool * 0.5)],
+    ink: look.ink || INK,
+  };
+}
 
 export const COLORS = [
-  tone('pink', 'Pink', 0.78, 0.135, 5, '#FF91AC'),
-  tone('tangerine', 'Tangerine', 0.79, 0.14, 55),
-  tone('butter', 'Butter', 0.88, 0.14, 96),
-  tone('leaf', 'Leaf', 0.81, 0.15, 142),
-  tone('mint', 'Mint', 0.82, 0.1, 183),
-  tone('sky', 'Sky', 0.79, 0.11, 238),
-  tone('iris', 'Iris', 0.75, 0.13, 292),
-  // The one colour without a hue: a neutral grey as light as Iris, so it sits
-  // level with the rest and takes the same ink details. Its shade stays neutral too.
-  { ...tone('ink', 'Charcoal', 0.75, 0, 0), shade: oklch(0.65, 0, 0) },
+  sheet('pink', 'Pink', 0.78, 0.135, 5, '#FF91AC'),
+  sheet('tangerine', 'Tangerine', 0.79, 0.14, 55),
+  sheet('butter', 'Butter', 0.88, 0.14, 96),
+  sheet('leaf', 'Leaf', 0.81, 0.15, 142),
+  sheet('mint', 'Mint', 0.82, 0.1, 183),
+  sheet('sky', 'Sky', 0.79, 0.11, 238),
+  sheet('iris', 'Iris', 0.75, 0.13, 292),
+  sheet('ink', 'Charcoal', 0.75, 0, 0, null, { ramp: [oklch(0.45, 0, 0), oklch(0.605, 0, 0), oklch(0.75, 0, 0), oklch(0.835, 0, 0)] }),
 ];
+
+export const WHITE = sheet('white', 'White', 0.95, 0.012, 90, null, { ramp: [oklch(0.58, 0.024, 262), oklch(0.76, 0.018, 258), oklch(0.925, 0.012, 95), oklch(0.985, 0.006, 95)] });
+export const BLACK = sheet('black', 'Black', 0.3, 0.006, 270, null, { ramp: [oklch(0.13, 0.008, 270), oklch(0.2, 0.008, 270), oklch(0.3, 0.008, 265), oklch(0.47, 0.01, 260)] });
+export const ORANGE = sheet('orange', 'Orange', 0.71, 0.17, 47);
 
 const byId = Object.fromEntries(COLORS.map((c) => [c.id, c]));
 export const roles = (id) => byId[id] || COLORS[0];

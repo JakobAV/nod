@@ -4,10 +4,9 @@ import type { Schedule, Task } from '../../shared/contracts';
 import { taskHeadline, taskLabels } from '../../shared/task-status';
 import { usePageData } from '../hooks/use-page-data';
 import { useDateFormat } from '../lib/date-format';
-import { scheduleDate, scheduleLabel } from '../lib/schedules';
+import { newPlanPrompt, scheduleDate, scheduleLabel } from '../lib/schedules';
 import { schedulesPath } from '../lib/schedule-reconciliation';
-import { CalendarClock, Check, ChevronRight, ListChecks } from './icons';
-import { newPlanPrompt } from './plan-controls';
+import { CalendarClock, Check, ChevronRight, ListChecks } from './common-icons';
 import { Loading, Notice } from './ui';
 
 export type WorkView =

@@ -95,6 +95,8 @@ export interface ModelChoice {
   textModelName?: string;
   contextWindow: number;
   pricing?: ModelPricing | 'variable';
+  ownerPricing?:
+    'free' | Required<Pick<ModelPricing, 'input' | 'output' | 'cacheRead' | 'cacheWrite'>>;
 }
 
 export interface ModelPricing {
@@ -176,22 +178,13 @@ export function routeModel(
   return models.selection ? { selection: models.selection, follows: 'chat' } : null;
 }
 
-export function writesCardsUnaided(provider: string, model: string) {
-  if (provider === 'compatible') return false;
-  const id = model.toLowerCase();
-  const from = (pattern: RegExp, major: number) => Number(pattern.exec(id)?.[1] ?? 0) >= major;
-  return (
-    from(/gpt-(\d+)(?:\.\d+)?-sol/, 6) ||
-    from(/claude-(?:opus|sonnet)-(\d+)/, 5) ||
-    from(/gemini-(\d+)(?:\.\d+)?-argon/, 4) ||
-    from(/fable-(\d+)/, 5)
-  );
-}
-
-export function boundedPrice(cost: ModelChoice['pricing']) {
+export function boundedPrice(cost: ModelChoice['pricing'], confirmedFree = false) {
   if (!cost || cost === 'variable') return false;
   const prices = [cost.input, cost.output, cost.cacheRead ?? 0, cost.cacheWrite ?? 0];
-  return prices.every((price) => Number.isFinite(price) && price >= 0) && Math.max(...prices) > 0;
+  return (
+    prices.every((price) => Number.isFinite(price) && price >= 0) &&
+    (Math.max(...prices) > 0 || (confirmedFree && !cost.tiers?.length))
+  );
 }
 
 export function supportsLongCacheWrites(api: unknown) {

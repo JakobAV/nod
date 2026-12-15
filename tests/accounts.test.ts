@@ -1400,9 +1400,11 @@ test('trust decisions select only owner evidence and keep reply evidence separat
     [],
   );
   const schema = trustResponseSchema(validTrustSources(owner));
-  assert.deepEqual((schema.properties as Record<string, Record<string, unknown>>).source, {
-    anyOf: [{ type: 'string', enum: ['read', 'message:0'] }, { type: 'null' }],
-  });
+  const { source } = schema.properties as Record<string, Record<string, unknown>>;
+  assert.deepEqual(source.anyOf, [
+    { type: 'string', enum: ['read', 'message:0'] },
+    { type: 'null' },
+  ]);
   assert.deepEqual(evaluateTrustBasis({ run: true, source: 'message:9' }, owner), {
     basis: undefined,
     reason: 'out_of_range',
@@ -6493,12 +6495,62 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     assert.deepEqual(again.view().backups, []);
   });
 
+  test('owner prices survive catalog refresh and restart only for the chosen connection and model', async (t) => {
+    const f = await fixture(t);
+    const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+    const backend = {
+      ...f.backend,
+      catalog: async () =>
+        ['fixture-local', 'fixture-other'].map((id) => ({
+          choice: { id, name: id, efforts: ['off' as const], images: false, contextWindow: 8192 },
+          spec: { id, provider: 'compatible', cost: zero },
+        })),
+    };
+    const ownerId = 'fixture-owner-prices';
+    const owner = await f.create(ownerId, backend);
+    const id = await owner.addEndpoint('http://127.0.0.1:11434/v1');
+    const other = await owner.addEndpoint('http://127.0.0.1:11435/v1');
+    const selected = { connectionId: id, modelId: 'fixture-local', effort: 'off' as const };
+    await owner.select(selected);
+    assert.equal(owner.unpricedPreparationModel(), selected.modelId);
+    await assert.rejects(owner.setModelPricing(id, selected.modelId, zero));
+    await owner.setModelPricing(id, selected.modelId, 'free');
+    assert.equal(owner.unpricedPreparationModel(), undefined);
+    const free = (await owner.resolve()).definition;
+    assert.equal(free.choice.ownerPricing, 'free');
+    assert.deepEqual(free.spec.cost, zero);
+
+    const rates = { input: 2, output: 8, cacheRead: 0.5, cacheWrite: 3 };
+    await owner.setModelPricing(id, selected.modelId, rates);
+    await owner.refreshCatalog(id);
+    const saved = await f.create(ownerId, backend);
+    assert.equal(saved.unpricedPreparationModel(), undefined);
+    const priced = (await saved.resolve()).definition;
+    assert.deepEqual(priced.choice.ownerPricing, rates);
+    assert.deepEqual(priced.spec.cost, rates);
+    for (const choice of [
+      { ...selected, connectionId: other },
+      { ...selected, modelId: 'fixture-other' },
+    ]) {
+      const untouched = (await saved.resolve(false, choice)).definition;
+      assert.equal(untouched.choice.ownerPricing, undefined);
+      assert.deepEqual(untouched.spec.cost, zero);
+    }
+    const stranger = await f.create('fixture-other-owner', backend);
+    await assert.rejects(stranger.setModelPricing(id, selected.modelId, 'free'));
+    await saved.setModelPricing(id, selected.modelId, null);
+    assert.equal(saved.unpricedPreparationModel(), selected.modelId);
+    const reset = (await (await f.create(ownerId, backend)).resolve()).definition;
+    assert.equal(reset.choice.ownerPricing, undefined);
+    assert.deepEqual(reset.spec.cost, zero);
+  });
+
   test('OpenAI-compatible servers connect from Models or server settings, and keep their key out of storage', async (t) => {
     const f = await fixture(t);
     const { createServer } = await import('node:http');
     const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
     const server = createServer((request, response) => {
-      const found = request.url === '/v1/models';
+      const found = request.url === '/v1/models' || request.url === '/other/v1/models';
       response.writeHead(found ? 200 : 404, { 'content-type': 'application/json' });
       response.end(
         JSON.stringify(
@@ -6623,6 +6675,32 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     );
     assert.equal((await (await configured.resolve()).read())?.type, 'endpoint');
     await assert.rejects(configured.remove(managed.id));
+    const api = Fastify();
+    configured.register(api);
+    t.after(() => api.close());
+    const price = (pricing: unknown) =>
+      api.inject({
+        method: 'PUT',
+        url: `/api/models/connections/${managed.id}/pricing`,
+        payload: { modelId: 'fixture-local', pricing },
+      });
+    assert.equal(
+      (await price({ input: -1, output: 1, cacheRead: 0, cacheWrite: 0 })).statusCode,
+      400,
+    );
+    assert.equal((await price('free')).statusCode, 200);
+    const restarted = await f.create('fixture-server', createPiModelBackend(), bootstrap);
+    assert.equal(restarted.unpricedPreparationModel(), undefined);
+    const moved = await f.create('fixture-server', createPiModelBackend(), {
+      ...bootstrap,
+      credentials: {
+        compatible: {
+          ...bootstrap.credentials.compatible,
+          url: `${address}/other/v1`,
+        },
+      },
+    });
+    assert.equal(moved.unpricedPreparationModel(), 'fixture-local');
     const stored = JSON.stringify([
       (await f.database.query('SELECT * FROM vault_app_grants')).rows,
       (await f.database.query('SELECT * FROM model_connections')).rows,

@@ -48,7 +48,7 @@ Pi's native tools (`read`, `bash`, `edit` and `write`) run inside the workspace 
 The tools use the thread's Linux workspace path on every host, including Windows. The runtime converts Windows file paths before it sends file operations to the container.
 
 - Commands run as the unprivileged `node` user, without sudo.
-- A [bot](/use/bots/)'s commands run as its own Linux user, a number Nod gives it when it's created and never reuses, with `bots/<bot ID>` as its working directory and `bots/<bot ID>/.home` as its home. Its path holds only its own and system tools, not `/home/node`. `team` and `bots` are sticky folders, so no other bot can change, rename or delete a bot's note or folder. Before a bot's first command, Nod moves aside a note or folder under its name that another user created, then checks the bot owns its folder. Everyone can read them. Removing a bot stops every process its user runs and deletes its note. On a Mac source install, the workspace is a host folder where Docker doesn't enforce these permissions; the desktop app and self-hosted servers use a volume that does.
+- A [bot](/use/bots/)'s commands run as its own Linux user, a number Nod gives it when it's created and never reuses, with `bots/<bot ID>` as its working directory and `bots/<bot ID>/.home` as its home. Its path holds only its own and system tools, not `/home/node`. `team` and `bots` are sticky folders, so no other bot can change, rename or delete a bot's note or folder. Before a bot's first command, the bot's own user checks who owns its note and folder. Nod moves aside one that another user created, and refuses the command if the bot still doesn't own them. Everyone can read them. Removing a bot stops every process its user runs and deletes its note. On a Mac source install, the workspace is a host folder where Docker doesn't enforce these permissions; the desktop app and self-hosted servers use a volume that does.
 - Bash gets no host environment. It sets the owner's `TZ` when known.
 - No workspace file is loaded as instructions.
 
@@ -58,6 +58,8 @@ Both the workspace and browser containers drop all capabilities, set `no-new-pri
 | --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Workspace | 8 GB memory, up to 4 CPUs, 4,096 processes                 | 2 GB memory (1 GB on 8 GB or less), 2 CPUs, 1,024 processes                                                               | 2 GB memory, no CPU limit, 512 processes                   |
 | Browser   | 8 GB memory, up to 6 CPUs, 4,096 processes, read-only root | 2 GB memory (1.5 GB on 8 GB or less, or 1 GB when the VM has no compressed memory), 2 CPUs, 768 processes, read-only root | 3 GB memory, no CPU limit, 1,024 processes, read-only root |
+
+If the desktop container engine has only one CPU, Nod sets the limit to one CPU for each container.
 
 For source installs, `pnpm start` uses the Docker daemon's CPU count when it is lower than these caps. It also respects lower `NOD_WORKSPACE_CPUS` and `NOD_BROWSER_CPUS` values from the shell or `.env`. Direct Compose commands keep the listed defaults; set those variables when using a smaller Docker VM.
 
@@ -110,6 +112,10 @@ The browser is a separate trusted container. It doesn't share mounts or a networ
 | Language   | The owner's formatting locale, such as en-GB, sent as `Accept-Language` |
 | HTTP cache | Under `/tmp`, outside the owner's profile                               |
 
+The browser proxy checks all the addresses for a website. It blocks the connection if any address is private or reserved. If one public address does not respond, the proxy can connect to another address from the same lookup. It sends the request only once.
+
+If navigation fails, Nod checks that the tab shows the requested address before it reads a partial page. For known network errors, Nod reports the Chromium error code and omits the address from the error.
+
 ### One browser, a tab per session
 
 Nod runs one Chromium for the owner, with one profile that keeps cookies, logins and carts. Sessions share it, so two sessions on one website share its sign-in and cart. The chat, each task, each scheduled or background run and each subagent get their own window in that browser, so every session's page stays painted for screenshots and the live view. Each session has its own agent-browser session, attached to the browser over the DevTools protocol and pinned to its tab, so sessions act in parallel without touching each other's pages. All windows share the browser's network guard. Nod keeps one DevTools connection to the browser to place each session's window, track which tabs each session opened and route downloads.
@@ -158,6 +164,7 @@ sequenceDiagram
 ```
 
 - Each handoff identifies its waiting turn and tab. Input reaches only that tab while its question stays pending. Other sessions keep their own tabs.
+- The panel accepts input after the first image loads and the server confirms the handoff. An open view keeps the session active even when the page does not change. A late click or keystroke cannot reopen a closed browser.
 - **Return to Nod** continues the session that asked, including a background session, without posting a message for you. Pi looks at the page to see what you did.
 - The panel scrolls into view once, when its first frame arrives. While it is open, the task ledger marks its task `browserHandoff`. With the full prompt, not the compact one for small context windows, the coordinator then points you to the panel instead of forwarding a message, because a task reply closes the handoff.
 - One bridge call carries frames out, newest first, and your input in. Each input is acknowledged after the browser applies it. Failures reach the view without retrying the input. Losing the connection rejects pending input and disables it until the view reconnects.

@@ -5,21 +5,26 @@ export function activeThreadSql(alias = 'm') {
   return `${alias}.thread_id=(SELECT th.id FROM threads th WHERE th.owner_id=${alias}.owner_id AND th.archived_at IS NULL)`;
 }
 
+const bound = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
+
 const inputSchema = z
   .object({
     query: z.string().trim().min(1).max(4000).optional(),
     before: z.uuid().optional(),
     cursor: z.uuid().optional(),
-    from: z.iso.date().optional(),
-    to: z.iso.date().optional(),
+    from: bound.optional(),
+    to: bound.optional(),
     around: z.uuid().optional(),
     order: z.enum(['relevance', 'newest']).default('relevance'),
   })
   .refine((input) => input.query || input.around || input.from || input.to, {
     message: 'Search with query, from or to, or read around a result id.',
   })
-  .refine((input) => !input.from || !input.to || input.from <= input.to, {
-    message: 'The start date must not follow the end date.',
+  .refine(({ from, to }) => !from || !to || from.includes('T') === to.includes('T'), {
+    message: 'Use two local dates or two timestamps with UTC offsets.',
+  })
+  .refine(({ from, to }) => !from || !to || Date.parse(from) <= Date.parse(to), {
+    message: 'The start must not follow the end.',
   });
 
 export interface HistoryMessage {
@@ -82,16 +87,17 @@ export function createHistorySearch({
     const terms = `WITH terms AS (SELECT replace(plainto_tsquery('english',coalesce($2,''))::text,'&','|')::tsquery AS q,
       coalesce((SELECT time_zone FROM preferences WHERE owner_id=$1),'UTC') AS zone,
       (SELECT th.id FROM threads th WHERE th.owner_id=$1 AND th.archived_at IS NULL) AS thread_id)`;
-    const scope = (alias: string) =>
-      `${alias}.owner_id=$1 AND ${alias}.thread_id=terms.thread_id${
-        before
-          ? ` AND (${alias}.created_at,${alias}.id)<($3,$4::uuid)`
-          : ' AND ($3::timestamptz IS NULL OR $4::uuid IS NULL OR TRUE)'
-      }${from ? ` AND (${alias}.created_at AT TIME ZONE terms.zone)::date>=$5` : ' AND ($5::date IS NULL OR TRUE)'}${
-        to
-          ? ` AND (${alias}.created_at AT TIME ZONE terms.zone)::date<=$6`
-          : ' AND ($6::date IS NULL OR TRUE)'
-      }`;
+    const timestamp = (from ?? to)?.includes('T');
+    const type = timestamp ? 'timestamptz' : 'date';
+    const scope = (alias: string) => {
+      const created = timestamp
+        ? `${alias}.created_at`
+        : `(${alias}.created_at AT TIME ZONE terms.zone)::date`;
+      return `${alias}.owner_id=$1 AND ${alias}.thread_id=terms.thread_id
+        AND ($3::timestamptz IS NULL OR (${alias}.created_at,${alias}.id)<($3,$4::uuid))
+        AND ($5::${type} IS NULL OR ${created}>=$5)
+        AND ($6::${type} IS NULL OR ${created}<=$6)`;
+    };
     const where = (alias: string, column: string) =>
       query ? `${scope(alias)} AND to_tsvector('english',${column}) @@ terms.q` : scope(alias);
     const ordered = (alias: string, column: string) =>

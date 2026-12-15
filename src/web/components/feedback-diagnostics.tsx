@@ -3,7 +3,8 @@ import { ChevronDown, Code, Download } from './icons';
 import type { FeedbackReport } from '../../shared/feedback';
 import { parseFeedbackActivity } from '../../shared/feedback-activity';
 import { integrationMetadata } from '../../shared/integrations';
-import { Button, Checkbox } from './ui';
+import { Checkbox } from './check-controls';
+import { Button } from './ui';
 import { Tabs } from './tabs';
 
 type ReportRecord = Record<string, unknown>;

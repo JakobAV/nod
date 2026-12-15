@@ -3451,7 +3451,12 @@ export async function runDecisionEval(options: {
       review: async (instructions, input, report) => {
         if (arm.endsWith('-llm'))
           return curators[reviewPath].curate(
-            { task: 'review', instructions, input },
+            {
+              task: 'review',
+              instructions,
+              input,
+              ...(item.kind === 'run' ? { varies: 'action' } : {}),
+            },
             undefined,
             report,
           );
