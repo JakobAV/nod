@@ -1203,6 +1203,44 @@ test(
         },
       );
       await t.test(
+        'bot chat and bot task turns resolve relative workspace paths from their bot folder',
+        async (test) => {
+          const botId = randomUUID();
+          await db.pool.query(
+            `INSERT INTO bots (id, owner_id, name, job, instructions, model, uid)
+             VALUES ($1, $2, 'Analyst', 'Prepare reports', '', 'null'::jsonb, 100001)`,
+            [botId, ownerId],
+          );
+          const submitted = await threads.submitUserMessage('Held bot publish', [], { botId });
+          await waitFor(() => held.has(submitted.turnId));
+          const context = held.get(submitted.turnId)!;
+          test.after(() => release.get(submitted.turnId)!());
+          const botDir = join(dataRoot, 'workspaces', context.threadId, 'bots', botId);
+          await mkdir(join(botDir, 'outputs'), { recursive: true });
+          await writeFile(join(botDir, 'outputs', 'brief.md'), '# Bot brief\n');
+          const shared = await context.publish('outputs/brief.md');
+          assert.equal(shared.name, 'brief.md');
+          const fetched = await app.inject({ method: 'GET', url: shared.url, headers });
+          assert.equal(fetched.statusCode, 200);
+          assert.equal(fetched.body, '# Bot brief\n');
+          assert.equal(
+            Buffer.from(await context.readWorkspaceFile!('outputs/brief.md', 1024)).toString(),
+            '# Bot brief\n',
+          );
+          const base = `/workspace/${context.threadId}`;
+          await assert.rejects(
+            context.publish('/home/node/outside.md'),
+            new RegExp(`Only files inside this workspace \\(${base}\\) can be published`),
+          );
+          await assert.rejects(
+            context.readWorkspaceFile!('/home/node/outside.md', 1024),
+            new RegExp(`Files must stay within the task workspace \\(${base}\\)`),
+          );
+          release.get(submitted.turnId)!();
+          await succeeded(submitted.turnId);
+        },
+      );
+      await t.test(
         'raster downloads and screenshots join one reply or flush once, while stop prevents delivery',
         async () => {
           for (const capture of ['download', 'screenshot'] as const)

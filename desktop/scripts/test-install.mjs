@@ -138,19 +138,7 @@ async function build(source = '/Applications/Nod.app/Contents/Resources/engine')
   configuration.nodBuild.runtime = release.id;
   delete configuration.nodBuild.release;
   await writeFile(join(sourceApp, 'package.json'), JSON.stringify(configuration, null, 2));
-  const iconset = join(stage, 'nod.iconset');
-  await mkdir(iconset);
-  for (const size of [16, 32, 64, 128, 256, 512, 1024])
-    await run('/usr/bin/sips', [
-      '-z',
-      String(size),
-      String(size),
-      join(root, 'desktop', 'assets', 'nod-macos.png'),
-      '--out',
-      join(iconset, size === 1024 ? 'icon_512x512@2x.png' : `icon_${size}x${size}.png`),
-    ]);
-  const icon = join(stage, 'nod.icns');
-  await run('/usr/bin/iconutil', ['--convert', 'icns', '--output', icon, iconset]);
+  const icon = join(root, 'desktop', 'assets', 'nod.icns');
   const { packager } = await import('@electron/packager');
   const desktop = JSON.parse(await readFile(join(root, 'desktop', 'package.json'), 'utf8'));
   const paths = await packager({

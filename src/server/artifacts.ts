@@ -331,7 +331,9 @@ export function createArtifactService(options: {
     const base = `/workspace/${threadId}`;
     const actual = posix.resolve(base, path);
     if (!actual.startsWith(base + '/'))
-      throw new Error('Only files inside this workspace can be published.');
+      throw new Error(
+        `Only files inside this workspace (${base}) can be published. Move or copy files from /home/node or elsewhere into your workspace first.`,
+      );
     const file = posix.basename(actual);
     const suffix = /\.(?:n8n\.json|tar\.gz)$/i.exec(file)?.[0] ?? extname(file);
     const mimeType = fileMimeType(actual);

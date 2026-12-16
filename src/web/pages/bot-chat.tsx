@@ -18,6 +18,7 @@ export function BotChat({
   connected,
   refresh,
   visible,
+  covered = false,
   onNavigate,
   onRead,
   onFeedback,
@@ -36,6 +37,7 @@ export function BotChat({
   connected?: boolean;
   refresh(): Promise<void>;
   visible: boolean;
+  covered?: boolean;
   onNavigate(path: string): void;
   onRead(chatId: string, at: string): void;
   onFeedback?(): void;
@@ -95,8 +97,8 @@ export function BotChat({
   }, [bot.id, version, attempt]);
   const latest = page?.messages.at(-1)?.createdAt;
   useEffect(() => {
-    if (visible && latest) onRead(bot.id, latest);
-  }, [visible, latest, bot.id]);
+    if (visible && !covered && latest) onRead(bot.id, latest);
+  }, [visible, covered, latest, bot.id]);
   useEffect(() => {
     if (!visible) return;
     const leave = (event: KeyboardEvent) => {

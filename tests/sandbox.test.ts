@@ -1172,7 +1172,7 @@ test('workspace uploads transfer binary chunks atomically and reject symlink dir
     );
     await assert.rejects(
       workspace.readArtifact('fixture', 'nested/missing.bin', bytes.length),
-      /No file exists/,
+      /No file exists at \/workspace\/fixture\/nested\/missing\.bin\./,
     );
     await assert.rejects(
       workspace.readArtifact('fixture', 'nested', bytes.length),

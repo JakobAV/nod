@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { scheduleDefaultKeys } from '../shared/morning-brief.ts';
 import { modelProviders } from '../shared/models.ts';
 import { botOpenSources } from '../shared/bots.ts';
-import { messageFailures } from '../ports/agent.ts';
+import { toolFailureReasons } from '../ports/agent.ts';
 
 export const analyticsVersion = z
   .string()
@@ -637,16 +637,15 @@ export const analyticsEvent = z.discriminatedUnion('event', [
         .object({
           tool: analyticsTool,
           outcome: z.enum(['succeeded', 'failed', 'cancelled']),
-          failure_reason: z.enum(messageFailures).optional(),
+          failure_reason: z.enum(toolFailureReasons).optional(),
           duration_ms: duration,
           subagent: z.boolean(),
         })
         .strict()
         .refine(
-          ({ tool, outcome, failure_reason }) =>
-            failure_reason === undefined || (tool === 'send_message' && outcome === 'failed'),
+          ({ outcome, failure_reason }) => failure_reason === undefined || outcome === 'failed',
           {
-            message: 'Only a failed send_message has a failure reason.',
+            message: 'Only a failed tool call has a failure reason.',
             path: ['failure_reason'],
           },
         ),

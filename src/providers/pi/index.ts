@@ -17,7 +17,6 @@ import {
   getPromptCacheTtlMs,
   validateToolArguments,
   type AssistantMessage,
-  type ToolResultMessage,
 } from '@earendil-works/pi-ai';
 import { Agent as Connections, Dispatcher1Wrapper, buildConnector } from 'undici';
 import { Compile } from 'typebox/compile';
@@ -40,13 +39,13 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import { createPiModelRuntime } from './models.ts';
 import { createTurnFallback, modelKey } from './fallback.ts';
-import { modelContext } from './context.ts';
+import { largeResultSize, modelContext, toolResultView } from './context.ts';
 import { createContextOutput, toolOutputReference } from './context-output.ts';
 import { audioContext, audioEntries, audioMessage, readsNativeAudio } from './audio.ts';
 import { modelFailure, modelRequestError, piModelTrace, recordPiModelCall } from './traces.ts';
 import type { ModelTraces } from '../../ports/traces.ts';
 import type { ModelAccess } from '../../ports/models.ts';
-import type { Agent, AgentEvent, AgentToolResult } from '../../ports/agent.ts';
+import type { Agent, AgentEvent, AgentTool, AgentToolResult } from '../../ports/agent.ts';
 import {
   closeInterruptedCalls,
   completeAssistantMessage,
@@ -160,6 +159,7 @@ function webParameters<T>(schema: T): T {
 }
 
 const openSchema = { type: 'object', additionalProperties: true };
+const providerToolName = (name: string) => (name === 'browser' ? 'nod_browser' : name);
 const asideCard = 'nodCard';
 
 function setCardAside(args: unknown) {
@@ -176,18 +176,25 @@ function restoreCard(args: unknown) {
 function validPatterns(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(validPatterns);
   if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value).flatMap(([key, item]) => {
-      if (key === '$schema') return [];
-      if (key === 'pattern' && typeof item === 'string')
-        try {
-          new RegExp(item, 'u');
-        } catch {
-          return [];
-        }
-      return [[key, validPatterns(item)]];
-    }),
-  );
+  const copy: Record<string, unknown> = { ...value };
+  delete copy.$schema;
+  if (typeof copy.pattern === 'string')
+    try {
+      new RegExp(copy.pattern, 'u');
+    } catch {
+      delete copy.pattern;
+    }
+  for (const key of Object.keys(copy)) copy[key] = validPatterns(copy[key]);
+  return copy;
+}
+
+function schemaCache(convert: (schema: unknown) => unknown) {
+  const schemas = new Map<string, unknown>();
+  return (schema: unknown) => {
+    const key = JSON.stringify(schema);
+    if (!schemas.has(key)) schemas.set(key, convert(schema));
+    return schemas.get(key) as ToolDefinition['parameters'];
+  };
 }
 
 function toolSchema(schema: unknown) {
@@ -405,20 +412,25 @@ function singleDeferredName(pi: ExtensionAPI, query: string) {
   return matches.length === 1 && matches[0]!.name === query;
 }
 
-function normalizeToolSchemas(pi: ExtensionAPI) {
-  pi.on('context_with_system', ({ messages }) => ({
-    messages: messages.map((message) =>
-      message.role === 'system' && message.toolsAdded
-        ? {
-            ...message,
-            toolsAdded: message.toolsAdded.map((tool) => ({
-              ...tool,
-              parameters: providerToolSchema(tool.parameters) as typeof tool.parameters,
-            })),
-          }
-        : message,
-    ),
-  }));
+function systemContext(pi: ExtensionAPI, helper: boolean) {
+  const parameters = schemaCache(providerToolSchema);
+  pi.on('context_with_system', ({ messages }) => {
+    const view = messages.map((message) => {
+      if (message.role !== 'system') return message;
+      const toolsAdded = message.toolsAdded?.map((tool) => ({
+        ...tool,
+        parameters: parameters(tool.parameters),
+      }));
+      if (helper && message.sections?.cwd) {
+        const { cwd: _, ...sections } = message.sections;
+        return { ...message, sections, toolsAdded };
+      }
+      return { ...message, toolsAdded };
+    });
+    if (helper && view[1]?.role === 'system' && isOwnerContext(view[0]!))
+      [view[0], view[1]] = [view[1], view[0]!];
+    return { messages: view };
+  });
 }
 
 function screenPixels(image: { mimeType: string; data: string }) {
@@ -498,18 +510,8 @@ function recentImages(pi: ExtensionAPI, keepScreens: boolean) {
   });
 }
 
-const keptResultCharacters = 2000;
 const maxToolCallDeltaBytes = 256_000;
 const maxToolCallWhitespaceRun = 4_096;
-const readLoopTools = new Set([
-  'nod_tool_search',
-  'skills',
-  'read_source',
-  'fetch_content',
-  'web_search',
-  'files',
-  'memory',
-]);
 const preserveFormattingTools = new Set([
   'read',
   'bash',
@@ -572,28 +574,10 @@ function repairToolArgs(args: unknown, parameters: Record<string, unknown>) {
   return changed ? next : args;
 }
 
-function isReadLoop(recent: string[]) {
-  const n = recent.length;
-  if (n >= 3 && recent[n - 1] === recent[n - 2] && recent[n - 2] === recent[n - 3]) return true;
-  if (
-    n >= 4 &&
-    recent[n - 1] === recent[n - 3] &&
-    recent[n - 2] === recent[n - 4] &&
-    recent[n - 1] !== recent[n - 2]
-  )
-    return true;
-  return false;
-}
-
-function largeResultSize(result: ToolResultMessage) {
-  const size = contentText(result.content).length;
-  return size > keptResultCharacters ? size : 0;
-}
-
 function resultsDominate(messages: SessionContext['messages'], started: number) {
   let results = 0;
   let later = 0;
-  for (const message of messages) {
+  for (const message of toolResultView(messages, started)) {
     if (message.role === 'toolResult' && message.timestamp >= started && largeResultSize(message))
       results += estimateTokens(message);
     else if (results) later += estimateTokens(message);
@@ -601,30 +585,14 @@ function resultsDominate(messages: SessionContext['messages'], started: number) 
   return results > 2 * later;
 }
 
-function earlierResults(started: number) {
-  const prune = <T extends { role: string }>(messages: T[]) =>
-    messages.map((message) => {
-      if (message.role !== 'toolResult') return message;
-      const result = message as unknown as ToolResultMessage;
-      if (result.timestamp >= started) return message;
-      const size = largeResultSize(result);
-      return size
-        ? {
-            ...message,
-            content: [
-              {
-                type: 'text' as const,
-                text: `This ${result.toolName} result (${size.toLocaleString('en-US')} characters) came from an earlier request and is no longer in context. If you need its details, read the source again. Never repeat an action only to see its result.`,
-              },
-            ],
-          }
-        : message;
-    });
+function toolResults(started: number) {
   return (pi: ExtensionAPI) => {
-    pi.on('context_with_system', ({ messages }) => ({ messages: prune(messages) }));
+    pi.on('context_with_system', ({ messages }) => ({
+      messages: toolResultView(messages, started),
+    }));
     pi.on('session_before_compact', ({ preparation }) => {
-      preparation.messagesToSummarize = prune(preparation.messagesToSummarize);
-      preparation.turnPrefixMessages = prune(preparation.turnPrefixMessages);
+      preparation.messagesToSummarize = toolResultView(preparation.messagesToSummarize, started);
+      preparation.turnPrefixMessages = toolResultView(preparation.turnPrefixMessages, started);
     });
   };
 }
@@ -668,6 +636,16 @@ export function createPiAgent(options: {
 }): Agent {
   configureWebAccess(options.configRoot ?? join(tmpdir(), 'nod-pi'));
   const promptCache = ownerPromptCache();
+  const catalogs = new WeakMap<object, ReturnType<typeof schemaCache>>();
+  const parameters = (tool: AgentTool) => {
+    if (!tool.deferred) return tool.parameters as ToolDefinition['parameters'];
+    let convert = catalogs.get(tool.deferred);
+    if (!convert) {
+      convert = schemaCache(toolSchema);
+      catalogs.set(tool.deferred, convert);
+    }
+    return convert(tool.parameters);
+  };
   const active = new Map<
     Awaited<ReturnType<typeof createAgentSession>>['session'],
     () => Promise<void>
@@ -731,6 +709,7 @@ export function createPiAgent(options: {
       const runtimeOptions: Parameters<typeof createPiModelRuntime>[1] = {
         automatic: input.automatic,
         sharedSystemPrompt: input.sharedSystemPrompt,
+        helperContext: ephemeral ? () => input.ownerContext : undefined,
         trace:
           traces &&
           ((call) =>
@@ -810,48 +789,20 @@ export function createPiAgent(options: {
         ...budget.compaction,
         keepRecentTokens: Math.round(tokens * scale),
       });
-      const recentReads: string[] = [];
       let streamGuardReason: string | undefined;
       const boundedOutput = async (
         name: string,
         run: () => ReturnType<ToolDefinition['execute']>,
         signal?: AbortSignal,
         nested = false,
-        args?: unknown,
       ) => {
         const raw = await run();
         if (nested) return raw;
-        const compactedContent = preserveFormattingTools.has(name)
+        const content = preserveFormattingTools.has(name)
           ? raw.content
           : raw.content.map((part) =>
               part.type === 'text' ? { ...part, text: compactToolText(part.text) } : part,
             );
-        let loopWarning = false;
-        if (!raw.isError && args !== undefined && readLoopTools.has(name)) {
-          const action =
-            args && typeof args === 'object' && 'action' in args
-              ? String((args as { action?: unknown }).action ?? '')
-              : '';
-          const skipWrite =
-            (name === 'files' && ['write', 'edit', 'delete', 'move', 'copy'].includes(action)) ||
-            (name === 'memory' && !['search', 'list', 'read', 'get'].includes(action));
-          if (!skipWrite) {
-            try {
-              recentReads.push(name + ':' + JSON.stringify(args ?? {}));
-              if (recentReads.length > 8) recentReads.shift();
-              loopWarning = isReadLoop(recentReads);
-            } catch {}
-          }
-        }
-        const content = loopWarning
-          ? [
-              ...compactedContent,
-              {
-                type: 'text' as const,
-                text: 'Note: You already ran this exact read earlier in this turn with the same arguments. Use the result you already have or try a different approach.',
-              },
-            ]
-          : compactedContent;
         const result = { ...raw, content };
         const text = result.content
           .flatMap((part) => (part.type === 'text' ? [part.text] : []))
@@ -992,12 +943,18 @@ export function createPiAgent(options: {
         startRequest(manager);
       }
       const sandboxTools = input.restricted ? [] : createSandbox(input.workspace, input.timeZone);
+      const byName = new Map(input.tools.map((tool) => [tool.name, tool]));
+      const activate = (names: string[]) => {
+        if (!activation || !names.length) return;
+        const active = new Set(activation.getActiveTools());
+        const count = active.size;
+        for (const name of names) active.add(name);
+        if (active.size > count) activation.setActiveTools([...active]);
+      };
       const compactTools = [
         ...sandboxTools.map((tool) => tool.name),
         'nod_tool_search',
-        ...['apps', 'send_message'].filter((name) =>
-          input.tools.some((tool) => tool.name === name),
-        ),
+        ...['apps', 'send_message'].filter((name) => byName.has(name)),
       ];
       const tools: ToolDefinition[] = [
         ...sandboxTools.map((definition): ToolDefinition => ({
@@ -1013,13 +970,7 @@ export function createPiAgent(options: {
                 const output = await definition.execute(id, params, callSignal, onUpdate, context);
                 const bounded = id.includes('/')
                   ? output
-                  : await boundedOutput(
-                      definition.name,
-                      async () => output,
-                      callSignal,
-                      false,
-                      params,
-                    );
+                  : await boundedOutput(definition.name, async () => output, callSignal);
                 if (definition.name !== 'bash') return bounded;
                 const exitCode = (output.structuredContent as { exit_code?: unknown } | undefined)
                   ?.exit_code;
@@ -1041,12 +992,10 @@ export function createPiAgent(options: {
           },
         })),
         ...input.tools.map((tool): ToolDefinition => ({
-          name: tool.name === 'browser' ? 'nod_browser' : tool.name,
+          name: providerToolName(tool.name),
           label: tool.name.replaceAll('_', ' '),
           description: tool.description,
-          parameters: (tool.deferred
-            ? toolSchema(tool.parameters)
-            : tool.parameters) as ToolDefinition['parameters'],
+          parameters: parameters(tool),
           ...((!input.restricted && !tool.eager) || tool.deferred || budget.compact
             ? {
                 exposure: 'deferred' as const,
@@ -1071,15 +1020,13 @@ export function createPiAgent(options: {
                 : prepared;
             const started = early.get(id);
             early.delete(id);
-            const active = activation?.getActiveTools() ?? [];
-            const companions =
-              typeof tool.companions === 'function'
-                ? tool.companions(args as Record<string, unknown>)
-                : tool.companions;
-            const missing = (budget.compact ? [] : (companions ?? [])).filter(
-              (name) => !active.includes(name) && input.tools.some((item) => item.name === name),
-            );
-            if (missing.length) activation?.setActiveTools([...active, ...missing]);
+            if (!budget.compact && tool.companions) {
+              const names =
+                typeof tool.companions === 'function'
+                  ? tool.companions(args as Record<string, unknown>)
+                  : tool.companions;
+              activate(names.filter((name) => byName.has(name)).map(providerToolName));
+            }
             return {
               ...(await boundedOutput(
                 tool.name,
@@ -1090,13 +1037,13 @@ export function createPiAgent(options: {
                   ).then((result) => ({ ...result, details: result.details ?? {} })),
                 signal,
                 id.includes('/'),
-                args,
               )),
               details: {},
             };
           },
         })),
       ];
+      const definitions = new Map(tools.map((tool) => [tool.name, tool]));
       const guided = new Set<string>();
       const deferred =
         !input.restricted || budget.compact || input.tools.some((tool) => tool.deferred);
@@ -1169,9 +1116,7 @@ export function createPiAgent(options: {
                               ],
                             };
                           const guides = (loaded ?? []).flatMap((name) => {
-                            const deferred = input.tools.find(
-                              (tool) => tool.name === name,
-                            )?.deferred;
+                            const deferred = byName.get(name)?.deferred;
                             if (!deferred?.guide || guided.has(deferred.namespace)) return [];
                             guided.add(deferred.namespace);
                             return [{ type: 'text' as const, text: deferred.guide }];
@@ -1184,9 +1129,9 @@ export function createPiAgent(options: {
                   }),
               ]
             : []),
-          earlierResults(requestStart(manager)),
+          toolResults(requestStart(manager)),
           (pi) => recentImages(pi, model.contextWindow >= 131_072),
-          normalizeToolSchemas,
+          (pi) => systemContext(pi, ephemeral),
           audioContext(manager, readsNativeAudio(model) && Boolean(input.readAudio)),
           promptCache,
           ...(keepCache || scheduleCache
@@ -1408,7 +1353,6 @@ export function createPiAgent(options: {
                         ),
                       signal,
                       id.includes('/'),
-                      args,
                     ),
                   { nested: id.includes('/') },
                 );
@@ -1450,7 +1394,7 @@ export function createPiAgent(options: {
         ),
       ];
 
-      if (input.tools.some((tool) => tool.name === 'browser'))
+      if (byName.has('browser'))
         guidelines.push(
           'Use nod_browser for browser calls. In older procedures, browser means this tool.',
         );
@@ -1521,10 +1465,14 @@ export function createPiAgent(options: {
 
       const prepare = session.agent.prepareRequest;
       session.agent.prepareRequest = async (request, signal) => {
+        signal?.throwIfAborted();
         for (const { sourceEntry, messages } of manager.buildSessionProjection().entries) {
           if (messages.length !== 1) continue;
           const message = messages[0]!;
-          const next = await output.bound(message, model.contextWindow / 2, signal);
+          if (message.role === 'system' || !('content' in message)) continue;
+          const size = estimateTokens(message);
+          if (size <= model.contextWindow / 2) continue;
+          const next = await output.shrink(message, size, signal);
           signal?.throwIfAborted();
           if (next === message || !('content' in next)) continue;
           if (sourceEntry.type === 'compaction')
@@ -1598,9 +1546,10 @@ export function createPiAgent(options: {
       const startEarly = (message: AssistantMessage, index: number) => {
         const call = message.content[index];
         if (call?.type !== 'toolCall' || early.has(call.id)) return;
-        const tool = input.tools.find((item) => item.early && item.name === call.name);
-        const definition = tools.find((item) => item.name === call.name);
-        if (!tool || !definition || !activation?.getActiveTools().includes(call.name)) return;
+        const tool = byName.get(call.name);
+        const definition = definitions.get(call.name);
+        if (!tool?.early || !definition || !activation?.getActiveTools().includes(call.name))
+          return;
         const earlier = message.content
           .slice(0, index)
           .filter(
@@ -1777,26 +1726,14 @@ export function createPiAgent(options: {
           }
         }
         if (event.type === 'message_end' && event.message.role === 'assistant') {
-          const activeNow = activation?.getActiveTools() ?? [];
-          const missingDeferred = [
-            ...new Set(
-              event.message.content
-                .filter((part) => part.type === 'toolCall')
-                .map((part) => part.name)
-                .filter(
-                  (name) =>
-                    !activeNow.includes(name) &&
-                    tools.some((tool) => tool.name === name && tool.exposure === 'deferred'),
-                ),
+          const calls = event.message.content.filter((part) => part.type === 'toolCall');
+          activate(
+            calls.flatMap(({ name }) =>
+              definitions.get(name)?.exposure === 'deferred' ? [name] : [],
             ),
-          ];
-          if (missingDeferred.length)
-            activation?.setActiveTools([...activeNow, ...missingDeferred]);
-          const overflow = isContextOverflow(event.message, model.contextWindow);
-          toolCallCount = Math.max(
-            1,
-            event.message.content.filter((part) => part.type === 'toolCall').length,
           );
+          const overflow = isContextOverflow(event.message, model.contextWindow);
+          toolCallCount = Math.max(1, calls.length);
           const sent =
             event.message.usage.input +
             event.message.usage.cacheRead +
@@ -1926,7 +1863,6 @@ export function createPiAgent(options: {
         readsAudio: readsNativeAudio(model) && Boolean(input.readAudio),
         compactContext: budget.compact,
         async prompt(text, images, audio, stablePrefixes) {
-          recentReads.length = 0;
           streamGuardReason = undefined;
           cached.stable = stablePrefixes;
           const owner = input.ownerContext;
@@ -1934,7 +1870,7 @@ export function createPiAgent(options: {
           if (owner && (copy as { content?: unknown } | undefined)?.content !== owner)
             await session.sendCustomMessage(
               { customType: ownerContextType, content: owner, display: false },
-              prior.length ? undefined : { deliverAs: 'nextTurn' },
+              prior.length || ephemeral ? undefined : { deliverAs: 'nextTurn' },
             );
           try {
             if (audio && readsNativeAudio(model))

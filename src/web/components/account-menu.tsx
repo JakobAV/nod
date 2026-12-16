@@ -8,7 +8,9 @@ export type AccountTab =
   | 'Memory'
   | 'Skills'
   | 'Computer use'
-  | 'Privacy & data';
+  | 'Privacy & data'
+  | 'Usage'
+  | 'Vault';
 export interface AccountControls {
   user: AccountUser;
   theme: AccountTheme;

@@ -32,12 +32,6 @@
 
 .ob-welcome-mark {
   flex: none;
-  color: var(--foreground);
-}
-
-.ob-welcome-mark > circle,
-.ob-welcome-mark > .ob-glyph-orbit {
-  animation-iteration-count: 2;
 }
 
 .ob-welcome-copy {

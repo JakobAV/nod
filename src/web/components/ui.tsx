@@ -20,7 +20,7 @@ function useClosingRoot<Details>(
     actionsRef: actions,
     onOpenChange(next: boolean, details: Details) {
       onOpenChange?.(next, details);
-      if (!next) actions.current?.unmount();
+      if (!next && !(details as { isCanceled?: boolean }).isCanceled) actions.current?.unmount();
     },
   };
 }

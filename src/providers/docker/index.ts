@@ -359,18 +359,26 @@ export function createCommandWorkspace(options: {
       if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
         throw new Error('The artifact size limit is invalid.');
       const base = `/workspace/${id}`;
-      const target = posix.relative(base, workspaceFile(id, path));
+      const full = workspaceFile(id, path);
+      const target = posix.relative(base, full);
       const chunks: Buffer[] = [];
       let identity: string | undefined;
       let offset = 0;
       let size = 0;
       do {
-        const { stdout } = await helper(
-          id,
-          artifactReadProgram,
-          { base, path: target, maxBytes, offset, identity },
-          { maxBytes: artifactChunk + 1024 },
-        );
+        let stdout: Buffer;
+        try {
+          ({ stdout } = await helper(
+            id,
+            artifactReadProgram,
+            { base, path: target, maxBytes, offset, identity },
+            { maxBytes: artifactChunk + 1024 },
+          ));
+        } catch (error) {
+          if (error instanceof Error && error.message === artifactReadFailures.get('missing'))
+            throw new Error(`No file exists at ${full}.`);
+          throw error;
+        }
         const line = stdout.indexOf(10);
         const header = stdout.subarray(0, Math.max(line, 0)).toString();
         if (line < 0 || line > 1024 || (identity !== undefined && header !== identity))

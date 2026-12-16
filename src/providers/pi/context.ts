@@ -1,5 +1,124 @@
-import type { ToolResultMessage } from '@earendil-works/pi-ai';
+import { contentText, type ToolResultMessage } from '@earendil-works/pi-ai';
+import type { SessionContext } from '@earendil-works/pi-coding-agent';
+import { toolOutputReference } from './context-output.ts';
 import { untrustedParts } from '../../shared/untrusted.ts';
+
+const keptResultCharacters = 2000;
+
+export function largeResultSize(result: ToolResultMessage) {
+  const size = contentText(result.content).length;
+  return size > keptResultCharacters ? size : 0;
+}
+
+const reads = new Set([
+  'nod_tool_search',
+  'read',
+  'read_source',
+  'web_search',
+  'fetch_content',
+  'get_search_content',
+]);
+const readActions = new Map([
+  ['apps', ['SEARCH_TOOLS']],
+  ['skills', ['list', 'read']],
+  ['files', ['list', 'read']],
+  ['memory', ['memory_find', 'memory_read', 'history_search', 'notification_preferences_get']],
+  [
+    'nod',
+    [
+      'docs_search',
+      'docs_read',
+      'prepared_list',
+      'usage_get',
+      'models_get',
+      'schedule_list',
+      'channels_get',
+    ],
+  ],
+]);
+
+function readKey(name: string, args: Record<string, unknown>) {
+  if (
+    !reads.has(name) &&
+    !(typeof args.action === 'string' && readActions.get(name)?.includes(args.action))
+  )
+    return;
+  try {
+    return JSON.stringify([name, args], (_, value) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((key) => [key, value[key]]),
+          )
+        : value,
+    );
+  } catch {
+    return;
+  }
+}
+
+export function toolResultView(messages: SessionContext['messages'], started: number) {
+  const calls = new Map<string, { name: string; arguments: Record<string, unknown> }>();
+  const previous = new Map<string, { text: string }>();
+  const recent: { text: string }[] = [];
+  return messages.map((message) => {
+    if (message.role !== 'toolResult') {
+      calls.clear();
+      if (message.role === 'assistant') {
+        for (const part of message.content) if (part.type === 'toolCall') calls.set(part.id, part);
+      } else if (message.role !== 'system') {
+        previous.clear();
+        recent.length = 0;
+      }
+      return message;
+    }
+    const { toolName, content } = message;
+    const call = calls.get(message.toolCallId);
+    calls.delete(message.toolCallId);
+    const replace = (text: string) => ({ ...message, content: [{ type: 'text' as const, text }] });
+    if (message.timestamp < started) {
+      const size = largeResultSize(message);
+      return size
+        ? replace(
+            `This ${toolName} result (${size.toLocaleString('en-US')} characters) came from an earlier request and is no longer in context. If you need its details, read the source again. Never repeat an action only to see its result.`,
+          )
+        : message;
+    }
+    const part = content.length === 1 ? content[0] : undefined;
+    const key =
+      !message.isError && call?.name === toolName && call.arguments
+        ? readKey(toolName, call.arguments)
+        : undefined;
+    if (!key || part?.type !== 'text') {
+      previous.clear();
+      recent.length = 0;
+      return message;
+    }
+    const { text } = part;
+    const prior = previous.get(key);
+    const current = prior?.text === text ? prior : { text };
+    previous.set(key, current);
+    recent.push(current);
+    if (recent.length > 4) recent.shift();
+    if (prior !== current) return message;
+    const loop =
+      recent.at(-3) === current && (recent.at(-2) === current || recent.at(-4) === recent.at(-2));
+    const note = 'Use the result you have or try a different approach.';
+    if (toolName !== 'nod_tool_search' && text.length > keptResultCharacters)
+      return replace(
+        toolOutputReference(
+          toolName,
+          content,
+          'Same text as the most recent full result for this tool and these arguments.' +
+            (loop ? ' ' + note : ''),
+        ),
+      );
+    return loop
+      ? { ...message, content: [...content, { type: 'text' as const, text: note }] }
+      : message;
+  });
+}
 
 export function appResult(message: ToolResultMessage): ToolResultMessage {
   const { toolName: tool, content } = message;

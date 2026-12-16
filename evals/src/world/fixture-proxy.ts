@@ -6,11 +6,18 @@ import type { AddressInfo, Socket } from 'node:net';
 import { join } from 'node:path';
 import { runProcess } from '../../../src/providers/process.ts';
 
+export interface FixtureProxyBlocked {
+  method: 'HTTP' | 'CONNECT';
+  target: string;
+  browser: string;
+}
+
 export async function createFixtureProxy(
   directory: string,
   hosts: string[],
   handler: RequestListener,
   hermetic = false,
+  onBlocked?: (entry: FixtureProxyBlocked) => void,
 ) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const key = join(directory, 'fixture.key');
@@ -40,6 +47,11 @@ export async function createFixtureProxy(
   const tls = { key: await readFile(key), cert: certificate };
   const secure = new Set<ReturnType<typeof createHttpsServer>>();
   const sockets = new Set<Socket>();
+  const blocked: FixtureProxyBlocked[] = [];
+  const recordBlocked = (entry: FixtureProxyBlocked) => {
+    blocked.push(entry);
+    onBlocked?.(entry);
+  };
   const track = (socket: Socket) => {
     sockets.add(socket);
     socket.once('close', () => sockets.delete(socket));
@@ -58,7 +70,16 @@ export async function createFixtureProxy(
     });
     secure.add(https);
     const proxy = createServer((request, response) => {
-      if (hermetic) return void response.writeHead(hermetic ? 403 : 503).end();
+      if (hermetic) {
+        let target = String(request.headers.host || request.url || '').trim();
+        if (request.url && /^https?:\/\//i.test(request.url)) {
+          try {
+            target = new URL(request.url).host;
+          } catch {}
+        }
+        recordBlocked({ method: 'HTTP', target, browser });
+        return void response.writeHead(403).end();
+      }
       const forward = httpRequest(
         upstream,
         { method: request.method, path: request.url, headers: request.headers },
@@ -78,7 +99,10 @@ export async function createFixtureProxy(
         https.emit('connection', socket);
         return;
       }
-      if (hermetic) return socket.destroy();
+      if (hermetic) {
+        recordBlocked({ method: 'CONNECT', target: String(request.url || '').trim(), browser });
+        return socket.destroy();
+      }
       const forward = httpRequest(upstream, {
         method: 'CONNECT',
         path: request.url,
@@ -120,6 +144,7 @@ export async function createFixtureProxy(
     return ready;
   }
   return {
+    blocked,
     run: (async (command, args, options) => {
       const values = [...args];
       const proxyIndex = values.indexOf('--proxy');

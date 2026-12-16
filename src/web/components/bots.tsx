@@ -330,7 +330,6 @@ export function BotNav({
   nodUnread,
   nodWorking,
   path,
-  settingsActive,
   unread,
   onNavigate,
   onSettings,
@@ -344,10 +343,9 @@ export function BotNav({
   nodUnread: boolean;
   nodWorking: boolean;
   path: string;
-  settingsActive: boolean;
   unread(bot: Bot): boolean;
   onNavigate(path: string): void;
-  onSettings(): void;
+  onSettings(trigger: HTMLElement): void;
   rail?: boolean;
 }) {
   const known = useRef<Set<string> | null>(null);
@@ -538,8 +536,7 @@ export function BotNav({
         <button
           type="button"
           className="bot-foot-item"
-          aria-current={settingsActive ? 'page' : undefined}
-          onClick={onSettings}
+          onClick={(event) => onSettings(event.currentTarget)}
         >
           <Settings size={16} aria-hidden="true" />
           <span>Settings</span>

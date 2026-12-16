@@ -285,6 +285,9 @@
   font-size: var(--text-control);
   cursor: pointer;
 }
+:root[data-theme='dark'] .vault-delete {
+  color: var(--error);
+}
 .vault-delete:hover:not(:disabled) {
   text-decoration: underline;
 }

@@ -75,11 +75,8 @@ function Workspace(props: WorkspaceProps) {
   useBrowserNotifications(props.session.user!.id, appState.state);
   useEffect(() => {
     const { path } = props;
-    if (path === '/usage' || path === '/vault')
-      prefetchPageData(['/api/vault', '/api/vault/activity', '/api/trust']);
     if (path === '/tasks') prefetchPageData(['/api/tasks', '/api/schedules']);
     if (path === '/apps') prefetchPageData(['/api/apps', '/api/apps/catalog']);
-    if (path === '/settings/memory') prefetchPageData(['/api/memory']);
   }, [props.path]);
   return (
     <Suspense fallback={progress}>
@@ -173,14 +170,16 @@ function AuthenticatedApp({
   useEffect(() => {
     if (settingsOpen) setSettingsMounted(true);
   }, [settingsOpen]);
-  const inSettingsArea = settingsOpen || path === '/usage' || path === '/vault';
   const settingsReturn = useRef<{ path: string; trigger: HTMLElement | null }>({
-    path: inSettingsArea || path === '/memory' ? '/' : path,
+    path: settingsOpen || path === '/memory' ? '/' : path,
     trigger: null,
   });
   useEffect(() => {
-    if (!inSettingsArea && path !== '/memory') settingsReturn.current = { path, trigger: null };
-  }, [path, inSettingsArea]);
+    if (path === '/settings/memory') prefetchPageData(['/api/memory']);
+    if (path === '/usage' || path === '/vault')
+      prefetchPageData(['/api/vault', '/api/vault/activity', '/api/trust']);
+    if (!settingsOpen && path !== '/memory') settingsReturn.current = { path, trigger: null };
+  }, [path, settingsOpen]);
   const [browserNotificationTarget, setBrowserNotificationTarget] = useState<string>();
   const [memorySource, setMemorySource] = useState(false);
   useEffect(() => {
@@ -208,12 +207,7 @@ function AuthenticatedApp({
     settingsSections.find((section) => section.label === tab)?.path ?? '/settings';
   const openSettings = (tab: AccountTab, trigger?: HTMLElement) => {
     const current = window.location.pathname;
-    if (
-      !isSettingsPage(current) &&
-      current !== '/usage' &&
-      current !== '/vault' &&
-      current !== '/memory'
-    )
+    if (!isSettingsPage(current) && current !== '/memory')
       settingsReturn.current = {
         path: current,
         trigger:
@@ -291,7 +285,6 @@ function AuthenticatedApp({
     return () => document.removeEventListener('click', openAppLink);
   }, []);
   useEffect(() => {
-    if (!desktopSettingsAvailable()) return;
     const shortcut = (event: KeyboardEvent) => {
       const modifier = /Mac|iPhone|iPad/.test(navigator.platform)
         ? event.metaKey && !event.ctrlKey
@@ -389,7 +382,8 @@ function AuthenticatedApp({
             </Suspense>
           )}
           <Workspace
-            path={path}
+            path={settingsOpen ? settingsReturn.current.path : path}
+            covered={settingsOpen}
             session={session}
             account={account}
             initialFocusMessageId={browserNotificationTarget}
@@ -402,6 +396,7 @@ function AuthenticatedApp({
                   open={settingsOpen}
                   initialTab={settingsTab}
                   openRequest={settingsRequest}
+                  onSection={openSettings}
                   onOpenSource={(messageId, botId) => {
                     setMemorySource(true);
                     window.dispatchEvent(

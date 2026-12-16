@@ -46,7 +46,7 @@ cp -a %{nod_application} %{buildroot}/usr/lib/nod
 install -Dm755 %{nod_rpm}/nod.sh %{buildroot}/usr/bin/nod
 install -Dm644 %{nod_flatpak}/io.n8n.Nod.desktop %{buildroot}/usr/share/applications/io.n8n.Nod.desktop
 install -Dm644 %{nod_flatpak}/io.n8n.Nod.metainfo.xml %{buildroot}/usr/share/metainfo/io.n8n.Nod.metainfo.xml
-install -Dm644 %{nod_assets}/nod-macos.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/io.n8n.Nod.svg
+install -Dm644 %{nod_assets}/nod-linux.png %{buildroot}/usr/share/icons/hicolor/512x512/apps/io.n8n.Nod.png
 chmod -R go-w %{buildroot}/usr/lib/nod
 chmod 755 %{buildroot}/usr/lib/nod
 chmod 4755 %{buildroot}/usr/lib/nod/chrome-sandbox
@@ -56,4 +56,4 @@ chmod 4755 %{buildroot}/usr/lib/nod/chrome-sandbox
 /usr/lib/nod
 /usr/share/applications/io.n8n.Nod.desktop
 /usr/share/metainfo/io.n8n.Nod.metainfo.xml
-/usr/share/icons/hicolor/scalable/apps/io.n8n.Nod.svg
+/usr/share/icons/hicolor/512x512/apps/io.n8n.Nod.png

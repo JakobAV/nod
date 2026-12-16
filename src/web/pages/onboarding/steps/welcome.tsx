@@ -1,7 +1,6 @@
 import { useEffect, type CSSProperties } from 'react';
 import { DataSharing } from '../../../components/data-sharing';
 import { LockKeyhole, MousePointerClick, ShieldCheck, Sparkles } from '../../../components/icons';
-import { NodGlyph } from '../../../components/motion';
 import { Button } from '../../../components/ui';
 import { appPages } from '../../../../shared/app-links';
 import { desktopRuntimeAvailable } from '../../../lib/desktop';
@@ -57,7 +56,7 @@ export function Welcome({
     <section className="ob-step ob-welcome">
       <div className="ob-welcome-content">
         <h1 className="ob-welcome-wordmark" aria-label="Nod">
-          <NodGlyph size={48} mode="bounce" className="ob-welcome-mark" />
+          <img src="/nod-logo.png" alt="" width={48} height={48} className="ob-welcome-mark" />
           <span aria-hidden="true">Nod</span>
         </h1>
         <p className="ob-welcome-copy">An assistant that takes work off your plate.</p>

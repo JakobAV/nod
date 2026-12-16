@@ -15,12 +15,6 @@
   font-weight: 450;
   color: var(--muted-foreground);
 }
-.settings-time-edited {
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--accent);
-  white-space: nowrap;
-}
 .settings-time-control {
   display: flex;
   align-items: center;

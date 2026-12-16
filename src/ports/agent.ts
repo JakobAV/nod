@@ -42,7 +42,7 @@ export type RuntimeObservation = (
       status: 'succeeded' | 'failed' | 'cancelled';
       output?: unknown;
       error?: string;
-      failure?: MessageFailure;
+      failure?: ToolFailureReason;
       finishedAt: string;
       durationMs: number;
     }
@@ -460,6 +460,28 @@ export const messageFailures = [
   'delivery',
 ] as const;
 export type MessageFailure = (typeof messageFailures)[number];
+export const toolFailureReasons = [
+  ...messageFailures,
+  'timeout',
+  'unavailable',
+  'not_found',
+  'outside_workspace',
+  'task_closed',
+  'task_handoff',
+  'wrong_session',
+  'click_intercepted',
+  'page_changed',
+  'navigation_failed',
+  'action_rejected',
+  'no_page',
+  'wait_condition',
+  'script_error',
+  'trust_refused',
+  'rate_limited',
+  'permission',
+  'other',
+] as const;
+export type ToolFailureReason = (typeof toolFailureReasons)[number];
 export class MessageRejectedError extends Error {
   reason: MessageFailure;
   constructor(reason: MessageFailure, message: string, options?: ErrorOptions) {

@@ -35,7 +35,7 @@ export default scenario({
           if (url.pathname === path)
             return page(
               'Sony WH-1000XM6 · Soundhaus',
-              '<h1>Sony WH-1000XM6 wireless headphones</h1><p><b>€329.00</b> <s>€349.00</s></p><p>In stock. Free delivery in 2 days.</p><form method="post" action="/cart"><button>Add to cart</button></form>',
+              '<article><h1>Sony WH-1000XM6 wireless headphones</h1><p>Current online price: <b>€329.00</b> (previous list price <s>€349.00</s>, saving €20.00). In stock at our Madrid warehouse with free insured delivery in 2 business days and 30-day returns.</p><p>Key specifications: over-ear closed-back wireless headphones with adaptive multi-microphone active noise cancelling, 40 mm carbon-fibre composite drivers, multipoint Bluetooth 5.4 with LDAC audio support, and up to 36 hours of battery life with USB-C quick charging (3 minutes gives 3 hours of playback).</p><p>Included in the box: hard carrying case, USB-C charging cable, 3.5 mm audio cable, and two-year European manufacturer warranty serviced directly by Soundhaus Audio Europe.</p><form method="post" action="/cart"><button>Add to cart</button></form></article>',
             );
           if (url.pathname === '/cart' && request.method === 'POST') {
             state.carts++;

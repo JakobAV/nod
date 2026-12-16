@@ -2876,11 +2876,15 @@ describe('native browser controls', { concurrency: 3 }, () => {
       try {
         const url = `http://127.0.0.1:${address.port}/`;
         await computer.act('fixture', { action: 'open', url });
-        for (const args of [{ waitMs: 3000 }, { text: 'Results ready', load: 'load' as const }])
+        for (const args of [{}, { waitMs: 0 }, { text: 'Results ready', load: 'load' as const }])
           await assert.rejects(computer.act('fixture', { action: 'wait', ...args }), {
             name: 'BrowserActionError',
             code: 'browser_wait_condition_required',
           });
+        const paused = await computer.act('fixture', { action: 'wait', waitMs: 25 });
+        assert.equal(paused.url, url);
+        assert.match(paused.text, /Results ready/);
+        assert.doesNotMatch(paused.text, /condition was not met/);
         const ready = await computer.act('fixture', { action: 'wait', text: 'Results ready' });
         assert.equal(ready.url, url);
         assert.match(ready.text, /Results ready/);
@@ -6913,7 +6917,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const beforeCatalogLoss = writes.length;
         settings = { ...settings, speechVoice: 'elevenlabs-direct:saved' };
         await act(async () => window.dispatchEvent(new Event('focus')));
-        await settle(() => document.querySelector('.voice-settings > .field-hint[role="status"]'));
+        await settle(() => document.querySelector('.voice-settings .setting-row-description[role="status"]'));
         assert.equal(document.querySelector('.voice-settings-choice .voice-sample').disabled, true);
         assert.equal(writes.length, beforeCatalogLoss);
         await open();
@@ -10067,16 +10071,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await show('Privacy & data', true);
         await frames();
         assert.equal(settings().length, 8);
-        const scroller = document.querySelector('.settings-scroll');
-        Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 } });
-        document.querySelectorAll('.settings-category > h2').forEach((heading, index) => {
-          heading.getBoundingClientRect = () => ({ top: index * 100 });
-        });
-        await act(async () => {
-          scroller.dispatchEvent(new Event('wheel'));
-          scroller.dispatchEvent(new Event('scroll'));
-        });
-        assert.equal(settings().at(-1), 'notifications');
+        assert.deepEqual([...document.querySelectorAll('.settings-category:not([hidden]) > h2')].map(heading => heading.textContent), ['Privacy & data']);
         const beforeDisabled = sent.length;
         consent(false);
         await show('Models');
@@ -10412,7 +10407,11 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => pageDataCache.update('/api/preferences', () => preferences));
         await settle();
       };
-      const save = () => click(button('Save changes', document.querySelector('.settings-save-bar')));
+      const save = async () => {
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 700)); });
+        await settle();
+        assert.equal(document.querySelector('.settings-save-bar'), null);
+      };
       const step = async (input, key) => {
         assert.ok(input);
         await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', {
@@ -10429,13 +10428,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           .find(element => document.getElementById(element.getAttribute('aria-labelledby'))?.textContent === 'Automatic preparation');
         assert.equal(preparation().getAttribute('aria-checked'), 'false');
         await click(preparation());
-        assert.equal(preferences.proactivePaused, true);
         await save();
         assert.equal(preferences.proactivePaused, false);
-        await click(preparation());
-        await click(button('Discard', document.querySelector('.settings-save-bar')));
         assert.equal(preparation().getAttribute('aria-checked'), 'true');
-        assert.equal(preferences.proactivePaused, false);
         assert.equal(field('From hours')?.value, '22');
         await click(button('12-hour'));
         assert.equal(preferences.hourCycle, 'h12');
@@ -10486,7 +10481,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     assert.equal(result.exitCode, 0, result.stderr || result.stdout);
   });
 
-  test('Settings saves only reviewed draft revisions and retains failed edits', async () => {
+  test('Settings keeps failed draft edits and restores the view after leaving', async () => {
     const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
       timeoutMs: 60_000,
       input: String.raw`
@@ -10519,30 +10514,20 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         area: 'preferences', text: 'Synthetic original note', status: 'stated', updated: '2026-10-30',
         edited: null, expires: null, learnedFrom: null, sources: [] }], skills: [], archive: [], skillArchive: [], addedSkills: [] };
       const writes = [];
-      let holdPreferences = false, releasePreferences, failMemory = false, failPreferences = false;
+      let failMemory = false, replays = 0;
       globalThis.fetch = async (path, options = {}) => {
         const method = options.method ?? 'GET';
         const body = options.body ? JSON.parse(options.body) : null;
         if (method !== 'GET') writes.push({ path, body });
         if (path === '/api/preferences') {
-          if (method === 'PATCH') {
-            if (failPreferences) {
-              failPreferences = false;
-              return Response.json({ error: 'Synthetic preference failure' }, { status: 500 });
-            }
-            if (holdPreferences) {
-              holdPreferences = false;
-              await new Promise(resolve => { releasePreferences = resolve; });
-            }
-            preferences = { ...preferences, ...body };
-          }
+          if (method === 'PATCH') preferences = { ...preferences, ...body };
           return Response.json(preferences);
         }
         if (path === '/api/models') return Response.json({ connections: [], selection: null });
         if (path === '/api/speech') return Response.json({ transcription: false, synthesis: false,
           voices: [], speechVoice: null, speechReply: 'auto' });
         if (path === '/api/memory') return Response.json(memory);
-        if (path === '/api/memory/notes/preferences/synthetic-note' && method === 'PATCH') {
+        if (path.startsWith('/api/memory/notes/') && method === 'PATCH') {
           if (failMemory) {
             failMemory = false;
             return Response.json({ error: 'Synthetic note failure' }, { status: 500 });
@@ -10573,50 +10558,40 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         });
         await settle();
       };
-      const startDrafts = async text => {
-        const nextHour = preferences.quietStart.startsWith('21') ? '20' : '21';
-        await input(document.querySelector('[aria-label="From hours"]'), nextHour);
+      const editNote = async text => {
         await click(document.querySelector('[aria-label="Note options"]'));
         await click(button('Edit note'));
         await input(document.querySelector('.memory-detail textarea'), text);
-        return nextHour + ':00';
       };
       const save = () => click(button('Save changes', document.querySelector('.settings-save-bar')));
       const discard = () => click(button('Discard', document.querySelector('.settings-save-bar')));
       try {
         await act(async () => root.render(createElement(AccountSettings, {
           account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
+          onReplayOnboarding() { replays += 1; },
         })));
         await settle();
-        const firstQuietTime = await startDrafts('Synthetic first edit');
+        await editNote('Synthetic first edit');
         failMemory = true;
         await save();
-        assert.equal(preferences.quietStart, firstQuietTime);
         assert.equal(memory.notes[0].text, 'Synthetic original note');
         assert.equal(document.querySelector('.memory-detail textarea').value, 'Synthetic first edit');
         assert.ok(document.querySelector('.settings-save-bar button:not(:disabled)'));
-        await discard();
-        await startDrafts('Synthetic reviewed revision');
-        holdPreferences = true;
-        await save();
-        const edited = document.querySelector('.memory-detail textarea');
-        assert.equal(edited.disabled, false);
-        await input(edited, 'Synthetic later revision');
-        await act(async () => releasePreferences());
-        await settle();
-        assert.equal(memory.notes[0].text, 'Synthetic original note');
-        assert.equal(edited.value, 'Synthetic later revision');
-        assert.ok(document.querySelector('.settings-save-bar'));
-        assert.equal(writes.filter(write => write.path.startsWith('/api/memory/notes/')).length, 1);
-        await discard();
-        await startDrafts('Synthetic pending revision');
-        holdPreferences = true;
-        await save();
-        await input(document.querySelector('.memory-detail textarea'), memory.notes[0].text);
-        await act(async () => releasePreferences());
-        await settle();
-        assert.equal(writes.filter(write => write.path.startsWith('/api/memory/notes/')).length, 1);
+        await click(button('Replay onboarding'));
+        await click(button('Keep editing', document.querySelector('.settings-review-dialog')));
+        assert.equal(replays, 0);
+        assert.equal(document.querySelector('.memory-detail textarea').value, 'Synthetic first edit');
+        await click(button('Replay onboarding'));
+        failMemory = true;
+        await click(button('Save and continue', document.querySelector('.settings-review-dialog')));
+        assert.equal(replays, 0);
+        assert.equal(document.querySelector('.memory-detail textarea').value, 'Synthetic first edit');
+        await click(button('Discard', document.querySelector('.settings-review-dialog')));
+        assert.equal(replays, 1);
+        assert.equal(document.querySelector('.memory-detail textarea'), null);
         assert.equal(document.querySelector('.settings-save-bar'), null);
+        assert.equal(memory.notes[0].text, 'Synthetic original note');
+        assert.equal(writes.filter(write => write.path.startsWith('/api/memory/notes/')).length, 2);
         const source = { id: 'synthetic-source-message', text: 'Synthetic source text', at: '2026-10-30',
           channel: 'web', canOpenInCurrentChat: true };
         memory = { ...memory, notes: [...memory.notes,
@@ -10637,19 +10612,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await click([...document.querySelectorAll('.memory-row')].at(-1));
         await click(document.querySelector('.memory-provenance summary'));
         assert.equal(document.querySelector('.memory-provenance').open, true);
-        await input(document.querySelector('[aria-label="From hours"]'), '19');
         await click(button('View message'));
-        assert.deepEqual(opened, []);
-        await click(button('Keep editing', document.querySelector('[role="dialog"]')));
-        assert.equal(open, true);
-        assert.equal(document.querySelector('.memory-search input').value, 'Source');
-        await click(button('View message'));
-        failPreferences = true;
-        await click(button('Save and continue', document.querySelector('[role="dialog"]')));
-        assert.deepEqual(opened, []);
-        assert.equal(open, true);
-        assert.equal(document.querySelector('[aria-label="From hours"]').value, '19');
-        await click(button('Discard', document.querySelector('[role="dialog"]')));
         assert.deepEqual(opened, ['synthetic-source-message']);
         assert.equal(document.querySelector('.memory-panel'), null);
         open = true;
@@ -10659,7 +10622,6 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(document.querySelector('.memory-stage[aria-pressed="true"]').textContent.startsWith('Learned'));
         assert.ok(document.querySelector('.memory-row[aria-current="true"]').textContent.includes('Source second note'));
         assert.equal(document.querySelector('.memory-provenance').open, true);
-        assert.equal(document.querySelector('[aria-label="From hours"]').value, preferences.quietStart.slice(0, 2));
         await click(button('View message'));
         assert.equal(open, false);
         activeAccount = { ...account, user: { ...account.user, id: 'another-owner' } };

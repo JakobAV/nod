@@ -19,6 +19,7 @@ export interface ToolCall {
   runId?: string;
   parentRunId?: string;
   browser?: string;
+  screenshotPages?: string[];
   name: string;
   input: any;
   output: string;
@@ -161,7 +162,7 @@ async function sessionEvents(sessionRoot: string) {
   return entries;
 }
 
-function capturedTools(stack: Stack) {
+export function capturedTools(stack: Pick<Stack, 'observations'>) {
   const tools: ToolCall[] = [];
   const started = new Map<string, ToolCall>();
   for (const { turnId, event } of stack.observations) {
@@ -201,6 +202,7 @@ function capturedTools(stack: Stack) {
               ? output
               : JSON.stringify(output);
         call.isError = event.status !== 'succeeded';
+        if (event.screenshotPages) call.screenshotPages = event.screenshotPages;
         call.finishedAt = Date.parse(event.finishedAt);
       }
     }

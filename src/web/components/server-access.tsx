@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { EyeOff } from 'lucide-react';
 import { connectToServer, sessionStore } from '../lib/session';
-import { NodGlyph } from './motion';
+import { BrandMark } from './brand';
 import { Button, Field, Input, Notice } from './controls';
 
 export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> }) {
@@ -27,7 +27,7 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
         onSubmit={(event) => void connect(event)}
       >
         <header className="server-access-header">
-          <NodGlyph size={72} mode="still" />
+          <BrandMark />
           <h1 id="server-access-title">Connect to Nod</h1>
           <p>
             This server runs your assistant. Every browser and app you connect to it shares the same

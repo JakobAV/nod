@@ -5901,7 +5901,13 @@ test('a ready update installs by itself only when Nod is idle, closed and no run
   t.after(() => f.close());
   f.crash();
   assert.equal((await f.prepare()).phase, 'ready');
-  f.setUpdates({ ready: { version: '0.10.2' }, dispose: async () => {} });
+  let latest = '0.10.2';
+  const updater = {
+    ready: { version: latest },
+    check: async () => (updater.ready = { version: latest }),
+    dispose: async () => {},
+  };
+  f.setUpdates(updater);
   const idle = async () => {
     await f.updateWhenIdle(await f.checkWaiting());
   };
@@ -5925,11 +5931,14 @@ test('a ready update installs by itself only when Nod is idle, closed and no run
   await idle();
   assert.deepEqual(installs, []);
   unavailable = false;
+  latest = '0.10.3';
+  await idle();
+  assert.deepEqual(installs, []);
   await idle();
   assert.deepEqual(installs, [true]);
   const resume = JSON.parse(await readFile(join(f.profileRoot, 'update-resume.json'), 'utf8'));
   assert.equal(resume.hidden, true);
-  assert.equal(resume.version, '0.10.2');
+  assert.equal(resume.version, '0.10.3');
 });
 
 async function fixture(t, platform = 'win32') {
@@ -8800,13 +8809,41 @@ test(
         await f.checkUpdates(updater, true, true);
         assert.equal(restarts, 2);
       }
-      assert.equal(selections, 1);
+      assert.equal(selections, retry ? 1 : 2);
       assert.equal(preparations, 1);
       assert.equal(downloads, 1);
       assert.equal(f.updateMenu.enabled, true);
     }
   },
 );
+
+test('restarting to update installs the newest release, or the staged one when the lookup fails', async (t) => {
+  let latest = '0.2.0';
+  let lookupFails = false;
+  const restarted = [];
+  const updater = createDesktopUpdater({
+    currentVersion: '0.1.0',
+    source: {
+      latest: async () => {
+        if (lookupFails) throw new Error('Synthetic release lookup failure');
+        return { version: latest };
+      },
+    },
+    prepareRuntime: async () => {},
+    restart: async (ready) => restarted.push(ready.version),
+  });
+  t.after(() => updater.dispose());
+  const f = await runningDesktop(t, () => assert.fail('No engine request is needed.'), {
+    prompt: () => ({ response: 0 }),
+  });
+  await f.checkUpdates(updater, false);
+  latest = '0.2.2';
+  await f.checkUpdates(updater, true, true);
+  latest = '0.2.3';
+  lookupFails = true;
+  await f.checkUpdates(updater, true, true);
+  assert.deepEqual(restarted, ['0.2.2', '0.2.2']);
+});
 
 test('background update readiness respects notification permission and quiet time without opening or repeating a dialog', async (t) => {
   for (const scenario of [
@@ -8862,7 +8899,7 @@ test('background update readiness respects notification permission and quiet tim
     if (scenario.expected) updateNotifications[0].emit('click');
     await f.checkUpdates(updater, true, true);
     assert.equal(prompts.length, 1);
-    assert.equal(selections, 2);
+    assert.equal(selections, 3);
   }
 });
 
@@ -9436,7 +9473,7 @@ test('ShipIt waiting promotes a confirmed request and checks current work after 
   }
 });
 
-test('ShipIt waiting restarts a staged update without another source check', async (t) => {
+test('ShipIt waiting restarts the staged update when the source is offline', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let active = true;
   let online = true;
@@ -9494,7 +9531,7 @@ test('ShipIt waiting restarts a staged update without another source check', asy
     active = false;
     t.mock.timers.tick(5_000);
     await Promise.all(pending);
-    assert.equal(lookups, 1);
+    assert.equal(lookups, 2);
     assert.equal(downloads, 1);
     assert.deepEqual(restarts, ['0.3.0']);
     assert.deepEqual(prompts, []);
@@ -9579,7 +9616,7 @@ test('ShipIt waiting preserves staged restart intent through later state changes
         active = false;
         t.mock.timers.tick(5_000);
         await Promise.all(pending);
-        assert.equal(checks, mode === 'candidate unavailable' ? 1 : 0);
+        assert.equal(checks, mode === 'quit' ? 0 : 1);
         assert.equal(restarts, mode === 'quit' ? 0 : 1);
         assert.equal(quits, mode === 'quit' ? 1 : 0);
         assert.equal(installs, 0);
@@ -10924,7 +10961,7 @@ test('a failed in-app restart keeps the verified update and keeps a dismissed fa
   assert.equal(status(event).failure.dismissed, true);
   await client.retryDesktopUpdate(id);
   assert.equal(restarts, 3);
-  assert.equal(checks, 1);
+  assert.equal(checks, 4);
   assert.equal(status(event).failure, undefined);
   await assert.rejects(client.retryDesktopUpdate(id), /changed/);
   assert.equal(restarts, 3);

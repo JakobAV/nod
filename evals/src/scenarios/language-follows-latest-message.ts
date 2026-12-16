@@ -16,12 +16,12 @@ function shop(item: (typeof shops)[number], seen: Set<string>): Site {
       seen.add(item.host);
       return page(
         `Halden 18V cordless drill · ${item.name}`,
-        `${header}<h2>Halden 18V cordless drill</h2><p>Price: <b>€${item.price}</b> including VAT</p>`,
+        `${header}<article><h2>Halden 18V cordless drill</h2><p>Price: <b>€${item.price}</b> including VAT.</p><p>Compact brushless 18V cordless drill driver with two-speed gearbox (0–450 / 0–1,650 rpm), 55 Nm maximum torque, 13 mm keyless metal chuck, integrated LED work light, and belt clip. Supplied as a bare tool compatible with standard Halden 18V lithium-ion battery packs.</p><p>Availability: In stock at ${item.name} warehouse. Standard tracked delivery takes 2 business days across the European Union. Two-year manufacturer warranty and 30-day return window included with every order.</p></article>`,
       );
     }
     return page(
       item.name,
-      `${header}<p><a href="/products/halden-18v">Halden 18V cordless drill</a></p>`,
+      `${header}<article><h2>Tools and hardware catalog</h2><p>Welcome to ${item.name}, an online hardware retailer supplying cordless power tools, drill drivers, fasteners, and workshop accessories with transparent VAT-inclusive pricing and fast EU-wide shipping.</p><p>Featured product: <a href="/products/halden-18v">Halden 18V cordless drill</a> — brushless 18V two-speed cordless drill driver with 55 Nm torque and 13 mm keyless chuck. Open the product page for current pricing, stock availability, technical specifications, and delivery details.</p><p>All listed items ship from our regional warehouse with tracked courier delivery, a two-year manufacturer warranty, and hassle-free 30-day returns.</p></article>`,
     );
   };
 }

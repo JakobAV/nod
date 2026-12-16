@@ -1539,32 +1539,41 @@ export function createAgentBrowserComputer(options: {
           );
         }
         if (input.action === 'wait') {
+          const conditions = [input.text, input.url, input.load].filter(Boolean).length;
           if (
-            [input.text, input.url, input.load].filter(Boolean).length !== 1 ||
+            conditions > 1 ||
+            (conditions === 0 &&
+              (typeof input.waitMs !== 'number' ||
+                !Number.isFinite(input.waitMs) ||
+                input.waitMs <= 0)) ||
             (input.load && !['load', 'domcontentloaded', 'networkidle'].includes(input.load))
           )
             throw new BrowserActionError('browser_wait_condition_required');
-          try {
-            await command(
-              state,
-              {
-                ...(input.text
-                  ? { action: 'wait', text: input.text }
-                  : input.url
-                    ? { action: 'waitforurl', url: input.url }
-                    : { action: 'waitforloadstate', state: input.load }),
-                ...(input.waitMs === undefined ? {} : { timeout: input.waitMs }),
-              },
-              { signal },
-            );
-          } catch (error) {
-            if (!(error instanceof DaemonCommandError)) throw error;
-            const observation = await observe(state, signal);
-            return {
-              ...observation,
-              text: `The wait condition was not met.\n${observation.text}`,
-              unmet: true as const,
-            };
+          if (conditions === 0) {
+            await delay(Math.min(input.waitMs!, 10_000), undefined, { signal });
+          } else {
+            try {
+              await command(
+                state,
+                {
+                  ...(input.text
+                    ? { action: 'wait', text: input.text }
+                    : input.url
+                      ? { action: 'waitforurl', url: input.url }
+                      : { action: 'waitforloadstate', state: input.load }),
+                  ...(input.waitMs === undefined ? {} : { timeout: input.waitMs }),
+                },
+                { signal },
+              );
+            } catch (error) {
+              if (!(error instanceof DaemonCommandError)) throw error;
+              const observation = await observe(state, signal);
+              return {
+                ...observation,
+                text: `The wait condition was not met.\n${observation.text}`,
+                unmet: true as const,
+              };
+            }
           }
         }
         if (input.action === 'select') {

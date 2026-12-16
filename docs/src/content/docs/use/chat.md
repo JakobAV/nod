@@ -239,15 +239,17 @@ If Nod may have sent or changed something, verify the result yourself or ask Nod
 
 ## Choose the model
 
-Open the **Settings** page, then **Models** to choose the model Nod uses from your connected providers. See [Models](/connect/models/).
+Open **Settings**, then **Models** to choose the model Nod uses from your connected providers. See [Models](/connect/models/).
 
 ## Adjust the sidebar
 
 On a wide screen, drag the sidebar's right edge to make it wider or narrower. Drag it all the way to the left to shrink it to a narrow rail of avatars and icons, and drag the rail's edge to the right to open it again. In the rail, rest the pointer on an avatar to see its name and latest message. Double-click the edge to return to the usual width. You can also Tab to the edge and use the arrow keys. Narrow screens use the navigation menu at the top.
 
-## Desktop shortcuts
+## Keyboard shortcuts
 
-In the desktop app, hold Command on a Mac or Ctrl on Windows and Linux to reveal the navigation tooltips. These are the same tooltips shown on hover. Use that key with 1–6 for Chat, Scheduled, Apps, Channels, Usage and Vault, including while the chat message box is focused; B expands or collapses the sidebar, and comma opens Settings. Web browsers keep their own shortcuts.
+Press Command+comma on a Mac or Ctrl+comma on Windows and Linux to open Settings, in the desktop app and in the web app. Settings opens over the screen you were on; press Escape or select outside it to close it. Most settings save as soon as you change them. While you're still editing a memory note, a skill or a new model or voice connection, Nod asks whether to save or discard it before closing.
+
+In the desktop app, hold Command on a Mac or Ctrl on Windows and Linux to reveal the navigation tooltips. These are the same tooltips shown on hover. Use that key with 1–6 for Chat, Scheduled, Apps, Channels, Usage and Vault (Usage and Vault open in Settings), including while the chat message box is focused, and with B to expand or collapse the sidebar. In the web app, the browser keeps these shortcuts.
 
 ## React to messages
 
@@ -265,8 +267,8 @@ Links to Nod screens open in the current window. A link to **Settings > Models**
 | Scheduled work                  | **Scheduled** in the sidebar              |
 | App connections                 | **Apps** in the sidebar                   |
 | Telegram and WhatsApp           | **Channels** in the sidebar               |
-| Spending and activity           | **Usage** in the sidebar                  |
-| Saved logins and cards          | **Vault** in the sidebar                  |
+| Spending and activity           | **Settings > Usage**                      |
+| Saved logins and cards          | **Settings > Vault**                      |
 | General preferences             | **Settings** at the bottom of the sidebar |
 | Model connections and selection | **Settings > Models**                     |
 | Saved notes and skills          | **Settings > Memory**                     |

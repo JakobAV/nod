@@ -9,7 +9,7 @@ import {
   parseComposioProxyOrigin,
 } from '../providers/composio/metadata.ts';
 import { authorizeOpenRouter } from '../providers/pi/authorize.ts';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isEnterKey } from '../shared/browser-keys.ts';
@@ -230,6 +230,7 @@ import {
   stopThreadWorkers,
   sweepTurns,
   turnStreamedReply,
+  turnWorkspaceDir,
   withTurnLock,
   workOrigin,
   type TurnRef,
@@ -1684,8 +1685,30 @@ async function initializeApplication(
     admission,
     ownerId,
     provider: adapters.integrations,
-    readWorkspaceFile: (turn, path, maxBytes) =>
-      workspace.readArtifact(turn.threadId, path, maxBytes, 'attachment'),
+    readWorkspaceFile: async (turn, path, maxBytes) => {
+      if (!path || path.includes('\0') || path.includes('\\'))
+        return workspace.readArtifact(turn.threadId, path, maxBytes, 'attachment');
+      const root = `/workspace/${turn.threadId}`;
+      let base = turn.workspaceDir;
+      if (!base && !posix.isAbsolute(path)) {
+        const meta = (
+          await pool.query<{ bot_id: string | null; task_id: string | null }>(
+            'SELECT bot_id, task_id FROM turns WHERE id=$1 AND owner_id=$2',
+            [turn.turnId, ownerId],
+          )
+        ).rows[0];
+        base = turnWorkspaceDir(turn.threadId, meta?.bot_id, meta?.task_id);
+      }
+      const full = posix.resolve(base ?? root, path);
+      if (!full.startsWith(root + '/'))
+        throw new Error(`Files must stay within the task workspace (${root}).`);
+      return workspace.readArtifact(
+        turn.threadId,
+        posix.relative(root, full),
+        maxBytes,
+        'attachment',
+      );
+    },
     resumeConnection: resumeAfterConnection,
     writingStyle: {
       ...writingStyle,

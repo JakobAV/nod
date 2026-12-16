@@ -1,7 +1,10 @@
 {
-  "version": "0.10.16",
-  "previousTag": "nod-v0.10.15",
-  "source": "fe1e05985011779fa87e73124dbfc7d42b2d42cc",
-  "highlights": "## ⚡ Faster replies that use less\n\nIn our tests, Nod used about a third fewer tokens and answered about a third faster. Long chats are trimmed more tightly, and Nod reuses more of each request. You don't need to change anything.\n\n## Fixed in this release\n\n- **Two Nods on one WhatsApp:** Two Nods linked to the same WhatsApp account could answer each other in a loop. Nod now ignores messages another Nod sends. Update both Nods to stop it.\n- **Claude plan memory:** With a Claude plan, saving memories failed and the connection showed **Last request failed**. Memory saves work again.\n- **Bot questions:** When a bot finishes a scheduled task but still needs your answer, the question now stays visible in the sidebar, and the notification shows the new reply.\n- **Computer use on Mac:** Opening apps such as Preview no longer stalls. When Nod is missing Screen Recording or Accessibility permission, it now says so right away.\n- **Scheduled reads:** A schedule that reads a slightly wider date range or folder than you described is no longer held up for it.\n- **Windows startup:** If Windows can't start Nod's database because files are missing, Nod now names them and suggests reinstalling or checking your security software.",
-  "video": null
+  "version": "0.10.17",
+  "previousTag": "nod-v0.10.16",
+  "source": "a2ef86617cc0a4d56d87550f16c9e7a18fdb02a7",
+  "highlights": "## 👀 See what Nod is working on\n\nWhen Nod isn't replying, the line below your chat shows an open task and its current step. Tasks that need your answer come first. Select the line to open the task.\n\nThe badge on Nod's avatar counts the other open tasks. Select it to see them all. While Nod replies, the line follows the reply and the badge counts all open tasks.\n\n## 💬 Answer in one click\n\nIf a question lets you pick one answer, select it to send your reply immediately. If you can pick several, choose all that apply and select **Send**.\n\n## Also in this release\n\n- **Chat** lets you start typing while messages and avatars load.\n- **Bot avatars** now look like folded paper. Choose **Paper** or **Flat** under **Style** in the avatar editor. Your choice applies to all 3D avatars on this computer.\n- **Follow-up checks** no longer need an exact date. Ask Nod to keep track of an unpaid invoice and it will try to schedule a check for a reply.\n- **OpenAI-compatible models** can now use prices you enter for cost estimates and automatic preparation. In **Settings → Models**, select **Manage**, then **Pricing**. Only choose **Free / included** if requests cost you nothing extra. Your provider still charges its usual rates.\n- **Mac and Windows updates** now check for a newer version when you select **Restart to update**. If Nod can't reach the release list, it installs the version it already downloaded.",
+  "video": {
+    "url": "https://github.com/user-attachments/assets/c38789ca-73c4-49fa-a65c-e1814365d30c",
+    "releaseSha256": "9b994f18e5ff9cc65009aae45c45b62fa639bed712f4d11ae18c20d7de24f439"
+  }
 }

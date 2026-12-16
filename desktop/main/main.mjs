@@ -2539,7 +2539,10 @@ async function updateWhenIdle(current) {
       (current.next && current.next.at.getTime() - Date.now() < 15 * 60_000))
   )
     return;
-  void updateEvent('idle-restart', { version: updates.ready.version });
+  const staged = updates.ready.version;
+  await checkForUpdates(false, true);
+  if (updates?.ready?.version !== staged || quitting || checkingUpdates || openWindow()) return;
+  void updateEvent('idle-restart', { version: staged });
   await rememberState(undefined, true);
   await quit(installUpdate, undefined, true);
 }
@@ -3074,13 +3077,15 @@ async function checkForUpdates(
           return;
         }
         const previousVersion = updates.ready?.version;
-        if (!restartReady)
-          void updateEvent('check-started', {
-            trigger: updateRequestedManually ? 'manual' : 'automatic',
-          });
-        const candidate = restartReady ? updates.ready : await updates.check();
-        if (!restartReady)
-          void updateEvent('check-finished', { ready: candidate?.version ?? 'none' });
+        void updateEvent('check-started', {
+          trigger: updateRequestedManually ? 'manual' : 'automatic',
+        });
+        const candidate = await updates.check().catch((error) => {
+          if (!restartReady || !updates.ready || quitting) throw error;
+          void updateEvent('error', { phase: updateStep, message: updateFailureDetails(error) });
+          return updates.ready;
+        });
+        void updateEvent('check-finished', { ready: candidate?.version ?? 'none' });
         if (!restartReady) updateFailure = undefined;
         if (quitting) return;
         if (!candidate) {

@@ -101,10 +101,6 @@
     transform: translate(-0.5px, 0.5px) scale(1.04);
   }
 }
-.brand-glyph svg > circle:last-child {
-  transform-box: view-box;
-  transform-origin: 25px 6px;
-}
 .ob-glyph-bounce > circle,
 .ob-glyph-bounce > .ob-glyph-orbit {
   transform-box: view-box;
@@ -148,9 +144,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ob-glyph *,
   .ob-glyph *::before,
-  .ob-glyph *::after,
-  .sidebar .brand-glyph,
-  .sidebar .brand-glyph * {
+  .ob-glyph *::after {
     animation: none !important;
     transition: none !important;
   }

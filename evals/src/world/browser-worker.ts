@@ -9,6 +9,10 @@ const hosts = (process.env.EVAL_SITE_HOSTS ?? '').split(',').filter(Boolean);
 const upstream = new URL(process.env.EVAL_SITE_UPSTREAM ?? '');
 const hermetic = process.env.EVAL_SITE_HERMETIC === '1';
 
+function reportBlockedEgress(entry: { method: string; target: string; browser: string }) {
+  console.error(JSON.stringify({ event: 'blocked_egress', ...entry }));
+}
+
 const worker = await startContainerBrowserWorker({
   createComputer: async (dataRoot) => {
     const proxy = await createFixtureProxy(
@@ -27,6 +31,7 @@ const worker = await startContainerBrowserWorker({
         request.pipe(forward);
       },
       hermetic,
+      reportBlockedEgress,
     );
     const computer = createAgentBrowserComputer({
       ...containerBrowserOptions(dataRoot),

@@ -2719,8 +2719,13 @@ test('browser_run executes multi-step scripts with isolation, Trust checks, diff
             code: `
               const opened = await page.open('https://example.com/results');
               const title = await page.evaluate('document.title');
+              const fnTitle = await page.evaluate(() => document.title);
+              const argTitle = await page.evaluate((prefix, n) => prefix + n, 'item-', 2);
+              const undefArg = await page.evaluate((a, b) => [a, b], undefined, 3);
+              await page.wait({ waitMs: 25 });
+              await page.wait(15);
               await page.fill('#query', 'Synthetic query');
-              return { title, url: opened.url };
+              return { title, fnTitle, argTitle, undefArg, url: opened.url };
             `,
           }),
         ),
@@ -2731,6 +2736,12 @@ test('browser_run executes multi-step scripts with isolation, Trust checks, diff
       outputs.push(text(await call(tools, 'browser', { action: 'scroll', direction: 'down' })));
       outputs.push(text(await call(tools, 'browser', { action: 'snapshot' })));
 
+      await assert.rejects(
+        call(tools, 'browser_run', {
+          code: `await page.evaluate((x) => x, () => 1);`,
+        }),
+        /JSON-serializable/,
+      );
       await assert.rejects(
         call(tools, 'browser_run', {
           code: `return (() => {}).constructor('return process.env')();`,
@@ -2873,7 +2884,11 @@ test('browser_run executes multi-step scripts with isolation, Trust checks, diff
         act: async (_id, step, signal) => {
           acted.push({
             action: step.action,
-            target: step.selector ?? step.url ?? step.script ?? '',
+            target:
+              step.selector ??
+              step.url ??
+              step.script ??
+              (step.waitMs !== undefined ? String(step.waitMs) : ''),
             observe: step.observe,
           });
           if (step.selector === '#slow-before-throw') {
@@ -2899,7 +2914,19 @@ test('browser_run executes multi-step scripts with isolation, Trust checks, diff
     },
   );
   assert.equal(acted[0]?.observe, false);
-  assert.equal(acted[2]?.observe, false);
+  assert.equal(acted[1]?.action, 'evaluate');
+  assert.equal(acted[1]?.target, 'document.title');
+  assert.equal(acted[2]?.action, 'evaluate');
+  assert.match(acted[2]!.target, /^\(\(\) => document\.title\)\(\)$/);
+  assert.equal(acted[3]?.action, 'evaluate');
+  assert.match(acted[3]!.target, /^\(\(prefix, n\) => prefix \+ n\)\("item-",2\)$/);
+  assert.equal(acted[4]?.action, 'evaluate');
+  assert.match(acted[4]!.target, /^\(\(a, b\) => \[a, b\]\)\(undefined,3\)$/);
+  assert.equal(acted[5]?.action, 'wait');
+  assert.equal(acted[5]?.target, '25');
+  assert.equal(acted[6]?.action, 'wait');
+  assert.equal(acted[6]?.target, '15');
+  assert.equal(acted[7]?.observe, false);
   assert.ok(!acted.some((item) => item.target === '#after-broken'));
   assert.ok(!acted.some((item) => item.target === '#after-approve'));
   assert.deepEqual(checked, ['#broken', '#refused', '#approve']);
@@ -3042,11 +3069,56 @@ test('private entry returns page data once and stops before an observation after
   }
 });
 
+test('a reordered MCP catalog keeps each tool bound to the same account and original name', async () => {
+  const server = (service: string, names: string[]) => ({
+    name: service,
+    service,
+    connectionId: service + '-account',
+    pathId: service + '-path',
+    accountName: 'Fixture',
+    tools: names.map((name) => ({ name, inputSchema: { type: 'object' } })),
+  });
+  const servers = [
+    server('records', ['get_item', 'get-item', 't01', 't1']),
+    server('mail', ['search']),
+  ];
+  const collect = async (mcpServers: typeof servers) => {
+    const calls: unknown[] = [];
+    await fixture(
+      async (tools, _, input) => {
+        calls.push(input.ownerContext, input.compactInstructions?.ownerContext);
+        for (const [name, tool] of tools)
+          if (tool.deferred) {
+            calls.push(name);
+            await tool.execute({});
+          }
+      },
+      {
+        mcpServers,
+        integration: async (_, args) => {
+          calls.push(args);
+          return {};
+        },
+      },
+    );
+    return calls;
+  };
+  const first = await collect(servers);
+  assert.equal(first.filter((call) => typeof call === 'object').length, 5);
+  assert.deepEqual(
+    await collect(
+      servers.toReversed().map((item) => ({ ...item, tools: item.tools.toReversed() })),
+    ),
+    first,
+  );
+});
+
 test('a subagent cannot hand over its browser to the owner', async () => {
   let refused = false;
   const result = await taskFixture(async (tools, emit, execution) => {
     if (execution.parentRunId) {
-      assert.equal(tools.has('create_audio'), false);
+      for (const name of ['create_audio', 'share_file', 'react_to_message', 'bot'])
+        assert.equal(tools.has(name), false);
       await assert.rejects(
         call(tools, 'browser', { action: 'handoff', text: 'Complete sign-in.' }),
         /subagent cannot hand over/,
@@ -4076,6 +4148,22 @@ test('repeated input, sign-in and action review failures stop while source text 
       'The workspace command did not run. Trust could not verify permission for all of its effects.',
     ],
     ['bash', 'The workspace command did not run because its Trust check failed: HTTP 503.'],
+    [
+      'browser_run',
+      'Ran 1 action: open. Action 2 (open) was still running and may have taken effect. browser_run timed out after 60s.',
+    ],
+    [
+      'browser_run',
+      'Ran 2 actions: open, scroll. Action 3 (click) failed and may have taken effect. The page did not accept that browser action. Take a fresh snapshot and use a current control.',
+    ],
+    [
+      'browser_run',
+      'Action 1 (open) failed and may have taken effect. The workspace browser is unavailable.',
+    ],
+    [
+      'browser',
+      'The click was not performed because another element covers the target. Inspect the page again and dismiss the covering dialog or choose another visible control before retrying.',
+    ],
   ]) {
     let calls = 0;
     await assert.rejects(

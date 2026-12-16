@@ -11,6 +11,8 @@ export const settingsSections = [
     path: '/settings/computer-use',
   },
   { id: 'privacy', label: 'Privacy & data', path: '/settings/privacy' },
+  { id: 'usage', label: 'Usage', path: '/usage' },
+  { id: 'vault', label: 'Vault', path: '/vault' },
 ] as const;
 
 export function isSettingsPage(path: string) {

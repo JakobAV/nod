@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeepOutList } from './keep-out-list';
 import { Switch } from './check-controls';
+import { SettingRow } from './setting-row';
 import { Notice } from './ui';
 import { api, errorMessage } from '../lib/api';
 import { usePageData } from '../hooks/use-page-data';
@@ -48,19 +49,17 @@ export function LocalFilesSettings() {
 
   return (
     <section className="account-region">
-      <div className="account-preference-row">
-        <span>Local file access</span>
+      <SettingRow
+        label="Local file access"
+        description="Let Nod work with files in your home folder and external drives in work you start. You can also turn this on or off in chat."
+      >
         <Switch
           checked={preferences?.localFilesEnabled ?? false}
           disabled={busy || !preferences}
           aria-label="Local file access"
           onCheckedChange={(enabled) => void setEnabled(enabled)}
         />
-      </div>
-      <p className="field-hint">
-        Let Nod work with files in your home folder and external drives in work you start. You can
-        also turn this on or off in chat.
-      </p>
+      </SettingRow>
       {!!data.paths.length && (
         <KeepOutList
           title="Kept out of local files"

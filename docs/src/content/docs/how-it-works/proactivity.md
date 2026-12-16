@@ -9,7 +9,7 @@ The proactivity engine reads your connected apps on its own and helps with concr
 
 Ideas, backlog entries, general opportunities and routine updates alone start no plan, draft, task or nudge, including private work. Nod can still use a model to check for an open need. A possible improvement or missing information in a backlog is not evidence of a present problem or obligation. Saving an idea is not a commitment. Nod does not turn it into an impact review because that review might be useful.
 
-Saved work starts observation when at least one saved task exists. An empty local task list needs no model read. Task changes still use the existing change token and normal observation checks.
+Saved work starts observation when at least one saved task exists. An empty local task list needs no model read. Routine saved-work updates (tasks whose run status is `queued`, `working`, `scheduled`, `done`, or `cancelled`, that are not waiting on anyone, carry no events, fit within the completed page scan, and do not touch an open or offered prepared matter) skip the observer without a model call. Tasks that failed, need you, or wait on someone—as well as unavailable records, incomplete multi-page scans, events, or changes to tracked matters—still reach the normal observation checks.
 
 ## From a change to a nudge
 
@@ -50,7 +50,7 @@ Turn on **Automatic preparation** in **Settings → Notifications**. New profile
 | Work Nod saved for you                                               | Task state, results and waiting conditions                           | When a task changes                                                 |
 | Every other app, including MCP and HTTP connections you added to Nod | The account's own read tools, the same ones Nod uses in chat         | On a supported app event; no periodic model check                   |
 
-The saved-work change check covers a task's title, completion condition, state, result, waiting condition and next check, so step-by-step progress doesn't start a new assessment.
+The saved-work change check covers a task's title, completion condition, state, run status, result, waiting condition and next check, so step-by-step progress doesn't start a new assessment.
 
 For an app without its own reader, the worker searches that account's tools, picks one and fills its arguments. The server checks the arguments against the tool's schema, then Trust's read-only check must classify the call as a read. Anything that would create, change, send or delete, a draft included, never runs.
 

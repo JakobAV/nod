@@ -8,6 +8,7 @@ import { api, apiResponse, errorMessage, responseError } from '../lib/api';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { savePreferences } from '../lib/preferences';
 import { SearchPicker } from './search-picker';
+import { SettingRow } from './setting-row';
 import { useSettingsDraft } from './settings-drafts';
 import { VoiceConnections } from './voice-connections';
 import {
@@ -323,8 +324,12 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
       : recorder.microphoneFailure;
   return (
     <section className="account-region voice-settings">
-      <div className="account-preference-row">
-        <span id={`${id}-microphone`}>Microphone</span>
+      <SettingRow
+        label="Microphone"
+        labelId={`${id}-microphone`}
+        description={microphoneHelp || undefined}
+        descriptionRole={recorder.microphoneFailure ? 'alert' : undefined}
+      >
         <div className="voice-microphone-control">
           {access ? (
             <SearchPicker
@@ -371,17 +376,20 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
             </Button>
           )}
         </div>
-      </div>
-      {microphoneHelp && (
-        <p className="field-hint" role={recorder.microphoneFailure ? 'alert' : undefined}>
-          {microphoneHelp}
-        </p>
-      )}
+      </SettingRow>
       {data ? (
         <>
-          <div ref={voiceRow} className="account-preference-row">
-            <span id={`${id}-voice`}>Voice</span>
-            <div className="voice-settings-choice">
+          <SettingRow
+            label="Voice"
+            labelId={`${id}-voice`}
+            description={
+              data.speechVoice && !selectedVoice
+                ? 'Your saved voice is unavailable. Check its connection or choose another voice.'
+                : undefined
+            }
+            descriptionRole="status"
+          >
+            <div ref={voiceRow} className="voice-settings-choice">
               <VoicePicker
                 voices={voices}
                 value={data.speechVoice}
@@ -427,12 +435,7 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
                 }}
               />
             </div>
-          </div>
-          {data.speechVoice && !selectedVoice && (
-            <p className="field-hint" role="status">
-              Your saved voice is unavailable. Check its connection or choose another voice.
-            </p>
-          )}
+          </SettingRow>
           {!pickerOpen && (preparing || data.local?.state === 'downloading') && (
             <p className="field-hint" role="status">
               {(data.local?.progress ?? 0) >= 100
@@ -450,8 +453,12 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
               )}
             </p>
           )}
-          <div className="account-preference-row voice-spoken-row">
-            <span id={`${id}-replies`}>Spoken replies</span>
+          <SettingRow
+            className="voice-spoken-row"
+            label="Spoken replies"
+            labelId={`${id}-replies`}
+            description="When Nod reads its replies aloud."
+          >
             <ToggleGroup
               className="voice-reply-options"
               aria-labelledby={`${id}-replies`}
@@ -474,7 +481,7 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
                 </Toggle>
               ))}
             </ToggleGroup>
-          </div>
+          </SettingRow>
         </>
       ) : (
         !loadError && <p className="field-hint">Loading voices…</p>

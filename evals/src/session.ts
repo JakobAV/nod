@@ -120,12 +120,19 @@ export function createSession(options: {
     const id = await thread();
     let seen = await activity();
     let changed = Date.now();
+    let quietPolls = 0;
     for (;;) {
       const busy = await pool.query(
         "SELECT 1 FROM turns WHERE thread_id=$1 AND status IN ('queued','running') LIMIT 1",
         [id],
       );
-      if (!busy.rowCount) return;
+      if (!busy.rowCount) {
+        quietPolls++;
+        if (quietPolls >= 2) return;
+        await sleep(300);
+        continue;
+      }
+      quietPolls = 0;
       const now = Date.now();
       if (now > deadline) {
         await post('/api/thread/stop', {});

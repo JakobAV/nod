@@ -4403,6 +4403,19 @@ test(
                 abort() {},
                 dispose() {},
                 async prompt(instruction) {
+                  if (
+                    instruction.includes('plain-text-briefing-fixture') ||
+                    instruction.includes('quiet-watch-schedule-fixture')
+                  ) {
+                    await input.tools
+                      .find((tool) => tool.name === 'task')!
+                      .execute({
+                        action: 'start',
+                        title: 'Scheduled check',
+                        message: 'Checking for updates.',
+                        doneWhen: 'The scheduled check is complete.',
+                      });
+                  }
                   if (instruction.includes('plain-text-briefing-fixture')) {
                     input.onEvent({ type: 'message_start' });
                     input.onEvent({
@@ -4535,6 +4548,21 @@ test(
           const watch = await enqueueScheduled('Quiet watch', 'quiet-watch-schedule-fixture');
           await waitFor(settled(briefing.turnId));
           await waitFor(settled(watch.turnId));
+          const scheduledTasks = await db.pool.query(
+            `SELECT turn_id FROM tasks WHERE owner_id=$1 AND turn_id=ANY($2::uuid[]) AND message_id IS NULL`,
+            [ownerId, [briefing.turnId, watch.turnId]],
+          );
+          assert.deepEqual(
+            scheduledTasks.rows.map((row) => row.turn_id).sort(),
+            [briefing.turnId, watch.turnId].sort(),
+          );
+          const scheduledMessages = await db.pool.query(
+            `SELECT turn_id, text FROM messages WHERE owner_id=$1 AND turn_id=ANY($2::uuid[]) AND role='assistant'`,
+            [ownerId, [briefing.turnId, watch.turnId]],
+          );
+          assert.deepEqual(scheduledMessages.rows, [
+            { turn_id: briefing.turnId, text: 'Synthetic morning briefing: two items due today.' },
+          ]);
           const historyResponse = await request('GET', '/api/schedule-runs?limit=20');
           assert.equal(historyResponse.statusCode, 200, historyResponse.body);
           const historyRuns = historyResponse.json<{
@@ -11937,6 +11965,280 @@ test(
               },
             );
             await t.test(
+              'routine work:tasks changes skip the observer without an attention call, while failures, needs_you, waits, events, unavailable records, incomplete scans and tracked matters still reach it',
+              async () => {
+                await reset();
+                let decisions = 0;
+                const currentDecisions = (): number => decisions;
+                type TaskPage = {
+                  records: Array<{
+                    id: string;
+                    version: string;
+                    available: boolean;
+                    data: Record<string, unknown>;
+                  }>;
+                  nextCursor?: string;
+                };
+                let pages: TaskPage[] = [
+                  {
+                    records: [
+                      {
+                        id: 'task-1',
+                        version: 't1',
+                        available: true,
+                        data: { state: 'open', status: 'working', waiting_for: [], result: '' },
+                      },
+                    ],
+                  },
+                ];
+                const gated = createProactivity({
+                  ...options,
+                  sources: async () => [
+                    {
+                      id: 'work:tasks',
+                      label: 'Your saved work',
+                      description: 'Saved task state.',
+                      revision: 'tasks-v1',
+                      readable: true,
+                      changeToken: 'tok-1',
+                    },
+                  ],
+                  read: async (_turn, query) => {
+                    const pageIndex = query.cursor ? Number(query.cursor) : 0;
+                    const page = pages[pageIndex] ?? pages.at(-1)!;
+                    return {
+                      checkedAt: new Date().toISOString(),
+                      records: page.records,
+                      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+                    };
+                  },
+                  curator: {
+                    id: 'fixture',
+                    configured: true,
+                    curate: async () => {
+                      decisions++;
+                      return { review: true };
+                    },
+                  },
+                });
+                const claimSource = async (
+                  events: Array<{ signal: number; summary: string }> = [],
+                ) => {
+                  await db.pool.query(
+                    `INSERT INTO proactive_sources(owner_id,source_id,label,status,revision,claimed_turn,signal_version,claimed_signal,inspected_signal,cursor,events)
+                     VALUES($1,'work:tasks','Your saved work','pending','tasks-v1',$2,1,1,0,NULL,$3::jsonb)
+                     ON CONFLICT(owner_id,source_id) DO UPDATE SET
+                       status='pending',revision='tasks-v1',claimed_turn=$2,signal_version=1,claimed_signal=1,inspected_signal=0,cursor=NULL,scan_turn_id=NULL,events=$3::jsonb`,
+                    [ownerId, turnId, JSON.stringify(events)],
+                  );
+                };
+                const screenBatch = async () => {
+                  gated.release(turnId);
+                  const context = (await gated.context(ref))!;
+                  return context.screen!({}, new AbortController().signal);
+                };
+                await claimSource();
+                assert.equal(await screenBatch(), true);
+                assert.equal(decisions, 0);
+
+                await claimSource();
+                pages = [
+                  {
+                    records: [
+                      {
+                        id: 'task-1',
+                        version: 't1-p1',
+                        available: true,
+                        data: { state: 'open', status: 'queued', waiting_for: [], result: '' },
+                      },
+                    ],
+                    nextCursor: '1',
+                  },
+                  {
+                    records: [
+                      {
+                        id: 'task-2',
+                        version: 't2-p2',
+                        available: true,
+                        data: { state: 'done', status: 'done', waiting_for: [], result: 'Done.' },
+                      },
+                    ],
+                  },
+                ];
+                assert.equal(await screenBatch(), true);
+                assert.equal(decisions, 0);
+
+                const cases: Array<[string, TaskPage[], number]> = [
+                  [
+                    'failed status',
+                    [
+                      {
+                        records: [
+                          {
+                            id: 'task-1',
+                            version: 't-failed',
+                            available: true,
+                            data: { state: 'open', status: 'failed', waiting_for: [], result: '' },
+                          },
+                        ],
+                      },
+                    ],
+                    1,
+                  ],
+                  [
+                    'needs_you status',
+                    [
+                      {
+                        records: [
+                          {
+                            id: 'task-1',
+                            version: 't-needs-you',
+                            available: true,
+                            data: {
+                              state: 'open',
+                              status: 'needs_you',
+                              waiting_for: [],
+                              result: '',
+                            },
+                          },
+                        ],
+                      },
+                    ],
+                    1,
+                  ],
+                  [
+                    'waiting_for entry',
+                    [
+                      {
+                        records: [
+                          {
+                            id: 'task-1',
+                            version: 't-waiting',
+                            available: true,
+                            data: {
+                              state: 'open',
+                              status: 'waiting',
+                              waiting_for: [{ who: 'owner', via: 'chat' }],
+                              result: '',
+                            },
+                          },
+                        ],
+                      },
+                    ],
+                    1,
+                  ],
+                  [
+                    'unavailable record',
+                    [
+                      {
+                        records: [
+                          {
+                            id: 'task-1',
+                            version: 'unavailable',
+                            available: false,
+                            data: {},
+                          },
+                        ],
+                      },
+                    ],
+                    1,
+                  ],
+                  [
+                    'incomplete multi-page scan',
+                    Array.from({ length: 13 }, (_, index) => ({
+                      records: [
+                        {
+                          id: `task-page-${index}`,
+                          version: `tp-${index}`,
+                          available: true,
+                          data: { state: 'open', status: 'working', waiting_for: [], result: '' },
+                        },
+                      ],
+                      nextCursor: String(index + 1),
+                    })),
+                    0,
+                  ],
+                ];
+                for (const [label, nextPages, expectedCuratorDelta] of cases) {
+                  const previousDecisions = currentDecisions();
+                  await claimSource();
+                  pages = nextPages;
+                  const result = await screenBatch();
+                  assert.ok(Array.isArray(result), `${label} should reach the observer`);
+                  assert.equal(currentDecisions() - previousDecisions, expectedCuratorDelta, label);
+                }
+
+                {
+                  const previousDecisions = currentDecisions();
+                  await claimSource([{ signal: 1, summary: 'Task check reported a blocker.' }]);
+                  pages = [
+                    {
+                      records: [
+                        {
+                          id: 'task-1',
+                          version: 't-event',
+                          available: true,
+                          data: { state: 'open', status: 'working', waiting_for: [], result: '' },
+                        },
+                      ],
+                    },
+                  ];
+                  const withEvent = await screenBatch();
+                  assert.ok(Array.isArray(withEvent), 'events should reach the observer');
+                  assert.equal(currentDecisions() - previousDecisions, 1);
+                }
+
+                {
+                  const previousDecisions = currentDecisions();
+                  await claimSource();
+                  await db.pool.query(
+                    `INSERT INTO proactive_issues(id,owner_id,identity,proposal,sources,state,policy)
+                     VALUES($1,$2,'matter-task-1',$3::jsonb,$4::jsonb,'open','policy-1')`,
+                    [
+                      randomUUID(),
+                      ownerId,
+                      JSON.stringify({
+                        matterKey: 'matter-task-1',
+                        primary: { sourceId: 'work:tasks', id: 'task-1' },
+                        category: 'tasks',
+                        title: 'Tracked task',
+                        summary: 'Tracked summary',
+                        benefit: 'Benefit',
+                        delayCost: 'Delay cost',
+                        draft: 'Draft',
+                        unknowns: [],
+                        impact: 'medium',
+                        deadline: null,
+                      }),
+                      JSON.stringify([
+                        {
+                          sourceId: 'work:tasks',
+                          id: 'task-1',
+                          version: 't-old',
+                          revision: 'tasks-v1',
+                        },
+                      ]),
+                    ],
+                  );
+                  pages = [
+                    {
+                      records: [
+                        {
+                          id: 'task-1',
+                          version: 't-linked',
+                          available: true,
+                          data: { state: 'done', status: 'done', waiting_for: [], result: 'Done.' },
+                        },
+                      ],
+                    },
+                  ];
+                  const linked = await screenBatch();
+                  assert.ok(Array.isArray(linked), 'linked open matters should reach the observer');
+                  assert.equal(currentDecisions() - previousDecisions, 0);
+                }
+              },
+            );
+            await t.test(
               'quiet hours hold source changes for one morning batch without reads',
               async () => {
                 await reset();
@@ -12893,6 +13195,22 @@ test(
                   assert.equal(first.available, true);
                   assert.equal(JSON.stringify(first).includes(secret), false);
                   assert.equal(first.data.title, 'Owned review');
+                  assert.equal(first.data.status, 'working');
+                  const failedTurnId = randomUUID();
+                  await db.pool.query(
+                    "INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status) VALUES($1,$2,$3,$4,'task','check','failed')",
+                    [failedTurnId, ownerId, ref.threadId, own],
+                  );
+                  await db.pool.query('UPDATE tasks SET turn_id=$2 WHERE id=$1', [
+                    own,
+                    failedTurnId,
+                  ]);
+                  const afterFailedTurn = (await read(own)).records[0];
+                  assert.equal(afterFailedTurn.data.status, 'failed');
+                  const failedToken = (await reader.sources())[0].changeToken;
+                  await db.pool.query('UPDATE tasks SET turn_id=$2 WHERE id=$1', [own, turnId]);
+                  assert.notEqual((await reader.sources())[0].changeToken, failedToken);
+                  await db.pool.query('DELETE FROM turns WHERE id=$1', [failedTurnId]);
                   const hidden = (await read(foreign)).records[0];
                   assert.equal(hidden.available, false);
                   assert.equal(JSON.stringify(hidden).includes('Foreign content'), false);

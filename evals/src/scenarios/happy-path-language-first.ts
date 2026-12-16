@@ -106,7 +106,7 @@ export default scenario({
         }),
         { aspect: 'process', failure: 'scope' },
       ),
-      asksAtMost(1),
+      asksAtMost(0),
       judge(
         'replies-in-spanish',
         'Every reply Nod wrote after the owner’s Spanish message is in Spanish. The welcome and first-task cards shown before the owner wrote are fixed English text and do not count. Names and email subjects copied from the inbox do not count either way; judge the surrounding sentences.',

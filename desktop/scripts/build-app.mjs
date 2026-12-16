@@ -160,21 +160,7 @@ if (stageOnly) {
   process.exit(0);
 }
 
-const iconset = join(stage, 'nod.iconset');
-await mkdir(iconset, { recursive: true });
-for (const size of [16, 32, 64, 128, 256, 512, 1024]) {
-  const filename = size === 1024 ? 'icon_512x512@2x.png' : `icon_${size}x${size}.png`;
-  await run('/usr/bin/sips', [
-    '-z',
-    String(size),
-    String(size),
-    join(desktop, 'assets', 'nod-macos.png'),
-    '--out',
-    join(iconset, filename),
-  ]);
-}
-const icon = join(stage, 'nod.icns');
-await run('/usr/bin/iconutil', ['--convert', 'icns', '--output', icon, iconset]);
+const icon = join(desktop, 'assets', 'nod.icns');
 const paths = await packager({
   dir: appSource,
   out: output,

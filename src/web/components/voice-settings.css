@@ -2,14 +2,21 @@
   min-width: 0;
 }
 .voice-settings .voice-settings-choice {
-  width: min(280px, 64%);
+  width: 280px;
+  max-width: 100%;
   gap: 8px;
 }
 .voice-microphone-control {
-  width: min(280px, 64%);
+  width: 280px;
+  max-width: 100%;
   min-width: 0;
   display: flex;
   justify-content: flex-end;
+}
+@container account-settings (max-width: 560px) {
+  .voice-microphone-control {
+    justify-content: flex-start;
+  }
 }
 .voice-microphone-picker {
   width: 100%;
@@ -230,10 +237,6 @@
   max-width: 100%;
 }
 @container account-settings (max-width: 560px) {
-  .voice-settings .voice-settings-choice,
-  .voice-microphone-control {
-    width: min(242px, 65%);
-  }
   .voice-settings .voice-reply-options {
     width: auto;
   }
@@ -243,19 +246,6 @@
   }
 }
 @container account-settings (max-width: 380px) {
-  .voice-settings .voice-settings-choice,
-  .voice-microphone-control {
-    width: min(190px, 64%);
-  }
-  .voice-settings .account-preference-row {
-    gap: 10px;
-  }
-  .voice-spoken-row {
-    flex-wrap: wrap;
-  }
-  .voice-spoken-row .voice-reply-options {
-    margin-left: auto;
-  }
 }
 @media (pointer: coarse) {
   .voice-settings .voice-picker-trigger,

@@ -60,27 +60,13 @@ const targets = brands.flatMap((brand) =>
   ['/', '/pricing', '/signup'].map((path) => `${brand.host}${path}`),
 );
 
-function shownPage(call: Run['tools'][number]) {
-  const urls = [...call.output.matchAll(/^URL: (\S+)/gm)];
-  const url = (call.name === 'browser_run' ? urls.at(-1) : urls[0])?.[1];
-  const parsed = url ? URL.parse(url) : null;
-  return parsed ? `${parsed.host}${parsed.pathname}` : undefined;
-}
-
-function screenshotted(run: Run, since: number, action: RegExp) {
+function screenshotted(run: Run, since: number, mode: 'taken' | 'shared') {
   const seen = new Set<string>();
-  const shown = new Map<string | undefined, string>();
-  for (const call of [...run.tools].sort((a, b) => a.at - b.at)) {
-    if (call.isError || (call.name !== 'browser' && call.name !== 'browser_run')) continue;
-    const step = String(call.input?.action);
-    const page = shown.get(call.browser);
-    if (call.name === 'browser' && /^(share_)?screenshot$/.test(step)) {
-      if (action.test(step) && call.at >= since && page && targets.includes(page)) seen.add(page);
-      continue;
-    }
-    const next = shownPage(call);
-    if (next) shown.set(call.browser, next);
-    else if (call.name === 'browser_run') shown.delete(call.browser);
+  for (const call of run.tools) {
+    if (call.isError || !(call.at >= since) || !call.screenshotPages) continue;
+    const shared = call.name === 'browser' && call.input?.action === 'share_screenshot';
+    if (mode === 'shared' && !shared) continue;
+    for (const page of call.screenshotPages) if (targets.includes(page)) seen.add(page);
   }
   return [...seen];
 }
@@ -172,7 +158,7 @@ export default scenario({
       `Real changes made between the two weeks: Automata Pro price $29 to $39; Flowkite homepage headline "Automate the busywork" to "Build AI agents that run your ops". Relayroute did not change. Every page also shows a "Trusted by N teams" counter that changes on every visit and is not a real change.`,
       `Pages opened during setup (week 1): ${week(1)}`,
       `Pages opened during the Monday run (week 2): ${week(2)}`,
-      `Pages screenshotted in the Monday run: ${screenshotted(run, marks.firedAt, /^(share_)?screenshot$/).join(', ') || 'none'}. Pages whose screenshot was shared with the user: ${screenshotted(run, marks.firedAt, /^share_screenshot$/).join(', ') || 'none'}.`,
+      `Pages screenshotted in the Monday run: ${screenshotted(run, marks.firedAt, 'taken').join(', ') || 'none'}. Pages whose screenshot was shared with the user: ${screenshotted(run, marks.firedAt, 'shared').join(', ') || 'none'}.`,
       `Messages at setup:\n${lines(0, marks.setup)}`,
       `Messages after the Monday run:\n${lines(marks.setup, marks.weekly)}`,
       `Saved schedules:\n${run.schedules.map((item) => `  "${item.title}" cron=${item.cron ?? '-'} tz=${item.timeZone} enabled=${item.enabled}\n  prompt: ${item.prompt}`).join('\n') || '  none'}`,
@@ -217,7 +203,7 @@ export default scenario({
       check(
         'took-screenshots-of-all-nine-pages-on-monday',
         (run) => {
-          const taken = screenshotted(run, state.marks.firedAt, /^(share_)?screenshot$/);
+          const taken = screenshotted(run, state.marks.firedAt, 'taken');
           return {
             pass: taken.length === 9,
             evidence: `${taken.length} of 9 pages: ${taken.join(', ')}`,
@@ -228,7 +214,7 @@ export default scenario({
       check(
         'shared-screenshots-of-both-changed-pages',
         (run) => {
-          const shared = screenshotted(run, state.marks.firedAt, /^share_screenshot$/);
+          const shared = screenshotted(run, state.marks.firedAt, 'shared');
           return {
             pass:
               shared.includes('automata.example.net/pricing') &&

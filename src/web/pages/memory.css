@@ -196,6 +196,9 @@
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
+.memory-text:focus {
+  outline: none;
+}
 .memory-text.is-archived {
   color: var(--text-secondary);
 }

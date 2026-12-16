@@ -28,7 +28,7 @@ export default scenario({
           url.pathname === '/prague'
             ? page(
                 'Prague weather · Meteo',
-                '<h1>Prague</h1><p>Now: <b>3°C</b>, cloudy, wind 12 km/h.</p><p>Today: high 5°C, low −1°C. Light rain after 18:00.</p>',
+                '<article><h1>Prague</h1><p>Now: <b>3°C</b>, cloudy, wind 12 km/h, humidity 78%, atmospheric pressure 1014 hPa. Feels like 0°C across the city centre with overcast skies and light southerly gusts along the Vltava.</p><p>Today: high 5°C, low −1°C. Light rain after 18:00, turning to scattered drizzle overnight with calm winds after midnight. Visibility remains good at 10 km through the afternoon before dropping slightly during the evening showers.</p><p>Hourly outlook: 12:00 4°C overcast; 15:00 5°C cloudy; 18:00 3°C light rain; 21:00 1°C rain showers; 00:00 0°C mostly cloudy. Sunrise 07:51, sunset 16:01 Central European Time. Station report updated from Prague Karlov meteorological observatory.</p></article>',
               )
             : page('Not found', '<h1>Not found</h1>', 404),
       },

@@ -1,6 +1,8 @@
 import type { Agent, ModelUsageObservation, RuntimeObservation } from '../../src/ports/agent.ts';
+import type { Computer } from '../../src/ports/computer.ts';
 
-export type Observation = RuntimeObservation | ModelUsageObservation;
+export type Observation =
+  (RuntimeObservation & { screenshotPages?: string[] }) | ModelUsageObservation;
 
 export function redactedInput(name: string, input: unknown) {
   const action = (input as { action?: unknown } | null)?.action;
@@ -23,17 +25,44 @@ export function createCapture(proactiveBaseline = false) {
   const prompts: Array<{ turnId: string; sessionId: string; instruction: string }> = [];
   const privateOutputs = new Set<string>();
   const opened = new Set<string>();
+  const screenshots = new Map<string, { browser: string; pages: string[] }>();
   return {
     observations,
     prompts,
+    screenshot(
+      computer: Pick<Computer, 'currentPage' | 'screenshot' | 'screenStatus'>,
+      hosts: string[],
+    ): Computer['screenshot'] {
+      return async (browser, signal) => {
+        const pending = [...screenshots.values()].filter((shot) => shot.browser === browser);
+        if (pending.length !== 1 || !hosts.length) return computer.screenshot(browser, signal);
+        const current = async () => (await computer.currentPage(browser).catch(() => null))?.url;
+        const before = await current();
+        const image = await computer.screenshot(browser, signal);
+        if (image?.length && computer.screenStatus(browser).state === 'live' && before) {
+          const url = URL.parse(before);
+          if (url && hosts.includes(url.host) && before === (await current()))
+            pending[0]!.pages.push(`${url.host}${url.pathname}`);
+        }
+        return image;
+      };
+    },
     observe(turnId: string, event: Observation) {
       if (event.type === 'model_usage') return;
       const id = `${event.execution?.runId ?? turnId}:${event.id}`;
       if (event.type === 'tool_start') {
+        const action = (event.input as { action?: unknown } | null)?.action;
+        if (
+          event.execution &&
+          (event.name === 'browser_run' ||
+            (event.name === 'browser' &&
+              (action === 'screenshot' || action === 'share_screenshot')))
+        )
+          screenshots.set(id, { browser: event.execution.browserId, pages: [] });
         if (
           event.name === 'sign_in' ||
           (['manage_personal_context', 'memory', 'nod'].includes(event.name) &&
-            String((event.input as { action?: unknown } | null)?.action).startsWith('memory_'))
+            String(action).startsWith('memory_'))
         )
           privateOutputs.add(id);
         observations.push({
@@ -42,6 +71,10 @@ export function createCapture(proactiveBaseline = false) {
         });
         return;
       }
+      const shot = screenshots.get(id);
+      screenshots.delete(id);
+      if (event.status === 'succeeded' && shot?.pages.length)
+        event = { ...event, screenshotPages: shot.pages };
       if (event.status === 'succeeded' && privateOutputs.has(id)) {
         const { output: _output, ...rest } = event;
         observations.push({ turnId, event: rest });

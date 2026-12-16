@@ -447,7 +447,7 @@ export function WhatsAppSetup({
                   marginSize={0}
                   level="H"
                   title={pairing ? 'Pair your phone with Nod' : 'Open your Nod chat in WhatsApp'}
-                  imageSettings={{ src: '/favicon.svg', height: 32, width: 32, excavate: true }}
+                  imageSettings={{ src: '/favicon.png', height: 32, width: 32, excavate: true }}
                 />
               ) : (
                 <LoaderCircle className="whatsapp-spinner" size={28} aria-hidden="true" />

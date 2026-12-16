@@ -50,7 +50,17 @@ export function cachePrefixes(context: Context, target: Model<Api>, shared?: str
 
 type InputMessage = { role?: string; content?: unknown };
 
-export function openAiCache(input: InputMessage[], prefixes: string[]) {
+function markHelperContext(input: InputMessage[], owner: string, marker: object) {
+  const at = input.findIndex(({ role }) => role === 'user');
+  const message = input[at];
+  const blocks = message?.content;
+  if (!message || !Array.isArray(blocks) || blocks.length !== 1 || blocks[0]?.text !== owner)
+    return false;
+  input[at] = { ...message, content: [{ ...blocks[0], ...marker }] };
+  return true;
+}
+
+export function openAiCache(input: InputMessage[], prefixes: string[], owner?: string) {
   const marked = (text: string) => ({
     type: 'input_text',
     text,
@@ -78,6 +88,7 @@ export function openAiCache(input: InputMessage[], prefixes: string[]) {
       };
     }
   }
+  if (owner) markHelperContext(messages, owner, { prompt_cache_breakpoint: { mode: 'explicit' } });
   return messages;
 }
 
@@ -129,9 +140,17 @@ export function anthropicCache(
   body: Record<string, unknown>,
   instructions: string | undefined,
   shared: string | undefined,
+  owner?: string,
 ) {
   if (!Array.isArray(body.system)) return;
   if (Array.isArray(body.tools)) body.tools = cacheSharedTools(body.tools);
+  if (owner && Array.isArray(body.messages) && body.system.length === 1) {
+    const { cache_control, ...system } = body.system[0];
+    if (cache_control && markHelperContext(body.messages, owner, { cache_control })) {
+      body.system = [system];
+      return;
+    }
+  }
   if (!instructions) return;
   const common = shared && instructions.startsWith(shared + '\n') ? shared : undefined;
   const prefix = instructions;

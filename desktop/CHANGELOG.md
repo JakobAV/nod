@@ -2,6 +2,56 @@
 
 Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](https://github.com/n8n-io/nod/releases).
 
+## 0.10.17 - 2026-12-15
+
+### Features
+
+- **models:** Let owners price OpenAI-compatible models for automatic preparation. [#2288](https://github.com/n8n-io/nod/pull/2288) (61c8fc6)
+- **chat:** Show running tasks on Nod's line with a badge on its avatar. [#2275](https://github.com/n8n-io/nod/pull/2275) (ccf8a0b)
+- **bots:** Keep the grey Charcoal, drop white and vary migrated characters. [commit](https://github.com/n8n-io/nod/commit/0ba34816d3fb8ae7d6cd07b33b1dba31d8bc681f) (0ba3481)
+- **bots:** Replace the clay avatars with folded-paper characters. [commit](https://github.com/n8n-io/nod/commit/870f417f9e9559e3ffafdad7aafa6fd3a686572c) (870f417)
+- **analytics:** Mark turns in a Nod's chat and count Nods created. [#2246](https://github.com/n8n-io/nod/pull/2246) (fbfeca9)
+
+### Fixes
+
+- **desktop:** Download dtc from the kernel.org CDN for Linux builds. [#2299](https://github.com/n8n-io/nod/pull/2299) (a2ef866)
+- **desktop:** Install the newest release when restarting to update. [#2300](https://github.com/n8n-io/nod/pull/2300) (6b15400)
+- **evals:** Harden hermetic egress blocking, settle polling, readability fixtures and judge framing. [#2290](https://github.com/n8n-io/nod/pull/2290) (c2c7aea)
+- **integrations:** Retry transient read-only 429/503 once and prevent web fallback escapes. [#2263](https://github.com/n8n-io/nod/pull/2263) (9aae70f)
+- **desktop:** Keep chat responsive and recover from startup failures. [commit](https://github.com/n8n-io/nod/commit/2946d5b39d43482e1e61f52d03f3877e1bb4f848) (2946d5b)
+- **runtime:** Distinguish Nod’s browser from view-only desktop browsers. [#2276](https://github.com/n8n-io/nod/pull/2276) (0848d4f)
+- **chat:** Send single-choice answers in one click. [#2264](https://github.com/n8n-io/nod/pull/2264) (3ff582d)
+- **bots:** Finish avatar changes while paused and check the shadow framebuffers. [commit](https://github.com/n8n-io/nod/commit/0df6f69ca36c266a53c30d398713a96142a6db74) (0df6f69)
+- Schedule follow-up for delegated work without a deadline. [#2267](https://github.com/n8n-io/nod/pull/2267) (f6b5391)
+- **bots:** Use the avatar fallback when the 2D canvas fails. [commit](https://github.com/n8n-io/nod/commit/3547f29e9c5c34b8876cf9c863de4b3b578c8571) (3547f29)
+- **bots:** Hide the intro parade when avatars can't draw. [commit](https://github.com/n8n-io/nod/commit/0b34adb60e7bb24313de1afcf2f13cb1f5da9a9a) (0b34adb)
+- **apps:** Recover MCP sign-in and check managed callback addresses. [#2262](https://github.com/n8n-io/nod/pull/2262) (1a263b2)
+- **browser:** Recover desktop startup, navigation and handoff input. [#2255](https://github.com/n8n-io/nod/pull/2255) (7a8cfc0)
+- **runtime:** Recover when a reply and summary share a timestamp. [#2249](https://github.com/n8n-io/nod/pull/2249) (1174980)
+
+### Performance
+
+- **proactivity:** Skip observer wakeups on routine work:tasks changes. [#2289](https://github.com/n8n-io/nod/pull/2289) (dee0874)
+- **runtime:** Reduce repeated input across chats, tasks and trust checks. [#2243](https://github.com/n8n-io/nod/pull/2243) (ad4ec7a)
+- **react:** Shrink startup downloads and let users type while chat loads. [#2244](https://github.com/n8n-io/nod/pull/2244) (9a6066a)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **desktop:** Verify avatar rendering in the Windows startup job. [#2270](https://github.com/n8n-io/nod/pull/2270) (f2f3618)
+
+</details>
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.10.16...a2ef86617cc0a4d56d87550f16c9e7a18fdb02a7)
+
+<details>
+<summary>Build details</summary>
+
+Source: `a2ef86617cc0a4d56d87550f16c9e7a18fdb02a7`
+Previous release: `nod-v0.10.16`
+
+</details>
+
 ## 0.10.16 - 2026-12-14
 
 ### Fixes

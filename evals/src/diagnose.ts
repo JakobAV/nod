@@ -1,5 +1,6 @@
 import { createLlm, parseJson, type Llm } from './judge.ts';
 import type { AttemptResult, Diagnosis } from './results.ts';
+import type { World } from './scenario.ts';
 import { clip } from './trace.ts';
 import type { Model } from './stack.ts';
 
@@ -17,7 +18,8 @@ const categories = [
 const blames = ['agent', 'scenario', 'mock', 'harness'];
 
 const prompt = `You analyse why a personal AI assistant failed an automated evaluation, like a careful reviewer who must decide who is at fault.
-You get the task, the failed checks with their evidence, the exact end state of the world, and the transcript.
+You get the task, the failed checks with their evidence, the exact end state of the world (including the outside-the-agent mounted capability manifest when available), and the transcript.
+Treat the mounted capability manifest as ground truth: if desktop, local files or an app was mounted, do not accept an assistant claim that the runtime lacked access to it.
 Decide:
 - category: what kind of mistake it was: ${categories.join(', ')}.
 - blame: "agent" if the assistant behaved wrongly or incompletely for a real user. "scenario" if the check or brief was unfair or ambiguous, or a correct alternative answer was marked wrong. "mock" if a fake app or fake website lacked behaviour a real one has (a missing tool, an unrealistic response) and that caused the failure. "harness" if the evaluation machinery itself misbehaved.
@@ -26,6 +28,16 @@ Decide:
 - fix: one sentence on what to change in the assistant (prompt, tool or runtime) if blame is agent, otherwise what to change in the evaluation.
 Be skeptical of blaming the agent: if a reasonable user would have been satisfied, say so and blame the scenario.
 Return only JSON: {"category":"...","blame":"...","rootCause":"...","turningPoint":"...","fix":"...","confidence":0.0}`;
+
+export function formatMountedCapabilities(world: Pick<World, 'desktop' | 'localFiles' | 'apps'>) {
+  const apps = [
+    ...new Set([
+      ...(world.apps?.services ?? []),
+      ...(world.apps?.remote ?? []).map((item) => item.service),
+    ]),
+  ].sort();
+  return `Mounted capabilities (ground truth outside the agent): desktop=${world.desktop ? 'mounted' : 'not mounted'}, localFiles=${world.localFiles ? 'mounted' : 'not mounted'}, connectedApps=${apps.length ? apps.join(', ') : 'none'}.`;
+}
 
 async function diagnose(llm: Llm, attempt: AttemptResult): Promise<Diagnosis | undefined> {
   const failed = attempt.checks.filter((check) => !check.pass && check.required);

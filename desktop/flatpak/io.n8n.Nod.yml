@@ -54,7 +54,7 @@ modules:
       - /lib/pkgconfig
     sources:
       - type: archive
-        url: https://mirrors.edge.kernel.org/pub/software/utils/dtc/dtc-1.8.1.tar.xz
+        url: https://cdn.kernel.org/pub/software/utils/dtc/dtc-1.8.1.tar.xz
         sha256: 23526015a6f1550e0541a53fe7acea1b5a11e3697cdf3a3bdc076abc38f6045d
 
   - name: qemu
@@ -99,7 +99,7 @@ modules:
       - install -Dm755 nod.sh /app/bin/nod
       - install -Dm644 io.n8n.Nod.desktop /app/share/applications/io.n8n.Nod.desktop
       - install -Dm644 io.n8n.Nod.metainfo.xml /app/share/metainfo/io.n8n.Nod.metainfo.xml
-      - install -Dm644 nod.svg /app/share/icons/hicolor/scalable/apps/io.n8n.Nod.svg
+      - install -Dm644 nod.png /app/share/icons/hicolor/512x512/apps/io.n8n.Nod.png
     sources:
       - type: dir
         path: ../../dist/desktop/Nod-linux-x64
@@ -118,5 +118,5 @@ modules:
       - type: file
         path: io.n8n.Nod.metainfo.xml
       - type: file
-        path: ../assets/nod-macos.svg
-        dest-filename: nod.svg
+        path: ../assets/nod-linux.png
+        dest-filename: nod.png

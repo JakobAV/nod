@@ -1,7 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import { Bug } from '../../components/icons';
 import { onboardingSteps, type OnboardingStep } from '../../../shared/onboarding';
-import { NodGlyph } from '../../components/motion';
 import { Button } from '../../components/ui';
 
 const stepNames: Record<OnboardingStep, string> = {
@@ -37,7 +36,7 @@ export function OnboardingFrame({
       {!welcome && (
         <header className="ob-header">
           <div className="ob-brand">
-            <NodGlyph mode="still" />
+            <img src="/favicon.png" alt="" width={32} height={32} />
             <span>Nod</span>
           </div>
           <div

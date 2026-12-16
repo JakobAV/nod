@@ -18,8 +18,6 @@ type TimePickerProps = {
   onChange: (value: string) => void;
   disabled?: boolean;
   invalid?: boolean;
-  changed?: boolean;
-  savedValue?: string;
 };
 
 function parseTime(value: string) {
@@ -60,13 +58,10 @@ export function TimePicker({
   onChange,
   disabled = false,
   invalid = false,
-  changed = false,
-  savedValue,
 }: TimePickerProps) {
   const twelveHour = usesTwelveHourClock(format);
   const hintId = useId();
-  const editedId = useId();
-  const initial = parseTime(value) ?? parseTime(savedValue ?? '') ?? '00:00';
+  const initial = parseTime(value) ?? '00:00';
   const committed = useRef(initial);
   const [draft, setDraft] = useState(() => parts(initial, twelveHour));
   const draftRef = useRef(draft);
@@ -77,12 +72,11 @@ export function TimePicker({
   const minutesRef = useRef<HTMLInputElement>(null);
   const selectFrame = useRef(0);
   const selected = parseTime(value) ?? committed.current;
-  const saved = parseTime(savedValue ?? '');
   const period = periodOf(selected);
   const nextPeriodTime = `${String((Number(selected.slice(0, 2)) + 12) % 24).padStart(2, '0')}:${selected.slice(3)}`;
   const shownPeriod = formatClockPeriod(selected, format) || period;
   const shownNextPeriod = formatClockPeriod(nextPeriodTime, format) || periodOf(nextPeriodTime);
-  const description = hintId + (changed ? ` ${editedId}` : '');
+  const description = hintId;
   const choices = [
     ...new Set([
       ...Array.from(
@@ -300,14 +294,11 @@ export function TimePicker({
   }
 
   return (
-    <div className="field settings-time-field" data-changed={changed || undefined}>
+    <div className="field settings-time-field">
       <div className="settings-time-heading">
         <label className="field-label" id={`${id}-label`} htmlFor={id}>
           {label}
         </label>
-        <span className="settings-time-edited" id={editedId}>
-          {changed ? (saved ? `Was ${formatClockTime(saved, format)}` : 'Edited') : ''}
-        </span>
       </div>
       <div
         className="settings-time-control"

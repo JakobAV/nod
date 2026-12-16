@@ -9,6 +9,7 @@ import { errorMessage } from '../lib/api';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { sessionStore } from '../lib/session';
 import { Switch } from './check-controls';
+import { SettingRow } from './setting-row';
 import { Button, Notice } from './ui';
 import { analyticsForCurrentSession } from '../lib/analytics';
 
@@ -111,37 +112,38 @@ export function BrowserNotificationSettings({ ownerId }: { ownerId: string }) {
   if (desktopSettingsAvailable()) return null;
   return (
     <section className="account-region" aria-label="Notifications">
-      <div className="account-preference-row">
-        <span>Notifications</span>
+      <SettingRow
+        label="Notifications"
+        description={
+          !choice.available
+            ? 'Notifications need a supported browser and a secure connection.'
+            : choice.permission === 'denied'
+              ? 'Blocked by your browser. Allow notifications for this site in your browser settings.'
+              : choice.permission === 'default'
+                ? 'Allow notifications for new replies.'
+                : choice.enabled
+                  ? 'New replies appear while you’re away. Keep this tab open.'
+                  : 'Get notified about new replies. Keep this tab open.'
+        }
+      >
         <Switch
           checked={choice.enabled}
           disabled={choice.busy || !choice.available || choice.permission === 'denied'}
           aria-label="Notifications"
           onCheckedChange={(enabled) => void choice.change(enabled)}
         />
-      </div>
-      <p className="field-hint">
-        {!choice.available
-          ? 'Notifications need a supported browser and a secure connection.'
-          : choice.permission === 'denied'
-            ? 'Blocked by your browser. Allow notifications for this site in your browser settings.'
-            : choice.permission === 'default'
-              ? 'Allow notifications for new replies.'
-              : choice.enabled
-                ? 'New replies appear while you’re away. Keep this tab open.'
-                : 'Get notified about new replies. Keep this tab open.'}
-      </p>
+      </SettingRow>
       {choice.enabled && (
-        <div className="account-settings-actions">
+        <SettingRow label="Test notification" description="Check that notifications reach you.">
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={choice.busy}
             onClick={() => void choice.change(true)}
           >
             Send test notification
           </Button>
-        </div>
+        </SettingRow>
       )}
       {choice.error && <Notice>{choice.error}</Notice>}
     </section>

@@ -102,13 +102,11 @@ export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: s
   };
   return {
     save,
-    async bound(
-      message: Parameters<typeof estimateTokens>[0],
-      limit: number,
+    async shrink(
+      message: Extract<Parameters<typeof estimateTokens>[0], { content: unknown }>,
+      size: number,
       signal?: AbortSignal,
     ) {
-      if (message.role === 'system' || !('content' in message) || estimateTokens(message) <= limit)
-        return message;
       const content =
         typeof message.content === 'string'
           ? [{ type: 'text' as const, text: message.content }]
@@ -131,7 +129,7 @@ export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: s
               content: [...message.content.filter((part) => part.type !== 'text'), ...replacement],
             }
           : { ...message, content: replacement };
-      return estimateTokens(next) < estimateTokens(message) ? next : message;
+      return estimateTokens(next) < size ? next : message;
     },
   };
 }

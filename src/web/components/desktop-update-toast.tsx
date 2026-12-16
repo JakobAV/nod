@@ -19,7 +19,7 @@ const steps: Partial<Record<DesktopUpdateStatus['phase'], string>> = {
 
 export function DesktopUpdateToast() {
   const [status, setStatus] = useState<DesktopUpdateStatus>();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<{ version: string }>();
   const [failed, setFailed] = useState<{ key: string; message: string }>();
   const failure = status?.failure?.dismissed ? undefined : status?.failure;
   const statusKey = `${failure?.id ?? ''}:${status?.readyVersion ?? ''}`;
@@ -38,9 +38,9 @@ export function DesktopUpdateToast() {
     return unsubscribe;
   }, []);
 
-  const version = status?.readyVersion ?? '';
+  const version = status?.readyVersion ?? pending?.version ?? '';
   if (!status || (!failure && (!version || version === status.dismissedVersion))) return null;
-  const busy = pending || status.checking;
+  const busy = Boolean(pending) || status.checking;
   const step =
     status.phase === 'downloading' && status.progress !== undefined
       ? `Downloading ${status.progress}%`
@@ -89,11 +89,11 @@ export function DesktopUpdateToast() {
             size="sm"
             disabled={busy || (!failure && status.phase !== 'ready')}
             onClick={() => {
-              setPending(true);
+              setPending({ version });
               setFailed(undefined);
               void (failure ? retryDesktopUpdate(failure.id) : restartDesktopUpdate())
                 .catch((error) => setFailed({ key: statusKey, message: error.message }))
-                .finally(() => setPending(false));
+                .finally(() => setPending(undefined));
             }}
           >
             {busy

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeepOutList } from './keep-out-list';
 import { Switch } from './check-controls';
+import { SettingRow } from './setting-row';
 import { Button, Notice } from './ui';
 import { api, errorMessage, post } from '../lib/api';
 import { usePageData } from '../hooks/use-page-data';
@@ -77,8 +78,10 @@ export function ComputerUseSettings() {
   return (
     <>
       <section className="account-region">
-        <div className="account-preference-row">
-          <span>{label}</span>
+        <SettingRow
+          label={label}
+          description={`Experimental. Nod opens an app only when your request names it or needs it, and asks before a step that sends, saves over, deletes or buys anything. Browsers and code editors stay view-only; known terminals, system settings, ${fileManager} and password managers are never used. To keep Nod out of any other app, tell Nod.`}
+        >
           <Switch
             checked={data.enabled}
             disabled={busy}
@@ -89,13 +92,7 @@ export function ComputerUseSettings() {
               )
             }
           />
-        </div>
-        <p className="field-hint">
-          Experimental. Nod opens an app only when your request names it or needs it, and asks
-          before a step that sends, saves over, deletes or buys anything. Browsers and code editors
-          stay view-only; known terminals, system settings, {fileManager} and password managers are
-          never used. To keep Nod out of any other app, tell Nod.
-        </p>
+        </SettingRow>
       </section>
       {data.enabled && data.platform === 'linux' && !data.permissions.ready && (
         <section className="account-region">
@@ -109,8 +106,23 @@ export function ComputerUseSettings() {
       {data.enabled &&
         permissions.map((which) => (
           <section key={which} className="account-region">
-            <div className="account-preference-row">
-              <span>{permissionText[which].label}</span>
+            <SettingRow
+              label={permissionText[which].label}
+              description={
+                <>
+                  {permissionText[which].hint}
+                  {mac && data.permissions[which] !== 'granted' && (
+                    <>
+                      {
+                        ' macOS opens System Settings, Privacy & Security; turn on Nod there, then come back.'
+                      }
+                      {which === 'screen' &&
+                        ' If you already turned it on, quit and reopen Nod; macOS applies it only after a restart.'}
+                    </>
+                  )}
+                </>
+              }
+            >
               {data.permissions[which] === 'granted' ? (
                 <span className="field-hint">Allowed</span>
               ) : !mac ? (
@@ -125,19 +137,7 @@ export function ComputerUseSettings() {
                   Allow
                 </Button>
               )}
-            </div>
-            <p className="field-hint">
-              {permissionText[which].hint}
-              {mac && data.permissions[which] !== 'granted' && (
-                <>
-                  {
-                    ' macOS opens System Settings, Privacy & Security; turn on Nod there, then come back.'
-                  }
-                  {which === 'screen' &&
-                    ' If you already turned it on, quit and reopen Nod; macOS applies it only after a restart.'}
-                </>
-              )}
-            </p>
+            </SettingRow>
           </section>
         ))}
       {data.keptOut.length > 0 && (

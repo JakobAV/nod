@@ -138,7 +138,13 @@ function failure(message: string, statusCode = 400) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-function status(row: Row): TaskStatus {
+export function taskStatus(row: {
+  state: 'open' | 'done' | 'cancelled';
+  turn_status: string | null;
+  answered: boolean;
+  waiting_for: unknown[];
+  next_check: Date | null;
+}): TaskStatus {
   if (row.state !== 'open') return row.state;
   if (row.turn_status === 'queued') return 'queued';
   if (row.turn_status === 'running') return 'working';
@@ -239,7 +245,7 @@ export function createTasks(options: {
       )
     ).rows;
     return rows.map((row) => {
-      const value = status(row);
+      const value = taskStatus(row);
       const open = row.state === 'open';
       return {
         id: row.id,
@@ -467,7 +473,9 @@ export function createTasks(options: {
           )
         ).rowCount;
       if (!bound)
-        throw failure('That task is closed. To continue it, reply to one of its messages.');
+        throw failure(
+          'That task is closed. Call task start for a new task, or the owner can reply directly to one of that task’s messages.',
+        );
     }
     const turnId = await enqueueTurn(text, {
       source: 'task',
@@ -621,7 +629,8 @@ export function createTasks(options: {
             ).rows[0]
           : undefined;
       const startMessage = request.message ?? request.now ?? request.title;
-      const messageId = current.proactive
+      const silentStart = current.proactive || turn.scheduledRun;
+      const messageId = silentStart
         ? null
         : prior && resemblesTaskAcknowledgement(prior.text, startMessage, priorHandoff)
           ? prior.id

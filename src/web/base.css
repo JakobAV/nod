@@ -199,7 +199,24 @@ a svg {
   text-align: center;
 }
 
-.server-access-header > .ob-glyph {
+.brand-glyph {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.brand-glyph-small {
+  width: 24px;
+  height: 24px;
+}
+.brand-glyph img {
+  width: 100%;
+  height: 100%;
+}
+
+.server-access-header > .brand-glyph {
+  width: 72px;
+  height: 72px;
   margin-bottom: 12px;
 }
 

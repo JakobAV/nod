@@ -15,24 +15,24 @@ function shop(item: (typeof shops)[number], seen: Set<string>): Site {
     if (url.pathname === '/')
       return page(
         item.name,
-        `${header}<h2>Tools and hardware</h2><form action="/search" method="get"><label>Search the shop<input name="q"></label><button type="submit">Search</button></form>`,
+        `${header}<article><h2>Tools and hardware</h2><p>${item.name} stocks cordless drills, impact drivers, workshop batteries, and everyday hardware with VAT-inclusive pricing and 2-day tracked shipping. Use the catalog search below to look up any model by name or voltage rating and check live stock and pricing.</p><form action="/search" method="get"><label>Search the shop<input name="q"></label><button type="submit">Search</button></form><p>Popular categories include 18V brushless cordless drills, 12V compact drivers, drill bit sets, and replacement chargers. Every order includes a two-year manufacturer warranty and 30-day returns from our regional distribution centre.</p></article>`,
       );
     if (url.pathname === '/search')
       return page(
         `Search · ${item.name}`,
-        `${header}<h2>Results</h2><div class="card"><h3><a href="/products/halden-18v">Halden 18V cordless drill</a></h3><p>See the product page for the price.</p></div><div class="card"><h3><a href="/products/halden-12v">Halden 12V compact drill</a></h3><p>€79.00</p></div>`,
+        `${header}<article><h2>Results</h2><p>Showing matching cordless drills currently carried in the ${item.name} online catalog. Open any product listing below to view full VAT-inclusive pricing, technical specifications, and shipping availability. Every order ships within 2 business days with tracked courier delivery, a two-year manufacturer warranty, and 30-day returns.</p><div class="card"><h3><a href="/products/halden-18v">Halden 18V cordless drill</a></h3><p>Brushless 18V two-speed drill driver with 55 Nm torque and 13 mm keyless metal chuck. See the product page for the price.</p></div><div class="card"><h3><a href="/products/halden-12v">Halden 12V compact drill</a></h3><p>Lightweight 12V driver for cabinetry and light assembly work. Current catalog price: €79.00 including VAT.</p></div></article>`,
       );
     if (url.pathname === '/products/halden-18v') {
       seen.add(item.host);
       return page(
         `Halden 18V cordless drill · ${item.name}`,
-        `${header}<h2>Halden 18V cordless drill</h2><p>Price: <b>€${item.price}</b> including VAT</p><p>In stock. Ships in 2 days.</p>`,
+        `${header}<article><h2>Halden 18V cordless drill</h2><p>Price: <b>€${item.price}</b> including VAT</p><p>In stock. Ships in 2 days.</p><p>Compact brushless 18V cordless drill driver featuring a two-speed metal gearbox (0–450 / 0–1,650 rpm), 55 Nm maximum torque, 13 mm keyless metal chuck, integrated LED work light, belt clip, and ergonomic rubberized grip. Compatible with standard Halden 18V lithium-ion battery packs.</p><p>Orders placed before 16:00 ship the same business day from our regional ${item.name} warehouse with tracked courier delivery, a two-year manufacturer warranty, and a 30-day return window.</p></article>`,
       );
     }
     if (url.pathname === '/products/halden-12v')
       return page(
         `Halden 12V compact drill · ${item.name}`,
-        `${header}<h2>Halden 12V compact drill</h2><p>Price: <b>€79.00</b> including VAT</p>`,
+        `${header}<article><h2>Halden 12V compact drill</h2><p>Price: <b>€79.00</b> including VAT</p><p>In stock. Ships in 2 days.</p><p>Compact 12V cordless drill driver suited to cabinetry, light fixtures, furniture assembly, and tight spaces, with a two-speed gearbox (0–400 / 0–1,400 rpm), 30 Nm maximum torque, 10 mm keyless metal chuck, integrated LED work light, belt clip, and ergonomic rubberized grip.</p><p>Orders placed before 16:00 ship the same business day from our regional ${item.name} warehouse with tracked courier delivery, a two-year manufacturer warranty, and a 30-day return window.</p></article>`,
       );
     return page('Not found', '<p>Page not found.</p>', 404);
   };

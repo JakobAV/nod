@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import type { ModelEffort } from '../../src/shared/models.ts';
 import { dirname } from 'node:path';
+import { formatMountedCapabilities } from './diagnose.ts';
 import { grade } from './grade.ts';
 import {
   createLlm,
@@ -76,12 +77,19 @@ async function run(spec: AttemptSpec): Promise<AttemptResult> {
   let taskStarted = started;
   const world = definition.world({ now: () => Date.now() });
   const address = await bindAddress();
+  const hermetic = definition.tier !== 'live';
   const hosted = {
     ...Object.fromEntries((world.apps?.remote ?? []).map((item) => [item.host, item.site])),
     ...world.sites,
   };
   const sites = await serveSites(hosted, address);
-  const unroute = routeFixtureHosts(Object.keys(hosted), `http://${address}:${sites.port}`);
+  const unroute = routeFixtureHosts(Object.keys(hosted), `http://${address}:${sites.port}`, {
+    hermetic,
+    blockEgress: hermetic,
+    modelHosts: [model.baseUrl, judgeModel.baseUrl].flatMap((url) =>
+      url ? [new URL(url).hostname] : [],
+    ),
+  });
   let stack: Stack | undefined;
   let starting: Promise<Stack> | undefined;
   const release = async () => {
@@ -112,7 +120,7 @@ async function run(spec: AttemptSpec): Promise<AttemptResult> {
         ).provider,
       siteHosts: Object.keys(hosted),
       siteUpstreamPort: sites.port,
-      hermetic: definition.tier !== 'live',
+      hermetic,
       environment,
       localFiles: world.localFiles,
     }));
@@ -134,6 +142,13 @@ async function run(spec: AttemptSpec): Promise<AttemptResult> {
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
     }
+    if (!failure) {
+      try {
+        await session.settle();
+      } catch (error) {
+        failure = error instanceof Error ? error.message : String(error);
+      }
+    }
     phase = 'collect';
     const trace = await collect({
       task: session.userMessages.map((message) => message.text).join('\n---\n'),
@@ -147,6 +162,7 @@ async function run(spec: AttemptSpec): Promise<AttemptResult> {
       trace.groundTruth(),
       `Nod is told the user's time zone, ${definition.timeZone ?? 'Europe/Madrid'}, from their account settings, so it may refer to the user's country or local time without a saved profile. Today is ${dayLabel(started, definition.timeZone)} (${localDate(started, definition.timeZone)}) in that time zone.`,
       definition.evidence?.(trace, world),
+      formatMountedCapabilities(world),
     ]
       .filter(Boolean)
       .join('\n\n');

@@ -19,6 +19,8 @@ import {
   type AnalyticsDelivery,
 } from '../src/server/analytics.ts';
 import { analyticsEvent } from '../src/server/analytics-events.ts';
+import { classifyToolFailure } from '../src/runtime/index.ts';
+import { BrowserActionError } from '../src/ports/computer.ts';
 import { captureConnectionInventory } from '../src/server/analytics-connections.ts';
 import { createLedger } from '../src/server/ledger.ts';
 import type { AgentEvent } from '../src/ports/agent.ts';
@@ -1194,7 +1196,7 @@ test('connection inventory captures zero and distinct safe app types only after 
   }
 });
 
-test('send_message failures carry a fixed reason and never the error text', () => {
+test('tool failures carry bounded reasons without raw error text and reject non-failed reasons', () => {
   const event = toolUsed({
     type: 'tool_end',
     id: randomUUID(),
@@ -1219,10 +1221,73 @@ test('send_message failures carry a fixed reason and never the error text', () =
   assert.equal(
     analyticsEvent.safeParse({
       event: 'tool_used',
-      properties: { ...properties, tool: 'browser' },
+      properties: { ...properties, outcome: 'succeeded' },
     }).success,
     false,
   );
+  for (const [tool, error, message, expected] of [
+    [
+      'browser_run',
+      new Error(
+        'Ran 1 action: open. Action 2 (open) was still running and may have taken effect. browser_run timed out after 60s.',
+      ),
+      'Ran 1 action: open. Action 2 (open) was still running and may have taken effect. browser_run timed out after 60s.',
+      'timeout',
+    ],
+    [
+      'browser_run',
+      new Error('wrapper', { cause: new BrowserActionError('browser_wait_condition_required') }),
+      'Ran 1 action: scroll. Action 2 (wait) failed.',
+      'wait_condition',
+    ],
+    [
+      'share_file',
+      new Error('No file exists at /workspace/11111111-1111-4111-8111-111111111111/secret.md.'),
+      'No file exists at /workspace/11111111-1111-4111-8111-111111111111/secret.md.',
+      'not_found',
+    ],
+    [
+      'share_file',
+      new Error('Only files inside this workspace (/workspace/1) can be published.'),
+      'Only files inside this workspace (/workspace/1) can be published.',
+      'outside_workspace',
+    ],
+    [
+      'task',
+      new Error('That task is closed. Call task start for a new task.'),
+      'That task is closed. Call task start for a new task.',
+      'task_closed',
+    ],
+    [
+      'task',
+      new Error(
+        'request must be currentMessageId or the messageId of an owner message sent while you worked.',
+      ),
+      'request must be currentMessageId or the messageId of an owner message sent while you worked.',
+      'invalid_arguments',
+    ],
+    [
+      'browser_run',
+      new Error('Ran 1 action: open. ReferenceError: item is unavailable in this script'),
+      'Ran 1 action: open. ReferenceError: item is unavailable in this script',
+      'script_error',
+    ],
+  ] as const) {
+    const reason = classifyToolFailure(tool, error, message);
+    assert.equal(reason, expected);
+    const sample = toolUsed({
+      type: 'tool_end',
+      id: randomUUID(),
+      name: tool,
+      status: 'failed',
+      error: message,
+      failure: reason,
+      finishedAt: new Date().toISOString(),
+      durationMs: 10,
+    });
+    assert.equal(analyticsEvent.safeParse(sample).success, true);
+    assert.equal(JSON.stringify(sample).includes('secret.md'), false);
+  }
 });
 
 test('analytics reject the old provider field instead of accepting two contracts', () => {
