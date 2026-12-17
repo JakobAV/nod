@@ -1,0 +1,34 @@
+---
+import Avatar from './avatar.astro';
+import Icon from './icon.astro';
+
+type Props = {
+  step?: string;
+  hidden?: boolean;
+  avatar?: ImageMetadata;
+  paper?: { character: string; color: string };
+};
+
+const { step = '', hidden = false, avatar, paper = { character: 'nod', color: 'pink' } } = Astro.props;
+---
+
+<div
+  class="thinking"
+  hidden={hidden}
+  data-np-working
+  data-np-paper={`${paper.character}:${paper.color}`}
+>
+  <Avatar size="md" src={avatar} />
+  <div class="working-details">
+    <div class="working-text">
+      <div>
+        <span class="live-line">
+          <span class="live-line-summary">
+            <span class="live-line-current" data-np-step>{step}</span>
+            <Icon name="chevron-down" size={12} />
+          </span>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>

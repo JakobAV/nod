@@ -1,0 +1,74 @@
+---
+import owl from '../../../assets/preview/owl-avatar.webp';
+import duck from '../../../assets/preview/duck-avatar.webp';
+import fox from '../../../assets/preview/fox-avatar.webp';
+import AppWindow from '../app-window.astro';
+import ChatHeader from '../chat-header.astro';
+import ChatPage from '../chat-page.astro';
+import Composer from '../composer.astro';
+import DayDivider from '../day-divider.astro';
+import Player from '../player.astro';
+import PreviewStage from '../preview-stage.astro';
+import Sidebar from '../sidebar.astro';
+import SidebarChat from '../sidebar-chat.astro';
+import Working from '../working.astro';
+import type { PreviewScript } from '../script';
+
+type Chat = 'nod' | 'scout' | 'quill' | 'penny';
+
+type Props = {
+  chat: Chat;
+  script: PreviewScript;
+  label: string;
+  subs?: Partial<Record<Chat, string>>;
+  focus?: { x: number; y: number; width: number; height: number; zoom?: number; rounded?: boolean };
+  align?: 'center' | 'end';
+  width?: number;
+  class?: string;
+};
+
+const team = {
+  nod: { name: 'Nod', avatar: undefined, paper: undefined, tone: undefined, sub: 'Ask me anything' },
+  scout: { name: 'Scout', avatar: fox, paper: { character: 'fox', color: 'tangerine' }, tone: 'tangerine', sub: 'Finds new leads' },
+  quill: { name: 'Quill', avatar: owl, paper: { character: 'owl', color: 'mint' }, tone: 'mint', sub: 'LinkedIn drafts every Sunday' },
+  penny: { name: 'Penny', avatar: duck, paper: { character: 'duck', color: 'butter' }, tone: 'butter', sub: 'Bills, receipts and invoices' },
+} as const;
+
+const { chat, script, label, subs = {}, focus, align, width } = Astro.props;
+const current = team[chat];
+const bots = (['scout', 'quill', 'penny'] as const).map((id) => ({ id, ...team[id] }));
+---
+
+<Player script={script}>
+  <PreviewStage class={Astro.props.class} label={label} focus={focus} align={align} width={width}>
+    <AppWindow tone={current.tone}>
+      <Sidebar slot="sidebar">
+        <SidebarChat main current={chat === 'nod'} id="nod" name="Nod" sub={subs.nod ?? team.nod.sub} />
+        <hr class="bot-divider" aria-hidden="true" />
+        <div class="bot-list">
+          {
+            bots.map((bot) => (
+              <SidebarChat
+                id={bot.id}
+                name={bot.name}
+                sub={subs[bot.id] ?? bot.sub}
+                avatar={bot.avatar}
+                current={chat === bot.id}
+              />
+            ))
+          }
+        </div>
+      </Sidebar>
+      <ChatPage>
+        <ChatHeader slot="header" name={current.name} avatar={current.avatar} />
+        <DayDivider label="Today" />
+        <Working hidden avatar={current.avatar} paper={current.paper} />
+        <Composer
+          slot="composer"
+          placeholder={`Message ${current.name}…`}
+          workingPlaceholder={`Send another message to ${current.name}…`}
+        />
+      </ChatPage>
+    </AppWindow>
+  </PreviewStage>
+</Player>

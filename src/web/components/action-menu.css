@@ -47,11 +47,11 @@
   flex: none;
 }
 .action-menu-item > svg {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .action-menu-item small {
   display: block;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 :is(.action-menu-surface, .menu-list) > [role^='menuitem']:focus-visible,

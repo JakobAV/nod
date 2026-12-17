@@ -1,5 +1,5 @@
 .chart-content {
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: var(--text-control);
   font-variant-numeric: tabular-nums;
 }
@@ -29,7 +29,7 @@
 .chart-measure,
 .chart-reading-unit,
 .chart-axis-label {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .chart-reading-unit {
@@ -57,12 +57,12 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--foreground);
+  color: var(--color-text);
   text-align: left;
   cursor: pointer;
 }
 .chart-legend button:not([data-pressed]) {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   text-decoration: line-through;
 }
 .chart-legend button:not([data-pressed]) i {
@@ -88,9 +88,9 @@
   width: max-content;
   max-width: min(260px, calc(100% - 24px));
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--card-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
   box-shadow: var(--shadow-sm);
   pointer-events: none;
   font-size: 12px;
@@ -119,7 +119,7 @@
   display: flex;
   align-items: baseline;
   gap: 6px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .chart-reading dt i {
   flex: 0 0 7px;
@@ -144,21 +144,21 @@
   cursor: crosshair;
 }
 .presentation-chart text {
-  fill: var(--muted-foreground);
+  fill: var(--color-text-tertiary);
   font-family: inherit;
   font-size: 11px;
 }
 .chart-gridline {
-  stroke: var(--border);
+  stroke: var(--color-border-secondary);
   stroke-width: 1;
 }
 .chart-baseline {
-  stroke: var(--muted-foreground);
+  stroke: var(--color-text-tertiary);
   stroke-width: 1;
   opacity: 0.55;
 }
 .chart-crosshair {
-  stroke: var(--muted-foreground);
+  stroke: var(--color-text-tertiary);
   stroke-dasharray: 3 5;
   opacity: 0.65;
 }
@@ -171,7 +171,7 @@
   padding: 8px 0;
   border: 0;
   border-radius: 4px;
-  color: var(--foreground);
+  color: var(--color-text);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -196,7 +196,7 @@
   display: flex;
   justify-content: space-between;
   padding-top: 5px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 11px;
 }
 .chart-radial-layout {
@@ -243,7 +243,7 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   line-height: 1.35;
   text-align: center;
@@ -264,7 +264,7 @@
   padding: 7px 0;
   border: 0;
   border-radius: 4px;
-  color: var(--foreground);
+  color: var(--color-text);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -288,7 +288,7 @@
 }
 .chart-slice-value small {
   min-width: 40px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 11px;
   text-align: right;
 }

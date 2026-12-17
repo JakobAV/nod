@@ -3,11 +3,11 @@
   gap: 16px;
 }
 .ob-personal-muted {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .ob-personal-manage {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .ob-personal-retry {
   display: flex;

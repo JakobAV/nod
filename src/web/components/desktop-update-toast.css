@@ -24,10 +24,10 @@
   width: min(360px, calc(100vw - 32px));
 
   padding: 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--card-radius);
-  background: var(--surface-overlay);
-  color: var(--foreground);
+  background: var(--color-bg-overlay);
+  color: var(--color-text);
   box-shadow: var(--shadow-menu);
   font-size: var(--text-control);
 }
@@ -50,7 +50,7 @@
 }
 .desktop-update-toast-content p {
   margin: 4px 0 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   line-height: 1.5;
 }
 .desktop-update-toast-content p[role='alert'] {
@@ -60,7 +60,7 @@
   overflow-wrap: anywhere;
 }
 .desktop-update-toast-content a {
-  color: var(--foreground);
+  color: var(--color-text);
   text-decoration: underline;
 }
 .desktop-update-toast-actions {

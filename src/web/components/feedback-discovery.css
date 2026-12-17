@@ -3,8 +3,8 @@
 }
 
 .feedback-discovery-hint {
-  --hint-background: var(--surface);
-  --hint-border: var(--border);
+  --hint-background: var(--color-bg-raised);
+  --hint-border: var(--color-border-secondary);
   position: relative;
   width: 280px;
   max-width: calc(100vw - 24px);
@@ -13,7 +13,7 @@
   border-left: 3px solid var(--brand-pink);
   border-radius: 14px;
   padding-left: 16px;
-  color: var(--foreground);
+  color: var(--color-text);
   background: var(--hint-background);
   box-shadow: 0 5px 20px var(--shadow-overlay);
   animation: feedback-hint-in 220ms ease-out both;
@@ -57,7 +57,7 @@ body:has(.artifact-drawer.is-overlay) .feedback-discovery-hint {
 
 .feedback-discovery-hint p {
   margin: 7px 0 0;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 19px;
 }
@@ -73,18 +73,18 @@ body:has(.artifact-drawer.is-overlay) .feedback-discovery-hint {
   padding: 0;
   border: 0;
   border-radius: 6px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   background: transparent;
   cursor: pointer;
 }
 
 .feedback-discovery-dismiss:hover {
-  color: var(--foreground);
+  color: var(--color-text);
   background: var(--hover);
 }
 
 .chat-report-button[data-discovery] {
-  color: var(--foreground);
+  color: var(--color-text);
   background: var(--accent-soft);
   animation: feedback-control-notice 900ms ease-out 1;
 }

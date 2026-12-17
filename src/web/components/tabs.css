@@ -18,20 +18,20 @@
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font: inherit;
   font-size: var(--text-control);
   line-height: 20px;
   white-space: nowrap;
   cursor: pointer;
 }
-.tabs-tab:hover:not([data-disabled]) {
+.tabs-tab:hover:not([data-disabled], [data-active]) {
   background: var(--nav-hover);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .tabs-tab[data-active] {
   background: var(--accent-soft);
-  color: var(--foreground);
+  color: var(--color-text);
   font-weight: 500;
 }
 .tabs-tab:focus-visible {
@@ -47,7 +47,7 @@
   padding: 0 4px;
   border-radius: var(--radius-full);
   background: var(--control);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 10px;
   font-weight: 500;
   line-height: 20px;
@@ -55,13 +55,13 @@
   font-variant-numeric: tabular-nums;
 }
 .tabs-tab[data-active] .tabs-count {
-  background: var(--surface);
+  background: var(--color-bg-raised);
   color: var(--accent);
 }
 .tabs-underline {
   align-items: stretch;
   gap: 24px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border-secondary);
 }
 .tabs-underline .tabs-tab {
   position: relative;

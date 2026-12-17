@@ -48,7 +48,7 @@
   - panel `#f1f1f1` with a debossed inset shadow.
 - **Fonts:**
   - n8n Baumer Uniwidth for headlines and in-video text, and Baumer Mono for eyebrows and pills (landing page style);
-  - Geist and Geist Mono inside app windows and terminals (the app's real fonts);
+  - Inter and Geist Mono inside app windows and terminals (the app's real fonts);
   - the system font for macOS dialogs, notifications and Finder.
 - **Glyph:** a ring plus a pink dot (`viewBox 0 0 21 21`, circle at 9,12 with r 7.375 and stroke 3.25, dot at 17,4 with r 3.45). The "nod" motion rotates the dot 46° around (9,12) and back over about 0.6–0.95 s.
 - **Backgrounds:** the dot-grid frame behind headlines (`assets/dot-grid.svg` at 10 px), and the square paper collage (`assets/collage.png`) behind app scenes with a 0.2 black shade, Ken Burns from 1.02× to 1.10×.

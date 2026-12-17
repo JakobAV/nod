@@ -21,7 +21,7 @@
   min-height: 44px;
 }
 .app-discovery-dialog form > p {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -42,7 +42,7 @@
   font-size: var(--text-control);
 }
 .app-discovery-path > span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .app-discovery-path > strong {
@@ -50,7 +50,7 @@
 }
 .app-discovery-methods {
   font-size: var(--text-control);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .app-discovery-methods summary {
   cursor: pointer;
@@ -71,7 +71,7 @@
 }
 .app-discovery-heading p {
   margin: 6px 0 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   line-height: 1.5;
 }
@@ -89,7 +89,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
 }
 .app-discovery-details {

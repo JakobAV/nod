@@ -12,7 +12,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -31,20 +31,20 @@
   font-size: 12px;
 }
 .places-view .button[data-pressed] {
-  background: var(--surface);
-  color: var(--foreground);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }
 .places-layout {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-  border-block: 1px solid var(--border);
+  border-block: 1px solid var(--color-border-secondary);
 }
 .places-map {
   position: relative;
   min-height: 240px;
   overflow: hidden;
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
 }
 .places-map iframe {
   position: absolute;
@@ -57,13 +57,13 @@
   position: absolute;
   bottom: 10px;
   left: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 10px;
 }
 .places-plot {
   position: absolute;
   inset: 12px 8px 28px;
-  background-image: radial-gradient(var(--border) 1px, transparent 1px);
+  background-image: radial-gradient(var(--color-border-secondary) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 .place-marker-group {
@@ -74,9 +74,9 @@
 }
 .place-marker-group.is-cluster {
   padding: 4px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: 22px;
-  background: var(--surface);
+  background: var(--color-bg-raised);
   box-shadow: var(--shadow-sm);
 }
 .place-marker-group:focus-within {
@@ -89,10 +89,10 @@
   min-width: 36px;
   height: 36px;
   padding: 0 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--radius-full);
-  color: var(--foreground);
-  background: var(--surface);
+  color: var(--color-text);
+  background: var(--color-bg-raised);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
   font-size: 12px;
@@ -125,7 +125,7 @@
   max-height: 320px;
   overflow: auto;
   list-style: none;
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--color-border-secondary);
   scrollbar-width: thin;
 }
 .places-list li {
@@ -142,7 +142,7 @@
   border: 0;
   border-radius: var(--control-radius);
   text-align: left;
-  color: var(--foreground);
+  color: var(--color-text);
   background: transparent;
   cursor: pointer;
   font: inherit;
@@ -160,7 +160,7 @@
   font-weight: 550;
 }
 .place-select span span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -170,14 +170,14 @@
   flex: 0 0 22px;
   height: 22px;
   border-radius: var(--radius-full);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   background: var(--control);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .place-select[aria-pressed='true'] .place-index {
   color: var(--accent);
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 .place-actions {
   display: flex;
@@ -194,7 +194,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .place-links {
   display: flex;
@@ -214,7 +214,7 @@
   .places-list {
     max-height: 240px;
     border-inline-start: 0;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--color-border-secondary);
   }
   .place-actions > span {
     flex-basis: 100%;

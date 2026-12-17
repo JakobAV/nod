@@ -20,7 +20,7 @@ export function setupResource(value) {
       !url.username &&
       !url.password &&
       !url.port &&
-      ['/index.html', '/launch.js', '/setup.js', '/setup.css', '/Geist-Variable.woff2'].includes(
+      ['/index.html', '/launch.js', '/setup.js', '/setup.css', '/InterVariable.woff2'].includes(
         url.pathname,
       )
     )

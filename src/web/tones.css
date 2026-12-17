@@ -1,0 +1,120 @@
+:is(.app-shell, .bot-tone)[data-tone='tangerine'] {
+  --tone-l: 0.79;
+  --tone-c: 0.14;
+  --tone-h: 55;
+}
+:is(.app-shell, .bot-tone)[data-tone='butter'] {
+  --tone-l: 0.88;
+  --tone-c: 0.14;
+  --tone-h: 96;
+}
+:is(.app-shell, .bot-tone)[data-tone='leaf'] {
+  --tone-l: 0.81;
+  --tone-c: 0.15;
+  --tone-h: 142;
+}
+:is(.app-shell, .bot-tone)[data-tone='mint'] {
+  --tone-l: 0.82;
+  --tone-c: 0.1;
+  --tone-h: 183;
+}
+:is(.app-shell, .bot-tone)[data-tone='sky'] {
+  --tone-l: 0.79;
+  --tone-c: 0.11;
+  --tone-h: 238;
+}
+:is(.app-shell, .bot-tone)[data-tone='iris'] {
+  --tone-l: 0.75;
+  --tone-c: 0.13;
+  --tone-h: 292;
+}
+:is(.app-shell, .bot-tone)[data-tone='ink'] {
+  --tone-l: 0.75;
+  --tone-c: 0;
+  --tone-h: 0;
+}
+
+:is(.app-shell, .bot-tone)[data-tone]:where(:not([data-tone='pink'])) {
+  --accent: oklch(0.44 calc(var(--tone-c) * 0.85) var(--tone-h));
+  --accent-soft: oklch(0.95 calc(var(--tone-c) * 0.25) var(--tone-h));
+  --accent-border: oklch(0.86 calc(var(--tone-c) * 0.5) var(--tone-h));
+  --link: var(--accent);
+  --link-hover: oklch(0.34 calc(var(--tone-c) * 0.8) var(--tone-h));
+  --ring: var(--accent);
+  --primary: oklch(var(--tone-l) var(--tone-c) var(--tone-h));
+  --primary-hover: oklch(0.9 calc(var(--tone-c) * 0.5) var(--tone-h));
+  --primary-pressed: oklch(0.86 calc(var(--tone-c) * 0.6) var(--tone-h));
+  --chat-sent: oklch(0.9 calc(var(--tone-c) * 0.45) var(--tone-h));
+  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--color-border-secondary));
+  --focus-halo: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
+  --selection: var(--chat-sent);
+  --chart-1: var(--primary);
+  --chart-3: var(--accent);
+  --chart-5: var(--accent-border);
+  --chart-7: var(--link-hover);
+  --chart-9: var(--chat-sent);
+  --chart-line-1: var(--accent);
+  --chart-line-3: color-mix(in srgb, var(--accent) 30%, var(--primary));
+}
+
+:root[data-theme='dark'] :is(.app-shell, .bot-tone)[data-tone]:where(:not([data-tone='pink'])) {
+  --accent: oklch(0.83 calc(var(--tone-c) * 0.85) var(--tone-h));
+  --accent-soft: oklch(0.32 calc(var(--tone-c) * 0.45) var(--tone-h));
+  --accent-border: oklch(0.42 calc(var(--tone-c) * 0.6) var(--tone-h));
+  --link-hover: oklch(0.92 calc(var(--tone-c) * 0.45) var(--tone-h));
+  --chat-sent: oklch(0.34 calc(var(--tone-c) * 0.55) var(--tone-h));
+}
+
+:is(.app-shell, .bot-tone)[data-tone='ink'] {
+  --accent: oklch(0.29 0 0);
+  --accent-soft: oklch(0.93 0 0);
+  --accent-border: oklch(0.84 0 0);
+  --link-hover: var(--black);
+  --primary: oklch(0.29 0 0);
+  --primary-hover: oklch(0.38 0 0);
+  --primary-pressed: oklch(0.45 0 0);
+  --primary-foreground: var(--white);
+  --chat-sent: oklch(0.29 0 0);
+  --chat-sent-foreground: var(--white);
+  --chat-sent-selection: oklch(0.46 0 0);
+  --selection: oklch(0.86 0 0);
+}
+
+:root[data-theme='dark'] :is(.app-shell, .bot-tone)[data-tone='ink'] {
+  --accent: oklch(0.93 0 0);
+  --accent-soft: oklch(0.33 0 0);
+  --accent-border: oklch(0.45 0 0);
+  --link-hover: var(--white);
+  --primary: oklch(0.93 0 0);
+  --primary-hover: oklch(0.85 0 0);
+  --primary-pressed: oklch(0.8 0 0);
+  --primary-foreground: var(--black);
+  --chat-sent: oklch(0.9 0 0);
+  --chat-sent-foreground: var(--black);
+  --chat-sent-selection: oklch(0.7 0 0);
+  --selection: oklch(0.42 0 0);
+}
+
+.app-shell[data-tone='ink'] .message-user .message-bubble {
+  --color-bg-page: var(--black);
+  --color-text-inverse: var(--black);
+  --color-text-secondary: var(--gray-30);
+  --color-text-tertiary: var(--gray-40);
+  --color-text-placeholder: var(--gray-50);
+}
+
+:root[data-theme='dark'] .app-shell[data-tone='ink'] .message-user .message-bubble {
+  --color-bg-page: var(--white);
+  --color-text-inverse: var(--white);
+  --color-text-secondary: var(--gray-80);
+  --color-text-tertiary: var(--gray-70);
+  --color-text-placeholder: var(--gray-60);
+}
+
+:where(:root:not([data-theme='dark']) [data-tone='ink']) .button-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+:where(:root:not([data-theme='dark']) [data-tone='ink']) .button-primary:active:not(:disabled) {
+  background: var(--primary-pressed);
+}

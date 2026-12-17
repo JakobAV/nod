@@ -6,10 +6,10 @@
   width: 360px;
   max-width: calc(100vw - 32px);
   padding: 18px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: 14px;
-  color: var(--foreground);
-  background: var(--surface);
+  color: var(--color-text);
+  background: var(--color-bg-raised);
   box-shadow: 0 5px 20px var(--shadow-overlay);
   animation: survey-card-in 220ms ease-out both;
 }
@@ -43,13 +43,13 @@
   padding: 0;
   border: 0;
   border-radius: 6px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   background: transparent;
   cursor: pointer;
 }
 
 .survey-card-close:hover {
-  color: var(--foreground);
+  color: var(--color-text);
   background: var(--hover);
 }
 
@@ -93,7 +93,7 @@
 
 .survey-card-hint {
   margin-top: -4px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   line-height: 16px;
 }
@@ -140,7 +140,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   line-height: 16px;
 }
@@ -150,7 +150,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   line-height: 16px;
 }

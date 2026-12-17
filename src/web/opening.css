@@ -8,8 +8,8 @@
   gap: 32px;
   box-sizing: border-box;
   padding: 12px 32px 24px;
-  background: var(--canvas);
-  color: var(--foreground);
+  background: var(--color-bg-page);
+  color: var(--color-text);
   font:
     var(--text-body)/1.5 system-ui,
     sans-serif;
@@ -17,7 +17,11 @@
 @media (min-width: 761px) {
   .opening-chat {
     padding-left: calc(32px + var(--opening-sidebar));
-    background: linear-gradient(90deg, var(--sidebar) var(--opening-sidebar), var(--canvas) 0);
+    background: linear-gradient(
+      90deg,
+      var(--color-bg-sidebar) var(--opening-sidebar),
+      var(--color-bg-page) 0
+    );
   }
 }
 .opening-chat > section,
@@ -39,7 +43,7 @@
   border-radius: var(--chat-radius);
   max-width: min(82%, 640px);
   width: fit-content;
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
 }
 .opening-chat > section .message-user {
   margin-left: auto;
@@ -49,13 +53,13 @@
 .opening-chat > div {
   padding: 12px;
   border-radius: 24px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-bg-raised);
+  border: 1px solid var(--color-border-secondary);
   box-shadow: var(--shadow-composer);
 }
 .opening-chat > div:focus-within {
-  border-color: var(--focus-border);
-  box-shadow: var(--shadow-composer), var(--focus-halo);
+  border-color: var(--border-composer-focus);
+  box-shadow: var(--shadow-composer-focus);
 }
 .opening-chat .composer-editor {
   min-height: 40px;
@@ -71,14 +75,14 @@
 }
 .opening-chat .composer-editor .is-editor-empty:first-child:before {
   content: attr(data-placeholder);
-  color: var(--muted-foreground);
+  color: var(--color-text-placeholder);
   float: left;
   height: 0;
   pointer-events: none;
 }
 .opening-chat span[role='status'] {
   font-size: 13px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   padding: 0 6px;
   line-height: 34px;
 }
@@ -107,14 +111,14 @@
   font-weight: 600;
   border-radius: 24px;
   padding: 6px 16px 6px 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-bg-raised);
+  border: 1px solid var(--color-border-secondary);
   box-shadow: var(--shadow-composer);
 }
 .opening-chat > section:before {
   display: block;
   content: '';
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
   margin: 25px 0 30px;
 }
 @media (max-width: 760px) {
@@ -138,7 +142,7 @@
 }
 .opening-chat article code {
   border-radius: 6px;
-  background: var(--border);
+  background: var(--color-border-secondary);
   font-size: 14px;
   padding: 0 6px;
 }

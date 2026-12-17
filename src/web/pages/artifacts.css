@@ -37,11 +37,11 @@
   margin-bottom: 28px;
 }
 .artifacts-type {
-  --tile: var(--surface-inset);
-  --tile-ink: var(--muted-foreground);
+  --tile: var(--color-bg-strong);
+  --tile-ink: var(--color-text-tertiary);
   display: grid;
   gap: 8px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-weight: 500;
   text-align: left;
@@ -104,7 +104,7 @@
 }
 .artifacts-type:hover,
 .artifacts-type[data-pressed] {
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .artifacts-type:hover .artifacts-type-tile {
   border-color: color-mix(in srgb, var(--tile-ink) 45%, transparent);
@@ -117,8 +117,8 @@
   display: block;
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-inset);
+  border-bottom: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-strong);
 }
 .artifacts-card-image img {
   display: block;
@@ -127,7 +127,7 @@
   object-fit: cover;
 }
 .artifacts-no-results {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .artifacts-grid {
   display: grid;
@@ -145,13 +145,13 @@
 .artifacts-card {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: 12px;
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 .artifacts-card:hover,
 .artifacts-card:focus-within {
-  border-color: var(--foreground);
+  border-color: var(--color-text);
 }
 .artifacts-card-open {
   display: grid;
@@ -167,9 +167,9 @@
   display: grid;
   place-items: center;
   aspect-ratio: 16 / 10;
-  color: var(--muted-foreground);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-inset);
+  color: var(--color-text-tertiary);
+  border-bottom: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-strong);
 }
 .artifacts-card-details {
   display: grid;
@@ -188,7 +188,7 @@
   align-items: center;
   gap: 6px;
   overflow: hidden;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -201,14 +201,14 @@
   margin-top: 32px;
 }
 .artifacts-empty-icon {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .artifacts-empty h2 {
   font-size: var(--text-body);
   font-weight: 600;
 }
 .artifacts-empty p {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .artifacts-grid.is-list {
   grid-template-columns: minmax(0, 1fr);
@@ -236,6 +236,6 @@
   width: 40px;
   height: 40px;
   border-radius: var(--control-radius);
-  background: var(--tile, var(--surface-inset));
-  color: var(--tile-ink, var(--muted-foreground));
+  background: var(--tile, var(--color-bg-strong));
+  color: var(--tile-ink, var(--color-text-tertiary));
 }

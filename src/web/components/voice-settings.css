@@ -42,7 +42,7 @@
 }
 .voice-picker-trigger > svg {
   flex: none;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .voice-settings .voice-sample {
   width: 36px;
@@ -65,13 +65,13 @@
   margin: 0 -6px 6px;
   padding: 8px 10px;
   border-radius: 18px 18px 0 0;
-  background: var(--surface-overlay);
+  background: var(--color-bg-overlay);
 }
 .voice-choice-group + .voice-choice-group,
 .voice-download-panel {
   margin-top: 5px;
   padding-top: 5px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .voice-choice-heading {
   display: flex;
@@ -81,7 +81,7 @@
   padding: 7px 10px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .voice-choice-heading .model-provider-logo,
 .voice-provider-option .model-provider-logo {
@@ -140,7 +140,7 @@
 .voice-provider-option > small {
   flex: none;
   font-size: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .voice-download-panel {
   display: grid;
@@ -167,7 +167,7 @@
   padding: 5px 10px;
   gap: 5px;
   border-radius: var(--radius-full);
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
   font-size: 12px;
 }
 .voice-choice-menu .voice-download-action:hover:not(:disabled) {
@@ -177,7 +177,7 @@
   height: 4px;
   overflow: hidden;
   border-radius: var(--radius-full);
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
   visibility: hidden;
 }
 .voice-download-progress[data-active='true'] {
@@ -191,9 +191,9 @@
 }
 .voice-choice-menu .voice-refresh-option {
   margin-top: 5px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
   font-size: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .voice-picker-error {
   margin: 0;
@@ -227,7 +227,7 @@
   overflow-wrap: anywhere;
 }
 .voice-connection-identity > small {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .voice-settings > .field-hint {

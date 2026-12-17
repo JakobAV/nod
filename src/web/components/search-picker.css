@@ -20,7 +20,7 @@
   height: 20px;
   padding: 0 4px;
   border-radius: var(--radius-full);
-  background: var(--surface-overlay);
+  background: var(--color-bg-overlay);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -84,19 +84,19 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--input);
+  border: 1px solid var(--color-border);
   border-radius: 5px;
   background: var(--input-background);
 }
 [aria-selected='true'] > .search-picker-checkbox {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--background);
+  color: var(--color-text-inverse);
 }
 .search-picker-empty {
   margin: 0;
   padding: 28px 16px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   line-height: 1.5;
   text-align: center;
@@ -111,7 +111,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 4px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 
 @media (max-width: 640px), (pointer: coarse) {

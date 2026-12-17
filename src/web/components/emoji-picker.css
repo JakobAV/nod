@@ -8,9 +8,9 @@
   height: min(360px, var(--available-height));
   max-width: calc(100vw - 16px);
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--menu-radius);
-  background: var(--surface-overlay);
+  background: var(--color-bg-overlay);
   box-shadow: var(--shadow-menu);
   overflow: hidden;
 }
@@ -40,7 +40,7 @@
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 24px;
   line-height: 1;
   cursor: pointer;
@@ -62,29 +62,29 @@
 
 .chat-reaction-strip .chat-reaction-more {
   background: var(--control);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 
 .chat-emoji-popover .EmojiPickerReact,
 .avatar-catalog .EmojiPickerReact {
-  --epr-bg-color: var(--surface-overlay);
-  --epr-text-color: var(--foreground);
+  --epr-bg-color: var(--color-bg-overlay);
+  --epr-text-color: var(--color-text);
   --epr-picker-border-color: transparent;
   --epr-picker-border-radius: var(--menu-radius);
-  --epr-category-label-bg-color: var(--surface-overlay);
-  --epr-category-label-text-color: var(--muted-foreground);
+  --epr-category-label-bg-color: var(--color-bg-overlay);
+  --epr-category-label-text-color: var(--color-text-tertiary);
   --epr-category-label-height: 28px;
   --epr-category-label-padding: 0 12px;
   --epr-category-padding: 0;
   --epr-category-icon-active-color: var(--accent);
-  --epr-category-icon-inactive-color: var(--muted-foreground);
+  --epr-category-icon-inactive-color: var(--color-text-tertiary);
   --epr-category-navigation-button-size: 28px;
   --epr-horizontal-padding: 12px;
   --epr-header-padding: 10px 12px;
   --epr-search-input-bg-color: var(--control);
   --epr-search-input-bg-color-active: var(--control);
-  --epr-search-input-text-color: var(--foreground);
-  --epr-search-input-placeholder-color: var(--muted-foreground);
+  --epr-search-input-text-color: var(--color-text);
+  --epr-search-input-placeholder-color: var(--color-text-placeholder);
   --epr-search-input-border-radius: var(--control-radius);
   --epr-search-input-height: 36px;
   --epr-search-input-padding: 0 30px;
@@ -133,7 +133,7 @@
 .chat-emoji-popover .EmojiPickerReact .epr-category-nav,
 .avatar-catalog .EmojiPickerReact .epr-category-nav {
   padding: 0 8px 8px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border-secondary);
 }
 
 .chat-emoji-popover .EmojiPickerReact .epr-cat-btn,

@@ -23,8 +23,8 @@
         font-weight: 400;
       }
       @font-face {
-        font-family: 'Geist';
-        src: url(assets/Geist-Variable.woff2) format('woff2');
+        font-family: 'Inter';
+        src: url(assets/InterVariable.woff2) format('woff2');
         font-weight: 100 900;
       }
       @font-face {
@@ -887,7 +887,7 @@
       window.DURATION = DURATION;
       window.render = render;
       window.ready = Promise.all(
-        ['Baumer', 'BaumerMono', 'Geist', 'GeistMono'].flatMap((f) =>
+        ['Baumer', 'BaumerMono', 'Inter', 'GeistMono'].flatMap((f) =>
           ['400', '500', '600', '700'].map((w) => document.fonts.load(`${w} 16px ${f}`)),
         ),
       )

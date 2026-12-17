@@ -10,8 +10,8 @@ export const agentModels: Partial<Record<ModelProvider, string>> = {
   'cloudflare-workers-ai': '@cf/zai-org/glm-5.3',
   deepseek: 'deepseek-flash',
   fireworks: 'accounts/fireworks/models/kimi-k3',
-  google: 'gemini-4-argon',
-  'google-vertex': 'gemini-4-argon',
+  google: 'gemini-4-hydrogen',
+  'google-vertex': 'gemini-4-hydrogen',
   groq: 'qwen/qwen3.8-27b',
   huggingface: 'moonshotai/Kimi-K3',
   'kimi-coding': 'k3',
@@ -68,7 +68,8 @@ export function defaultModel(provider: ModelProvider, models: ModelChoice[], met
 
 export function defaultEffort(model: ModelChoice): ModelEffort {
   return (
-    (['medium', 'high'] as const).find((effort) => model.efforts.includes(effort)) ??
+    (['medium', 'high', 'low'] as const).find((effort) => model.efforts.includes(effort)) ??
+    model.efforts.find((effort) => effort !== 'off') ??
     model.efforts[0]
   );
 }

@@ -12,7 +12,7 @@
   min-height: var(--control-height-sm);
   padding: 4px 12px;
   border-radius: var(--radius-full);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   list-style: none;
   cursor: pointer;
@@ -22,7 +22,7 @@
   padding: 0 4px;
   border-radius: var(--radius-full);
   background: var(--control);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 10px;
   font-weight: 500;
   line-height: 20px;
@@ -34,7 +34,7 @@
 }
 .schedule-inactive > summary:hover {
   background: var(--nav-hover);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .schedule-inactive > summary:focus-visible {
   outline: 2px solid var(--primary);
@@ -44,7 +44,7 @@
   transform: rotate(180deg);
 }
 .schedule-live-line {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -60,9 +60,9 @@
   container-type: inline-size;
 }
 .schedule-row {
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--dialog-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
   overflow: hidden;
 }
 .schedule-row-main {
@@ -114,7 +114,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 8px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   line-height: 1.45;
 }
@@ -131,21 +131,21 @@
 }
 .schedule-row-model .model-picker-trigger {
   max-width: 100%;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .schedule-row-run {
   margin-right: -8px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .schedule-row-chevron {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   transition: transform 220ms var(--ease-reveal);
 }
 .schedule-row[data-open] .schedule-row-chevron {
   transform: rotate(180deg);
 }
 .schedule-row[data-paused] .schedule-row-title {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .schedule-row > .schedule-live-line,
 .schedule-row > .notice {
@@ -170,7 +170,7 @@
 }
 .schedule-computer-note {
   margin: -24px 0 16px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-body);
 }
 .schedule-ideas {
@@ -180,7 +180,7 @@
 }
 .schedule-ideas > h2 {
   margin: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-weight: 500;
 }
@@ -243,7 +243,7 @@
   display: grid;
   gap: 12px;
   padding-top: 16px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .schedule-runs > h3 {
   margin: 0;
@@ -282,7 +282,7 @@
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font: inherit;
   font-size: var(--text-control);
   text-align: left;
@@ -299,7 +299,7 @@
   outline-offset: -2px;
 }
 .schedule-run-line > time {
-  color: var(--foreground);
+  color: var(--color-text);
   white-space: nowrap;
 }
 .schedule-run-line > .task-status,
@@ -314,7 +314,7 @@
   white-space: nowrap;
 }
 .schedule-run-cost {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-variant-numeric: tabular-nums;
 }
 .schedule-run-detail {
@@ -325,7 +325,7 @@
   max-height: 520px;
   padding: 16px;
   border-radius: var(--card-radius);
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -354,7 +354,7 @@
   padding: 4px 12px 4px 8px;
   border-radius: var(--radius-full);
   background: var(--control);
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
   font-weight: 500;
 }
@@ -396,7 +396,7 @@ button.task-status[data-status='needs_you']:hover,
   gap: 4px;
   margin: 0;
   padding: 0;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
   line-height: 1.6;
   list-style: none;
@@ -404,16 +404,16 @@ button.task-status[data-status='needs_you']:hover,
 }
 .task-facts > li > span {
   margin-right: 8px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .task-preview {
-  --task-tone: var(--muted-foreground);
+  --task-tone: var(--color-text-tertiary);
   display: grid;
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--card-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
   overflow: hidden;
 }
 .task-preview[data-status='working'] {
@@ -469,7 +469,7 @@ button.task-status[data-status='needs_you']:hover,
   font-weight: 500;
 }
 .task-preview-line {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .task-preview-line svg {
   display: inline-block;
@@ -477,7 +477,7 @@ button.task-status[data-status='needs_you']:hover,
   vertical-align: -2px;
 }
 .task-preview-top > .task-preview-chevron {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .task-preview-chevron {
   transition: transform 220ms var(--ease-reveal);
@@ -490,7 +490,7 @@ button.task-status[data-status='needs_you']:hover,
   gap: 16px;
   min-width: 0;
   padding: 16px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .task-preview-disclosure {
   display: grid;
@@ -540,7 +540,7 @@ button.task-status[data-status='needs_you']:hover,
   line-height: 1.45;
 }
 .task-preview-steps > li[data-state='todo'] {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .task-preview-steps > li[data-state='done'] > svg {
   color: var(--success);
@@ -553,7 +553,7 @@ button.task-status[data-status='needs_you']:hover,
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   line-height: 1.5;
 }
@@ -595,7 +595,7 @@ button.task-status[data-status='needs_you']:hover,
 }
 .task-activity [data-kind='tool'] {
   padding-left: 0.75rem;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .task-activity-failed {
   margin-right: 4px;
@@ -642,9 +642,9 @@ button.task-status[data-status='needs_you']:hover,
   gap: 16px 20px;
   margin-top: 8px;
   padding: 24px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--dialog-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 .schedule-empty-icon {
   display: grid;
@@ -667,7 +667,7 @@ button.task-status[data-status='needs_you']:hover,
 }
 .schedule-empty p {
   margin: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   line-height: 1.5;
 }
 .task-commands {
@@ -680,7 +680,7 @@ button.task-status[data-status='needs_you']:hover,
   align-items: center;
   gap: 4px;
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .task-commands ol {
   display: grid;
@@ -690,11 +690,11 @@ button.task-status[data-status='needs_you']:hover,
   margin: 0;
   padding: 12px;
   border-radius: 8px;
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
   list-style: none;
 }
 .task-commands li > small {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 @container (max-width: 900px) {

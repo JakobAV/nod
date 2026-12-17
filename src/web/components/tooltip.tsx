@@ -95,7 +95,7 @@ export function TooltipTrigger({ content, children }: { content: string; childre
   return (
     <TooltipPrimitive.Trigger
       id={id}
-      delay={100}
+      delay={500}
       payload={content}
       aria-describedby={group.trigger === id ? group.id : undefined}
       render={children}
@@ -113,7 +113,7 @@ export function Tooltip({
   detail,
   shortcut,
   side = 'top',
-  delay = 100,
+  delay = 500,
   disabled = false,
   children,
 }: TooltipProps) {

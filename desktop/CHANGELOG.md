@@ -2,6 +2,51 @@
 
 Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](https://github.com/n8n-io/nod/releases).
 
+## 0.11.0 - 2026-12-16
+
+### Features
+
+- **web:** Style guide, semantic colour tokens and system fonts. [#2310](https://github.com/n8n-io/nod/pull/2310) (e667cc3)
+- **analytics:** Add bounded tool\_used failure reasons and clarify task reply/request guidance. [#2308](https://github.com/n8n-io/nod/pull/2308) (8fa49bb)
+- Use the Nod character as the brand mark and avatar fallback. [commit](https://github.com/n8n-io/nod/commit/b62ae3b7c0e251a124c048fdf4fcf53c3b478652) (b62ae3b)
+- New Nod app icon. [commit](https://github.com/n8n-io/nod/commit/a1e59153615446bb013e2bf1eb82c165ddfe4140) (a1e5915)
+- **web:** Smaller Models summary and a plain Skills list in Settings. [commit](https://github.com/n8n-io/nod/commit/e7f99574cd9a40056a83571bd5b9d1500db7061e) (e7f9957)
+- **web:** Show Usage and Vault inside Settings. [commit](https://github.com/n8n-io/nod/commit/e04d91c7b7dc66b37d2f011c1c6b7b6bac29b686) (e04d91c)
+- **web:** Save notification settings as soon as they change. [commit](https://github.com/n8n-io/nod/commit/ca1543e962fd35cb91a87d5badfa25f11ccc9d44) (ca1543e)
+- **web:** Theme as a settings row, quiet-hour times only when on, gray nav selection. [commit](https://github.com/n8n-io/nod/commit/b5cf52fec6fd82ec6a20d69706a895bacd647e18) (b5cf52f)
+- **web:** Give each Settings section its own page with labelled rows. [commit](https://github.com/n8n-io/nod/commit/07f0b305ff00e51ddf4600d7d9b973fa62d09d99) (07f0b30)
+- **web:** Open Settings as a dialog with a Cmd/Ctrl+comma shortcut. [commit](https://github.com/n8n-io/nod/commit/e173384788ec7a6645d3780b833ff0c89a580f7a) (e173384)
+
+### Fixes
+
+- **decisions:** Accept the v1 decisions endpoint in the OpenRouter catalog filter. [#2316](https://github.com/n8n-io/nod/pull/2316) (475d16a)
+- **runtime:** Keep scheduled runs quiet and restore first-day guidance. [#2309](https://github.com/n8n-io/nod/pull/2309) (00d67e8)
+- **browser:** Support bounded waitMs delays, function page.evaluate and browser\_run loop breaking. [#2306](https://github.com/n8n-io/nod/pull/2306) (2203a51)
+- **workspace:** Resolve bot workspace paths in share\_file/uploads and clarify path and artifact errors. [#2307](https://github.com/n8n-io/nod/pull/2307) (9e0acf6)
+- Load clay avatar styles from the app stylesheet. [commit](https://github.com/n8n-io/nod/commit/064c755a3cebad71cf65c27bfea85f791dae93c6) (064c755)
+- **web:** Ask before closing Settings with an unsaved Vault form. [commit](https://github.com/n8n-io/nod/commit/bb0fab4cedc0a7d9af45868493008adb8acaac40) (bb0fab4)
+- **web:** Vault split-view Escape and Quiet hours save ordering. [commit](https://github.com/n8n-io/nod/commit/b201150293dfa3f7cf39ae28aa97eb1e5756cc95) (b201150)
+- **web:** Address Settings dialog review. [commit](https://github.com/n8n-io/nod/commit/3b38b33c7e99625c3fd2dc7e6e3268541aebdcf4) (3b38b33)
+
+### Performance
+
+- **runtime:** Reduce repeated model input and simplify research helpers. [#2311](https://github.com/n8n-io/nod/pull/2311) (52b75f3)
+
+### Documentation
+
+- **landing:** Show the 3D Nod and crew in the share image. [#2322](https://github.com/n8n-io/nod/pull/2322) (d6540cf)
+- **landing:** Rebuild the landing page around multiple Nods. [#1949](https://github.com/n8n-io/nod/pull/1949) (1df5b75)
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.10.17...d6540cff23b7a8a77081bf0fc6a4e36277045c40)
+
+<details>
+<summary>Build details</summary>
+
+Source: `d6540cff23b7a8a77081bf0fc6a4e36277045c40`
+Previous release: `nod-v0.10.17`
+
+</details>
+
 ## 0.10.17 - 2026-12-15
 
 ### Features

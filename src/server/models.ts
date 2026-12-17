@@ -1092,28 +1092,25 @@ export function createModelService(options: {
       if (!previous) state.connections.push(row);
       if (state.selection && duplicates.some((item) => item.id === state.selection!.connectionId))
         state.selection = { ...state.selection, connectionId: row.id };
-      selectDefault(state, row);
+      selectDefault(state, row, previous?.models);
       return row.id;
     }, signal);
     await reload();
     return saved;
   }
-  function selectDefault(state: ModelState, row: ModelRecord) {
+  function selectDefault(state: ModelState, row: ModelRecord, previous?: ModelDefinition[]) {
     const { provider, method, models: definitions, id, managed, status } = row;
     const choices = definitions.map((model) => model.choice);
-    const selected = state.selection;
-    const choice = choices.find((model) => model.id === selected?.modelId);
-    if (
-      selected?.connectionId === id &&
-      choice?.efforts.length &&
-      !choice.efforts.includes(selected.effort)
-    )
-      selected.effort = lightestEffort(choice.efforts);
-    for (const route of Object.values(state.routes)) {
+    for (const route of [state.selection, ...Object.values(state.routes), ...state.backups]) {
       if (!route || route === 'light' || route.connectionId !== id) continue;
-      const routed = choices.find((model) => model.id === route.modelId);
-      if (routed?.efforts.length && !routed.efforts.includes(route.effort))
-        route.effort = lightestEffort(routed.efforts);
+      const choice = choices.find((model) => model.id === route.modelId);
+      if (!choice?.efforts.length) continue;
+      if (route.effort === 'off') {
+        const before = previous?.find((model) => model.choice.id === route.modelId)?.choice.efforts;
+        if (before?.length === 1 && before[0] === 'off') route.effort = defaultEffort(choice);
+      }
+      if (!state.backups.includes(route) && !choice.efforts.includes(route.effort))
+        route.effort = lightestEffort(choice.efforts);
     }
     const configuredModel =
       managed && options.bootstrap?.provider === provider ? options.bootstrap.model : undefined;
@@ -1164,7 +1161,7 @@ export function createModelService(options: {
       row.models = keepPricing(row, definitions);
       row.status = 'connected';
       row.label = connectionLabel(row.provider, row.method, value);
-      selectDefault(state, row);
+      selectDefault(state, row, snapshot.models);
     }, signal);
     if (snapshot.managed) managedIssues.delete(snapshot.provider);
     await reload();

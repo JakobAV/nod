@@ -14,8 +14,8 @@
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--control-radius);
-  background: var(--surface-subtle);
-  color: var(--foreground);
+  background: var(--color-bg-subtle);
+  color: var(--color-text);
 }
 
 .composer-file:hover,
@@ -43,7 +43,7 @@
 
 .composer-file-open > svg {
   flex: none;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .composer-file-name {
@@ -59,7 +59,7 @@
 .composer-file-status {
   flex: none;
   margin-left: 2px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   line-height: 16px;
@@ -79,7 +79,7 @@
   border: 0;
   border-radius: var(--control-radius);
   background: none;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .composer-file-remove {
@@ -92,8 +92,8 @@
 }
 
 .composer-file-remove:hover {
-  background: var(--surface-inset);
-  color: var(--foreground);
+  background: var(--color-bg-strong);
+  color: var(--color-text);
 }
 
 .composer-file-retry {
@@ -123,7 +123,7 @@
   left: 0;
   height: 2px;
   overflow: hidden;
-  background: var(--surface-inset);
+  background: var(--color-bg-strong);
   pointer-events: none;
 }
 

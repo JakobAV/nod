@@ -36,7 +36,13 @@ const criticalFiles = [
 
 function commandText(chunks) {
   const bytes = Buffer.concat(chunks);
-  return bytes.toString(bytes.includes(0) ? 'utf16le' : 'utf8').replaceAll('\uFEFF', '');
+  if (!bytes.includes(0)) return bytes.toString('utf8').replaceAll('\uFEFF', '');
+  const end = bytes.lastIndexOf('\n\0');
+  const split = end < 0 || bytes.includes(0, end + 2) ? bytes.length : end + 2;
+  return (bytes.toString('utf16le', 0, split) + bytes.toString('utf8', split)).replaceAll(
+    '\uFEFF',
+    '',
+  );
 }
 
 export function execute(command, args, { env, signal, timeout = 120_000, input, expect } = {}) {

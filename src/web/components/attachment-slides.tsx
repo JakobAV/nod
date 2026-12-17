@@ -693,7 +693,7 @@ function SlideText({ text, deck }: { text: TextBody; deck: Deck }) {
                   textDecoration: run.underline ? 'underline' : undefined,
                   textTransform: run.caps ? 'uppercase' : undefined,
                   color: run.color,
-                  fontFamily: `"${run.font}", "Geist", system-ui, sans-serif`,
+                  fontFamily: `"${run.font}", var(--font-sans)`,
                 }}
               >
                 {run.text}

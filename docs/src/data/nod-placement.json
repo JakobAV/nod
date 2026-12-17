@@ -1,0 +1,1147 @@
+{
+  "placement": 2,
+  "page": {
+    "url": "/docs/next/",
+    "title": "Nod \u00b7 Your personal agent",
+    "width": 1440
+  },
+  "foci": [
+    {
+      "id": "f1",
+      "name": "Demo",
+      "bp": "desktop",
+      "anchor": {
+        "name": "ready-to-invite-5-people-to-the-",
+        "selector": "article:nth-of-type(5) > div.message-content > div.message-row > div.message-bubble > div.message-body > div.message-text > p",
+        "label": "Ready to invite 5 people to the kickoff on Thurs",
+        "fx": 0.628,
+        "fy": 0.3556
+      },
+      "at": {
+        "phone": {
+          "anchor": {
+            "name": "ready-to-invite-5-people-to-the-",
+            "selector": "article:nth-of-type(5) > div.message-content > div.message-row > div.message-bubble > div.message-body > div.message-text > p",
+            "label": "Ready to invite 5 people to the kickoff on Thurs",
+            "fx": 0.6286,
+            "fy": 0.3537
+          }
+        }
+      }
+    },
+    {
+      "id": "womb9i",
+      "name": "Header",
+      "bp": "desktop",
+      "anchor": {
+        "name": "hero-headline",
+        "selector": ".lp-hero .lp-hero-headline",
+        "label": "Meet Nod",
+        "fx": 0.3757,
+        "fy": 0.5435
+      },
+      "at": {
+        "phone": {
+          "anchor": {
+            "name": "hero-headline",
+            "selector": ".lp-hero .lp-hero-headline",
+            "label": "Meet Nod",
+            "fx": 0.3765,
+            "fy": 0.5441
+          }
+        }
+      }
+    },
+    {
+      "id": "pii7w2",
+      "name": "Demo Message Input",
+      "bp": "desktop",
+      "anchor": {
+        "name": "hero-demo-composer",
+        "selector": ".lp-hero .lp-demo-photo .composer",
+        "label": "Message Nod\u2026",
+        "fx": 0.0833,
+        "fy": 0.2551
+      },
+      "at": {
+        "tablet": {
+          "anchor": {
+            "name": "hero-demo-composer",
+            "selector": ".lp-hero .lp-demo-photo .composer",
+            "label": "Message Nod\u2026",
+            "fx": 0.1803,
+            "fy": 0.2755
+          }
+        },
+        "phone": {
+          "anchor": {
+            "name": "hero-demo-composer",
+            "selector": ".lp-hero .lp-demo-photo .composer",
+            "label": "Message Nod\u2026",
+            "fx": 0.4189,
+            "fy": 0.2759
+          }
+        }
+      }
+    },
+    {
+      "id": "z1b70c",
+      "name": "Demo 1",
+      "bp": "desktop",
+      "anchor": {
+        "name": "jobs-demo-window",
+        "selector": "[data-nod-anchor=\"split-your-work-by-job\"] .np-window",
+        "label": "Nod",
+        "fx": 0.4194,
+        "fy": 0.2976
+      },
+      "at": {
+        "phone": {
+          "anchor": {
+            "name": "jobs-demo-window",
+            "selector": "[data-nod-anchor=\"split-your-work-by-job\"] .np-window",
+            "label": "Nod",
+            "fx": 0.4206,
+            "fy": 0.2981
+          }
+        }
+      }
+    },
+    {
+      "id": "1umcx4",
+      "name": "Demo 2",
+      "bp": "desktop",
+      "anchor": {
+        "name": "anna-you-told-penny-on-tuesday-t",
+        "selector": "div:nth-of-type(2) > div.lp-panel-photo > div > div > figure > div > div > div > div > div.np > div > div.workspace-frame > div.chat-route > div.chat-page > div.conversation-scroll > div.conversation-column > div.messages > article.message-assistant > div.message-content > div.message-row > div.message-bubble > div.message-body > div.message-text > p",
+        "label": "Anna. You told Penny on Tuesday that she took ov",
+        "fx": 0.2117,
+        "fy": 0.4222
+      },
+      "at": {
+        "phone": {
+          "anchor": {
+            "name": "anna-you-told-penny-on-tuesday-t",
+            "selector": "div:nth-of-type(2) > div.lp-panel-photo > div > div > figure > div > div > div > div > div.np > div > div.workspace-frame > div.chat-route > div.chat-page > div.conversation-scroll > div.conversation-column > div.messages > article.message-assistant > div.message-content > div.message-row > div.message-bubble > div.message-body > div.message-text > p",
+            "label": "Anna. You told Penny on Tuesday that she took ov",
+            "fx": 0.9754,
+            "fy": 0.048
+          }
+        }
+      }
+    },
+    {
+      "id": "8thf7x",
+      "name": "Demo 3",
+      "bp": "desktop",
+      "anchor": {
+        "name": "send-all-12-emails",
+        "selector": "div.lp-panel-photo > div > div > figure > div > div > div > div > div.np > div > div.workspace-frame > div.chat-route > div.chat-page > div.conversation-scroll > div.conversation-column > div.messages > article:nth-of-type(2) > div.message-content > div.message-row > div.message-bubble > div.message-body > section.action-card",
+        "label": "Send all 12 emails?",
+        "fx": 0.5417,
+        "fy": 0.2755
+      },
+      "at": {
+        "phone": {
+          "anchor": {
+            "name": "send-all-12-emails",
+            "selector": "div.lp-panel-photo > div > div > figure > div > div > div > div > div.np > div > div.workspace-frame > div.chat-route > div.chat-page > div.conversation-scroll > div.conversation-column > div.messages > article:nth-of-type(2) > div.message-content > div.message-row > div.message-bubble > div.message-body > section.action-card",
+            "label": "Send all 12 emails?",
+            "fx": 0.5909,
+            "fy": 0.4713
+          }
+        }
+      }
+    }
+  ],
+  "breakpoints": [
+    {
+      "name": "desktop",
+      "label": "Desktop",
+      "min": 1200,
+      "width": 1440
+    },
+    {
+      "name": "tablet",
+      "label": "Tablet",
+      "min": 640,
+      "width": 768
+    },
+    {
+      "name": "phone",
+      "label": "Phone",
+      "min": 0,
+      "width": 390
+    }
+  ],
+  "avatars": [
+    {
+      "id": "3a9sxy",
+      "name": "Nod",
+      "character": "nod-mono-folded",
+      "color": "pink",
+      "pointerFollow": 0.6,
+      "turnToward": 0.5,
+      "idleGlance": 0.5,
+      "hover": "done",
+      "lookAt": "womb9i",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": 0.7406306665117878,
+        "eyeY": 0.6719123572478073,
+        "follow": 1,
+        "reach": 0,
+        "turn": 14.812613330235756,
+        "tilt": 0,
+        "nod": 0.5,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 418,
+      "layer": "front",
+      "anchor": {
+        "name": "meet-nod",
+        "selector": "[data-nod-anchor=\"meet-nod\"]",
+        "label": "Meet Nod",
+        "x": 64,
+        "y": 100,
+        "w": 1312,
+        "h": 1227,
+        "fx": 0.2287,
+        "edge": "top",
+        "dy": 64
+      },
+      "at": {
+        "tablet": {
+          "size": 223,
+          "layer": "front",
+          "anchor": {
+            "name": "meet-nod",
+            "selector": "[data-nod-anchor=\"meet-nod\"]",
+            "label": "Meet Nod",
+            "x": 35,
+            "y": 100,
+            "w": 699,
+            "h": 1216,
+            "fx": 0.2632,
+            "edge": "top",
+            "dy": 29
+          }
+        },
+        "phone": {
+          "size": 154,
+          "layer": "front",
+          "anchor": {
+            "name": "meet-nod",
+            "selector": "[data-nod-anchor=\"meet-nod\"]",
+            "label": "Meet Nod",
+            "x": 18,
+            "y": 96,
+            "w": 355,
+            "h": 1130,
+            "fx": 0.1408,
+            "edge": "top",
+            "dy": 41
+          }
+        }
+      }
+    },
+    {
+      "id": "jlvj1t",
+      "name": "Inbox",
+      "character": "drop",
+      "color": "sky",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.8,
+      "hover": "thinking",
+      "lookAt": "f1",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": -0.8058476939758854,
+        "eyeY": 0.5921228707909767,
+        "follow": 1,
+        "reach": 0,
+        "turn": -16.11695387951771,
+        "tilt": 0,
+        "nod": 0.4440921530932325,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 247,
+      "layer": "back",
+      "anchor": {
+        "name": "hero-demo-window",
+        "selector": ".lp-hero .lp-demo-photo .np-window",
+        "label": "Nod",
+        "x": 64,
+        "y": 543,
+        "w": 1312,
+        "h": 720,
+        "fx": 0.8354,
+        "edge": "top",
+        "dy": -91
+      },
+      "at": {
+        "tablet": {
+          "size": 162,
+          "layer": "back",
+          "anchor": {
+            "name": "hero-demo-window",
+            "selector": ".lp-hero .lp-demo-photo .np-window",
+            "label": "Nod",
+            "x": 35,
+            "y": 532,
+            "w": 699,
+            "h": 720,
+            "fx": 0.774,
+            "edge": "top",
+            "dy": -58
+          }
+        },
+        "phone": {
+          "size": 141,
+          "layer": "back",
+          "hidden": true,
+          "anchor": {
+            "name": "hero-demo-window",
+            "selector": ".lp-hero .lp-demo-photo .np-window",
+            "label": "Nod",
+            "x": 18,
+            "y": 587,
+            "w": 355,
+            "h": 639,
+            "fx": -0.0056,
+            "xedge": "left",
+            "dx": -2,
+            "edge": "top",
+            "dy": -46
+          }
+        }
+      }
+    },
+    {
+      "id": "popsfq",
+      "name": "Research",
+      "character": "crystal",
+      "color": "iris",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.8,
+      "hover": "sleeping",
+      "lookAt": "f1",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": -0.5341881049954594,
+        "eyeY": 0.8453656418860184,
+        "follow": 1,
+        "reach": 0,
+        "turn": -10.683762099909188,
+        "tilt": 0,
+        "nod": 0.5,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 367,
+      "layer": "back",
+      "anchor": {
+        "name": "hero-demo-window",
+        "selector": ".lp-hero .lp-demo-photo .np-window",
+        "label": "Nod",
+        "x": 64,
+        "y": 543,
+        "w": 1312,
+        "h": 720,
+        "fx": 0.9505,
+        "edge": "top",
+        "dy": -110
+      },
+      "at": {
+        "tablet": {
+          "size": 249,
+          "layer": "back",
+          "anchor": {
+            "name": "hero-demo-window",
+            "selector": ".lp-hero .lp-demo-photo .np-window",
+            "label": "Nod",
+            "x": 35,
+            "y": 532,
+            "w": 699,
+            "h": 720,
+            "fx": 0.9199,
+            "edge": "top",
+            "dy": -77
+          }
+        },
+        "phone": {
+          "size": 165,
+          "layer": "back",
+          "anchor": {
+            "name": "hero-demo-window",
+            "selector": ".lp-hero .lp-demo-photo .np-window",
+            "label": "Nod",
+            "x": 18,
+            "y": 587,
+            "w": 355,
+            "h": 639,
+            "fx": 0.9324,
+            "edge": "top",
+            "dy": -40
+          }
+        }
+      }
+    },
+    {
+      "id": "tdgmwz",
+      "name": "Trips",
+      "character": "planet",
+      "color": "butter",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.5,
+      "hover": "working",
+      "lookAt": "pii7w2",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": 0.7619393177594593,
+        "eyeY": -0.6476484200955405,
+        "follow": 1,
+        "reach": 0,
+        "turn": 15.238786355189188,
+        "tilt": 0,
+        "nod": -0.4857363150716554,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 361,
+      "layer": "front",
+      "anchor": {
+        "name": "hero-demo-composer",
+        "selector": ".lp-hero .lp-demo-photo .composer",
+        "label": "Message Nod\u2026",
+        "x": 442,
+        "y": 1141,
+        "w": 816,
+        "h": 98,
+        "fx": -0.098,
+        "xedge": "left",
+        "dx": -80,
+        "edge": "bottom",
+        "dy": 20
+      },
+      "at": {
+        "tablet": {
+          "size": 201,
+          "layer": "front",
+          "anchor": {
+            "name": "hero-demo-composer",
+            "selector": ".lp-hero .lp-demo-photo .composer",
+            "label": "Message Nod\u2026",
+            "x": 153,
+            "y": 1130,
+            "w": 549,
+            "h": 98,
+            "fx": -0.0638,
+            "xedge": "left",
+            "dx": -35,
+            "edge": "bottom",
+            "dy": 58
+          }
+        },
+        "phone": {
+          "size": 146,
+          "layer": "front",
+          "anchor": {
+            "name": "hero-demo-composer",
+            "selector": ".lp-hero .lp-demo-photo .composer",
+            "label": "Message Nod\u2026",
+            "x": 122,
+            "y": 1118,
+            "w": 222,
+            "h": 87,
+            "fx": -0.0315,
+            "xedge": "left",
+            "dx": -7,
+            "edge": "bottom",
+            "dy": 22
+          }
+        }
+      }
+    },
+    {
+      "id": "5qqsnd",
+      "name": "Writer",
+      "character": "pencil",
+      "color": "tangerine",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.5,
+      "hover": "none",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": -0.4,
+        "eyeY": 0.2,
+        "follow": 1,
+        "reach": 0,
+        "turn": -12,
+        "tilt": -30,
+        "nod": 0.5,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 200,
+      "layer": "back",
+      "anchor": {
+        "name": "hero-demo-window",
+        "selector": ".lp-hero .lp-demo-photo .np-window",
+        "label": "Nod",
+        "x": 64,
+        "y": 543,
+        "w": 1312,
+        "h": 720,
+        "edge": "top",
+        "dy": 500,
+        "xedge": "left",
+        "dx": -14
+      },
+      "at": {
+        "tablet": {
+          "size": 145,
+          "layer": "back",
+          "anchor": {
+            "name": "hero-demo-window",
+            "selector": ".lp-hero .lp-demo-photo .np-window",
+            "label": "Nod",
+            "x": 35,
+            "y": 532,
+            "w": 699,
+            "h": 720,
+            "edge": "top",
+            "dy": 490,
+            "xedge": "left",
+            "dx": -2
+          }
+        },
+        "phone": {
+          "size": 108,
+          "layer": "front",
+          "hidden": true,
+          "anchor": {
+            "name": "hero-demo-composer",
+            "selector": ".lp-hero .lp-demo-photo .composer",
+            "label": "Message Nod\u2026",
+            "x": 122,
+            "y": 1118,
+            "w": 222,
+            "h": 87,
+            "fx": -0.1802,
+            "xedge": "left",
+            "dx": -40,
+            "edge": "top",
+            "dy": -95
+          }
+        }
+      }
+    },
+    {
+      "id": "5d2f01",
+      "name": "Sales Fox",
+      "character": "fox",
+      "color": "tangerine",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.5,
+      "hover": "thinking",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": 0.5026845637583892,
+        "eyeY": 0.32885906040268453,
+        "follow": 1,
+        "reach": 0,
+        "turn": -16,
+        "tilt": 0,
+        "nod": 0.46,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 298,
+      "layer": "front",
+      "anchor": {
+        "name": "sales-nod",
+        "selector": "[data-nod-anchor=\"sales-nod\"]",
+        "label": "SALES NOD",
+        "x": -1374,
+        "y": 5049,
+        "w": 332,
+        "h": 460,
+        "fx": 0.7952,
+        "edge": "top",
+        "dy": 30
+      },
+      "at": {}
+    },
+    {
+      "id": "dt4o0x",
+      "name": "Content Owl",
+      "character": "owl",
+      "color": "mint",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.8,
+      "hover": "asking",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": -0.5329305135951662,
+        "eyeY": -0.5202416918429003,
+        "follow": 1,
+        "reach": 0,
+        "turn": -10.658610271903324,
+        "tilt": 2,
+        "nod": -0.3901812688821752,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 331,
+      "layer": "front",
+      "anchor": {
+        "name": "content-nod",
+        "selector": "[data-nod-anchor=\"content-nod\"]",
+        "label": "CONTENT NOD",
+        "x": -1026,
+        "y": 5046,
+        "w": 332,
+        "h": 460,
+        "fx": 0.6627,
+        "edge": "bottom",
+        "dy": -90
+      },
+      "at": {}
+    },
+    {
+      "id": "shkez1",
+      "name": "Research Rocks",
+      "character": "crystal",
+      "color": "iris",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.7,
+      "hover": "think-orbit",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": -0.38604651162790693,
+        "eyeY": 0.641860465116279,
+        "follow": 1,
+        "reach": 0,
+        "turn": -14,
+        "tilt": -3,
+        "nod": 0.7,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 301,
+      "layer": "front",
+      "anchor": {
+        "name": "research-nod",
+        "selector": "[data-nod-anchor=\"research-nod\"]",
+        "label": "RESEARCH NOD",
+        "x": -679,
+        "y": 5056,
+        "w": 332,
+        "h": 460,
+        "fx": 0.7259,
+        "edge": "top",
+        "dy": 10
+      },
+      "at": {}
+    },
+    {
+      "id": "mv92bl",
+      "name": "Ops Drop",
+      "character": "drop",
+      "color": "sky",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.8,
+      "hover": "done",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": 0.23,
+        "eyeY": -0.97,
+        "follow": 1,
+        "reach": 0,
+        "turn": 4,
+        "tilt": -14,
+        "nod": 0,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 336,
+      "layer": "front",
+      "anchor": {
+        "name": "ops-nod",
+        "selector": "[data-nod-anchor=\"ops-nod\"]",
+        "label": "OPS NOD",
+        "x": -331,
+        "y": 5057,
+        "w": 332,
+        "h": 460,
+        "fx": 0.3163,
+        "edge": "bottom",
+        "dy": -102
+      },
+      "at": {}
+    },
+    {
+      "id": "lyawah",
+      "name": "Prep Flower",
+      "character": "flower",
+      "color": "leaf",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.8,
+      "hover": "think-orbit",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": -0.49,
+        "eyeY": 0.42,
+        "follow": 1,
+        "reach": 0,
+        "turn": -19,
+        "tilt": -7,
+        "nod": 0,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 366,
+      "layer": "front",
+      "anchor": {
+        "name": "prep-nod",
+        "selector": "[data-nod-anchor=\"prep-nod\"]",
+        "label": "PREP NOD",
+        "x": 17,
+        "y": 5049,
+        "w": 332,
+        "h": 460,
+        "fx": 0.6717,
+        "edge": "top",
+        "dy": 173
+      },
+      "at": {}
+    },
+    {
+      "id": "81pnnh",
+      "name": "Finance Duck",
+      "character": "duck",
+      "color": "butter",
+      "pointerFollow": 0.1,
+      "turnToward": 0.5,
+      "idleGlance": 0.8,
+      "hover": "sleeping",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": 0.27,
+        "eyeY": 0.96,
+        "follow": 1,
+        "reach": 0,
+        "turn": 0,
+        "tilt": -6.5,
+        "nod": 0.4,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 265,
+      "layer": "front",
+      "anchor": {
+        "name": "finance-nod",
+        "selector": "[data-nod-anchor=\"finance-nod\"]",
+        "label": "FINANCE NOD",
+        "x": 364,
+        "y": 5041,
+        "w": 332,
+        "h": 460,
+        "fx": 0.3373,
+        "edge": "top",
+        "dy": 112
+      },
+      "at": {}
+    },
+    {
+      "id": "pcse0y",
+      "name": "Big",
+      "character": "ghost",
+      "color": "ink",
+      "pointerFollow": 0.6,
+      "turnToward": 0.5,
+      "idleGlance": 0.5,
+      "hover": "done",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": -0.92,
+        "eyeY": 0.38,
+        "follow": 1,
+        "reach": 0,
+        "turn": 0,
+        "tilt": 0,
+        "nod": 0,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 595,
+      "layer": "front",
+      "anchor": {
+        "name": "no-nod-no-action",
+        "selector": "[data-nod-anchor=\"no-nod-no-action\"]",
+        "label": "No nod, no action",
+        "x": 64,
+        "y": 1479,
+        "w": 1312,
+        "h": 447,
+        "fx": 0.9322,
+        "edge": "top",
+        "dy": -67
+      },
+      "at": {
+        "tablet": {
+          "size": 334,
+          "layer": "front",
+          "anchor": {
+            "name": "no-nod-no-action",
+            "selector": "[data-nod-anchor=\"no-nod-no-action\"]",
+            "label": "No nod, no action",
+            "x": 35,
+            "y": 1441,
+            "w": 699,
+            "h": 650,
+            "fx": 0.8898,
+            "edge": "top",
+            "dy": -82
+          }
+        },
+        "phone": {
+          "size": 208,
+          "layer": "front",
+          "anchor": {
+            "name": "no-nod-no-action",
+            "selector": "[data-nod-anchor=\"no-nod-no-action\"]",
+            "label": "No nod, no action",
+            "x": 18,
+            "y": 1338,
+            "w": 355,
+            "h": 1015,
+            "fx": 0.9493,
+            "edge": "top",
+            "dy": 143
+          }
+        }
+      }
+    },
+    {
+      "id": "vn4pr9",
+      "name": "Heart",
+      "character": "heart",
+      "color": "pink",
+      "pointerFollow": 0.6,
+      "turnToward": 0.5,
+      "idleGlance": 0.5,
+      "hover": "done",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": 0.88,
+        "eyeY": -0.48,
+        "follow": 1,
+        "reach": 0,
+        "turn": 29,
+        "tilt": -17.5,
+        "nod": -0.38,
+        "squash": 0,
+        "bob": 3.3,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 407,
+      "layer": "front",
+      "anchor": {
+        "name": "about-n8n-labs",
+        "selector": "#labs",
+        "label": "About n8n labs",
+        "x": 340,
+        "y": 8661,
+        "w": 760,
+        "h": 256,
+        "fx": 0.0895,
+        "edge": "bottom",
+        "dy": 105
+      },
+      "at": {
+        "tablet": {
+          "size": 344,
+          "layer": "front",
+          "anchor": {
+            "name": "about-n8n-labs",
+            "selector": "#labs",
+            "label": "About n8n labs",
+            "x": 35,
+            "y": 8880,
+            "w": 699,
+            "h": 256,
+            "fx": 0.3419,
+            "edge": "bottom",
+            "dy": 82
+          }
+        },
+        "phone": {
+          "size": 220,
+          "layer": "front",
+          "anchor": {
+            "name": "about-n8n-labs",
+            "selector": "#labs",
+            "label": "About n8n labs",
+            "x": 18,
+            "y": 9248,
+            "w": 355,
+            "h": 361,
+            "fx": 0.2479,
+            "edge": "bottom",
+            "dy": 63
+          }
+        }
+      }
+    },
+    {
+      "id": "p9h1zg",
+      "name": "Avatar 17",
+      "character": "nod-mono-folded",
+      "color": "pink",
+      "pointerFollow": 0.2,
+      "turnToward": 0.5,
+      "idleGlance": 0.9,
+      "hover": "done",
+      "pose": {
+        "openL": 1,
+        "openR": 1,
+        "moodL": 0,
+        "moodR": 0,
+        "scrunchL": 0,
+        "scrunchR": 0,
+        "eyeScale": 1,
+        "eyeX": 0,
+        "eyeY": 0,
+        "follow": 1,
+        "reach": 0,
+        "turn": -24,
+        "tilt": 4.5,
+        "nod": 0.41,
+        "squash": 0,
+        "bob": 0,
+        "swing": 0,
+        "lift": 0,
+        "mood": 0,
+        "breath": 0,
+        "shake": 0
+      },
+      "bp": "desktop",
+      "size": 449,
+      "layer": "front",
+      "anchor": {
+        "name": "memory-like-an-elephant",
+        "selector": "[data-nod-anchor=\"memory-like-an-elephant\"]",
+        "label": "A memory like an elephant",
+        "x": 64,
+        "y": 4364,
+        "w": 1312,
+        "h": 320,
+        "fx": 0.8476,
+        "edge": "top",
+        "dy": -49
+      },
+      "at": {
+        "tablet": {
+          "size": 256,
+          "layer": "front",
+          "anchor": {
+            "name": "memory-like-an-elephant",
+            "selector": "[data-nod-anchor=\"memory-like-an-elephant\"]",
+            "label": "A memory like an elephant",
+            "x": 35,
+            "y": 4824,
+            "w": 699,
+            "h": 436,
+            "fx": 0.8627,
+            "edge": "top",
+            "dy": -68
+          }
+        },
+        "phone": {
+          "size": 172,
+          "layer": "front",
+          "anchor": {
+            "name": "memory-like-an-elephant",
+            "selector": "[data-nod-anchor=\"memory-like-an-elephant\"]",
+            "label": "A memory like an elephant",
+            "x": 18,
+            "y": 5190,
+            "w": 355,
+            "h": 622,
+            "fx": 0.7859,
+            "edge": "top",
+            "dy": -51
+          }
+        }
+      }
+    }
+  ]
+}

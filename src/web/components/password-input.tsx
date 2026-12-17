@@ -7,6 +7,7 @@ import {
   type InputHTMLAttributes,
 } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import { Input as InputPrimitive } from '@base-ui/react/input';
 import { clsx as cn } from 'clsx';
 import { Tooltip } from './tooltip';
 
@@ -35,7 +36,7 @@ export const PasswordInput = forwardRef<
   }, [disabled]);
   return (
     <span className="password-input">
-      <input
+      <InputPrimitive
         {...props}
         ref={input}
         className={cn('input', className)}

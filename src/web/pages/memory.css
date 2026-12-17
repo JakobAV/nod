@@ -26,18 +26,18 @@
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   white-space: nowrap;
   cursor: pointer;
 }
 .memory-stage:hover {
   background: var(--nav-hover);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .memory-stage[data-pressed] {
   background: var(--accent-soft);
-  color: var(--foreground);
+  color: var(--color-text);
   font-weight: 500;
 }
 .memory-stage:focus-visible {
@@ -49,7 +49,7 @@
   padding: 0 4px;
   border-radius: var(--radius-full);
   background: var(--control);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 10px;
   font-weight: 500;
   line-height: 20px;
@@ -57,13 +57,13 @@
   font-variant-numeric: tabular-nums;
 }
 .memory-stage[data-pressed] .memory-stage-count {
-  background: var(--surface);
+  background: var(--color-bg-raised);
   color: var(--accent);
 }
 .memory-hint {
   margin: -8px 0 16px;
   padding-left: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   line-height: 1.5;
 }
@@ -86,7 +86,7 @@
 }
 .memory-group h4 {
   padding: 8px 12px 4px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-weight: 500;
 }
@@ -101,7 +101,7 @@
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: var(--text-control);
   text-align: left;
   cursor: pointer;
@@ -122,15 +122,15 @@
   white-space: nowrap;
 }
 .memory-row-text.is-muted {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .memory-row-meta {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   white-space: nowrap;
 }
 .memory-empty {
   padding: 24px 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 
@@ -141,20 +141,20 @@
 }
 .memory-mark-ring {
   fill: none;
-  stroke: var(--foreground);
+  stroke: var(--color-text);
   stroke-width: 1.6;
 }
 .memory-mark.stated .memory-mark-ring,
 .memory-mark-fill {
-  fill: var(--foreground);
+  fill: var(--color-text);
 }
 .memory-mark.tentative .memory-mark-ring {
-  stroke: var(--muted-foreground);
+  stroke: var(--color-text-tertiary);
   stroke-dasharray: 2.4 2.1;
 }
 .memory-mark.archive .memory-mark-ring,
 .memory-mark-cross {
-  stroke: var(--muted-foreground);
+  stroke: var(--color-text-tertiary);
   stroke-width: 1.6;
   stroke-linecap: round;
 }
@@ -163,9 +163,9 @@
   position: sticky;
   top: 12px;
   padding: 24px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--dialog-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 .memory-detail {
   display: grid;
@@ -184,7 +184,7 @@
   padding: 4px 12px 4px 8px;
   border-radius: var(--radius-full);
   background: var(--control);
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
   font-weight: 500;
 }
@@ -200,10 +200,10 @@
   outline: none;
 }
 .memory-text.is-archived {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .memory-meta {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .memory-source {
@@ -213,8 +213,8 @@
 }
 .memory-source blockquote {
   padding-left: 12px;
-  border-left: 2px solid var(--border);
-  color: var(--text-secondary);
+  border-left: 2px solid var(--color-border-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
   line-height: 1.6;
   text-wrap: pretty;
@@ -222,7 +222,7 @@
 }
 .memory-source figcaption {
   padding-left: 14px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .memory-actions {
@@ -264,12 +264,12 @@
   display: inline-flex;
   align-items: flex-start;
   gap: 8px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
   cursor: pointer;
 }
 .memory-setting-hint {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .memory-dialog {
@@ -292,7 +292,7 @@
 }
 .memory-import-review h3 {
   padding: 8px 12px 4px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-weight: 500;
 }
@@ -316,7 +316,7 @@
   overflow-wrap: anywhere;
 }
 .memory-import-note .button {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   opacity: 0;
 }
 .memory-import-note:is(:hover, :focus-within, .is-removed) .button {
@@ -328,7 +328,7 @@
   }
 }
 .memory-import-note.is-removed span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   text-decoration: line-through;
 }
 .memory-import-actions {
@@ -343,7 +343,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--foreground);
+  color: var(--color-text);
   font: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -354,9 +354,9 @@
   gap: 8px;
   justify-items: end;
   padding: 12px 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--input-radius);
-  background: var(--canvas);
+  background: var(--color-bg-page);
 }
 .memory-import-prompt pre {
   justify-self: stretch;
@@ -367,7 +367,7 @@
   mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font: inherit;
   font-size: var(--text-control);
   line-height: 1.6;
@@ -407,7 +407,7 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font: inherit;
   font-size: var(--text-control);
   line-height: 1.6;
@@ -447,7 +447,7 @@
   list-style: none;
 }
 .memory-local-broken li span {
-  color: var(--foreground);
+  color: var(--color-text);
   overflow-wrap: anywhere;
 }
 .memory-skill-changes {
@@ -460,13 +460,13 @@
   overflow-y: auto;
 }
 .memory-skill-added {
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .memory-skill-removed {
   text-decoration: line-through;
 }
 textarea.memory-skill-body {
-  color: var(--foreground);
+  color: var(--color-text);
 }
 
 .memory-detail-header {
@@ -481,12 +481,12 @@ textarea.memory-skill-body {
 .memory-menu-separator {
   height: 1px;
   margin: 5px 6px;
-  background: var(--border);
+  background: var(--color-border-secondary);
 }
 .memory-provenance {
   padding-top: 8px;
-  border-top: 1px solid var(--border);
-  color: var(--text-secondary);
+  border-top: 1px solid var(--color-border-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
   line-height: 1.5;
 }
@@ -507,7 +507,7 @@ textarea.memory-skill-body {
 }
 .memory-provenance > summary:hover {
   background: var(--nav-hover);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .memory-provenance > summary:focus-visible {
   outline: 2px solid var(--ring);
@@ -532,7 +532,7 @@ textarea.memory-skill-body {
   gap: 12px;
 }
 .memory-provenance dt {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-weight: 400;
 }
 .memory-provenance dd {
@@ -561,7 +561,7 @@ textarea.memory-skill-body {
 .memory-end-date.button {
   justify-self: start;
   margin-left: -12px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-weight: 400;
 }
 .memory-row:disabled,
@@ -578,9 +578,9 @@ textarea.memory-skill-body {
   }
 }
 .memory-skill-file {
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--control-radius);
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
 }
 .memory-skill-file > summary {
@@ -597,7 +597,7 @@ textarea.memory-skill-body {
   display: none;
 }
 .memory-skill-file > summary:hover {
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .memory-skill-file > summary:focus-visible {
   outline: 2px solid var(--ring);
@@ -629,8 +629,8 @@ textarea.memory-skill-body {
   max-height: min(320px, 40dvh);
   overflow: auto;
   padding: 10px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-subtle);
+  border-top: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-subtle);
   border-radius: 0 0 var(--control-radius) var(--control-radius);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -653,7 +653,7 @@ textarea.memory-skill-body {
   line-height: 1.4;
 }
 .memory-skill-meta {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 13px;
   line-height: 1.5;
   text-wrap: pretty;
@@ -664,8 +664,8 @@ textarea.memory-skill-body {
   justify-items: start;
   gap: 4px;
   padding: 2px 0 2px 12px;
-  border-left: 2px solid var(--border);
-  color: var(--foreground);
+  border-left: 2px solid var(--color-border-secondary);
+  color: var(--color-text);
   font-size: var(--text-control);
   line-height: 1.55;
   text-wrap: pretty;
@@ -677,13 +677,13 @@ textarea.memory-skill-body {
   min-height: 24px;
   border: 0;
   background: none;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 .memory-skill-quote .memory-skill-more:hover {
-  color: var(--foreground);
+  color: var(--color-text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

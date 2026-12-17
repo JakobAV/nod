@@ -15,10 +15,10 @@
 }
 .data-sharing li > .icon {
   margin-top: 2px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .data-sharing li p {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   line-height: 1.6;
   text-wrap: pretty;
@@ -29,7 +29,7 @@
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 2px;
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: var(--text-body);
 }
 .data-sharing-title strong {
@@ -38,8 +38,8 @@
 .data-sharing-title span {
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background: var(--surface-subtle);
-  color: var(--muted-foreground);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   white-space: nowrap;
 }

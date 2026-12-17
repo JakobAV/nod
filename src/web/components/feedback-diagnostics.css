@@ -28,7 +28,7 @@
 .feedback-diagnostics-disclosure,
 .feedback-diagnostics-snapshot,
 .feedback-diagnostics-empty {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   line-height: 1.5;
 }
@@ -39,9 +39,9 @@
 .feedback-diagnostics-preview {
   margin-top: 16px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--card-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 .feedback-diagnostics-tabs {
   min-height: 48px;
@@ -63,7 +63,7 @@
 .feedback-diagnostics-message {
   min-width: 0;
   padding-left: 12px;
-  border-left: 2px solid var(--border);
+  border-left: 2px solid var(--color-border-secondary);
   font-size: var(--text-control);
   line-height: 1.6;
 }
@@ -82,13 +82,13 @@
 }
 .feedback-diagnostics-groups h3 {
   margin: 0 0 4px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.5;
 }
 .feedback-diagnostics-entry + .feedback-diagnostics-entry {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .feedback-diagnostics summary {
   display: flex;
@@ -125,13 +125,13 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   line-height: 1.5;
 }
 .feedback-diagnostics summary > svg {
   flex-shrink: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .feedback-diagnostics-entry > summary:hover strong,
 .feedback-diagnostics-full > summary:hover {
@@ -142,7 +142,7 @@
   transform: rotate(180deg);
 }
 .feedback-diagnostics-status {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -162,7 +162,7 @@
   padding: 12px;
   margin: 0 0 12px;
   border-radius: var(--control-radius);
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
   font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -177,18 +177,18 @@
 .feedback-diagnostics-footer {
   position: relative;
   padding: 4px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-subtle);
+  border-top: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-subtle);
 }
 .feedback-diagnostics-full > summary {
   width: fit-content;
   max-width: calc(100% - 112px);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   padding-inline: 8px;
 }
 .feedback-diagnostics-full pre {
   margin-top: 8px;
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 .feedback-diagnostics-download {
   position: absolute;
@@ -249,7 +249,7 @@
   margin: 0 0 12px;
   padding: 16px;
   border-radius: var(--control-radius);
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
   font-size: var(--text-control);
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -271,7 +271,7 @@
   padding-block: 6px;
 }
 .feedback-diagnostics-fields dt {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .feedback-diagnostics-fields dd {
   min-width: 0;
@@ -286,7 +286,7 @@
   list-style: none;
 }
 .feedback-diagnostics-values > li + li {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
   padding-top: 12px;
 }
 .feedback-diagnostics-value {

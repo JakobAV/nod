@@ -1,7 +1,9 @@
 import { onWidthChange } from './on-width-change.js';
 
 export function startEqualPanels() {
-  const photos = Array.from(document.querySelectorAll('.lp-stack .lp-panel-photo'));
+  const photos = Array.from(
+    document.querySelectorAll('.lp-stack .lp-panel-photo:not(.lp-panel-photo-fit)'),
+  );
   if (!photos.length) return;
   const equalize = () => {
     for (const photo of photos) photo.style.minHeight = '';

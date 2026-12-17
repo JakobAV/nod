@@ -1,5 +1,4 @@
 import { desktopSettingsAvailable } from './desktop';
-import sans from '../fonts/Geist-Core.woff2?url';
 import mono from '../fonts/GeistMono-Core.woff2?url';
 
 function register(family: string, url: string, options: FontFaceDescriptors) {
@@ -25,7 +24,7 @@ function regular(family: string, url: string, subset: string) {
 }
 
 if (typeof FontFace !== 'undefined' && document.fonts) {
-  regular('Geist', '/fonts/Geist-Variable.woff2', sans);
+  register('Inter Variable', '/fonts/InterVariable.woff2', {});
+  register('Inter Variable', '/fonts/InterVariable-Italic.woff2', { style: 'italic' });
   regular('Geist Mono', '/fonts/GeistMono-Variable.woff2', mono);
-  register('Geist', '/fonts/Geist-Italic-Variable.woff2', { style: 'italic' });
 }

@@ -41,8 +41,8 @@ test('web assets and the entry page use compression but only versioned assets st
     const file = 'assets/app-BpKM12_k.js';
     const source = Buffer.from('const items = [' + '1,'.repeat(6000) + '];');
     await writeFile(join(root, file), source);
-    const font = await readFile(new URL('../src/web/fonts/Geist-Core.woff2', import.meta.url));
-    const fontPath = 'assets/Geist-Core-Lve0G_6c.woff2';
+    const font = await readFile(new URL('../src/web/fonts/GeistMono-Core.woff2', import.meta.url));
+    const fontPath = 'assets/GeistMono-Core-GH_48Mzl.woff2';
     await writeFile(join(root, fontPath), font);
     const page = Buffer.from('<!doctype html><main>' + 'Nod '.repeat(500) + '</main>');
     await writeFile(join(root, 'index.html'), page);

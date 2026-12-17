@@ -276,7 +276,7 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
                           cy={y(point.value)}
                           r={active && point.label === labels[selected] ? 5 : 3}
                           fill="currentColor"
-                          stroke="var(--surface)"
+                          stroke="var(--color-bg-raised)"
                           strokeWidth="2"
                         ></circle>
                       ))}
@@ -497,7 +497,7 @@ function RadialChart({ visual }: { visual: ChartVisual }) {
                     d={slicePath(start, angle, visual.chart === 'donut' ? 64 : 0)}
                     fill={colours[index]}
                     fillRule="evenodd"
-                    stroke="var(--surface)"
+                    stroke="var(--color-bg-raised)"
                     strokeWidth="2"
                     className={selected === index ? 'is-selected' : ''}
                     onPointerEnter={(event) => {

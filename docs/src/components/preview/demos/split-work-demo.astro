@@ -1,0 +1,44 @@
+---
+import TeamDemo from './team-demo.astro';
+import type { PreviewScript } from '../script';
+
+const script: PreviewScript = {
+  loop: false,
+  steps: [
+    { type: 'work', step: 'Researching founders', chat: 'scout', sub: 'Researching…' },
+    { type: 'pause', ms: 1200 },
+    { type: 'sub', chat: 'penny', text: 'Filing receipts…' },
+    { type: 'pause', ms: 1400 },
+    { type: 'sub', chat: 'quill', text: 'Reading this week’s news…' },
+    { type: 'pause', ms: 1200 },
+    {
+      type: 'reply',
+      text: 'Found **20 founders** in Berlin.',
+      chat: 'scout',
+      sub: 'Found 20 founders',
+    },
+    { type: 'work', step: 'Drafting emails', chat: 'scout', sub: 'Drafting emails…' },
+    { type: 'pause', ms: 1400 },
+    { type: 'sub', chat: 'penny', text: 'Filed 3 receipts' },
+    { type: 'pause', ms: 1400 },
+    {
+      type: 'reply',
+      text: '**12 email drafts** are ready.',
+      chat: 'scout',
+      sub: '12 drafts ready',
+    },
+    { type: 'pause', ms: 1200 },
+    { type: 'sub', chat: 'quill', text: '3 LinkedIn drafts ready' },
+  ],
+};
+---
+
+<TeamDemo
+  chat="scout"
+  script={script}
+  width={960}
+  focus={{ x: 0, y: 0, width: 560, height: 380, zoom: 2 }}
+  align="end"
+  class={Astro.props.class}
+  label="Nod with a team of bots working at once: Scout drafts 12 sales emails, Penny files receipts and Quill writes 3 LinkedIn drafts."
+/>

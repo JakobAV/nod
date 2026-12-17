@@ -1,0 +1,31 @@
+---
+import { previewTokens } from './theme';
+import './preview.css';
+
+type Props = {
+  theme?: 'light' | 'dark';
+  chrome?: 'mac' | 'none';
+  tone?: 'tangerine' | 'butter' | 'leaf' | 'mint' | 'sky' | 'iris' | 'ink';
+};
+
+const { theme = 'light', chrome = 'mac', tone } = Astro.props;
+---
+
+<style is:global set:html={previewTokens}></style>
+<div class="np" data-theme={theme} data-desktop={chrome === 'mac' ? '' : undefined}>
+  {
+    chrome === 'mac' && (
+      <span class="window-controls">
+        <span class="window-control window-close" />
+        <span class="window-control window-minimize" />
+        <span class="window-control window-zoom" />
+      </span>
+    )
+  }
+  <div class="app-shell" data-tone={tone}>
+    <slot name="sidebar" />
+    <div class="workspace-frame">
+      <slot />
+    </div>
+  </div>
+</div>

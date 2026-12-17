@@ -22,12 +22,12 @@
   height: 32px;
   padding: 0;
   border-radius: var(--radius-full);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   pointer-events: auto;
 }
 
 .file-actions > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover {
-  color: var(--foreground);
+  color: var(--color-text);
   background: var(--control-hover);
 }
 
@@ -47,7 +47,7 @@
   > .file-actions
   > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root),
 .attachment-video-toolbar :is(.button, a, .tooltip-disabled-trigger, .action-menu-root) {
-  background: var(--surface);
+  background: var(--color-bg-raised);
   box-shadow: var(--shadow-sm);
 }
 
@@ -85,16 +85,16 @@
   overflow: auto;
   padding: 6px 8px;
   border-radius: var(--control-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
   box-shadow: var(--shadow-sm);
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: 12px;
   overflow-wrap: anywhere;
   pointer-events: auto;
 }
 
 .file-action-notice button {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -116,10 +116,10 @@
   width: 360px;
   max-width: 100%;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--card-radius);
-  background: var(--surface);
-  color: var(--foreground);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
 }
 
 .attachment-card.has-preview {
@@ -146,7 +146,7 @@
 }
 
 .attachment-card:hover {
-  border-color: var(--input);
+  border-color: var(--color-border);
 }
 
 .message-attachments [aria-current='true'] {
@@ -169,8 +169,8 @@
   min-height: 104px;
   padding: 10px 8px 0;
   overflow: hidden;
-  border-right: 1px solid var(--border);
-  background: var(--surface-inset);
+  border-right: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-strong);
 }
 
 .attachment-card-preview.is-data {
@@ -186,7 +186,7 @@
   overflow: hidden;
   transform: scale(0.15);
   transform-origin: top left;
-  background: var(--surface);
+  background: var(--color-bg-raised);
   pointer-events: none;
 }
 
@@ -208,7 +208,7 @@
   min-height: 0;
   aspect-ratio: 16 / 10;
   border-right: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border-secondary);
   container-type: inline-size;
 }
 
@@ -261,7 +261,7 @@
 
 .attachment-card-glyph {
   flex-shrink: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .attachment-card-text {
@@ -281,7 +281,7 @@
 
 .attachment-card-meta {
   overflow: hidden;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
@@ -305,10 +305,10 @@
   width: 340px;
   max-width: 100%;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--card-radius);
-  background: var(--surface);
-  color: var(--foreground);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
   font-size: var(--text-control);
 }
 
@@ -325,8 +325,8 @@
   width: 100%;
   min-height: 148px;
   border: 0;
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 
@@ -336,7 +336,7 @@
 }
 
 .shared-location-preview small {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 
@@ -364,7 +364,7 @@
 }
 
 .shared-location-details > span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 
@@ -386,7 +386,7 @@
 }
 
 .shared-contact + .shared-contact {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 
 .shared-contact-avatar {
@@ -408,7 +408,7 @@
 }
 
 .shared-contact span:not(.shared-contact-avatar) {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   white-space: pre-wrap;
 }

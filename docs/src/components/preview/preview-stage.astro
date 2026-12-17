@@ -1,0 +1,72 @@
+---
+type Focus = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  zoom?: number;
+  rounded?: boolean;
+};
+
+type Props = {
+  label: string;
+  focus?: Focus;
+  align?: 'center' | 'end';
+  width?: number;
+  height?: number;
+  interactive?: boolean;
+  fluid?: number;
+  class?: string;
+};
+
+const {
+  label,
+  focus,
+  align = 'center',
+  width = 1280,
+  height = 800,
+  interactive = false,
+  fluid,
+  class: className,
+} = Astro.props;
+const crop = focus ?? { x: 0, y: 0, width, height, zoom: 1 };
+const rounded = focus?.rounded ?? false;
+const left = rounded || crop.x === 0;
+const top = rounded || crop.y === 0;
+const right = rounded || crop.x + crop.width === width;
+const bottom = rounded || crop.y + crop.height === height;
+const style = [
+  `--np-w:${width}`,
+  `--np-h:${height}`,
+  `--np-fx:${crop.x}`,
+  `--np-fy:${crop.y}`,
+  `--np-fw:${crop.width}`,
+  `--np-fh:${crop.height}`,
+  `--np-zoom:${crop.zoom ?? 1}`,
+  `--np-min:${fluid ?? crop.width}`,
+  `--np-tl:${+(left && top)}`,
+  `--np-tr:${+(right && top)}`,
+  `--np-br:${+(right && bottom)}`,
+  `--np-bl:${+(left && bottom)}`,
+].join(';');
+---
+
+<figure
+  class:list={['np-stage', className]}
+  role={interactive ? 'group' : 'img'}
+  aria-label={label}
+  data-focus={focus ? '' : undefined}
+  data-align={align}
+  data-fluid={fluid ? '' : undefined}
+  style={style}
+>
+  <div class="np-viewport" inert={!interactive} aria-hidden={interactive ? undefined : 'true'}>
+    <div class="np-window">
+      <div class="np-scaler">
+        <div class="np-frame">
+          <slot />
+        </div>
+      </div>
+    </div>
+  </div>
+</figure>

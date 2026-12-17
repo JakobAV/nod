@@ -12,17 +12,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: 24px;
   font-weight: 500;
   letter-spacing: 0;
 }
 .privacy-back {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .privacy-back:hover {
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .privacy-document {
   width: 100%;
@@ -37,7 +37,7 @@
 }
 .privacy-content,
 .privacy-empty {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-body);
   line-height: 1.85;
   overflow-wrap: anywhere;
@@ -45,7 +45,7 @@
 .privacy-content h2,
 .privacy-content h3,
 .privacy-content h4 {
-  color: var(--foreground);
+  color: var(--color-text);
   font-weight: 500;
   line-height: 1.45;
 }
@@ -78,14 +78,14 @@
   margin-top: 4px;
 }
 .privacy-content a {
-  color: var(--foreground);
+  color: var(--color-text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .privacy-content blockquote {
   margin: 16px 0;
   padding-left: 16px;
-  border-left: 2px solid var(--border);
+  border-left: 2px solid var(--color-border-secondary);
 }
 .privacy-unavailable {
   display: grid;

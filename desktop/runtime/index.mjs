@@ -653,9 +653,45 @@ export async function removeStaleImages(runDocker, runGuest, manifest) {
   return stale;
 }
 
+async function inspectDocker(runDocker, kind, name, optional = false) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let output;
+    try {
+      const format = attempt ? ['--format', '[{{json .}}]'] : [];
+      output = await runDocker([kind, 'inspect', ...format, name]);
+    } catch (error) {
+      const reason = error.details || error.message;
+      if (
+        optional &&
+        attempt === 0 &&
+        (reason.includes(`No such ${kind}: ${name}`) ||
+          reason.includes(`No such object: ${name}`) ||
+          reason.includes(`${kind} ${name} not found`))
+      )
+        return;
+      throw error;
+    }
+    let items;
+    try {
+      items = JSON.parse(output);
+    } catch {
+      continue;
+    }
+    if (
+      Array.isArray(items) &&
+      items.length === 1 &&
+      items[0] &&
+      typeof items[0] === 'object' &&
+      !Array.isArray(items[0])
+    )
+      return items[0];
+  }
+  throw new Error(`Docker returned an incomplete ${kind} inspection twice.`);
+}
+
 export async function ensureNetwork(runDocker, { name, subnet, bridge }) {
-  let inspected = await runDocker(['network', 'inspect', name]).catch(() => undefined);
-  if (!inspected) {
+  let network = await inspectDocker(runDocker, 'network', name, true);
+  if (!network) {
     await runDocker([
       'network',
       'create',
@@ -669,9 +705,8 @@ export async function ensureNetwork(runDocker, { name, subnet, bridge }) {
       'com.docker.network.bridge.enable_icc=false',
       name,
     ]);
-    inspected = await runDocker(['network', 'inspect', name]);
+    network = await inspectDocker(runDocker, 'network', name);
   }
-  const [network] = JSON.parse(inspected);
   if (
     network?.Driver !== 'bridge' ||
     network.Scope !== 'local' ||
@@ -708,9 +743,8 @@ export async function replaceContainer(
         ]),
       )
       .digest('hex');
-  const inspected = await runDocker(['container', 'inspect', name]).catch(() => undefined);
-  if (inspected) {
-    const [current] = JSON.parse(inspected);
+  const current = await inspectDocker(runDocker, 'container', name, true);
+  if (current) {
     if (current?.Config?.Labels?.['dev.nod.desktop.experiment'] !== 'true')
       throw new Error('The Nod container identity changed.');
     for (let index = 0; index < args.length; index++) {
@@ -749,8 +783,7 @@ export async function replaceContainer(
     extra,
   );
   if (remember) {
-    const [current] = JSON.parse(await runDocker(['container', 'inspect', name]));
-    return { configuration, identity: identity(current) };
+    return { configuration, identity: identity(await inspectDocker(runDocker, 'container', name)) };
   }
 }
 

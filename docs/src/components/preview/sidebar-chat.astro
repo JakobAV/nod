@@ -1,0 +1,29 @@
+---
+import Avatar from './avatar.astro';
+
+type Props = {
+  name: string;
+  sub: string;
+  avatar?: ImageMetadata;
+  current?: boolean;
+  main?: boolean;
+  id?: string;
+  select?: boolean;
+};
+
+const { name, sub, avatar, current = false, main = false, id, select = false } = Astro.props;
+const Tag = select ? 'button' : 'span';
+---
+
+<Tag
+  type={select ? 'button' : undefined}
+  class={main ? 'bot-brand' : 'bot-item'}
+  aria-current={current ? 'page' : undefined}
+  data-np-chat={select ? id : undefined}
+>
+  <Avatar size="md" src={avatar} />
+  <span class="bot-meta">
+    <span class="bot-name">{name}</span>
+    <span class="bot-sub" data-np-sub={id}>{sub}</span>
+  </span>
+</Tag>

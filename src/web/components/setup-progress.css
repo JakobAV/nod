@@ -4,8 +4,8 @@
   grid-template-rows: minmax(28px, 2fr) auto minmax(28px, 3fr) auto;
   min-height: 100dvh;
   padding: 28px;
-  background: var(--canvas);
-  color: var(--foreground);
+  background: var(--color-bg-page);
+  color: var(--color-text);
   text-align: center;
   outline: none;
 }
@@ -47,7 +47,7 @@
 }
 .setup-progress-message p {
   margin: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 14px;
   line-height: 1.6;
   text-wrap: pretty;
@@ -67,7 +67,7 @@
   min-width: 0;
   text-align: left;
   font-size: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .setup-progress-details summary {
   cursor: pointer;
@@ -99,7 +99,7 @@
 .setup-progress-note {
   max-width: 340px;
   margin: 0 auto;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 11px;
   line-height: 1.5;
   text-wrap: pretty;

@@ -13,10 +13,10 @@
   gap: 8px;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--foreground);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
   font: inherit;
   font-size: var(--text-control);
   cursor: pointer;
@@ -32,8 +32,8 @@
   outline-offset: 2px;
 }
 .ob-chip[aria-pressed='true'] {
-  border-color: var(--foreground);
-  box-shadow: inset 0 0 0 1px var(--foreground);
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
 }
 .ob-chip-mark {
   display: inline-flex;
@@ -45,7 +45,7 @@
   height: 18px;
   border: 1.5px solid var(--input-hover);
   border-radius: 5px;
-  color: var(--background);
+  color: var(--color-text-inverse);
 }
 .ob-chip[aria-pressed='true'] .ob-chip-mark {
   border-color: var(--accent);
@@ -60,7 +60,7 @@
   padding: 0 4px 0 16px;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-full);
-  background: var(--surface);
+  background: var(--color-bg-raised);
   box-shadow: var(--focus-halo);
 }
 .ob-chip-input > input {
@@ -69,13 +69,13 @@
   height: 36px;
   border: 0;
   background: transparent;
-  color: var(--foreground);
+  color: var(--color-text);
   font: inherit;
   font-size: var(--text-control);
   outline: none;
 }
 .ob-chip-input > input::placeholder {
-  color: var(--placeholder);
+  color: var(--color-text-placeholder);
 }
 .ob-chip-action {
   display: inline-flex;
@@ -87,7 +87,7 @@
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   cursor: pointer;
 }
 .ob-chip-action:hover {
@@ -120,14 +120,14 @@
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   cursor: pointer;
   opacity: 0;
   transition: opacity 120ms ease;
 }
 .ob-reply-edit:hover {
   background: var(--hover);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .ob-reply:hover .ob-reply-edit,
 .ob-reply-edit:focus-visible {

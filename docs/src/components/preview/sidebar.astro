@@ -1,0 +1,29 @@
+---
+import Icon from './icon.astro';
+
+const links = [
+  { label: 'Artifacts', icon: 'file-code' },
+  { label: 'Apps', icon: 'blocks' },
+  { label: 'Channels', icon: 'paperplane' },
+  { label: 'Settings', icon: 'gear' },
+] as const;
+---
+
+<aside class="sidebar">
+  <nav class="bot-nav">
+    <div class="bot-top">
+      <span class="button button-ghost button-icon"><Icon name="plus" /></span>
+    </div>
+    <slot />
+    <div class="bot-foot">
+      {
+        links.map((link) => (
+          <span class="bot-foot-item">
+            <Icon name={link.icon} />
+            <span>{link.label}</span>
+          </span>
+        ))
+      }
+    </div>
+  </nav>
+</aside>

@@ -149,6 +149,8 @@ Nod saves the WhatsApp device keys encrypted in its database. The keys stay on t
 
 After a restart or network loss, Nod uses the saved link to connect again. The link stays saved however long WhatsApp can't be reached; only a sign-out from your phone, **Disconnect** or **Start again** removes it. Replies that have not started sending wait while WhatsApp is disconnected. A send with an unclear result is not repeated automatically. This prevents duplicate messages; check Nod if a reply does not arrive. When a phone can't read a message from Nod, or Nod can't read one from you, WhatsApp asks for the same message again; this never creates a second message.
 
+If WhatsApp returns error 500, Nod tries the saved link once more. If the same error occurs before the connection opens again or within a minute after it opens again, Nod stops. Select **Reconnect**. If the error continues, check **Linked Devices** on your phone.
+
 Nod checks WhatsApp's current web version each time it connects. If WhatsApp turns down Nod's version (error 405) three times in a row, Nod stops trying and shows **Connection failed**: update Nod, then select **Reconnect**. If Nod couldn't reach `web.whatsapp.com` to check the version, the message says so; check the internet connection or firewall. The saved link stays.
 
 Nod tells WhatsApp it's idle after each reply and when it connects, so it doesn't keep your account marked as online.

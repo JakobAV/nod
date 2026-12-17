@@ -1,0 +1,24 @@
+---
+import nodAvatar from '../../assets/preview/nod-avatar.webp';
+
+type Props = {
+  size?: 'sm' | 'md';
+  src?: ImageMetadata;
+};
+
+const pixelSize = { sm: 28, md: 38 };
+const { size = 'md', src = nodAvatar } = Astro.props;
+const canvas = pixelSize[size];
+---
+
+<span class={`av av-${size} av-clay`}>
+  <img
+    class="av-image"
+    src={src.src}
+    width={canvas}
+    height={canvas}
+    alt=""
+    decoding="async"
+    style={`width:${canvas}px;height:${canvas}px`}
+  />
+</span>

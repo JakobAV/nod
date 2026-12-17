@@ -6,9 +6,9 @@
 .flight-option {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--card-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 .flight-option.is-recommended {
   border-color: var(--accent-border);
@@ -42,7 +42,7 @@
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .flight-airline-symbol > svg {
   width: 16px;
@@ -68,7 +68,7 @@
   padding: 3px 7px;
   border-radius: var(--radius-full);
   background: var(--control);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 11px;
 }
 .flight-price {
@@ -78,7 +78,7 @@
 }
 .flight-summary-journey + .flight-summary-journey {
   padding-top: 16px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .flight-journey-heading {
   display: flex;
@@ -86,7 +86,7 @@
   justify-content: space-between;
   gap: 8px 12px;
   margin-bottom: 10px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .flight-journey-heading > :last-child:not(:first-child) {
@@ -100,7 +100,7 @@
   min-width: 0;
 }
 .flight-journey-date strong {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 500;
 }
@@ -120,11 +120,11 @@
   align-content: start;
   gap: 6px;
   min-width: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .flight-airport > strong {
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: 26px;
   font-weight: 550;
   font-variant-numeric: tabular-nums;
@@ -132,7 +132,7 @@
   line-height: 1.15;
 }
 .flight-airport .flight-airport-code {
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 500;
 }
@@ -140,7 +140,7 @@
   font-size: 11px;
 }
 .flight-airport-date {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .flight-route > .flight-airport:last-child,
@@ -152,7 +152,7 @@
   gap: 3px;
   padding-top: 7px;
   text-align: center;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 11px;
 }
 .flight-track {
@@ -161,7 +161,7 @@
   gap: 6px;
   min-height: 18px;
   margin-bottom: 4px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .flight-track svg {
   flex: 0 0 auto;
@@ -170,7 +170,7 @@
 .flight-track i {
   height: 1px;
   flex: 1;
-  background: var(--border);
+  background: var(--color-border-secondary);
 }
 .flight-summary-stops {
   display: grid;
@@ -178,7 +178,7 @@
   padding: 0;
   margin: 12px 0 0;
   list-style: none;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .flight-summary-stops li {
@@ -188,7 +188,7 @@
   gap: 3px 6px;
 }
 .flight-summary-stops strong {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-weight: 500;
 }
 .flight-summary-stops li > span:last-child:not(:first-child)::before {
@@ -219,7 +219,7 @@
   margin: 0 8px 4px;
   padding: 6px 8px;
   border-radius: var(--radius-full);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   list-style: none;
   cursor: pointer;
@@ -247,11 +247,11 @@
   display: grid;
   gap: 16px;
   padding: 16px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .flight-description {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 13px;
 }
 .flight-facts {
@@ -268,7 +268,7 @@
   min-width: 0;
 }
 .flight-facts dt {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .flight-facts dd {
@@ -281,7 +281,7 @@
 }
 .flight-itinerary {
   padding-top: 14px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .flight-endpoints {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -289,13 +289,13 @@
 .flight-endpoints dd {
   font-size: 12px;
   font-weight: 400;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .flight-itinerary h4 {
   margin: 0 0 10px;
   font-size: 13px;
   font-weight: 550;
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .flight-segments {
   display: grid;
@@ -315,7 +315,7 @@
   font-weight: 550;
 }
 .flight-segment-heading > span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   flex-shrink: 0;
 }
@@ -331,7 +331,7 @@
 }
 .flight-segment-route > svg,
 .flight-segment-meta {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .flight-segment-meta {
   margin: 6px 0 0;
@@ -354,7 +354,7 @@
 }
 .flight-stop > span,
 .flight-connection > span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-variant-numeric: tabular-nums;
 }
 .flight-stop p,
@@ -374,8 +374,8 @@
   display: grid;
   gap: 6px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
-  color: var(--muted-foreground);
+  border-top: 1px solid var(--color-border-secondary);
+  color: var(--color-text-tertiary);
   font-size: 11px;
 }
 .flight-sources {
@@ -399,16 +399,16 @@
 }
 .seat-context svg {
   flex: 0 0 auto;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .seat-context p {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 13px;
 }
 .seat-coverage {
   margin: 0 16px 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .seat-section-controls {
@@ -423,10 +423,10 @@
   gap: 2px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--text-secondary);
+  background: var(--color-bg-raised);
+  color: var(--color-text-secondary);
   font: inherit;
   font-size: 13px;
   text-align: left;
@@ -443,7 +443,7 @@
 .seat-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .seat-plan-scroll {
   max-height: 460px;
@@ -459,7 +459,7 @@
 .seat-section + .seat-section {
   margin-top: 28px;
   padding-top: 20px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .seat-section-header {
   position: sticky;
@@ -478,7 +478,7 @@
   font-weight: 600;
 }
 .seat-section-header > span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .seat-rows {
@@ -507,8 +507,8 @@
   display: grid;
   align-self: stretch;
   place-items: center;
-  color: var(--muted-foreground);
-  background: var(--surface);
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-raised);
   font-size: 12px;
   text-align: center;
 }
@@ -521,9 +521,9 @@
   width: 44px;
   height: 44px;
   padding: 3px;
-  color: var(--foreground);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  color: var(--color-text);
+  background: var(--color-bg-raised);
+  border: 1px solid var(--color-border-secondary);
   border-bottom-width: 3px;
   border-radius: 7px 7px 10px 10px;
   cursor: pointer;
@@ -543,7 +543,7 @@
 .seat.is-unavailable,
 .seat-legend i.is-unavailable {
   background: var(--control);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .seat.is-unavailable .seat-label {
   text-decoration: line-through;
@@ -600,8 +600,8 @@
   align-items: center;
   gap: 8px 16px;
   padding: 16px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
+  border-top: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-raised);
 }
 .seat-inspector-facts {
   display: grid;
@@ -621,10 +621,10 @@
   font-size: 13px;
 }
 .seat-location {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .seat-status {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .seat-price {
   font-size: 16px;
@@ -643,7 +643,7 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   padding: 0 16px 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .seat-legend > span {
@@ -654,13 +654,13 @@
 .seat-legend i {
   width: 12px;
   height: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-bottom-width: 2px;
   border-radius: 3px;
 }
 @media (hover: hover) and (pointer: fine) {
   .flight-details-toggle:hover {
-    color: var(--foreground);
+    color: var(--color-text);
   }
   .seat-section-controls button:hover,
   .seat:hover {

@@ -5,10 +5,13 @@
   min-width: 0;
   margin-top: 8px;
   overflow: hidden;
-  border: 1px solid var(--chat-card-border);
+  border: 1px solid var(--color-border-tertiary);
   border-radius: var(--chat-radius);
-  color: var(--foreground);
-  background: var(--surface);
+  color: var(--color-text);
+  background: var(--color-bg-raised);
+}
+.choice-card {
+  box-shadow: var(--shadow-sm);
 }
 .action-card-header {
   display: flex;
@@ -31,7 +34,7 @@
 .action-card-divider {
   height: 1px;
   margin: 0 16px;
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
 }
 .action-card-body {
   min-width: 0;
@@ -74,7 +77,7 @@
   flex: none;
   align-items: center;
   gap: 6px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 14px;
   line-height: 20px;
 }
@@ -108,10 +111,10 @@
   box-shadow: none;
 }
 .action-card-settled :is(.action-card-title, .action-card-body, .choice-card-title) {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .action-card-settled .action-card-body .message-text {
-  color: color-mix(in srgb, var(--muted-foreground) 82%, var(--surface));
+  color: color-mix(in srgb, var(--color-text-tertiary) 82%, var(--color-bg-raised));
 }
 .action-card-settled .action-card-header .service-logo {
   filter: grayscale(1);
@@ -130,7 +133,7 @@
 }
 .choice-card-count {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 18px;
 }
@@ -159,14 +162,14 @@
   padding: 0;
   border: 0;
   outline: none;
-  color: var(--foreground);
+  color: var(--color-text);
   background: transparent;
   font: inherit;
   font-size: 14px;
   line-height: 20px;
 }
 .choice-card-input input::placeholder {
-  color: var(--muted-foreground);
+  color: var(--color-text-placeholder);
 }
 .choice-card-written {
   flex: 1;
@@ -188,9 +191,9 @@
 .choice-card-skip {
   min-height: 40px;
   padding: 0 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: 999px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   background: transparent;
   font: inherit;
   font-size: 14px;
@@ -237,7 +240,7 @@
   min-height: 48px;
   padding: 13px 16px;
   border: 0;
-  color: var(--foreground);
+  color: var(--color-text);
   background: transparent;
   font: inherit;
   font-size: 15px;
@@ -256,7 +259,7 @@
   left: 16px;
   right: 16px;
   height: 1px;
-  background: var(--border);
+  background: var(--color-border-secondary);
   pointer-events: none;
 }
 .choice-card-row[data-chosen] {
@@ -286,9 +289,9 @@ button.choice-card-row[data-readonly] {
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  color: var(--text-secondary);
-  background: var(--surface-subtle);
-  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  box-shadow: inset 0 0 0 1px var(--color-border-secondary);
   font-size: 12px;
   font-weight: 500;
 }
@@ -303,7 +306,7 @@ button.choice-card-row[data-readonly] {
   overflow-wrap: anywhere;
 }
 .choice-card-chosen {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .choice-card-error {
   flex: 1 1 100%;
@@ -319,7 +322,7 @@ button.choice-card-row[data-readonly] {
     background: var(--control-hover);
   }
   .choice-card-skip:hover:not([aria-disabled='true']) {
-    color: var(--foreground);
+    color: var(--color-text);
     background: var(--control-hover);
   }
   .choice-card-done:hover:not([aria-disabled='true']) {
@@ -338,7 +341,7 @@ button.choice-card-row[data-readonly] {
 .code-card-slots span {
   width: 36px;
   height: 44px;
-  border: 1px dashed var(--input);
+  border: 1px dashed var(--color-border);
   border-radius: 10px;
   background: var(--control-hover);
 }
@@ -347,7 +350,7 @@ button.choice-card-row[data-readonly] {
   align-items: flex-start;
   gap: 8px;
   margin: 12px 0 16px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 14px;
   line-height: 20px;
 }
@@ -378,7 +381,7 @@ button.choice-card-row[data-readonly] {
   max-width: 100%;
   padding: 8px 16px;
   border-radius: var(--chat-radius);
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
   margin-bottom: 8px;
 }
 .chat-page .message .message-bubble > .message-body:has(> .action-card) > .message-text:empty {
@@ -404,18 +407,18 @@ button.choice-card-row[data-readonly] {
 .action-card-fields :is(dt, dd) {
   margin: 0;
   padding: 8px 0;
-  border-bottom: 1px solid var(--surface-subtle);
+  border-bottom: 1px solid var(--color-border-quaternary);
   overflow-wrap: anywhere;
 }
 .action-card-fields dt {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .action-card-fields :is(dt:nth-last-child(2), dd:last-child) {
   border-bottom: 0;
 }
 .action-card-content {
   padding-top: 12px;
-  border-top: 1px solid var(--surface-subtle);
+  border-top: 1px solid var(--color-border-quaternary);
   font-size: 15px;
   line-height: 24px;
   white-space: pre-line;
@@ -423,15 +426,15 @@ button.choice-card-row[data-readonly] {
 }
 .action-card-cut {
   margin: 8px 0 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 13px;
   line-height: 20px;
 }
 .action-card-settled :is(.action-card-fields, .action-card-content) {
-  color: color-mix(in srgb, var(--muted-foreground) 82%, var(--surface));
+  color: color-mix(in srgb, var(--color-text-tertiary) 82%, var(--color-bg-raised));
 }
 .action-card-settled .action-card-fields dt {
-  color: color-mix(in srgb, var(--muted-foreground) 62%, var(--surface));
+  color: color-mix(in srgb, var(--color-text-tertiary) 62%, var(--color-bg-raised));
 }
 .action-card button {
   transition: none;
@@ -447,7 +450,7 @@ button.choice-card-row[data-readonly] {
 }
 .bug-report-card-icon {
   flex: none;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .bug-report-card-summary {
   margin: 0;
@@ -459,13 +462,13 @@ button.choice-card-row[data-readonly] {
 .bug-report-card-summary + .feedback-diagnostics {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid var(--surface-subtle);
+  border-top: 1px solid var(--color-border-quaternary);
 }
 .bug-report-card-note {
   flex: 1 1 12rem;
   min-width: 0;
   margin: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 13px;
   line-height: 18px;
   overflow-wrap: anywhere;

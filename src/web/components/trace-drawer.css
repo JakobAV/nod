@@ -5,7 +5,7 @@
   width: auto;
   max-width: none;
   border-left: 0;
-  background: var(--background);
+  background: var(--color-bg-page);
 }
 
 .trace-drawer.is-expanded .artifact-drawer-resize {
@@ -29,7 +29,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 
@@ -48,7 +48,7 @@
 
 .trace-stats dt,
 .trace-label {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 
@@ -59,13 +59,13 @@
 }
 
 .trace-stats small {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-weight: 400;
 }
 
 .trace-tabs {
   padding: 0 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border-secondary);
 }
 
 .trace-body {
@@ -89,7 +89,7 @@
 }
 
 .trace-empty {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .trace-toolbar {
@@ -97,7 +97,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .trace-call-meta {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -155,7 +155,7 @@
   height: 4px;
   margin-top: 4px;
   border-radius: var(--radius-full);
-  background: var(--surface-inset);
+  background: var(--color-bg-strong);
 }
 
 .trace-bar {
@@ -163,7 +163,7 @@
   top: 0;
   bottom: 0;
   border-radius: inherit;
-  background: var(--muted-foreground);
+  background: var(--color-text-tertiary);
 }
 
 .trace-bar.is-error {
@@ -186,7 +186,7 @@
 .trace-tools-used span,
 .trace-steps span {
   overflow: hidden;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -198,7 +198,7 @@
 .trace-steps time {
   flex: none;
   width: 44px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -212,7 +212,7 @@
 
 .trace-message {
   padding: 10px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 
 .trace-message > summary {
@@ -240,7 +240,7 @@
 .trace-message.is-system,
 .trace-message.is-toolResult {
   padding-left: 12px;
-  border-left: 2px solid var(--border);
+  border-left: 2px solid var(--color-border-secondary);
 }
 
 .trace-text {
@@ -252,7 +252,7 @@
 }
 
 .trace-text.is-muted {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .trace-json {
@@ -266,7 +266,7 @@
 .trace-json .trace-json {
   margin: 2px 0 4px 5px;
   padding-left: 12px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--color-border-secondary);
 }
 
 .trace-json-row {
@@ -282,12 +282,12 @@
 }
 
 .trace-json-key {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-family: var(--font-mono);
 }
 
 .trace-json-count {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .trace-json-string {
@@ -301,20 +301,20 @@
 
 .trace-tool {
   padding: 8px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 
 .trace-tool summary {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   cursor: pointer;
 }
 
 .trace-tool summary code {
-  color: var(--foreground);
+  color: var(--color-text);
 }
 
 .trace-tool[open] summary {

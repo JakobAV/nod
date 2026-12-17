@@ -291,5 +291,18 @@
     "unicorn/switch-case-braces": "off",
     "unicorn/text-encoding-identifier-case": "off"
   },
-  "ignorePatterns": ["docs/dist/**", "desktop/dist/**", "src/web/lib/clay/**"]
+  "ignorePatterns": ["docs/dist/**", "desktop/dist/**", "src/web/lib/clay/**"],
+  "overrides": [
+    {
+      "files": ["docs/src/scripts/nod-avatars/**"],
+      "rules": {
+        "capitalized-comments": "off",
+        "no-inline-comments": "off",
+        "prefer-exponentiation-operator": "off",
+        "typescript/prefer-for-of": "off",
+        "unicorn/prefer-class-fields": "off",
+        "unicorn/prefer-number-coercion": "off"
+      }
+    }
+  ]
 }

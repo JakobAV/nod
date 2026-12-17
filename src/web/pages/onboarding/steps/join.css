@@ -14,9 +14,9 @@
   width: min(492px, calc(100% - 44px));
   margin-left: 44px;
   padding: 14px 16px 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--card-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 .ob-join-form {
   display: grid;
@@ -32,7 +32,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   cursor: pointer;
   font-size: 12px;
   line-height: 1.45;
@@ -56,7 +56,7 @@
   width: calc(100% - 44px);
   margin: -12px 0 0 44px;
   padding-left: 16px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 11px;
   line-height: 1.45;
 }
@@ -90,15 +90,15 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--text-control);
   text-decoration: none;
 }
 .ob .ob-join-links a:hover {
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .ob-join-links a > svg:last-child {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 @media (max-width: 640px) {
   .ob-join {

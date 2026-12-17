@@ -1,0 +1,28 @@
+---
+import TeamDemo from './team-demo.astro';
+import type { PreviewScript } from '../script';
+
+const script: PreviewScript = {
+  loop: false,
+  steps: [
+    { type: 'send', text: 'Who should I thank in the post about our new invoicing?' },
+    { type: 'work', step: 'Checking memory', chat: 'quill', sub: 'Checking memory…' },
+    { type: 'pause', ms: 2600 },
+    {
+      type: 'reply',
+      text: '**Anna**. You told Penny on Tuesday that she took over invoices, so I’ve added a line thanking her.',
+      chat: 'quill',
+      sub: 'Added a thank-you to Anna',
+    },
+  ],
+};
+---
+
+<TeamDemo
+  chat="quill"
+  script={script}
+  focus={{ x: 330, y: -24, width: 880, height: 324, zoom: 1.4, rounded: true }}
+  class={Astro.props.class}
+  subs={{ penny: 'Anna handles invoices now' }}
+  label="Quill's chat: you ask who to thank in a post about invoicing. Quill checks the shared memory and answers Anna, because you told Penny on Tuesday that she took over invoices."
+/>

@@ -12,12 +12,12 @@
   justify-content: center;
   gap: 8px;
   min-height: 40px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .usage-plan-note {
   margin: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .usage-month {
@@ -47,7 +47,7 @@
   align-items: center;
   gap: 4px;
   margin-right: 4px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .usage-limit-input .input {
   width: 96px;
@@ -62,11 +62,11 @@
   font-variant-numeric: tabular-nums;
 }
 .usage-row-cost small {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .usage-row-cost.is-label {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .vault-use-text span.is-error {
   color: var(--error);
@@ -93,39 +93,39 @@
   gap: 6px 12px;
   margin-bottom: 12px;
   font-size: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .usage-chart-summary strong {
   margin-left: auto;
   font-size: var(--text-control);
   font-weight: 550;
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .usage-chart-summary small {
   font-size: 12px;
   font-weight: 400;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .usage-chart-dates {
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
   font-size: 11px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .usage-chart-cursor {
-  stroke: var(--border);
+  stroke: var(--color-border-secondary);
   stroke-dasharray: 3 3;
   vector-effect: non-scaling-stroke;
 }
 .usage-chart-point {
   fill: var(--accent);
-  stroke: var(--surface);
+  stroke: var(--color-bg-raised);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
 .usage-chart-area {
-  fill: var(--surface-subtle);
+  fill: var(--color-bg-subtle);
 }
 .usage-chart-spent,
 .usage-chart-forecast,
@@ -135,11 +135,11 @@
   vector-effect: non-scaling-stroke;
 }
 .usage-chart-spent {
-  stroke: var(--foreground);
+  stroke: var(--color-text);
   stroke-linejoin: round;
 }
 .usage-chart-forecast {
-  stroke: var(--muted-foreground);
+  stroke: var(--color-text-tertiary);
   stroke-dasharray: 4 6;
 }
 .usage-chart-limit {
@@ -148,11 +148,11 @@
 }
 
 .usage-filter {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .usage-filter button {
-  color: var(--foreground);
+  color: var(--color-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -164,7 +164,7 @@
   contain-intrinsic-size: auto 56px;
 }
 .usage-chevron {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   transition: transform 150ms var(--ease-enter);
 }
 .usage-row[aria-expanded='true'] .usage-chevron {
@@ -189,7 +189,7 @@
   gap: 10px;
   margin: 2px 12px 12px 26px;
   padding: 4px 0 4px 26px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--color-border-secondary);
 }
 .usage-log-rows {
   position: relative;
@@ -212,7 +212,7 @@
   white-space: nowrap;
 }
 .usage-log time {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -226,12 +226,12 @@
 }
 .usage-log-text span,
 .usage-log-text small {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 13px;
 }
 .usage-log li[data-kind='note'] b,
 .usage-log li[data-kind='reply'] b {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-weight: 400;
 }
 .usage-log li[data-kind='note'] b {
@@ -248,10 +248,10 @@
   height: 8px;
   width: 60%;
   border-radius: 4px;
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
 }
 .usage-log-cost {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }

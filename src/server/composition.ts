@@ -45,7 +45,7 @@ import {
   analyticsEnvironment,
   createAnalytics,
   snapshotAnalytics,
-  toolUsed,
+  toolEvents,
   type CaptureAnalytics,
 } from './analytics.ts';
 import { clearConversationAnalytics } from './conversation-analytics.ts';
@@ -1166,7 +1166,7 @@ async function initializeApplication(
           callId: id,
         },
       );
-      if (event.type === 'tool_end') captureAnalytics(toolUsed(event));
+      if (event.type === 'tool_end') for (const used of toolEvents(event)) captureAnalytics(used);
       adapters.observe?.(turnId, event);
     },
   });
@@ -2591,7 +2591,7 @@ async function initializeApplication(
             })(),
           }
         : {}),
-      observeTurn: (turnId, operation, sessionId) => {
+      observeTurn: (turnId, operation, sessionId, analyticsSession) => {
         const observe = (ids?: { thread_id: string; turn_id: string }) =>
           analytics
             .withRun(
@@ -2608,7 +2608,7 @@ async function initializeApplication(
                     ?.catch(() => {});
                 }
               },
-              ids,
+              { traceIds: ids, session: analyticsSession },
             )
             .finally(() => {
               const due = () => proactivity.due();
@@ -2633,6 +2633,7 @@ async function initializeApplication(
       mailCheck,
       executeConfirmation: approvals.executeConfirmed,
       stoppedOutcomes: approvals.stoppedOutcomes,
+      phoneOfferAnswered: phoneOffer.answered,
       bindVerificationQuestion: chatVerification.bindQuestion,
       reactToMessage: reactions.react,
       proactivity: proactivity.context,

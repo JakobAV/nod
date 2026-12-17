@@ -4887,11 +4887,19 @@ test('runtime networks parse docker output that arrives with WSL diagnostics', a
     `process.stderr.write(Buffer.from(${JSON.stringify(warning)}));\nprocess.stdout.write(${JSON.stringify(JSON.stringify([network]))});`,
   );
   const runDocker = (args, extra = {}) => execute(process.execPath, [docker, ...args], extra);
-  await ensureNetwork(runDocker, {
-    name: 'nod-control-fixture',
-    subnet: '172.30.1.0/24',
-    bridge: 'nod-control',
-  });
+  const expected = { name: 'nod-control-fixture', subnet: '172.30.1.0/24', bridge: 'nod-control' };
+  await ensureNetwork(runDocker, expected);
+  await writeFile(
+    docker,
+    `process.stderr.write(Buffer.concat([Buffer.from(${JSON.stringify(warning)}), Buffer.from("Error response from daemon: network nod-control-fixture not found")])); process.exitCode = 1;`,
+  );
+  const calls = [];
+  await ensureNetwork(async (args) => {
+    calls.push(args[1]);
+    if (calls.length === 1) return runDocker(args);
+    return JSON.stringify([network]);
+  }, expected);
+  assert.deepEqual(calls, ['inspect', 'create', 'inspect']);
 });
 
 test('runtime networks reject isolation drift before any workload can start', async () => {
@@ -4924,6 +4932,44 @@ test('runtime networks reject isolation drift before any workload can start', as
     await assert.rejects(ensureNetwork(async () => JSON.stringify([drifted]), expected));
   }
   await ensureNetwork(async () => JSON.stringify([network]), expected);
+  const inspections = [
+    ['network', 'inspect', expected.name],
+    ['network', 'inspect', '--format', '[{{json .}}]', expected.name],
+  ];
+  for (const partial of ['', '[{"Driver":', '[]']) {
+    const calls = [];
+    await ensureNetwork(async (args) => {
+      calls.push(args);
+      return args.includes('--format') ? JSON.stringify([network]) : partial;
+    }, expected);
+    assert.deepEqual(calls, inspections);
+  }
+  const calls = [];
+  await assert.rejects(
+    ensureNetwork(async (args) => {
+      calls.push(args);
+      return '[{';
+    }, expected),
+  );
+  assert.deepEqual(calls, inspections);
+  calls.length = 0;
+  await assert.rejects(
+    ensureNetwork(async (args) => {
+      calls.push(args);
+      throw new Error('Docker is unavailable.');
+    }, expected),
+    /Docker is unavailable/,
+  );
+  assert.deepEqual(calls, [['network', 'inspect', expected.name]]);
+  calls.length = 0;
+  await ensureNetwork(async (args) => {
+    calls.push(args[1]);
+    if (calls.length === 1)
+      throw new Error('Error response from daemon: network ' + expected.name + ' not found');
+    if (calls.length === 3) return '[{';
+    return JSON.stringify([network]);
+  }, expected);
+  assert.deepEqual(calls, ['inspect', 'create', 'inspect', 'inspect']);
 });
 
 test('runtime replaces owned containers even with unchanged images and retains their data volumes', async () => {
@@ -4951,13 +4997,17 @@ test('runtime replaces owned containers even with unchanged images and retains t
   await replaceContainer(
     async (command) => {
       calls.push(command);
+      if (calls.length === 1) return '[{';
       return command[1] === 'inspect' ? JSON.stringify([current]) : '';
     },
     name,
     image,
     args,
   );
-  assert.equal(calls.at(-1)[0], 'run');
+  assert.deepEqual(
+    calls.map(([action]) => action),
+    ['container', 'container', 'stop', 'rm', 'run'],
+  );
   assert.ok(calls.at(-1).includes('nod-workspace-synthetic:/workspace'));
   for (const changed of [
     { ...current, Config: { Labels: {} } },
@@ -5719,7 +5769,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         }
         if (args[0] === 'rm') for (const name of args.slice(1)) created.delete(name);
         if (args[0] === 'container' && args[1] === 'inspect') {
-          if (!created.has(args[2])) throw new Error('Absent fixture container');
+          if (!created.has(args[2])) throw new Error('Error: No such container: ' + args[2]);
           return JSON.stringify([
             {
               Id: args[2],

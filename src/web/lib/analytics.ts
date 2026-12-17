@@ -82,8 +82,12 @@ type AnalyticsEvents = {
   };
   answer_choices_viewed: { multiple: boolean; option_count: number };
   answer_choices_selected: { multiple: boolean; option_count: number; selected_count: number };
-  phone_offer_viewed: { path: 'chat' | 'form' };
-  phone_offer_answered: { choice: 'telegram' | 'whatsapp' | 'not_now'; path: 'chat' | 'form' };
+  phone_offer_viewed: { path: 'chat' | 'form'; trigger?: 'schedule' | 'first_answer' };
+  phone_offer_answered: {
+    choice: 'telegram' | 'whatsapp' | 'not_now';
+    path: 'chat' | 'form';
+    trigger?: 'schedule' | 'first_answer';
+  };
   sleep_notice_viewed: { settings: SleepNoticeSettings };
   sleep_notice_answered: { settings: SleepNoticeSettings; choice: 'turn_on' | 'not_now' | 'ok' };
   team_bots_card_viewed: { location: 'sidebar' | 'sidebar_popover' | 'mobile_menu' };
@@ -290,8 +294,12 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
     option_count: [1, 2, 3, 4, 5, 6],
     selected_count: [1, 2, 3, 4, 5, 6],
   },
-  phone_offer_viewed: { path: ['chat', 'form'] },
-  phone_offer_answered: { choice: ['telegram', 'whatsapp', 'not_now'], path: ['chat', 'form'] },
+  phone_offer_viewed: { path: ['chat', 'form'], trigger: ['schedule', 'first_answer'] },
+  phone_offer_answered: {
+    choice: ['telegram', 'whatsapp', 'not_now'],
+    path: ['chat', 'form'],
+    trigger: ['schedule', 'first_answer'],
+  },
   sleep_notice_viewed: { settings: sleepNoticeSettings },
   sleep_notice_answered: { settings: sleepNoticeSettings, choice: ['turn_on', 'not_now', 'ok'] },
   team_bots_card_viewed: { location: ['sidebar', 'sidebar_popover', 'mobile_menu'] },
@@ -613,7 +621,14 @@ function sanitizeEvent(event: CaptureResult | null): CaptureResult | null {
       event.event === 'team_bots_notify_clicked' ||
       event.event === 'team_bots_card_dismissed' ||
       event.event === 'bots_intro_answered') &&
-    Object.entries(allowed).some(([key, values]) => !values.includes(event.properties[key]))
+    Object.entries(allowed).some(
+      ([key, values]) =>
+        !(
+          (event.event === 'phone_offer_viewed' || event.event === 'phone_offer_answered') &&
+          key === 'trigger' &&
+          event.properties[key] === undefined
+        ) && !values.includes(event.properties[key]),
+    )
   )
     return null;
   const properties = Object.fromEntries(

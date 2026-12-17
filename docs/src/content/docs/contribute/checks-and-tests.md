@@ -103,16 +103,14 @@ To compare startup times, use the same synthetic chat on both builds. Set the do
 
 ### Update the web fonts
 
-If you change Geist or Geist Mono, make the small files again from the full fonts. Keep `public/fonts/Geist-OFL.txt` with them. Use the character ranges in `src/web/lib/fonts.ts`. The current files use FontTools 4.69.1 and Brotli 1.2.1. You only need these tools to make the font files.
+If you change Geist Mono, make the small file again from the full font. Keep `public/fonts/GeistMono-OFL.txt` with it. Use the character ranges in `src/web/lib/fonts.ts`. The current files use FontTools 4.69.1 and Brotli 1.2.1. You only need these tools to make the font files.
 
 ```sh
-for face in Geist GeistMono; do
-  pyftsubset "public/fonts/$face-Variable.woff2" \
-    --flavor=woff2 --layout-features='*' --name-IDs='*' --name-languages='*' \
-    --notdef-outline --recommended-glyphs --no-recalc-timestamp \
-    --output-file="src/web/fonts/$face-Core.woff2" \
-    --unicodes='U+0-7F,U+A0,U+B7,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+20AC,U+2190-2193,U+21E7,U+2212,U+25CF,U+F8FF,U+FB00-FB04'
-done
+pyftsubset public/fonts/GeistMono-Variable.woff2 \
+  --flavor=woff2 --layout-features='*' --name-IDs='*' --name-languages='*' \
+  --notdef-outline --recommended-glyphs --no-recalc-timestamp \
+  --output-file=src/web/fonts/GeistMono-Core.woff2 \
+  --unicodes='U+0-7F,U+A0,U+B7,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+20AC,U+2190-2193,U+21E7,U+2212,U+25CF,U+F8FF,U+FB00-FB04'
 ```
 
 ### Check the source install

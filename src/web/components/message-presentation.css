@@ -1,15 +1,15 @@
 .message-presentation {
   --presentation-actions-inset: 0px;
-  --border: var(--chat-card-border);
+  --color-border-secondary: var(--color-border-tertiary);
   position: relative;
   container-type: inline-size;
   width: 100%;
   margin: 14px 0 6px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--chat-radius);
-  color: var(--foreground);
-  background: var(--surface);
+  color: var(--color-text);
+  background: var(--color-bg-raised);
   font-size: var(--text-body);
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -58,9 +58,9 @@
   z-index: 2;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--radius-full);
-  background: var(--surface);
+  background: var(--color-bg-raised);
   box-shadow: var(--shadow-sm);
   transition: opacity 120ms var(--ease-enter);
 }
@@ -110,9 +110,9 @@
   flex: 0 0 auto;
 }
 .presentation-sources {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
   padding: 4px 16px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .presentation-sources summary {
@@ -176,7 +176,7 @@
 .presentation-footnote,
 .presentation-empty,
 .presentation-unavailable {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -189,7 +189,7 @@
   padding: 0;
   width: 100%;
   border: 0;
-  background: var(--surface-subtle);
+  background: var(--color-bg-subtle);
   cursor: zoom-in;
 }
 .presentation-image-button img {
@@ -201,8 +201,8 @@
 .diagram-scroll {
   min-width: 0;
   overflow: hidden;
-  background: var(--surface-subtle);
-  border-bottom: 1px solid var(--border);
+  background: var(--color-bg-subtle);
+  border-bottom: 1px solid var(--color-border-secondary);
 }
 .diagram-fit {
   position: relative;
@@ -216,11 +216,11 @@
 .diagram-canvas svg {
   position: absolute;
   inset: 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .diagram-canvas svg > path {
   fill: none;
-  stroke: var(--muted-foreground);
+  stroke: var(--color-text-tertiary);
   stroke-width: 1.5;
   opacity: 0.5;
 }
@@ -239,10 +239,10 @@
   height: 84px;
   padding: 8px 10px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--control-radius);
-  color: var(--foreground);
-  background: var(--surface);
+  color: var(--color-text);
+  background: var(--color-bg-raised);
   cursor: pointer;
   font-size: 12px;
   line-height: 1.4;
@@ -261,7 +261,7 @@
 }
 .diagram-node > small {
   -webkit-line-clamp: 2;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 11px;
   line-height: 1.3;
 }
@@ -282,8 +282,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   border-radius: 6px;
-  color: var(--muted-foreground);
-  background: var(--surface-subtle);
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-subtle);
   font-size: 11px;
   line-height: 1.4;
   text-align: center;
@@ -299,7 +299,7 @@
 .diagram-detail p {
   margin: 5px 0 0;
   font-size: 13px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .diagram-detail ul {
   display: flex;
@@ -318,7 +318,7 @@
 }
 .diagram-detail li span {
   flex-basis: 100%;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 @media (hover: hover) and (pointer: fine) {
   :is(.presentation-flights, .presentation-booking) .presentation-expand.button {
@@ -340,7 +340,7 @@
     pointer-events: auto;
   }
   .presentation-sources summary:hover {
-    color: var(--foreground);
+    color: var(--color-text);
     background: var(--control);
   }
   .message-presentation a:hover {

@@ -25,8 +25,8 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
   width: min(490px, calc(100vw - 32px));
   max-height: min(90dvh, calc(var(--dialog-viewport-height) - 24px));
   overflow: auto;
-  background: var(--surface-overlay);
-  border: 1px solid var(--border);
+  background: var(--color-bg-overlay);
+  border: 1px solid var(--color-border-secondary);
   box-shadow: var(--shadow-dialog);
   border-radius: var(--dialog-radius);
   padding: 24px;
@@ -43,7 +43,7 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
 .dialog-content > p {
   font-size: var(--text-control);
   line-height: 1.7;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   margin-bottom: 24px;
 }
 .dialog-content :where(h2, p) {

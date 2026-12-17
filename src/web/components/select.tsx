@@ -2,7 +2,6 @@ import * as React from 'react';
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { clsx as cn } from 'clsx';
 import { Check, ChevronDown } from './icons';
-import { FieldLabelContext, fieldAttributes } from './controls';
 import { useUnmountOnClose } from './unmount-on-close';
 import { Tooltip } from './tooltip';
 
@@ -35,11 +34,6 @@ export default function Select<Value extends string>({
   title?: string;
   'aria-label'?: string;
 }) {
-  const field = React.useContext(FieldLabelContext);
-  const attributes = fieldAttributes({ id, 'aria-label': ariaLabel }, field);
-  React.useLayoutEffect(() => {
-    if (attributes.id) field?.setControlId(attributes.id);
-  }, [attributes.id, field?.setControlId]);
   const [open, setOpen] = React.useState(false);
   const actions = useUnmountOnClose(open);
   return (
@@ -60,8 +54,8 @@ export default function Select<Value extends string>({
       <Tooltip content={title}>
         <SelectPrimitive.Trigger
           className={cn('select-trigger', className)}
+          id={id}
           aria-label={ariaLabel}
-          {...attributes}
         >
           <SelectPrimitive.Value placeholder={placeholder} />
           <ChevronDown size={12} aria-hidden="true" />

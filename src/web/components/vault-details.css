@@ -22,7 +22,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .vault-item-text {
   display: grid;
@@ -35,16 +35,16 @@
   white-space: nowrap;
 }
 .vault-item-text strong {
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: var(--text-control);
   font-weight: 500;
 }
 .vault-item-text span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .vault-item-chevron {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   opacity: 0.55;
 }
 .vault-site-icon {
@@ -70,10 +70,10 @@
   gap: 16px;
   min-height: 112px;
   padding: 20px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--dialog-radius);
-  background: var(--surface);
-  color: var(--foreground);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -82,7 +82,7 @@
     transform 140ms;
 }
 .vault-door:hover {
-  border-color: var(--muted-foreground);
+  border-color: var(--color-text-tertiary);
 }
 .vault-door:active {
   transform: scale(0.98);
@@ -101,7 +101,7 @@
   min-width: 0;
 }
 .vault-door-text > span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   line-height: 1.45;
 }
@@ -121,7 +121,7 @@
 }
 .vault-no-results {
   padding: 24px 12px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .action-menu-surface.vault-new-menu {
@@ -161,7 +161,7 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .vault-hero-icon > svg,
 .vault-hero-icon > img {
@@ -179,7 +179,7 @@
   outline: none;
 }
 .vault-hero p {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   overflow-wrap: anywhere;
 }
@@ -188,14 +188,14 @@
   text-decoration: none;
 }
 .vault-hero a:hover {
-  color: var(--foreground);
+  color: var(--color-text);
   text-decoration: underline;
 }
 .vault-inset {
   display: grid;
 }
 .vault-inset:not(.vault-edit-form, .vault-add-form) > * + * {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .vault-add-heading .vault-hero-icon {
   grid-row: 1;
@@ -223,7 +223,7 @@
 }
 .vault-inset-label,
 .vault-inset .field-label {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-weight: 400;
 }
@@ -272,7 +272,7 @@
 }
 .vault-secret-empty {
   flex: 1;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .vault-delete {
@@ -297,7 +297,7 @@
 }
 .vault-surface .vault-detail-status {
   margin: -8px 0 0;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   text-align: center;
 }
@@ -337,7 +337,7 @@
 }
 .vault-page.is-split .vault-detail-column {
   padding: 0 0 32px 32px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--color-border-secondary);
 }
 .vault-page.is-split .vault-surface {
   max-width: 560px;
@@ -364,7 +364,7 @@
   top: 0;
   margin: -8px -4px 0;
   padding: 8px 4px;
-  background: var(--canvas);
+  background: var(--color-bg-page);
 }
 
 @media (max-width: 720px) {
@@ -392,7 +392,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   cursor: pointer;
 }
@@ -410,7 +410,7 @@
 }
 .vault-day h4 {
   padding: 0 12px 4px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-weight: 500;
 }
@@ -451,7 +451,7 @@ button.vault-use:focus-visible {
   height: 28px;
   border-radius: 50%;
   background: var(--control);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .vault-glyph.is-held,
 .vault-glyph.is-asked {
@@ -472,7 +472,7 @@ button.vault-use:focus-visible {
   font-weight: 500;
 }
 .vault-use-text span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .vault-use-text .usage-because {
@@ -480,14 +480,14 @@ button.vault-use:focus-visible {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .vault-pill {
   padding: 2px 10px;
   border-radius: var(--radius-full);
   background: var(--control);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -539,7 +539,7 @@ button.vault-use:focus-visible {
   margin-top: 8px;
 }
 .vault-dialog form > p {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .vault-dialog form > .vault-import-file {

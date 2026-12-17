@@ -6210,7 +6210,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         'Event', 'KeyboardEvent', 'CustomEvent', 'MutationObserver', 'NodeFilter', 'DocumentFragment'])
         globalThis[name] = dom.window[name];
       Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
-      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      window.matchMedia = query => ({ matches: query === '(any-pointer: coarse)', addEventListener() {}, removeEventListener() {} });
       HTMLElement.prototype.scrollIntoView = () => {};
       URL.createObjectURL = () => 'blob:synthetic-browser-frame';
       URL.revokeObjectURL = () => {};
@@ -6315,7 +6315,42 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await press('mousedown', 0, 185);
         await press('mouseup', 0, 100);
         assert.deepEqual(received, []);
+        const click = (pointerType, clientX) => act(async () => frame.dispatchEvent(new dom.window.PointerEvent('click', {
+          pointerType, bubbles: true, clientX, clientY: 50,
+        })));
+        await click('touch', 185);
+        assert.equal(document.activeElement, screen);
         frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+        await click('mouse', 50);
+        assert.equal(document.activeElement, screen);
+        const input = screen.querySelector('textarea');
+        await press('mousedown', 0);
+        await press('mouseup', 0);
+        await click('touch', 50);
+        assert.equal(document.activeElement === input, true);
+        await act(async () => {
+          input.value = 'fixture';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        assert.deepEqual(received, [
+          { type: 'mouse', event: 'down', x: 0.5, y: 0.5, button: 'left' },
+          { type: 'mouse', event: 'up', x: 0.5, y: 0.5, button: 'left' },
+          { type: 'text', text: 'fixture' },
+        ]);
+        screen.focus();
+        await press('mousedown', 0);
+        await press('mouseup', 0);
+        await click('touch', 50);
+        assert.equal(input.value, '');
+        received.length = 0;
+        const primary = /Mac|iPhone|iPad/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
+        await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true, ...primary })));
+        assert.deepEqual(received, [{ type: 'key', key: 'Control+a' }]);
+        await press('mousedown', 0);
+        await press('mouseup', 0);
+        await click('mouse', 50);
+        assert.equal(document.activeElement === screen, true);
+        received.length = 0;
         let dispatchingKey = false;
         const key = async (key, options = {}, sameTask) => {
           const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });

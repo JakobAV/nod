@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { Field as FieldPrimitive } from '@base-ui/react/field';
+import { Input as InputPrimitive } from '@base-ui/react/input';
 import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { clsx as cn } from 'clsx';
@@ -48,27 +50,17 @@ export function Button(
   );
 }
 
-interface FieldContext {
-  id: string;
-  label: string;
-  labelId: string;
-  hintId?: string;
-  setControlId(id: string): void;
-}
-export const FieldLabelContext = React.createContext<FieldContext | undefined>(undefined);
+const FieldContext = React.createContext<{ label?: string; hintId?: string }>({});
 
-export function fieldAttributes(
-  props: React.AriaAttributes & { id?: string },
-  field?: FieldContext,
+function fieldAria(
+  props: { 'aria-label'?: string; 'aria-labelledby'?: string; 'aria-describedby'?: string },
+  hintId: string | undefined,
 ) {
   return {
-    id: props.id ?? field?.id,
-    'aria-labelledby':
-      props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined
-        ? props['aria-labelledby']
-        : field?.labelId,
-    'aria-describedby':
-      [props['aria-describedby'], field?.hintId].filter(Boolean).join(' ') || undefined,
+    ...(props['aria-label'] && !props['aria-labelledby'] && { 'aria-labelledby': undefined }),
+    ...(hintId && {
+      'aria-describedby': cn(props['aria-describedby'], hintId),
+    }),
   };
 }
 
@@ -76,21 +68,12 @@ export const Input = React.forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement>
 >(({ className, ...props }, ref) => {
-  const field = React.useContext(FieldLabelContext);
-  const attributes = fieldAttributes(props, field);
-  React.useLayoutEffect(() => {
-    if (attributes.id) field?.setControlId(attributes.id);
-  }, [attributes.id, field?.setControlId]);
+  const { label, hintId } = React.useContext(FieldContext);
+  const aria = fieldAria(props, hintId);
   return props.type === 'password' ? (
-    <PasswordInput
-      ref={ref}
-      className={className}
-      {...props}
-      {...attributes}
-      revealLabel={field?.label}
-    />
+    <PasswordInput ref={ref} className={className} {...props} {...aria} revealLabel={label} />
   ) : (
-    <input ref={ref} className={cn('input', className)} {...props} {...attributes} />
+    <InputPrimitive ref={ref} className={cn('input', className)} {...props} {...aria} />
   );
 });
 Input.displayName = 'Input';
@@ -104,40 +87,30 @@ export function Field({
   children: React.ReactNode;
   hint?: string;
 }) {
-  const id = React.useId();
-  const [controlId, setControlId] = React.useState(id);
-  const field = {
-    id,
-    label,
-    labelId: `${id}-label`,
-    hintId: hint ? `${id}-hint` : undefined,
-    setControlId,
-  };
-  let labelledControl = controlId;
-  const controls = React.Children.map(children, (child) => {
-    if (
-      !React.isValidElement<React.AriaAttributes & { id?: string }>(child) ||
-      !['input', 'textarea'].includes(String(child.type))
-    )
-      return child;
-    const attributes = fieldAttributes(child.props, field);
-    labelledControl = attributes.id!;
-    return React.cloneElement(child, attributes);
-  });
+  const generatedHintId = React.useId();
+  const hintId = hint ? generatedHintId : undefined;
+  const context = React.useMemo(() => ({ label, hintId }), [label, hintId]);
   return (
-    <FieldLabelContext.Provider value={field}>
-      <div className="field">
-        <label id={field.labelId} htmlFor={labelledControl} className="field-label">
-          {label}
-        </label>
-        {controls}
-        {hint && (
-          <span id={field.hintId} className="field-hint">
-            {hint}
-          </span>
+    <FieldPrimitive.Root className="field">
+      <FieldPrimitive.Label className="field-label">{label}</FieldPrimitive.Label>
+      <FieldContext.Provider value={context}>
+        {React.Children.map(children, (child) =>
+          React.isValidElement<Record<string, string | undefined>>(child) &&
+          (child.type === 'input' || child.type === 'textarea')
+            ? React.createElement(InputPrimitive, {
+                ...child.props,
+                ...fieldAria(child.props, hintId),
+                render: React.createElement(child.type),
+              })
+            : child,
         )}
-      </div>
-    </FieldLabelContext.Provider>
+      </FieldContext.Provider>
+      {hint && (
+        <FieldPrimitive.Description id={hintId} className="field-hint">
+          {hint}
+        </FieldPrimitive.Description>
+      )}
+    </FieldPrimitive.Root>
   );
 }
 

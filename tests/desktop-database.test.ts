@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { AddressInfo } from 'node:net';
 import { createServer } from 'node:net';
@@ -195,6 +196,52 @@ test(
 );
 
 test(
+  'a restart finds the same database through a different profile path',
+  { skip: !existsSync(binaries) },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'nod-restart-'));
+    const profile = join(root, 'profile');
+    const alias = join(root, 'alias');
+    const resourcesPath = process.cwd();
+    const data = join(profile, 'database', 'data');
+    const ctl = join(
+      resourcesPath,
+      'postgres',
+      'bin',
+      process.platform === 'win32' ? 'pg_ctl.exe' : 'pg_ctl',
+    );
+    const lock = join(data, 'postmaster.pid');
+    let restarted: HostDatabase | undefined;
+    t.after(async () => {
+      if (restarted) await restarted.close();
+      else if (existsSync(lock))
+        execFileSync(ctl, ['stop', '-D', data, '-m', 'fast', '-w'], { stdio: 'ignore' });
+      await rm(root, { force: true, recursive: true });
+    });
+    const initial = await openDatabase({ dataRoot: profile, resourcesPath });
+    await initial.close();
+    await symlink(profile, alias, 'junction');
+    execFileSync(
+      ctl,
+      [
+        'start',
+        '-D',
+        data,
+        '-l',
+        join(root, 'fixture.log'),
+        '-o',
+        `-p ${new URL(initial.url).port}`,
+        '-w',
+      ],
+      { env: { ...process.env, LC_ALL: 'C' } },
+    );
+    const previous = readFileSync(lock, 'utf8').split('\n')[0];
+    restarted = await openDatabase({ dataRoot: alias, resourcesPath });
+    assert.notEqual(readFileSync(lock, 'utf8').split('\n')[0], previous);
+  },
+);
+
+test(
   'the host database restarts after a crash, quits cleanly and keeps its data',
   { skip: !existsSync(binaries) },
   async (t) => {
@@ -245,15 +292,42 @@ test(
     const reopened = await open();
     assert.equal(await kept(reopened), 'kept');
     await reopened.close();
+    const other = await openDatabase({
+      dataRoot: join(root, 'other'),
+      resourcesPath: process.cwd(),
+    });
+    opened.push(other);
     const closed = createServer();
     await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
     const { port } = closed.address() as AddressInfo;
     await new Promise((resolve) => closed.close(resolve));
-    writeFileSync(
-      join(root, 'database', 'data', 'postmaster.pid'),
-      `${process.pid}\n${join(root, 'database', 'data')}\n0\n${port}\n\n127.0.0.1\n0 0\nready   \n`,
-    );
-    const reused = await open();
-    assert.equal(await kept(reused), 'kept');
+    const unrelated = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
+    t.after(() => {
+      unrelated.kill();
+    });
+    const data = join(root, 'database', 'data');
+    const lock = join(data, 'postmaster.pid');
+    const oldPort = Number(new URL(other.url).port);
+    const ready = (port: number, started: number) =>
+      `${unrelated.pid}\n${data}\n${started}\n${port}\n\n127.0.0.1\n0 0\nready   \n`;
+    const current = ready(oldPort, Math.floor(Date.now() / 1000));
+    writeFileSync(lock, current);
+    await assert.rejects(open(), { code: 'NOD_DATABASE_START_FAILED' });
+    assert.equal(readFileSync(lock, 'utf8'), current);
+    for (const previous of [port, oldPort]) {
+      writeFileSync(lock, ready(previous, 1));
+      const reused = await open();
+      assert.equal(await kept(reused), 'kept');
+      await reused.close();
+      assert.equal(unrelated.exitCode, null);
+      assert.equal(unrelated.signalCode, null);
+    }
+    const independent = new pg.Client({ connectionString: other.url });
+    await independent.connect();
+    try {
+      await independent.query('SELECT 1');
+    } finally {
+      await independent.end();
+    }
   },
 );

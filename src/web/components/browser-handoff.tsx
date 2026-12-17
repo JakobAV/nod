@@ -293,8 +293,9 @@ export function BrowserHandoff({
     if (!at) return;
     if (kind === 'down') {
       event.preventDefault();
-      if (keyboard.current && document.activeElement === keyboard.current) forget();
-      else screen.current?.focus({ preventScroll: true });
+      forget();
+      if (document.activeElement !== keyboard.current)
+        screen.current?.focus({ preventScroll: true });
       pressed.current = button;
     }
     queue({ type: 'mouse', event: kind, ...at, ...(kind === 'move' ? {} : { button }) });
@@ -328,7 +329,14 @@ export function BrowserHandoff({
   }
 
   function key(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.target !== event.currentTarget) return;
+    if (
+      event.target !== event.currentTarget &&
+      (event.key.length !== 1 ||
+        (!event.ctrlKey && !event.metaKey) ||
+        event.getModifierState('AltGraph') ||
+        event.nativeEvent.isComposing)
+    )
+      return;
     const mac = /Mac|iPhone|iPad/.test(window.navigator.platform);
     if (
       event.key.length === 1 &&
@@ -767,6 +775,20 @@ export function BrowserHandoff({
             onMouseDown={(event) => mouse(event, 'down')}
             onMouseUp={(event) => mouse(event, 'up')}
             onMouseLeave={release}
+            onClick={(event) => {
+              if (
+                !live ||
+                busy ||
+                !keyboard.current ||
+                !point(event.currentTarget, event.clientX, event.clientY)
+              )
+                return;
+              const pointer = (event.nativeEvent as PointerEvent).pointerType;
+              const tapped = pointer
+                ? pointer === 'touch'
+                : window.matchMedia('(pointer: coarse)').matches;
+              (tapped ? keyboard.current : screen.current)?.focus({ preventScroll: true });
+            }}
             onContextMenu={(event) => event.preventDefault()}
           />
         )}

@@ -287,9 +287,11 @@ export interface AppState {
   sleepNotice?: true;
   configuration: Configuration;
 }
+export type PhoneOfferTrigger = 'schedule' | 'first_answer';
 export interface PhoneOffer {
   turnId?: string;
   messageId?: string;
+  trigger?: PhoneOfferTrigger;
   channels: ChannelProvider[];
 }
 export interface MessageHistoryPage {

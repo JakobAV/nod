@@ -6,3 +6,5 @@ dist
 pnpm-lock.yaml
 src/server/trust-jev-model.json
 src/web/lib/clay
+docs/src/scripts/nod-avatars
+docs/src/data/nod-placement.json

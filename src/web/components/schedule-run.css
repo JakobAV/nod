@@ -23,7 +23,7 @@
   right: 2px;
   height: 2px;
   border-radius: 1px;
-  background: var(--border);
+  background: var(--color-border-secondary);
 }
 .schedule-run-line li[data-state='next'] {
   flex: 0 0 auto;
@@ -35,10 +35,10 @@
   width: 12px;
   height: 12px;
   border-radius: var(--radius-full);
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 :is([data-state='missed'], [data-state='due']) > .schedule-run-mark {
-  border: 2px solid color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+  border: 2px solid var(--color-border);
 }
 [data-state='failed'] > .schedule-run-mark {
   border: 2px solid var(--error);
@@ -48,10 +48,10 @@
   background: var(--primary);
 }
 [data-state='next'] > .schedule-run-mark {
-  border: 2px solid var(--border);
+  border: 2px solid var(--color-border-secondary);
 }
 .schedule-run-time {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
@@ -61,7 +61,7 @@
   color: var(--error);
 }
 [data-state='ran'] > .schedule-run-time {
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .schedule-run-error {
   flex: 1 1 100%;

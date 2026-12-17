@@ -25,6 +25,8 @@ flowchart TD
 
 The conversation is the owner's view of the work. The coordinator assigns work and routes ordinary follow-ups. A task session does the work, asks its own questions and delivers its own results. The coordinator does not rewrite each result through another model call.
 
+Before Nod sends a reply or saves a task result, it removes complete tool calls and trailing empty tool tags outside code. It keeps text that follows an incomplete call. It skips blank messages and exact copies of the last reply. A final answer can use the same words as a progress update.
+
 Explicit replies go to the selected task before the coordinator runs. The task's message identifies which work the owner is answering.
 
 ## Three separate concepts

@@ -1,4 +1,5 @@
 import { lightestEffort, type ModelSelection } from '../src/shared/models.ts';
+import { defaultEffort } from '../src/shared/model-defaults.ts';
 import type { Context, UserMessage } from '@earendil-works/pi-ai';
 import { ModelAuthError, type ModelAccess } from '../src/ports/models.ts';
 import { createPiModelBackend, createPiModelRuntime } from '../src/providers/pi/models.ts';
@@ -4277,7 +4278,7 @@ test('trust mode selects available Jev, Decider and OpenAI before the small LLM'
         data: catalog.map((id) => ({
           id,
           architecture: { input_modalities: ['text'], output_modalities: ['decisions'] },
-          endpoints: ['/api/alpha/decisions'],
+          endpoints: ['/api/v1/decisions'],
         })),
       });
     }
@@ -6267,7 +6268,7 @@ test('agent and curator traces share analytics IDs across parallel turns and sep
               },
             });
           },
-          ids,
+          { traceIds: ids },
         ),
       );
     }),
@@ -11202,7 +11203,11 @@ test('LM Studio servers list tool-trained chat models with their loaded context 
                   type: 'llm',
                   max_context_length: 262144,
                   loaded_instances: [{ config: { context_length: 65536 } }],
-                  capabilities: { vision: true, trained_for_tool_use: true },
+                  capabilities: {
+                    vision: true,
+                    trained_for_tool_use: true,
+                    reasoning: { allowed_options: ['off', 'low', 'medium'] },
+                  },
                 },
                 { key: 'fixture/embed', type: 'embedding', max_context_length: 2048 },
                 {
@@ -11235,6 +11240,7 @@ test('LM Studio servers list tool-trained chat models with their loaded context 
       ['fixture/unlisted', false, 128_000, `http://127.0.0.1:${port}/v1`],
     ],
   );
+  assert.deepEqual(definitions[0].choice.efforts, ['off', 'low', 'medium']);
   ollamaVersion = true;
   const aliased = await createPiModelBackend().catalog('compatible', 'api_key', {
     type: 'endpoint',
@@ -11510,7 +11516,7 @@ test('native account catalogs never send a provider key to a different service o
           );
         const [allowed, unavailable] = await backend.catalog(provider, 'api_key');
         const data = [
-          { id: allowed.choice.id },
+          { id: allowed.choice.id, reasoning: { supported_efforts: ['none', 'low'] } },
           { id: unavailable.choice.id, active: false },
           { id: 'models/../../private' },
         ];
@@ -11520,6 +11526,8 @@ test('native account catalogs never send a provider key to a different service o
     const models = await backend.catalog(provider, 'api_key', { type: 'api_key', key });
     assert.equal(models.length, 1);
     assert.equal(models[0].spec.provider, provider);
+    if (models[0].spec.api === 'openai-completions')
+      assert.deepEqual(models[0].choice.efforts, ['off', 'low'], provider);
     for (status of [401, 403, 429, 503, 307]) {
       await assert.rejects(
         backend.catalog(provider, 'api_key', { type: 'api_key', key }),
@@ -15442,6 +15450,87 @@ test('Bifrost models take prices and long-input prices from the Bifrost price sh
   });
   sheet = '<html>';
   assert.deepEqual(Object.values(await costs()), Array(listed.length).fill([0, false]));
+});
+
+test('gateways use the model catalog for missing levels and respect explicit limits', async () => {
+  const backend = createPiModelBackend({
+    fetch: async (url) => {
+      if (String(url).endsWith('/key')) return Response.json({ data: {} });
+      if (String(url) === 'https://getbifrost.ai/datasheet')
+        return Response.json({
+          'vertex_ai/fixture': {
+            provider: 'vertex_ai',
+            supports_reasoning: true,
+            supports_xhigh_reasoning_effort: true,
+          },
+          'gateway/limited': { reasoning_effort_levels: ['none', 'medium', 'high'] },
+          'gateway/disabled': { supports_reasoning: true },
+          'gateway/restricted': { supports_reasoning: true },
+        });
+      if (!String(url).endsWith('/v1/models')) return new Response(null, { status: 404 });
+      const data = [
+        { id: 'anthropic/claude-opus-5-5' },
+        { id: 'nested/google/gemini-4-argon-20261201' },
+        { id: 'gateway/limited', reasoning: { supported_efforts: ['none', 'low'] } },
+        { id: 'gateway/disabled', reasoning: { supported_efforts: [] } },
+        { id: 'gateway/restricted', supported_parameters: ['tools'] },
+        { id: 'vertex/fixture' },
+      ];
+      return Response.json({
+        data: data.map((entry) => ({
+          name: entry.id,
+          context_length: 32768,
+          ...(!String(url).startsWith('http://127.') && {
+            supported_parameters: ['tools', 'reasoning_effort'],
+          }),
+          architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+          pricing: { prompt: 0, completion: 0 },
+          ...entry,
+        })),
+      });
+    },
+  });
+  for (const provider of ['bifrost', 'compatible', 'openrouter', 'hostinger'] as const) {
+    const credential =
+      provider === 'bifrost' || provider === 'compatible'
+        ? { type: 'endpoint' as const, url: 'http://127.0.0.1:1/v1' }
+        : { type: 'api_key' as const, key: 'fixture-router-key' };
+    const models = await backend.catalog(provider, 'api_key', credential);
+    assert.deepEqual(
+      models.map(({ choice }) => defaultEffort(choice)),
+      ['medium', 'medium', 'low', 'off', 'off', provider === 'compatible' ? 'off' : 'medium'],
+      provider,
+    );
+    if (provider === 'bifrost') assert.ok(models.at(-1)!.choice.efforts.includes('xhigh'));
+    const sent: unknown[] = [];
+    for (const definition of models.slice(0, 4)) {
+      const effort = defaultEffort(definition.choice);
+      const { runtime, model } = await createPiModelRuntime({
+        provider,
+        method: 'api_key',
+        definition,
+        effort,
+        read: async () => credential,
+      });
+      const result = await runtime.completeSimple(
+        model,
+        { messages: [{ role: 'user', content: 'Finish the synthetic task.', timestamp: 1 }] },
+        {
+          reasoning: effort === 'off' ? undefined : effort,
+          fetch: async (input, init) => {
+            const request = new Request(input, init);
+            assert.equal(request.url, definition.spec.baseUrl + '/chat/completions');
+            const body = JSON.parse(String(init?.body));
+            assert.equal(body.model, definition.choice.id);
+            sent.push(provider === 'openrouter' ? body.reasoning?.effort : body.reasoning_effort);
+            return reply({ role: 'assistant', content: 'Done.' });
+          },
+        },
+      );
+      assert.equal(result.stopReason, 'stop', result.errorMessage);
+    }
+    assert.deepEqual(sent, ['medium', 'medium', 'low', undefined], provider);
+  }
 });
 
 test('new and saved Ollama models keep the effort value the server reads', async (t) => {

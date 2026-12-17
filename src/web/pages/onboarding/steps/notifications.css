@@ -7,9 +7,9 @@
   align-items: flex-start;
   max-width: 380px;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: 18px;
-  background: var(--surface);
+  background: var(--color-bg-raised);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
   font-size: 13px;
   line-height: 1.4;
@@ -31,10 +31,10 @@
   gap: 8px;
 }
 .ob-notify-head span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .ob-notify-note {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 13px;
 }
 .ob-notify-banner[data-platform='windows'] {
@@ -50,7 +50,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .ob-notify-app img {

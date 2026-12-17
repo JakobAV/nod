@@ -1,0 +1,16 @@
+<div class="chat-route chat-surface">
+  <slot name="header" />
+  <div class="chat-page">
+    <div class="conversation-scroll">
+      <div class="conversation-column">
+        <div class="messages" data-np-messages>
+          <slot />
+        </div>
+      </div>
+    </div>
+    <div class="chat-bottom conversation-column">
+      <div class="chat-bottom-fade"></div>
+      <slot name="composer" />
+    </div>
+  </div>
+</div>

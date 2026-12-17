@@ -68,6 +68,10 @@ import {
   assistantModels,
   cloudflareCredential,
   discoveryCause,
+  effortMap,
+  gatewayModel,
+  levels,
+  listedEfforts,
   nativeCatalog,
 } from './model-catalog.ts';
 import {
@@ -142,9 +146,10 @@ const bifrostPriceSchema = z
   .object({
     provider: z.string().nullish(),
     mode: z.string().nullish(),
-    input_cost_per_token: z.number().nonnegative(),
-    output_cost_per_token: z.number().nonnegative(),
+    input_cost_per_token: z.number().nonnegative().nullish(),
+    output_cost_per_token: z.number().nonnegative().nullish(),
     supports_vision: z.boolean().nullish(),
+    reasoning_effort_levels: z.array(z.string()).optional().catch(undefined),
   })
   .catchall(z.unknown());
 
@@ -152,7 +157,12 @@ type BifrostPrice = z.infer<typeof bifrostPriceSchema>;
 
 const bifrostRate = (value: unknown) => z.number().nonnegative().safeParse(value).data;
 
+function hasBifrostRates(price: BifrostPrice) {
+  return price.input_cost_per_token != null && price.output_cost_per_token != null;
+}
+
 function bifrostCost(price: BifrostPrice | undefined) {
+  if (price && !hasBifrostRates(price)) price = undefined;
   const rates = (suffix: string, base?: Record<string, number>) =>
     Object.fromEntries(
       Object.entries(bifrostRateFields).map(([name, field]) => {
@@ -190,7 +200,7 @@ function bifrostRank(price: BifrostPrice, source: number) {
   const mode = price.mode?.toLowerCase();
   const chat = !mode || bifrostChatModes.has(mode) ? 0 : 1;
   const kind = mode === 'chat' ? 0 : mode === 'responses' ? 1 : !mode ? 2 : 3;
-  return chat * 16 + source * 4 + kind;
+  return (hasBifrostRates(price) ? 0 : 32) + chat * 16 + source * 4 + kind;
 }
 
 function bifrostPriceIndex(sheet: Record<string, unknown>) {
@@ -281,15 +291,62 @@ function modelListRestricted(message = '') {
   return scopes.length === 1 && scopes[0][1].trim() === 'api.model.read';
 }
 
-const levels = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+function catalogEfforts(catalog: ModelRuntime) {
+  const names = new Map<string, string[]>();
+  const qualified = new Map<string, string[]>();
+  for (const model of catalog.getModels()) {
+    const id = model.id.toLowerCase();
+    const efforts = getSupportedThinkingLevels(model).map((level) =>
+      level === 'off' ? 'none' : level,
+    );
+    qualified.set(`${model.provider}/${id}`, efforts);
+    const previous = names.get(id);
+    names.set(id, previous ? efforts.filter((level) => previous.includes(level)) : efforts);
+  }
+  const find = (name: string) => qualified.get(name) ?? names.get(name);
+  return (id: string) => {
+    let name = id.toLowerCase();
+    for (;;) {
+      const found = find(name) ?? find(name.replace(/-\d{4}-?\d{2}-?\d{2}$/, ''));
+      if (found || !name.includes('/')) return found;
+      name = name.slice(name.indexOf('/') + 1);
+    }
+  };
+}
 
-function effortMap(offered: readonly unknown[]) {
-  return Object.fromEntries(
-    ['off', ...levels].map((level) => {
-      const value = level === 'off' ? 'none' : level;
-      return [level, offered.includes(value) ? value : null];
-    }),
-  );
+function gatewayThinking(
+  entry: z.infer<typeof gatewayModel>,
+  known: string[] | undefined,
+  price?: BifrostPrice,
+) {
+  const { reasoning, supported_parameters: parameters } = entry;
+  const required = typeof reasoning === 'object' && reasoning.mandatory;
+  const listed = listedEfforts(entry);
+  if (listed) return effortMap(listed, required);
+  const supported =
+    reasoning === true ||
+    entry.supports_reasoning ||
+    entry.supports_reasoning_effort ||
+    parameters?.includes('reasoning') ||
+    parameters?.includes('reasoning_effort');
+  if (parameters && !supported) return;
+  if (price?.supports_reasoning === false || price?.supports_reasoning_effort === false) return;
+  const mandatory =
+    required || price?.thinking_always_on === true || price?.supports_reasoning_disable === false;
+  if (price?.reasoning_effort_levels?.length)
+    return effortMap(price.reasoning_effort_levels, mandatory);
+  const fallback =
+    (supported ||
+      price?.supports_reasoning === true ||
+      price?.supports_reasoning_effort === true) &&
+    !known?.some((level) => level !== 'none')
+      ? ['none', 'low', 'medium', 'high']
+      : (known ?? []);
+  const offered = ['none', ...levels].filter((level) => {
+    const flag = price?.[`supports_${level}_reasoning_effort`];
+    return typeof flag === 'boolean' ? flag : fallback.includes(level);
+  });
+  return effortMap(offered, mandatory);
 }
 
 let endpointConnections: Dispatcher1Wrapper | undefined;
@@ -310,20 +367,11 @@ function ollamaModel(show: z.infer<typeof ollamaShowSchema>) {
   )?.[1] as number | undefined;
   const configured = Number(/^num_ctx\s+(\d+)$/m.exec(show.parameters)?.[1]) || undefined;
   const contextWindow = Math.min(trained ?? Infinity, configured ?? Infinity);
-  const values = show.thinking?.values.map((value) => (value === false ? 'none' : value));
-  const thinkingLevelMap =
-    show.capabilities?.includes('thinking') === false || !values
-      ? undefined
-      : levels.some((level) => values.includes(level))
-        ? effortMap(values)
-        : values.includes(true)
-          ? effortMap([...values, 'high'])
-          : undefined;
   return {
     usable: show.capabilities?.includes('tools'),
     images: show.capabilities?.includes('vision'),
     contextWindow: Number.isFinite(contextWindow) ? contextWindow : undefined,
-    thinkingLevelMap,
+    efforts: show.capabilities?.includes('thinking') === false ? [] : show.thinking?.values,
   };
 }
 
@@ -338,6 +386,10 @@ const lmStudioModelSchema = z.object({
     .object({
       vision: z.boolean().catch(false),
       trained_for_tool_use: z.boolean().optional().catch(undefined),
+      reasoning: z
+        .object({ allowed_options: z.array(z.string()) })
+        .optional()
+        .catch(undefined),
     })
     .catch({ vision: false }),
 });
@@ -348,7 +400,7 @@ function lmStudioModel(model: z.infer<typeof lmStudioModelSchema>) {
       ['llm', 'vlm'].includes(model.type) && model.capabilities.trained_for_tool_use !== false,
     images: model.capabilities.vision || model.type === 'vlm',
     contextWindow: model.loaded_instances[0]?.config.context_length ?? model.max_context_length,
-    thinkingLevelMap: undefined,
+    efforts: model.capabilities.reasoning?.allowed_options,
   };
 }
 
@@ -361,6 +413,8 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       refreshOnCreate: false,
       allowModelNetwork: false,
     }));
+  let efforts: ReturnType<typeof catalogEfforts> | undefined;
+  const lookupEfforts = async () => (efforts ??= catalogEfforts(await runtime()));
   async function jsonResponse(
     response: Response,
     service = 'Model discovery',
@@ -465,15 +519,10 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
     const size = z.number().int().positive().optional().catch(undefined);
     const listed = entries(
       found.data,
-      z.object({
-        id: z.string().min(1).max(200),
+      gatewayModel.extend({
         context_length: size,
         context_window: size,
         max_model_len: size,
-        reasoning: z
-          .object({ supported_efforts: z.array(z.string()) })
-          .optional()
-          .catch(undefined),
       }),
     );
     const root = found.url.replace(/\/v1$/, '');
@@ -505,6 +554,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       lmStudioModelSchema,
     );
     const prices = await pendingPrices;
+    const lookup = await lookupEfforts();
     const models: ModelDefinition[] = [];
     for (let index = 0; index < listed.length; index += 3) {
       const batch = await Promise.all(
@@ -526,12 +576,10 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
               ? ollamaModel(shown.data)
               : undefined;
           if (known?.usable === false) return [];
-          const offered = entry.reasoning?.supported_efforts ?? [];
-          const thinkingLevelMap = known
-            ? known.thinkingLevelMap
-            : levels.some((level) => offered.includes(level))
-              ? effortMap(offered)
-              : undefined;
+          const price = bifrostPrice(prices, entry.id);
+          const thinkingLevelMap = known?.efforts
+            ? effortMap(known.efforts)
+            : gatewayThinking(entry, lookup(entry.id), price);
           const reportedContext =
             known?.contextWindow ??
             entry.context_length ??
@@ -546,7 +594,6 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
                   .filter((model) => model.name === entry.id || model.model === entry.id)
                   .map((model) => model.context_length)),
           );
-          const price = bifrostPrice(prices, entry.id);
           return [
             definition({
               id: entry.id,
@@ -1078,10 +1125,10 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
         );
         return local.filter((m) => ids.has(m.id)).map(definition);
       }
+      const lookup = await lookupEfforts();
       const list = entries(
         data.data,
-        z.object({
-          id: z.string(),
+        gatewayModel.extend({
           name: z.string(),
           context_length: z.number().positive(),
           max_output_tokens: z.number().positive().nullable().optional(),
@@ -1094,7 +1141,6 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
           top_provider: z
             .object({ max_completion_tokens: z.number().nullable().optional() })
             .optional(),
-          reasoning: z.object({ supported_efforts: z.array(z.string()).optional() }).optional(),
           pricing: z.object({
             prompt: z.coerce.number().finite(),
             completion: z.coerce.number().finite(),
@@ -1116,12 +1162,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
         )
         .map((m) => {
           const known = local.find((model) => model.id === m.id);
-          const reasoning =
-            m.supported_parameters.includes('reasoning') ||
-            m.supported_parameters.includes('reasoning_effort');
-          const map = m.reasoning?.supported_efforts
-            ? effortMap(m.reasoning.supported_efforts)
-            : known?.thinkingLevelMap;
+          const thinkingLevelMap = gatewayThinking(m, lookup(`${provider}/${m.id}`));
           return definition({
             ...known,
             id: m.id,
@@ -1130,7 +1171,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
             provider,
             baseUrl: known?.baseUrl ?? router.baseUrl,
             compat: known?.compat ?? router.compat,
-            reasoning,
+            reasoning: !!thinkingLevelMap,
             input: m.architecture.input_modalities.includes('image') ? ['text', 'image'] : ['text'],
             contextWindow: m.context_length,
             maxTokens:
@@ -1150,7 +1191,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
                   ? m.pricing.input_cache_write * router.perMillion
                   : (known?.cost.cacheWrite ?? 0),
             },
-            thinkingLevelMap: map,
+            thinkingLevelMap,
           } as Model<Api>);
         });
     },

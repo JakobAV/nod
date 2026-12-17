@@ -50,19 +50,31 @@
 }
 .button-outline:hover:not(:disabled) {
   background: var(--control-hover);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .button-ghost {
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .button-ghost:hover:not(:disabled) {
   background: var(--hover);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .button-outline:active:not(:disabled),
 .button-ghost:active:not(:disabled) {
   background: var(--control-active);
+}
+:where(:root:not([data-theme='dark'])) .button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary), var(--black) 10%);
+}
+:where(:root:not([data-theme='dark'])) .button-primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--primary), var(--black) 18%);
+}
+:where(:root:not([data-theme='dark'])) .button-outline:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--control), var(--black) 6%);
+}
+:where(:root:not([data-theme='dark'])) .button-outline:active:not(:disabled) {
+  background: color-mix(in srgb, var(--control), var(--black) 12%);
 }
 .button-destructive {
   background: var(--destructive);
@@ -96,8 +108,13 @@
   background: var(--switch-thumb);
   transition: transform 160ms ease;
 }
+.switch:not([data-checked]) > span {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.2),
+    0 0 0 0.5px rgb(0 0 0 / 0.08);
+}
 .switch[data-checked] {
-  background: var(--accent);
+  background: color-mix(in oklab, var(--accent) var(--switch-on-accent), var(--primary));
 }
 .switch[data-checked] > span {
   transform: translateX(16px);
@@ -117,10 +134,10 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--input);
+  border: 1px solid var(--color-border);
   border-radius: 5px;
   background: var(--input-background);
-  color: var(--background);
+  color: var(--color-text-inverse);
   cursor: pointer;
 }
 .checkbox > span {
@@ -141,7 +158,7 @@
 
 :root[data-focus-input='pointer']
   button.input:focus-visible:not([data-popup-open], [aria-invalid='true']) {
-  border-color: var(--input);
+  border-color: var(--color-border);
   box-shadow: none;
 }
 

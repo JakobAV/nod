@@ -12,7 +12,7 @@
 .app-manage-heading > img,
 .app-manage-heading > svg {
   flex: none;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .app-manage-heading h2 {
   font-size: 20px;
@@ -36,7 +36,7 @@
   padding: 12px 0;
 }
 .app-manage-accounts > .compact-account + .compact-account {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .app-manage-accounts > .compact-account:first-child {
   padding-top: 0;
@@ -50,8 +50,8 @@
   width: 32px;
   height: 32px;
   border-radius: var(--radius-full);
-  background: var(--muted);
-  color: var(--muted-foreground);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-tertiary);
 }
 .compact-account-details {
   min-width: 0;
@@ -68,14 +68,14 @@
 }
 .compact-account-email {
   font-size: 13px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .app-account-status {
   display: flex;
   align-items: center;
   gap: 4px;
   margin-top: 4px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -93,7 +93,7 @@
   gap: var(--chat-action-gap);
 }
 .app-account-actions .button {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .app-account-actions .account-reconnect {
   color: var(--accent);

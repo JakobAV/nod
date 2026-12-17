@@ -560,7 +560,6 @@ export function createAgentRuntime(dependencies: {
     signal.addEventListener('abort', abort, { once: true });
 
     const coordinator = !context.taskContext && !context.background && !context.proactivity;
-    let taskResult = '';
     let finalText = '';
     let scheduleObserved = false;
     let screened = false;
@@ -581,8 +580,10 @@ export function createAgentRuntime(dependencies: {
     };
     const stripToolMarkup = (text: string) =>
       text
-        .replace(/<invoke\b[\s\S]*?(?:<\/invoke>|$)/gi, '')
-        .replace(/<\/?(?:invoke|parameter|function_calls|antml:[a-z_]+)\b[^>]*>/gi, '')
+        .replace(
+          /(`+|~{3,})[\s\S]*?(?:\1|$)|<((?:antml:)?(?:invoke|function_calls))\b[^<>\r\n]*>[\s\S]*?<\/\2>|(?:<(?:antml:)?(?:function_calls|(?:invoke|parameter) name="[^"<>\r\n]+")>\s*)+$/g,
+          (match, code) => (code ? match : ''),
+        )
         .replace(/[\u200b\ufeff]+$/g, '')
         .trim();
     const words = (text: string) => new Set(text.match(/[\p{L}\p{N}]+/gu) ?? []);
@@ -1866,9 +1867,8 @@ export function createAgentRuntime(dependencies: {
           if (event.type === 'final') {
             modelError = undefined;
             modelIncomplete = undefined;
-            if (context.taskContext) taskResult = event.text;
-            finalText = event.text;
-            answered ||= Boolean(event.text.trim());
+            finalText = context.taskContext ? stripToolMarkup(event.text) : event.text.trim();
+            answered ||= Boolean(finalText);
           }
           if (stopped || !speaks) return;
           if (event.type === 'text_delta') {
@@ -2000,7 +2000,7 @@ export function createAgentRuntime(dependencies: {
         !reported &&
         !scheduleObserved
       ) {
-        const undelivered = finalText.trim();
+        const undelivered = finalText;
         if (undelivered && !isQuietScheduleSignal(undelivered)) {
           finalText = '';
           answered = false;
@@ -2025,7 +2025,7 @@ export function createAgentRuntime(dependencies: {
           if (status === 'succeeded' && !stopped && !reported && !scheduleObserved) {
             if (!nudgeSucceeded) await deliverReply(undelivered);
             else {
-              const retryText = finalText.trim();
+              const retryText = finalText;
               if (retryText && !isQuietNudgeReply(retryText)) await deliverReply(retryText);
             }
           }
@@ -2041,7 +2041,7 @@ export function createAgentRuntime(dependencies: {
         !taskRecorded &&
         !scheduleObserved &&
         !lastNote &&
-        !finalText.trim()
+        !finalText
       ) {
         try {
           await session!.prompt(
@@ -2069,15 +2069,15 @@ export function createAgentRuntime(dependencies: {
       )
         await deliverReply(lastNote);
       const result =
-        context.taskContext && taskResult && taskResult.trim() !== lastReply
-          ? taskResult
+        context.taskContext && finalText && !finalDelivered && finalText !== lastReply
+          ? finalText
           : undefined;
-      const spokenReply = result?.trim() || lastReply;
+      const spokenReply = result || lastReply;
       const answer =
         context.taskContext && status === 'succeeded'
           ? finalDelivered
             ? lastReply || context.taskContext.title
-            : taskResult.trim()
+            : finalText
           : '';
       waitingForUser = status !== 'succeeded';
       completed = true;

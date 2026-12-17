@@ -1,0 +1,74 @@
+---
+import ApproveEachDemo from '../components/preview/demos/approve-each-demo.astro';
+import ConversationDemo from '../components/preview/demos/conversation-demo.astro';
+import SharedMemoryDemo from '../components/preview/demos/shared-memory-demo.astro';
+import SplitWorkDemo from '../components/preview/demos/split-work-demo.astro';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Nod UI previews</title>
+  </head>
+  <body>
+    <main>
+      <h1>UI previews</h1>
+      <p>Scripted copies of the Nod app for the website. Resize the window to see them scale.</p>
+
+      <section>
+        <h2>Hero</h2>
+        <ConversationDemo />
+      </section>
+
+      <section>
+        <h2>Split your work by job</h2>
+        <SplitWorkDemo />
+      </section>
+
+      <section>
+        <h2>Tell one, they all know</h2>
+        <SharedMemoryDemo />
+      </section>
+
+      <section>
+        <h2>Approve each one</h2>
+        <ApproveEachDemo />
+      </section>
+
+      <section class="widths">
+        <h2>Container widths</h2>
+        <div style="max-width: 720px"><ConversationDemo /></div>
+        <div style="max-width: 390px"><ConversationDemo /></div>
+      </section>
+    </main>
+  </body>
+</html>
+
+<style>
+  :global(body) {
+    margin: 0;
+    background: #fff;
+    color: #191919;
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  main {
+    max-width: 1344px;
+    margin: 0 auto;
+    padding: 48px 24px 96px;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: 32px;
+  }
+  h2 {
+    margin: 64px 0 24px;
+    font-size: 20px;
+  }
+  .widths {
+    display: grid;
+    gap: 48px;
+  }
+</style>

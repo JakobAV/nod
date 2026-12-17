@@ -7,9 +7,9 @@
   position: relative;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--card-radius);
-  background: var(--surface);
+  background: var(--color-bg-raised);
 }
 .booking-content {
   display: grid;
@@ -52,15 +52,15 @@
 }
 .booking-status.is-option {
   background: var(--control);
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .booking-status.is-pending {
   background: var(--warning-soft);
   color: var(--warning);
 }
 .booking-status.is-cancelled {
-  background: var(--surface-inset);
-  color: var(--muted-foreground);
+  background: var(--color-bg-strong);
+  color: var(--color-text-tertiary);
 }
 .booking-symbol {
   position: relative;
@@ -69,7 +69,7 @@
   flex: 0 0 16px;
   width: 16px;
   height: 24px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .booking-photo-frame {
   position: relative;
@@ -90,7 +90,7 @@
   border: 0;
   border-radius: 12px;
   padding: 0;
-  background: var(--surface-inset);
+  background: var(--color-bg-strong);
 }
 .booking-photo {
   cursor: zoom-in;
@@ -121,7 +121,7 @@
   justify-content: center;
   gap: 4px;
   padding: 10px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 11px;
 }
 .booking-photo-unavailable small {
@@ -146,7 +146,7 @@
   border: 2px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
   cursor: pointer;
 }
@@ -167,7 +167,7 @@
 .booking-review a {
   gap: 8px;
   min-height: 36px;
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .booking-rating {
   display: flex;
@@ -196,11 +196,11 @@
 }
 .booking-rating-source > span,
 .booking-review svg {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .booking-review-summary {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -220,7 +220,7 @@
   font-size: 13px;
 }
 .booking-facts dt {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: 12px;
 }
 .booking-facts dd {
@@ -230,7 +230,7 @@
 }
 .booking-notes {
   padding-top: 12px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .booking-notes ul {
   display: grid;
@@ -238,7 +238,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -263,17 +263,17 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--foreground);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
   transition: border-color 200ms ease;
 }
 .message-presentation .booking-check:focus-visible {
-  border-color: var(--muted-foreground);
+  border-color: var(--color-text-tertiary);
   text-decoration: none;
 }
 .booking-more {
@@ -285,14 +285,14 @@
   border: 0;
   border-radius: var(--radius-full);
   background: none;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 .booking-more:focus-visible {
   background: var(--control-hover);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .booking-more[aria-expanded='true'] > svg {
   transform: rotate(180deg);
@@ -301,7 +301,7 @@
   display: grid;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border-secondary);
 }
 .booking-details .booking-notes {
   padding-top: 0;
@@ -341,12 +341,12 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .message-presentation .booking-check:hover {
-    border-color: var(--muted-foreground);
+    border-color: var(--color-text-tertiary);
     text-decoration: none;
   }
   .booking-more:hover {
     background: var(--control-hover);
-    color: var(--foreground);
+    color: var(--color-text);
   }
   .booking-photo-picker button:hover {
     background: var(--control-hover);

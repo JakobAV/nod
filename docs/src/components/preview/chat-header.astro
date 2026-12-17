@@ -1,0 +1,22 @@
+---
+import Avatar from './avatar.astro';
+import Icon from './icon.astro';
+
+type Props = {
+  name: string;
+  avatar?: ImageMetadata;
+};
+
+const { name, avatar } = Astro.props;
+---
+
+<header class="chat-top">
+  <span class="chat-pill">
+    <Avatar size="sm" src={avatar} />
+    <span class="chat-pill-name">{name}</span>
+  </span>
+  <div class="chat-top-tools">
+    <span class="button button-ghost button-icon"><Icon name="magnifying-glass" /></span>
+    <span class="button button-ghost button-icon"><Icon name="bug" /></span>
+  </div>
+</header>

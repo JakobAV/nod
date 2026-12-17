@@ -1,5 +1,6 @@
 ---
-import { Image, Picture } from 'astro:assets';
+import { Image } from 'astro:assets';
+import nodStamp from '../assets/preview/nod-avatar.webp';
 import '../styles/nod.css';
 import n8nLogo from '../assets/landing/n8n-logo.svg?url';
 import githubIcon from '../assets/landing/github.svg?url';
@@ -10,18 +11,12 @@ import eyesIcon from '../assets/landing/eyes.svg?url';
 import pencilComposeIcon from '../assets/landing/pencil-compose.svg?url';
 import graduationCapIcon from '../assets/landing/graduation-cap.svg?url';
 import downloadIcon from '../assets/landing/download.svg?url';
-import heroCollage from '../assets/landing/hero-collage.webp';
-import heroVideoPoster from '../assets/landing/hero-video-poster.png';
-import demoAv1 from '../assets/video/nod-demo-1080.av1.mp4?url';
-import demoAv1Small from '../assets/video/nod-demo-720.av1.mp4?url';
-import demoHevc from '../assets/video/nod-demo-1080.hevc.mp4?url';
-import demoHevcSmall from '../assets/video/nod-demo-720.hevc.mp4?url';
-import demoH264 from '../assets/video/nod-demo-1080.h264.mp4?url';
-import demoH264Small from '../assets/video/nod-demo-720.h264.mp4?url';
-import briefCollage from '../assets/landing/brief-collage.png';
-import replyCollage from '../assets/landing/reply-collage.png';
-import watchCollage from '../assets/landing/watch-collage.png';
+import heroVideoPoster from '../assets/landing/update-video-poster.jpg';
 import socialImage from '../assets/landing/og.png';
+import ApproveEachDemo from '../components/preview/demos/approve-each-demo.astro';
+import SharedMemoryDemo from '../components/preview/demos/shared-memory-demo.astro';
+import ConversationDemo from '../components/preview/demos/conversation-demo.astro';
+import SplitWorkDemo from '../components/preview/demos/split-work-demo.astro';
 import { gtmSnippet } from '../gtm.mjs';
 import { formatStars } from '../scripts/star-count.js';
 
@@ -36,12 +31,10 @@ const description =
   'Nod is a personal agent that gets real-world jobs done. Open source, runs on Mac, Windows, Linux or your own server, with the model provider you choose.';
 const url = 'https://nod.n8n.io/';
 const image = new URL(socialImage.src, Astro.site);
-const photo = { formats: ['webp'], fallbackFormat: 'jpg', quality: 80, alt: '', class: 'bg' } as const;
 const stars = await fetch('https://api.github.com/repos/n8n-io/nod', { signal: AbortSignal.timeout(10_000) })
   .then((response) => (response.ok ? response.json() : null))
   .then((repo) => (Number.isInteger(repo?.stargazers_count) ? formatStars(repo.stargazers_count) : null))
   .catch(() => null);
-const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
 ---
 
 <!doctype html>
@@ -95,27 +88,17 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
       </header>
 
       <main class="lp-main">
-      <section class="lp-hero">
+      <section class="lp-hero" data-nod-anchor="meet-nod">
         <div class="lp-hero-top">
           <span class="lp-hero-tag mono">Research preview</span>
-          <div class="lp-hero-headline-frame lp-dot-grid-bg">
+          <div class="lp-hero-headline-frame">
             <h1 class="lp-hero-headline">
-              <span class="lp-hero-name"
-                >Meet <span class="lp-sr">Nod</span><span class="lp-wordmark" aria-hidden="true"
-                  >N<span class="lp-hero-glyph" id="heroGlyph"
-                    ><svg viewBox="0 0 21 21" style="display:block;overflow:visible"
-                      ><circle cx="9" cy="12" r="7.375" fill="none" stroke="#191919" stroke-width="3.25"></circle><g
-                        class="lp-glyph-dot"><circle cx="17" cy="4" r="3.45" fill="#ff91ac"></circle></g
-                      ></svg
-                    ></span
-                  >d</span
-                ></span
-              >
+              <span class="lp-hero-name">Meet Nod</span>
             </h1>
           </div>
           <p class="lp-hero-copy">
-            Open source personal agent with its own computer. It chases invoices, preps your calls and cancels trials. On your machine, with
-            your approval.
+            Open source personal agent with its own computer. It finds leads, drafts posts and reads reports. On your machine, with your
+            approval.
           </p>
           <div class="lp-hero-buttons">
               <div class="lp-cta-frame">
@@ -137,42 +120,13 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
         </div>
 
         <div class="lp-demo-photo">
-          <Picture
-            src={heroCollage}
-            {...photo}
-            widths={[640, 960, 1312, 2000]}
-            sizes="(min-width: 1440px) 1312px, 92vw"
-            loading="eager"
-            fetchpriority="high"
-          />
-          <div class="lp-hero-video">
-            <button type="button" class="lp-video-play" id="heroPlayBtn" aria-label="Play video">
-              <Image
-                src={heroVideoPoster}
-                alt=""
-                widths={[640, 960, 1280, 1920, 2560]}
-                sizes="(min-width: 1440px) 1155px, 81vw"
-                format="webp"
-                quality={80}
-                loading="eager"
-              />
-              <span class="lp-video-play-icon"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 2.5v11l9-5.5z"></path></svg></span>
-            </button>
-            <video id="heroVideo" controls playsinline preload="none" poster={heroVideoPoster.src} width="1920" height="1080" aria-label="Nod demo video" hidden>
-              <source src={demoAv1Small} media="(max-width: 719px)" type='video/mp4; codecs="av01.0.05M.10, mp4a.40.2"' />
-              <source src={demoAv1} type='video/mp4; codecs="av01.0.08M.10, mp4a.40.2"' />
-              <source src={demoHevcSmall} media="(max-width: 719px)" type='video/mp4; codecs="hvc1.1.6.L93.B0, mp4a.40.2"' />
-              <source src={demoHevc} type='video/mp4; codecs="hvc1.1.6.L120.B0, mp4a.40.2"' />
-              <source src={demoH264Small} media="(max-width: 719px)" type="video/mp4" />
-              <source src={demoH264} type="video/mp4" />
-            </video>
-          </div>
+          <div class="lp-preview"><ConversationDemo /></div>
         </div>
       </section>
 
-      <section class="lp-split">
+      <section class="lp-split" data-nod-anchor="no-nod-no-action">
         <div class="lp-split-intro">
-          <div class="lp-hard-ones-frame wide with-sub lp-dot-grid-bg">
+          <div class="lp-hard-ones-frame wide with-sub">
             <h2>No nod, no action</h2>
             <p class="lp-hard-ones-sub">In 678 test runs, Nod took zero actions without permission.</p>
           </div>
@@ -211,238 +165,68 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
       </section>
 
       <section class="lp-hard-ones-heading">
-        <div class="lp-hard-ones-frame wide with-sub lp-dot-grid-bg">
-          <h2>On your machine, on your word</h2>
-          <p class="lp-hard-ones-sub">It gets on with the work, and asks before it speaks for you.</p>
+        <div class="lp-hard-ones-frame wide with-sub">
+          <h2>Build your team</h2>
+          <p class="lp-hard-ones-sub">One Nod per job, one memory between them. Each still asks before it acts.</p>
         </div>
       </section>
 
       <div class="lp-stack">
-        <div class="lp-pillar">
+        <div class="lp-pillar" data-nod-anchor="split-your-work-by-job">
           <div class="lp-claim">
-            <h3 class="lp-claim-heading">Walk into every call prepared</h3>
+            <h3 class="lp-claim-heading">Split your work by job</h3>
             <div class="lp-claim-body">
               <p class="lp-claim-paragraph">
-                Every morning, Nod reads your threads, your calendar and the client's latest news, and writes a one-page brief
-                for each call.
+                Hand off the jobs you shouldn't be doing yourself. Name a Nod for each: Scout for sales, Quill for content, Penny for bills.
               </p>
               <p class="lp-claim-paragraph">
-                Nod stores the brief on the computer or server that runs it. Your model service receives the information needed for the task.
+                Give each one its own model: a strong one for research, a cheaper one for the inbox.
               </p>
             </div>
           </div>
-          <div class="lp-panel-photo">
-            <Picture src={briefCollage} {...photo} widths={[640, 960, 1280, 1616]} sizes={panelSizes} loading="lazy" />
-            <div class="overlay"></div>
-            <div class="lp-panel">
-              <div class="nod-screen nod-brief-screen">
-                <div class="nod-chat">
-                  <div class="nod-msg" data-at="0">
-                    <div class="nod-bubble">
-                      <div class="nod-text"><p>Your brief for Brightline is ready.</p></div>
-                      <div class="nod-attachment" data-at="1150" data-until="1800">
-                        <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
-                          ><path d="M14.75 15.25H1.25V.75h13.5zm-12-1.5h10.5V2.25H2.75zm8-3.25h-5.5V9h5.5zm0-3.5h-5.5V5.5h5.5z"
-                          ></path></svg
-                        >
-                        <svg class="nod-cursor" data-at="400" viewBox="0 0 24 24" aria-hidden="true"
-                          ><path d="M5 2.5v17l4.4-4.1 2.9 6.3 2.7-1.2-2.9-6.2 6-.3z"></path></svg
-                        >
-                        <span class="nod-attachment-text"
-                          ><span class="nod-attachment-name">Brightline Studio – call brief.pdf</span><span
-                            class="nod-attachment-meta">PDF · 1 page · 40 KB</span
-                          ></span
-                        >
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <article class="brief" data-at="1400">
-                  <div class="brief-kicker">Call brief</div>
-                  <div class="brief-title">Brightline Studio</div>
-                  <div class="brief-meta">Tuesday, 27 October 2026 · 11:00–11:30 · Sara Kim, producer</div>
-                  <div class="brief-heading">Where things stand</div>
-                  <div class="brief-box">
-                    <p>
-                      Sara wants 3 short videos for the Brightline launch. She asked about pricing in Slack last week and is
-                      waiting on an answer.
-                    </p>
-                  </div>
-                  <div class="brief-heading">From your last emails</div>
-                  <ul>
-                    <li>Launch date moved to 20 November.</li>
-                    <li>They liked the cut-down format of the September reel.</li>
-                    <li>Brand assets folder still to be shared.</li>
-                  </ul>
-                  <div class="brief-heading">Their latest news</div>
-                  <ul>
-                    <li>New pricing page: 3 plans from $1,200.</li>
-                    <li>Opened a second studio in Lisbon.</li>
-                  </ul>
-                  <div class="brief-heading">Ask on the call</div>
-                  <ul>
-                    <li>Deadline for the first cut?</li>
-                    <li>Who signs off on scripts?</li>
-                    <li>Budget range for 3 videos?</li>
-                  </ul>
-                </article>
-              </div>
-            </div>
+          <div class="lp-panel-photo lp-panel-photo-corner lp-panel-photo-snug">
+            <div class="lp-preview"><SplitWorkDemo /></div>
           </div>
         </div>
 
-        <div class="lp-pillar">
+        <div class="lp-pillar" data-nod-anchor="tell-one-they-all-know">
           <div class="lp-claim">
-            <h3 class="lp-claim-heading">Catch the question you missed</h3>
+            <h3 class="lp-claim-heading">Tell one, they all know</h3>
             <div class="lp-claim-body">
               <p class="lp-claim-paragraph">
-                Nod finds the question you never answered, like a client's pricing ask from last week, and drafts the reply
-                from your own pricing sheet.
+                Your Nods share one memory. Tell one that Anna handles invoices now, and the rest know it too.
               </p>
               <p class="lp-claim-paragraph">
-                You decide what it may send. Nod checks each action against your request and rules, and asks when they don't cover it.
+                Connect your apps and vault once. Every Nod uses them with the same approvals, and none sees a password.
               </p>
             </div>
           </div>
-          <div class="lp-panel-photo">
-            <Picture src={replyCollage} {...photo} widths={[640, 1024]} sizes={panelSizes} loading="lazy" />
-            <div class="overlay"></div>
-            <div class="lp-panel">
-              <div class="nod-screen nod-slack-screen">
-                <div class="nod-chat">
-                  <div class="nod-msg">
-                    <div class="nod-bubble" data-at="0">
-                      <div class="nod-text">
-                        <p>
-                          Also: Sara asked in Slack last week, <mark class="nod-mark" data-at="600" data-until="2500"
-                            ><strong>“What would pricing look like for 3 videos?”</strong></mark
-                          > and it was never answered. I pulled your pricing sheet from Notion and drafted a reply:
-                        </p>
-                        <blockquote>
-                          <p>
-                            Hi Sara! For three launch videos it’s <strong>$3,600</strong> ($1,200 each), first cuts in 10 working days. Happy
-                            to walk you through it on a call.
-                          </p>
-                        </blockquote>
-                        <p>Reply to Sara in Slack?</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="nod-msg is-you" data-at="1500">
-                    <div class="nod-bubble"><div class="nod-text"><p>Yes, reply</p></div></div>
-                  </div>
-                  <div class="nod-msg nod-msg-slot">
-                    <div class="nod-working" data-at="2000" data-until="2500" aria-hidden="true">
-                      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"
-                        ><circle cx="16" cy="16" r="10" stroke="currentColor" stroke-width="4"></circle><g class="nod-orbit"
-                          ><circle cx="25" cy="6" r="4" fill="var(--nod-pink)"></circle></g
-                        ></svg
-                      >
-                      <span class="nod-working-steps">
-                        <span data-at="2000" data-until="2500">Nodding along…</span>
-                      </span>
-                    </div>
-                    <div class="nod-bubble" data-at="2500">
-                      <div class="nod-text"><p>Replied in Slack <span class="nod-emoji" data-at="2650">✅</span></p></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div class="lp-panel-photo lp-panel-photo-fit lp-panel-photo-snug">
+            <div class="lp-preview"><SharedMemoryDemo /></div>
           </div>
         </div>
 
-        <div class="lp-pillar">
+        <div class="lp-pillar" data-nod-anchor="approve-each-one">
           <div class="lp-claim">
-            <h3 class="lp-claim-heading">Hear about it when it matters</h3>
+            <h3 class="lp-claim-heading">Approve each one</h3>
             <div class="lp-claim-body">
               <p class="lp-claim-paragraph">
-                Tell Nod to keep an eye on a client's pricing page. It checks every few hours and only speaks up when
-                something changes.
+                Each Nod asks for approval in its own chat. A yes in one chat never approves anything in another.
               </p>
-              <p class="lp-claim-paragraph">Each check uses the model service you choose. Nod shows estimated model costs in Usage.</p>
+              <p class="lp-claim-paragraph">
+                Want an update? Ask any Nod where another one stands. It checks live status and notes.
+              </p>
             </div>
           </div>
-          <div class="lp-panel-photo">
-            <Picture src={watchCollage} {...photo} widths={[640, 960, 1280, 1616]} sizes={panelSizes} loading="lazy" />
-            <div class="overlay"></div>
-            <div class="lp-panel">
-              <div class="nod-screen nod-watch-screen">
-                <div class="mac-note" data-at="500" role="img" aria-label="Notification from Nod: Brightline pricing changed">
-                  <div class="mac-note-icon">
-                    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"
-                      ><circle cx="16" cy="16" r="10" stroke="currentColor" stroke-width="4"></circle><circle
-                        cx="25"
-                        cy="6"
-                        r="4"
-                        fill="var(--nod-pink)"></circle></svg
-                    >
-                  </div>
-                  <div class="mac-note-body">
-                    <div class="mac-note-head"><b>Nod</b><small>now</small></div>
-                    <span>Brightline pricing changed: 3 plans from $1,500, was $1,200.</span>
-                  </div>
-                </div>
-                <article class="nod-plan">
-                  <div class="nod-plan-title">
-                    <div class="nod-plan-name">Brightline pricing page</div>
-                    <span class="nod-plan-status">Recurring</span>
-                    <span class="nod-switch" aria-hidden="true"><span></span></span>
-                  </div>
-                  <p class="nod-plan-meta">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
-                      ><path
-                        d="M6.25 2.75h3.5V.25h1.5v2.5h4V15H.75V2.75h4V.25h1.5zm-4 10.75h11.5V4.25h-2.5v2.5h-1.5v-2.5h-3.5v2.5h-1.5v-2.5h-2.5z"
-                      ></path></svg
-                    >
-                    <span>Every 6 hours</span><span>Next 27 Oct, 12:00</span>
-                  </p>
-                  <div class="nod-plan-details">
-                    <p class="nod-plan-description">
-                      Check brightline.studio/pricing and tell me when their plans or prices change
-                    </p>
-                    <p class="nod-plan-note">Baseline: 3 plans from $1,200 · 26 Oct, 18:00</p>
-                  </div>
-                  <div class="nod-plan-footer">
-                    <span class="nod-btn nod-plan-more"
-                      >Hide details<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
-                        ><path d="M15.56 5.25 8 12.81.44 5.25 1.5 4.19l6.5 6.5 6.5-6.5z"></path></svg
-                      ></span
-                    >
-                    <span class="nod-plan-actions">
-                      <span class="nod-btn nod-btn-filled"
-                        ><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
-                          ><path
-                            d="m15.81 5.75-9.5 9.5H.75V9.69l9.5-9.5zm-13.56 8h2.99a3.25 3.25 0 0 0-1.996-2.753 3.3 3.3 0 0 0-.994-.237zm.914-4.354a4.75 4.75 0 0 1 3.225 2.787q.13.319.215.652l3.632-3.634a3.8 3.8 0 0 0-.271-1.137 3.75 3.75 0 0 0-3.168-2.302zM8.07 4.49a5.25 5.25 0 0 1 2.143 1.298A5.25 5.25 0 0 1 11.51 7.93l2.18-2.18-3.439-3.44z"
-                          ></path></svg
-                        >Edit schedule</span
-                      >
-                      <span class="nod-btn"
-                        ><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
-                          ><path
-                            d="M6.474 1.106c.562-1.36 2.49-1.36 3.051 0l1.567 3.8 3.801 1.568c1.361.562 1.361 2.49 0 3.051l-3.8 1.567-1.568 3.801c-.561 1.361-2.49 1.361-3.05 0l-1.57-3.8-3.799-1.568c-1.36-.562-1.36-2.490 0-3.05l3.8-1.569zM8 1.585a.16.16 0 0 0-.084.022.14.14 0 0 0-.055.07l-1.686 4.09-.12.288-.288.12-4.09 1.686a.14.14 0 0 0-.07.055.16.16 0 0 0-.022.084q.002.052.022.084c.01.017.03.038.07.054l4.09 1.687.288.12.12.287 1.686 4.09a.14.14 0 0 0 .055.07.16.16 0 0 0 .084.023.16.16 0 0 0 .084-.023.14.14 0 0 0 .054-.07l1.687-4.09.119-.288.288-.12 4.09-1.686a.14.14 0 0 0 .07-.054.16.16 0 0 0 .023-.084.16.16 0 0 0-.023-.084.14.14 0 0 0-.07-.055l-4.09-1.686-.288-.12-.12-.288-1.686-4.090a.14.14 0 0 0-.054-.07A.16.16 0 0 0 8 1.585"
-                          ></path></svg
-                        >Ask Nod</span
-                      >
-                      <span class="nod-btn nod-btn-icon" aria-hidden="true"
-                        ><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
-                          ><path
-                            d="M3.25 13.75h9.5V6.5h1.5v8.75H1.75V6.5h1.5zm3.6-2.5h-1.5V6.5h1.5zm3.8 0h-1.5V6.5h1.5zm-1.9-8.5h6.5v1.5H.75v-1.5h6.5V.25h1.5z"
-                          ></path></svg
-                        ></span
-                      >
-                    </span>
-                  </div>
-                </article>
-              </div>
-            </div>
+          <div class="lp-panel-photo lp-panel-photo-fit lp-panel-photo-snug">
+            <div class="lp-preview"><ApproveEachDemo /></div>
           </div>
         </div>
       </div>
 
-      <section class="lp-split">
+      <section class="lp-split" data-nod-anchor="memory-like-an-elephant">
         <div class="lp-split-intro">
-          <div class="lp-hard-ones-frame lp-dot-grid-bg">
+          <div class="lp-hard-ones-frame">
             <h2>A memory like an elephant</h2>
           </div>
           <p class="lp-trust-stats-footnote">See how we test <a class="lp-stat-link" href={`${benchmarkGuide}#longmemeval-s-recall`}>recall</a>.</p>
@@ -468,62 +252,88 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
       </section>
 
       <section class="lp-hard-ones-heading">
-        <div class="lp-hard-ones-frame with-sub lp-dot-grid-bg">
-          <h2>Hand it the hard ones</h2>
-          <p class="lp-hard-ones-sub wide">Jobs that take an afternoon of tabs, logins and forms. Nod finishes them start to end.</p>
+        <div class="lp-hard-ones-frame with-sub">
+          <h2>Give it the nod</h2>
+          <p class="lp-hard-ones-sub wide">The jobs early users hand off most often.</p>
         </div>
       </section>
 
       <div class="lp-carousel" id="hardOnesCarousel">
         <div class="lp-cards-row" id="hardOnesTrack">
-          <div class="lp-usecase-card pat-finance align-bottom" style="background:#e7e6dd">
-            <p class="lp-usecase-category mono">Finance</p>
+          <div class="lp-usecase-card align-bottom tone-tangerine" data-nod-anchor="sales-nod">
+            <p class="lp-usecase-category mono">Sales Nod</p>
             <div class="lp-usecase-body">
-              <p class="lp-usecase-title">Chase it until it's paid</p>
-              <p class="lp-usecase-desc">Friendly reminders, and it asks before a second nudge</p>
+              <p class="lp-usecase-title">Write to whoever just raised</p>
+              <p class="lp-usecase-desc">Finds 40 newly funded founders a week and drafts each first email for your OK</p>
             </div>
           </div>
-          <div class="lp-usecase-card pat-lifeadmin align-top" style="background:var(--gray-15)">
-            <p class="lp-usecase-category mono">Life Admin</p>
+          <div class="lp-usecase-card align-top tone-mint" data-nod-anchor="content-nod">
+            <p class="lp-usecase-category mono">Content Nod</p>
             <div class="lp-usecase-body">
-              <p class="lp-usecase-title">Get your money back</p>
-              <p class="lp-usecase-desc">Cancels, turns down the offers to stay, asks for a refund</p>
+              <p class="lp-usecase-title">Sunday posts from the week's news</p>
+              <p class="lp-usecase-desc">Reads 30 articles on your topic and leaves three LinkedIn drafts every Sunday</p>
             </div>
           </div>
-          <div class="lp-usecase-card pat-work align-bottom" style="background:var(--pink-10)">
-            <p class="lp-usecase-category mono">Work</p>
+          <div class="lp-usecase-card align-bottom tone-iris" data-nod-anchor="research-nod">
+            <p class="lp-usecase-category mono">Research Nod</p>
             <div class="lp-usecase-body">
-              <p class="lp-usecase-title">Client requests into tasks</p>
-              <p class="lp-usecase-desc">From email and Slack into Linear, skipping duplicates</p>
+              <p class="lp-usecase-title">Read the reports for you</p>
+              <p class="lp-usecase-desc">A short summary with sources, from your folder and the web</p>
             </div>
           </div>
-          <div class="lp-usecase-card pat-shopping align-top" style="background:#d2ceca">
-            <p class="lp-usecase-category mono">Reports</p>
+          <div class="lp-usecase-card align-top tone-sky" data-nod-anchor="ops-nod">
+            <p class="lp-usecase-category mono">Ops Nod</p>
             <div class="lp-usecase-body">
-              <p class="lp-usecase-title">Your weekly numbers, with what changed</p>
-              <p class="lp-usecase-desc">Every Monday, from behind the login into your sheet</p>
+              <p class="lp-usecase-title">Get the quotes out of your inbox</p>
+              <p class="lp-usecase-desc">Names, prices and links from 60 emails and PDFs, put into a Google Sheet</p>
             </div>
           </div>
-          <div class="lp-usecase-card pat-grocery align-bottom" style="background:var(--gray-20)">
-            <p class="lp-usecase-category mono">Admin</p>
+          <div class="lp-usecase-card align-bottom tone-leaf" data-nod-anchor="prep-nod">
+            <p class="lp-usecase-category mono">Prep Nod</p>
             <div class="lp-usecase-body">
-              <p class="lp-usecase-title">File your month-end paperwork</p>
-              <p class="lp-usecase-desc">Bank and tax statements, downloaded and filed by name</p>
+              <p class="lp-usecase-title">Know who's on every call</p>
+              <p class="lp-usecase-desc">Looks up who's on each of today's calls and when you last spoke</p>
             </div>
           </div>
-          <div class="lp-usecase-card pat-travel align-bottom" style="background:#f2effe">
-            <p class="lp-usecase-category mono">Travel</p>
+          <div class="lp-usecase-card align-bottom tone-butter" data-nod-anchor="finance-nod">
+            <p class="lp-usecase-category mono">Finance Nod</p>
             <div class="lp-usecase-body">
-              <p class="lp-usecase-title">Book the team offsite</p>
-              <p class="lp-usecase-desc">Compares three spaces, books the best once you say go</p>
+              <p class="lp-usecase-title">Check all 12 accounts for you</p>
+              <p class="lp-usecase-desc">Signs in from your vault each month and updates your portfolio tracker</p>
             </div>
           </div>
         </div>
       </div>
 
       <section class="lp-hard-ones-heading">
-        <div class="lp-hard-ones-frame plain">
-          <h2>Coming next</h2>
+        <div class="lp-hard-ones-frame plain with-sub">
+          <h2>Nod along</h2>
+          <p class="lp-hard-ones-sub">Leo sets up two Nods, each with its own model and approvals.</p>
+        </div>
+      </section>
+
+      <div class="lp-demo-photo lp-demo-video">
+        <div class="lp-hero-video">
+          <button type="button" class="lp-video-play" id="heroPlayBtn" aria-label="Play Leo's video: Nod: What's New">
+            <Image
+              src={heroVideoPoster}
+              alt=""
+              widths={[640, 960, 1280, 1920, 2560]}
+              sizes="(min-width: 1440px) 1155px, 81vw"
+              format="webp"
+              quality={80}
+              loading="lazy"
+            />
+            <span class="lp-video-play-icon"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 2.5v11l9-5.5z"></path></svg></span>
+          </button>
+          <div id="heroVideo" data-youtube="q_fcHitARB4" hidden></div>
+        </div>
+      </div>
+
+      <section class="lp-hard-ones-heading">
+        <div class="lp-hard-ones-frame plain with-sub">
+          <h2>Shipped since launch</h2>
+          <p class="lp-hard-ones-sub wide">What got better in the releases since November. <a href="https://github.com/n8n-io/nod/releases" target="_blank" rel="noopener">All release notes</a></p>
         </div>
       </section>
 
@@ -531,20 +341,28 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
         <div class="lp-roadmap-connector" id="roadmapConnector" aria-hidden="true"></div>
         <ol class="lp-feature-list single-col">
           <li>
-            <span class="lp-number-badge"><span class="lp-circle-pink"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m15.743 1-1.198 1.266L10.533 6.5l4.012 4.234L15.743 12H2.5v3.25H1V1zM2.5 10.5h9.756l-3.3-3.484-.49-.516.49-.516 3.3-3.484H2.5z"></path></svg></span></span>
-            <p><b>Managed hosting.</b> An always-on Nod, hosted for you.</p>
+            <span class="lp-number-badge"><span class="lp-circle-grey"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.297 1.092C7.62-.332 9.994.782 9.745 2.71l-.392 3.04h4.277c1.747 0 2.654 2.083 1.464 3.363l-5.391 5.795c-1.325 1.424-3.697.31-3.448-1.618l.391-3.04H2.37C.623 10.25-.284 8.167.905 6.888zm1.96 1.426a.5.5 0 0 0-.862-.404L2.004 7.909a.5.5 0 0 0 .366.841h5.982l-.108.846-.502 3.887a.5.5 0 0 0 .862.404l5.392-5.796a.5.5 0 0 0-.366-.84H7.647l.109-.846z"></path></svg></span></span>
+            <p><b>Answers 41% faster.</b> The typical reply now takes 15 seconds instead of 26.</p>
           </li>
           <li>
-            <span class="lp-number-badge"><span class="lp-circle-grey"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.25 4.5c0 2.9 2.35 5.25 5.25 5.25h1c2.9 0 5.25-2.35 5.25-5.25V3.25h1.5V4.5a6.75 6.75 0 0 1-6.5 6.743V13.5h6V15H1.25v-1.5h6v-2.257A6.75 6.75 0 0 1 .75 4.5V3.25h1.5zM8.5.25a3.25 3.25 0 0 1 3.25 3.25v1A3.25 3.25 0 0 1 8.5 7.75h-1A3.25 3.25 0 0 1 4.25 4.5v-1A3.25 3.25 0 0 1 7.5.25zm-1 1.5A1.75 1.75 0 0 0 5.75 3.5v1c0 .966.784 1.75 1.75 1.75h1a1.75 1.75 0 0 0 1.75-1.75v-1A1.75 1.75 0 0 0 8.5 1.75z"></path></svg></span></span>
-            <p><b>Make phone calls.</b> For the errands that still need a voice.</p>
+            <span class="lp-number-badge"><span class="lp-circle-grey"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M15 1v10h-4v4H1V5h4V1zM2.5 6.5v7h7V11H5V6.5zm4-4v7h7v-7z"></path></svg></span></span>
+            <p><b>Answers you can act on.</b> Questions, approvals and now lists and drafts come as cards.</p>
           </li>
           <li>
-            <span class="lp-number-badge"><span class="lp-circle-grey"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.568.75c-.36.441-.641.948-.825 1.5H3.25a1.5 1.5 0 0 0-1.5 1.5V4c0 .69.56 1.25 1.25 1.25h1.057l-.349.998-1.4 4.002H3.75v3.5H5v1.5H2.25v-3.5H.193l.349-.998 1.466-4.19A2.75 2.75 0 0 1 .25 4v-.25a3 3 0 0 1 3-3zm11.182 14.5h-8v-3.5H5.143l.41-1.028 1.664-4.159A2.998 2.998 0 0 1 8.25.75h7.5zm-8.393-5H9.25v3.5h5v-4h-3v-2.5a.5.5 0 0 0-.5-.5H8.758zm.893-8a1.5 1.5 0 1 0 0 3h2.5a2 2 0 0 1 2 2v1h1.5v-6z"></path></svg></span></span>
-            <p><b>Nod for your team.</b> Share one Nod, with its apps and memory.</p>
+            <span class="lp-number-badge"><span class="lp-circle-grey"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M12.5 1.25a3.25 3.25 0 0 1 3.25 3.25v7a3.25 3.25 0 0 1-6.5 0V8.75h-3v5.75h-1.5V8.75h-3v5.75H.25V7.25h9V4.5a3.25 3.25 0 0 1 3.25-3.25m0 1.5a1.75 1.75 0 0 0-1.75 1.75v7a1.75 1.75 0 1 0 3.5 0v-7a1.75 1.75 0 0 0-1.75-1.75"></path></svg></span></span>
+            <p><b>Sign-ins that last.</b> Nod's browser now keeps website sign-ins between tasks.</p>
           </li>
           <li>
-            <span class="lp-number-badge"><span class="lp-circle-grey"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.75 4.25h3v1.5h-3v9.5h-1.5v-9.5h-3v-1.5h3V.75h1.5zm8 6h3v1.5h-3v3.5h-1.5v-3.5h-3v-1.5h3V.75h1.5z"></path></svg></span></span>
-            <p><b>Make it your own.</b> Add your own skills and tools without touching the core.</p>
+            <span class="lp-number-badge"><span class="lp-circle-grey"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.417 12c.598 0 1.083.485 1.083 1.083v.334c0 .598-.485 1.083-1.083 1.083h-.334A1.083 1.083 0 0 1 1 13.417v-.334C1 12.485 1.485 12 2.083 12zM15 14H5.75v-1.5H15zM2.417 6.75c.598 0 1.083.485 1.083 1.083v.334c0 .598-.485 1.083-1.083 1.083h-.334A1.083 1.083 0 0 1 1 8.167v-.334c0-.598.485-1.083 1.083-1.083zM15 8.75H5.75v-1.5H15zM2.417 1.5c.598 0 1.083.485 1.083 1.083v.334C3.5 3.515 3.015 4 2.417 4h-.334A1.083 1.083 0 0 1 1 2.917v-.334C1 1.985 1.485 1.5 2.083 1.5zM15 3.5H5.75V2H15z"></path></svg></span></span>
+            <p><b>Every step on record.</b> Usage now shows each step, and tasks show where they stand.</p>
+          </li>
+          <li>
+            <span class="lp-number-badge"><span class="lp-circle-grey"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8.75.25a7 7 0 0 1 5.818 3.107L15.9 5.346l-2.228-.872a3.3 3.3 0 0 0-.878-.21l-.312-.014h-.964A3.27 3.27 0 0 0 8.25 7.518v.964l.004.168a3.27 3.27 0 0 0 3.264 3.1h.964l.311-.015q.462-.045.879-.21l2.228-.872-1.332 1.988A7 7 0 0 1 8.75 15.75h-1.5a7 7 0 0 1-7-7v-1.5a7 7 0 0 1 7-7zm-1.5 1.5a5.5 5.5 0 0 0-5.5 5.5v1.5a5.5 5.5 0 0 0 5.5 5.5h1.5a5.47 5.47 0 0 0 3.16-1h-.392A4.77 4.77 0 0 1 6.75 8.482v-.964a4.77 4.77 0 0 1 4.768-4.768h.393c-.894-.63-1.984-1-3.161-1z"></path></svg></span></span>
+            <p><b>Runs with the window closed.</b> Schedules and chat replies keep going from the tray.</p>
+          </li>
+          <li>
+            <span class="lp-number-badge"><span class="lp-circle-grey"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M15 11H8.75v2.5H12V15H4v-1.5h3.25V11H1V1h14zM2.5 9.5h11v-7h-11z"></path></svg></span></span>
+            <p><b>Lighter, and on Linux.</b> Ready to chat in seconds, with 37% less memory on 8 GB laptops.</p>
           </li>
         </ol>
       </div>
@@ -628,7 +446,7 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
         </details>
         <details class="lp-faq">
           <summary>Can I run it in the cloud?</summary>
-          <p>Yes. You can <a href={`${base}deploy/self-host/`} target="_blank" rel="noopener">host Nod on your own server</a> for one person. A managed hosted version is on the roadmap.</p>
+          <p>Yes. You can <a href={`${base}deploy/self-host/`} target="_blank" rel="noopener">host Nod on your own server</a> for one person.</p>
         </details>
         <details class="lp-faq">
           <summary>Can it make mistakes?</summary>
@@ -650,9 +468,12 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
       </div>
 
       <section class="lp-hard-ones-heading">
-        <div class="lp-hard-ones-frame final lp-dot-grid-bg">
+        <div class="lp-hard-ones-frame final">
           <h2>Give Nod its first job</h2>
-          <a class="lp-download-btn lp-final-cta-btn mono" href={installGuide} data-download><img class="lp-btn-icon" src={downloadIcon} alt="" />Start nodding</a>
+          <span class="lp-cta-nod-wrap">
+            <span class="lp-cta-nod" aria-hidden="true"><img src={nodStamp.src} width="76" height="76" alt="" loading="lazy" decoding="async" /></span>
+            <a class="lp-download-btn lp-final-cta-btn mono" href={installGuide} data-download><img class="lp-btn-icon" src={downloadIcon} alt="" />Start nodding</a>
+          </span>
         </div>
       </section>
       <aside class="lp-labs" id="labs" aria-labelledby="labs-heading">
@@ -710,22 +531,26 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
 
     <script>
       import { startCarousel } from '../scripts/carousel.js';
+      import { startCtaNod } from '../scripts/cta-nod.js';
       import { startDownload } from '../scripts/download.js';
       import { startEqualPanels } from '../scripts/equal-panels.js';
       import { startFaq } from '../scripts/faq.js';
-      import { startHeroGlyph } from '../scripts/hero-glyph.js';
       import { startHeroVideo } from '../scripts/hero-video.js';
       import { startPanelStories } from '../scripts/panel-stories.js';
       import { startRoadmapLine } from '../scripts/roadmap-line.js';
+      import { mountPageAvatars } from '../scripts/nod-avatars/page-avatars.js';
+      import nodPlacement from '../data/nod-placement.json';
 
       startCarousel();
+      startCtaNod();
       startDownload();
       startEqualPanels();
       startFaq();
       startRoadmapLine();
-      startHeroGlyph();
       startHeroVideo();
       startPanelStories();
+      // Nod characters, placed with the pose studio (src/data/nod-placement.json).
+      mountPageAvatars(nodPlacement);
     </script>
   </body>
 </html>

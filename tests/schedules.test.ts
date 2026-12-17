@@ -2341,7 +2341,11 @@ test(
           });
           await save(approved, 'Phone offer reminder');
           assert.equal(await offered(), approved);
-          assert.deepEqual(await phoneOffer.pending(), { turnId: approved, channels: providers });
+          assert.deepEqual(await phoneOffer.pending(), {
+            turnId: approved,
+            trigger: 'schedule',
+            channels: providers,
+          });
           await answer('telegram');
           assert.equal(await phoneOffer.pending(), undefined);
           assert.equal((await save(origin.turnId, 'Phone offer reminder')).existing, true);
@@ -2386,12 +2390,16 @@ test(
           assert.deepEqual(await phoneOffer.pending(), {
             turnId: working,
             messageId: asked,
+            trigger: 'schedule',
             channels: providers,
           });
           await answer('telegram');
           await db.pool.query('DELETE FROM approvals WHERE execution_turn_id=$1', [working]);
           await db.pool.query('DELETE FROM tasks WHERE id=$1', [taskId]);
-          assert.deepEqual(await form('Form reminder'), { channels: providers });
+          assert.deepEqual(await form('Form reminder'), {
+            trigger: 'schedule',
+            channels: providers,
+          });
           phoneChannels = [unlinked[0]!, { ...linked[0]!, provider: 'whatsapp' }];
           await save(origin.turnId, 'Connected reminder');
           assert.equal(await offered(), null);
@@ -2410,6 +2418,7 @@ test(
           phoneStatusFails = false;
           assert.deepEqual(await phoneOffer.pending(), {
             turnId: origin.turnId,
+            trigger: 'schedule',
             channels: providers,
           });
           phoneChannels = linked;
@@ -2433,6 +2442,110 @@ test(
           phoneStatusFails = false;
           phoneChannels = linked;
           for (const id of new Set(created)) await request('DELETE', `/api/schedules/${id}`);
+        }
+      });
+
+      await t.test('first completed web answer offers a phone channel once', async () => {
+        const linked = phoneChannels;
+        const unlinked = [
+          { provider: 'telegram', status: 'setup_required', ownerLinked: false },
+          { provider: 'whatsapp', status: 'setup_required', ownerLinked: false },
+        ];
+        const providers = ['telegram', 'whatsapp'];
+        const withClient = async (fn: (client: import('pg').PoolClient) => Promise<void>) => {
+          const client = await db.pool.connect();
+          try {
+            await client.query('BEGIN');
+            await fn(client);
+            await client.query('COMMIT');
+          } finally {
+            client.release();
+          }
+        };
+        const resetPrefs = async () => {
+          await db.pool.query(
+            `UPDATE preferences SET phone_offer_dismissed=false, phone_offer_turn=NULL,
+             phone_offer_trigger='schedule', phone_offer_first_answer_shown=false WHERE owner_id=$1`,
+            [ownerId],
+          );
+        };
+        const insertAnswer = async (turnId: string, text: string) => {
+          await db.pool.query(
+            `INSERT INTO messages(id,owner_id,thread_id,turn_id,role,text)
+             SELECT $1,$2,thread_id,$3,'assistant',$4 FROM turns WHERE id=$3`,
+            [randomUUID(), ownerId, turnId, text],
+          );
+        };
+        try {
+          phoneChannels = unlinked;
+          await resetPrefs();
+          await db.pool.query(
+            `UPDATE turns SET status='cancelled' WHERE owner_id=$1 AND source IN ('user','resume') AND channel='web' AND status='succeeded'`,
+            [ownerId],
+          );
+          await thread.clearChatContext(undefined, randomUUID(), { channel: 'web' });
+          const folded = await thread.submitUserMessage('Quick follow-up folded in.', [], {
+            channel: 'web',
+          });
+          await db.pool.query(`UPDATE turns SET status='succeeded' WHERE id=$1`, [folded.turnId]);
+          const first = await thread.submitUserMessage('First web question.', [], {
+            channel: 'web',
+          });
+          await db.pool.query(`UPDATE turns SET status='waiting' WHERE id=$1`, [first.turnId]);
+          const resumed = await thread.enqueueTurn('Approved continuation.', {
+            source: 'resume',
+            parentTurnId: first.turnId,
+            channel: 'web',
+          });
+          await db.pool.query(`UPDATE turns SET status='succeeded' WHERE id=$1`, [resumed]);
+          await withClient((client) => phoneOffer.answered(client, resumed));
+          assert.equal(await phoneOffer.pending(), undefined);
+
+          await insertAnswer(resumed, 'Here is your first answer.');
+          await withClient((client) => phoneOffer.answered(client, resumed));
+          assert.deepEqual(await phoneOffer.pending(), {
+            turnId: resumed,
+            trigger: 'first_answer',
+            channels: providers,
+          });
+
+          await thread.clearChatContext(undefined, randomUUID(), { channel: 'web' });
+          assert.equal(await phoneOffer.pending(), undefined);
+
+          const second = await thread.submitUserMessage('Second web question.', [], {
+            channel: 'web',
+          });
+          await db.pool.query(`UPDATE turns SET status='succeeded' WHERE id=$1`, [second.turnId]);
+          await insertAnswer(second.turnId, 'Second answer.');
+          await withClient((client) => phoneOffer.answered(client, second.turnId));
+          assert.equal(await phoneOffer.pending(), undefined);
+
+          await resetPrefs();
+          await withClient((client) => phoneOffer.answered(client, second.turnId));
+          assert.equal(await phoneOffer.pending(), undefined);
+
+          await db.pool.query(
+            `UPDATE turns SET status='cancelled' WHERE owner_id=$1 AND source IN ('user','resume') AND channel='web' AND status='succeeded'`,
+            [ownerId],
+          );
+          await resetPrefs();
+          const withSchedule = await thread.submitUserMessage('Remind me tomorrow.', [], {
+            channel: 'web',
+          });
+          await db.pool.query(`UPDATE turns SET status='succeeded' WHERE id=$1`, [
+            withSchedule.turnId,
+          ]);
+          await insertAnswer(withSchedule.turnId, 'Scheduled it for you.');
+          await withClient((client) => phoneOffer.saved(client, withSchedule.turnId));
+          await withClient((client) => phoneOffer.answered(client, withSchedule.turnId));
+          assert.deepEqual(await phoneOffer.pending(), {
+            turnId: withSchedule.turnId,
+            trigger: 'schedule',
+            channels: providers,
+          });
+        } finally {
+          phoneChannels = linked;
+          await resetPrefs();
         }
       });
 

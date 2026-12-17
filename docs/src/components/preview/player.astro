@@ -1,0 +1,28 @@
+---
+import Message from './message.astro';
+import type { PreviewChat, PreviewScript } from './script';
+
+type Props = {
+  script: PreviewScript;
+  chats?: Record<string, PreviewChat>;
+};
+
+const { script, chats } = Astro.props;
+---
+
+<div
+  class="np-player"
+  data-np-player
+  data-np-script={JSON.stringify(script)}
+  data-np-chats={chats ? JSON.stringify(chats) : undefined}
+>
+  <slot />
+  <template data-np-template="user"><Message role="user" /></template>
+  <template data-np-template="assistant"><Message role="assistant" /></template>
+</div>
+
+<script>
+  import { startPlayers } from './player.ts';
+  startPlayers();
+  document.addEventListener('astro:page-load', startPlayers);
+</script>

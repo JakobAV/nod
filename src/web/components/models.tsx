@@ -198,11 +198,16 @@ export function ModelKeyHelp({
       </p>
       {provider === 'google' && (
         <p className={className}>
-          Gemini 4 Argon requires paid API access. Gemini 3.8 Flash is a lower-cost option with{' '}
+          Gemini 4 Hydrogen and Gemini 3.8 Flash include{' '}
           <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">
-            limited free access.
+            limited free access
           </a>{' '}
-          Google sign-in and AI app plans are separate from API access.
+          (with{' '}
+          <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">
+            different data-use terms
+          </a>
+          ). Gemini 4 Carbon and Neon require paid API access. Google sign-in and AI app plans are
+          separate from API access.
         </p>
       )}
       {provider === 'cloudflare-workers-ai' && (
@@ -243,7 +248,7 @@ function providerDescription(provider: ModelProvider) {
         ? 'Claude Pro or Max plan through Claude Code, or an API key'
         : 'Claude with an Anthropic API key';
     case 'google':
-      return 'Gemini with an AI Studio key · Argon requires paid access';
+      return 'Gemini with an AI Studio key · Free tier available';
     case 'openrouter':
       return 'Many models with one API key';
     case 'amazon-bedrock':
@@ -1821,9 +1826,15 @@ export function ModelPicker({
                                   <span className="model-option-recommended">Recommended</span>
                                 )}
                               </span>
-                              {source.provider === 'google' && item.id === 'gemini-4-argon' && (
+                              {source.provider === 'google' &&
+                                (item.id === 'gemini-4-carbon' || item.id === 'gemini-4-neon') && (
+                                  <span className="model-option-detail">
+                                    Requires paid API access
+                                  </span>
+                                )}
+                              {source.provider === 'google' && item.id === 'gemini-4-hydrogen' && (
                                 <span className="model-option-detail">
-                                  Requires paid API access
+                                  Limited free access available
                                 </span>
                               )}
                               {source.provider === 'google' && item.id === 'gemini-3.8-flash' && (

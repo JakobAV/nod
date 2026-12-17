@@ -9,10 +9,11 @@ import {
   readFile,
   rename,
   rm,
+  stat,
   statfs,
   writeFile,
 } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { homedir, uptime } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -38,7 +39,7 @@ export const WINDOWS_POSTGRES_REQUIRED_FILES = [
 ];
 
 export function toolEnvironment(tools, platform = process.platform, sourceEnv = process.env) {
-  if (platform !== 'win32') return { PATH: '/usr/bin:/bin', HOME: homedir() };
+  if (platform !== 'win32') return { PATH: '/usr/bin:/bin', HOME: homedir(), LC_ALL: 'C' };
   const environment = Object.fromEntries(
     ['SYSTEMROOT', 'USERPROFILE', 'LOCALAPPDATA', 'TEMP', 'TMP'].flatMap((key) =>
       sourceEnv[key] ? [[key, sourceEnv[key]]] : [],
@@ -203,7 +204,13 @@ async function lockOwner(data) {
   const lock = await readFile(join(data, 'postmaster.pid'), 'utf8').catch(() => undefined);
   if (lock === undefined) return undefined;
   const lines = lock.split('\n');
-  return { pid: Number(lines[0]), port: Number(lines[3]) };
+  return {
+    pid: Number(lines[0]),
+    started: Number(lines[2]),
+    port: Number(lines[3]),
+    ready: lines[7]?.trim() === 'ready',
+    lock,
+  };
 }
 
 async function stopLeftover({ data, password, pgCtl, env, signal }) {
@@ -211,9 +218,16 @@ async function stopLeftover({ data, password, pgCtl, env, signal }) {
   if (!lock) return;
   for (let attempt = 0; alive(lock.pid) && attempt < 30; attempt++) {
     const client = await connect(lock.port, password, 'postgres').catch((error) => {
-      if (error.code !== '57P03') return null;
+      if (error.code === 'ECONNREFUSED') return null;
+      const boot = Date.now() / 1000 - uptime();
+      if (error.code === '28P01' && lock.started > 0 && lock.started < boot - 1) return null;
+      if (error.code !== '57P03') throw error;
     });
-    if (client === null) break;
+    if (client === null) {
+      if (lock.ready && (await lockOwner(data))?.lock === lock.lock)
+        await rm(join(data, 'postmaster.pid'), { force: true });
+      return;
+    }
     if (client) {
       const directory = await client
         .query("SELECT current_setting('data_directory') AS value")
@@ -222,19 +236,20 @@ async function stopLeftover({ data, password, pgCtl, env, signal }) {
           () => undefined,
         )
         .finally(() => client.end().catch(() => {}));
-      if (directory && resolve(directory).toLowerCase() === resolve(data).toLowerCase()) {
-        await execute(
-          pgCtl,
-          ['stop', '--pgdata', data, '--mode', 'fast', '--wait', '--timeout', '60'],
-          { env, signal, timeout: 90_000 },
-        );
-        return;
-      }
-      break;
+      if (!directory) return;
+      const [active, expected] = await Promise.all(
+        [directory, data].map((path) => stat(path, { bigint: true })),
+      );
+      if (!active.ino || active.dev !== expected.dev || active.ino !== expected.ino) return;
+      if ((await lockOwner(data))?.lock !== lock.lock) return;
+      return execute(
+        pgCtl,
+        ['stop', '--pgdata', data, '--mode', 'fast', '--wait', '--timeout', '60'],
+        { env, signal, timeout: 90_000 },
+      );
     }
     await delay(1000, undefined, { signal });
   }
-  await rm(join(data, 'postmaster.pid'), { force: true });
 }
 
 export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent }) {

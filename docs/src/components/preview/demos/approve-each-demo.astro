@@ -1,0 +1,39 @@
+---
+import TeamDemo from './team-demo.astro';
+import type { PreviewScript } from '../script';
+
+const script: PreviewScript = {
+  loop: false,
+  steps: [
+    { type: 'send', text: 'Send this month’s invoices to your clients.' },
+    { type: 'work', step: 'Preparing 8 invoices', chat: 'penny', sub: 'Preparing…' },
+    { type: 'pause', ms: 2600 },
+    {
+      type: 'reply',
+      text: 'The **8 invoices** are ready. Each one goes from your Gmail.',
+      chat: 'penny',
+      sub: 'Waiting for your OK',
+      choices: { title: 'Send all 8 invoices?', options: ['Send all 8', 'Not now'] },
+    },
+    { type: 'pause', ms: 1800 },
+    { type: 'choose', index: 0 },
+    { type: 'work', step: 'Sending invoices', chat: 'penny', sub: 'Sending…' },
+    { type: 'pause', ms: 2600 },
+    {
+      type: 'reply',
+      text: 'Sent **8 invoices**. I’ll tell you when one gets paid.',
+      chat: 'penny',
+      sub: '8 invoices sent',
+    },
+  ],
+};
+---
+
+<TeamDemo
+  chat="penny"
+  script={script}
+  focus={{ x: 330, y: -24, width: 880, height: 474, zoom: 1.4, rounded: true }}
+  class={Astro.props.class}
+  subs={{ quill: 'Waiting for your OK' }}
+  label="Penny's chat: Penny asks before sending 8 invoices, and sends them when you approve. Quill's request in its own chat still waits for your OK."
+/>

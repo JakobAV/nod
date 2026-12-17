@@ -7,7 +7,7 @@
   gap: 12px;
   padding: 10px 12px;
   border-radius: var(--radius-md);
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: var(--text-control);
   text-decoration: none;
   vertical-align: middle;

@@ -89,6 +89,7 @@ export function startCarousel() {
       rotation = 0;
       render();
       frame = null;
+      delete carousel.dataset.moving;
       schedule();
       return;
     }
@@ -96,6 +97,8 @@ export function startCarousel() {
   };
 
   const run = () => {
+    carousel.dataset.moving = '1';
+    window.dispatchEvent(new CustomEvent('nod-carousel-move'));
     if (!frame) frame = requestAnimationFrame(tick);
   };
 

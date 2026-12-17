@@ -72,10 +72,25 @@ export default defineConfig({
       features: { smartPunctuation: false },
     }),
   },
-  vite: { server: { fs: { allow: ['.', '../public/fonts', '../public/logos', '../src/apps'] } } },
+  vite: {
+    worker: { format: 'es' },
+    server: {
+      fs: {
+        allow: [
+          '.',
+          '../public/fonts',
+          '../public/logos',
+          '../src/apps',
+          '../src/web/theme.css',
+          '../src/web/lib/clay',
+          '../src/web/components/icon-drawings.ts',
+        ],
+      },
+    },
+  },
   integrations: [
     sitemap({
-      filter: (page) => !/\/docs\/(next|open)\/$/.test(page),
+      filter: (page) => !/\/docs\/(next|open|previews)\/$/.test(page),
       customPages: [`${site}/`],
     }),
     mermaid({
@@ -83,7 +98,7 @@ export default defineConfig({
       autoTheme: false,
       enableLog: false,
       mermaidConfig: {
-        fontFamily: "'Geist', system-ui, sans-serif",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif",
         themeVariables: { fontSize: '15px' },
         flowchart: { curve: 'basis', padding: 10, nodeSpacing: 28, rankSpacing: 32 },
         sequence: {

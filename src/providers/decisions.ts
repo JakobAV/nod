@@ -84,7 +84,7 @@ export function createOpenRouterDecisionCatalog() {
           ({ architecture, endpoints }) =>
             architecture.input_modalities.includes('text') &&
             architecture.output_modalities.includes('decisions') &&
-            endpoints.includes('/api/alpha/decisions'),
+            endpoints.includes('/api/v1/decisions'),
         )
         .map(({ id }) => id),
     );

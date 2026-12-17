@@ -1,0 +1,78 @@
+---
+import drop from '../../../assets/preview/drop-avatar.webp';
+import planet from '../../../assets/preview/planet-avatar.webp';
+import pencil from '../../../assets/preview/pencil-avatar.webp';
+import crystal from '../../../assets/preview/crystal-avatar.webp';
+import AppWindow from '../app-window.astro';
+import ChatHeader from '../chat-header.astro';
+import ChatPage from '../chat-page.astro';
+import Composer from '../composer.astro';
+import DayDivider from '../day-divider.astro';
+import Player from '../player.astro';
+import PreviewStage from '../preview-stage.astro';
+import Sidebar from '../sidebar.astro';
+import SidebarChat from '../sidebar-chat.astro';
+import Working from '../working.astro';
+import type { PreviewChat } from '../script';
+import { botStory, heroBots, heroNod } from './hero-story';
+
+type Props = {
+  class?: string;
+};
+
+const avatars = { drop, planet, pencil, crystal };
+
+const placeholders = (name: string) => ({
+  placeholder: `Message ${name}…`,
+  workingPlaceholder: `Send another message to ${name}…`,
+});
+
+const chats: Record<string, PreviewChat> = {
+  nod: { name: 'Nod', paper: 'nod:pink', ...placeholders('Nod'), script: heroNod },
+  ...Object.fromEntries(
+    heroBots.map((bot) => [
+      bot.id,
+      {
+        name: bot.name,
+        tone: bot.tone,
+        paper: `${bot.character}:${bot.tone}`,
+        ...placeholders(bot.name),
+        script: botStory(bot),
+      },
+    ]),
+  ),
+};
+---
+
+<Player script={heroNod} chats={chats}>
+  <PreviewStage
+    class={Astro.props.class}
+    width={1312}
+    height={720}
+    fluid={640}
+    interactive
+    label="Nod app preview. Pick a Nod in the sidebar to see its chat."
+  >
+    <AppWindow>
+      <Sidebar slot="sidebar">
+        <SidebarChat main current select id="nod" name="Nod" sub="Ask me anything" />
+        <hr class="bot-divider" aria-hidden="true" />
+        <div class="bot-list">
+          {heroBots.map((bot) => (
+            <SidebarChat select id={bot.id} name={bot.name} sub={bot.sub} avatar={avatars[bot.character]} />
+          ))}
+        </div>
+      </Sidebar>
+      <ChatPage>
+        <ChatHeader slot="header" name="Nod" />
+        <DayDivider label="Today" />
+        <Working hidden />
+        <Composer
+          slot="composer"
+          placeholder="Message Nod…"
+          workingPlaceholder="Send another message to Nod…"
+        />
+      </ChatPage>
+    </AppWindow>
+  </PreviewStage>
+</Player>

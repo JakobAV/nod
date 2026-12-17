@@ -1,14 +1,14 @@
 @font-face {
-  font-family: 'Geist';
-  src: url('../../../public/fonts/Geist-Variable.woff2') format('woff2');
+  font-family: 'Inter Variable';
+  src: url('../../../public/fonts/InterVariable.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Geist';
-  src: url('../../../public/fonts/Geist-Italic-Variable.woff2') format('woff2');
+  font-family: 'Inter Variable';
+  src: url('../../../public/fonts/InterVariable-Italic.woff2') format('woff2');
   font-weight: 100 900;
   font-style: italic;
   font-display: swap;
@@ -45,8 +45,8 @@
   --nod-pink-80: #5a0026;
   --nod-pink-90: #44001b;
 
-  --sl-font: 'Geist';
-  --sl-font-mono: 'Geist Mono';
+  --sl-font: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
+  --sl-font-mono: ui-monospace, Menlo, 'Geist Mono', monospace;
   --sl-line-height: 1.7;
   --sl-content-width: 48rem;
   --sl-text-h1: 2rem;

@@ -1,5 +1,5 @@
 .artifact-drawer {
-  --artifact-stage: var(--surface-subtle);
+  --artifact-stage: var(--color-bg-subtle);
   position: relative;
   z-index: 22;
   grid-column: 2;
@@ -8,14 +8,14 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  border-left: 1px solid var(--border);
-  background: var(--surface);
+  border-left: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-raised);
   outline: none;
   animation: artifact-drawer-open 260ms var(--ease-reveal);
 }
 
 :root[data-theme='dark'] .artifact-drawer {
-  --artifact-stage: var(--background);
+  --artifact-stage: var(--color-bg-page);
 }
 
 .artifact-drawer.is-closing {
@@ -120,7 +120,7 @@
   min-height: 56px;
   flex-wrap: wrap;
   padding: 8px 8px 8px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border-secondary);
 }
 
 :root[data-desktop='true'] .artifact-drawer-header {
@@ -138,7 +138,7 @@
 
 .artifact-drawer-glyph {
   flex: none;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .artifact-drawer-title {
@@ -162,7 +162,7 @@
 }
 
 .artifact-drawer-title > span {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -186,7 +186,7 @@
 
 .artifact-drawer-picker > svg {
   flex: none;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 
 .artifact-drawer-picker:hover {
@@ -217,7 +217,7 @@
 
 .artifact-drawer-nav span {
   min-width: 48px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -246,7 +246,7 @@
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font: inherit;
   font-size: var(--text-control);
   font-weight: 500;
@@ -254,12 +254,12 @@
 }
 
 .artifact-segmented button:hover {
-  color: var(--foreground);
+  color: var(--color-text);
 }
 
 .artifact-segmented button[data-pressed] {
-  background: var(--surface);
-  color: var(--foreground);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }
 
@@ -296,7 +296,7 @@
   justify-content: center;
   gap: 12px;
   padding: 24px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
   text-align: center;
 }

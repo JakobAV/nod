@@ -10,7 +10,7 @@
   overflow-wrap: anywhere;
 }
 .prepared-work-time {
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
 .prepared-work section {

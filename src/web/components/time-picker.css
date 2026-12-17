@@ -13,7 +13,7 @@
 .settings-time-heading .field-label {
   font-size: 13px;
   font-weight: 450;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
 }
 .settings-time-control {
   display: flex;
@@ -22,7 +22,7 @@
   height: 42px;
   padding: 3px 4px 3px 8px;
   gap: 1px;
-  border: 1px solid var(--input);
+  border: 1px solid var(--color-border);
   border-radius: var(--input-radius);
   background: var(--input-background);
   transition:
@@ -57,7 +57,7 @@
   background: transparent;
   box-shadow: none;
   outline: none;
-  color: var(--foreground);
+  color: var(--color-text);
   font: inherit;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
@@ -76,17 +76,17 @@
 }
 .settings-time-segment::selection {
   background: var(--selection);
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .settings-time-segment:disabled {
   opacity: 1;
-  -webkit-text-fill-color: var(--foreground);
+  -webkit-text-fill-color: var(--color-text);
   cursor: not-allowed;
 }
 .settings-time-colon {
   flex: none;
   font-size: 14px;
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   user-select: none;
 }
 .settings-time-control .settings-time-period.button {
@@ -96,7 +96,7 @@
   min-height: 32px;
   padding: 0 2px;
   border-radius: 5px;
-  color: var(--foreground);
+  color: var(--color-text);
   font-size: 12px;
 }
 .settings-time-control > .action-menu-root {
@@ -109,7 +109,7 @@
   min-height: 32px;
   padding: 0;
   border-radius: var(--radius-full);
-  color: var(--muted-foreground);
+  color: var(--color-text-tertiary);
   opacity: 1;
 }
 .settings-time-control .settings-time-toggle.button:focus-visible,
