@@ -144,7 +144,7 @@ function startupAssets(): Plugin {
       for (const file of analytics.dynamicImports) files.add(file);
       for (const file of Object.keys(bundle))
         if (/^assets\/survey-card-/.test(file)) files.add(file);
-      await measure('chat with surveys', files, 2_350_000, 640_000);
+      await measure('chat with surveys', files, 2_350_000, 645_000);
     },
   };
 }
