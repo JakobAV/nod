@@ -46,7 +46,7 @@ import {
   serverToken,
   setupResource,
 } from './settings.mjs';
-import { createDesktopAnalytics } from './analytics.mjs';
+import { createDesktopAnalytics, observeMainRenderer } from './analytics.mjs';
 import {
   assistantNotificationPreview,
   createReadinessNotice,
@@ -55,6 +55,7 @@ import {
   watchAssistantMessages,
 } from './notifications.mjs';
 import { createAppPreferencesStore } from './app-preferences.mjs';
+import { createChromeExtensionBridge } from './chrome-extension.mjs';
 import { createComputerHelper } from './computer-helper.mjs';
 import { createComputerOverlay } from './computer-overlay.mjs';
 import { createChatReadCursorStore } from './chat-read-cursors.mjs';
@@ -166,6 +167,7 @@ const systemAwake =
 const computerOverlay = createComputerOverlay({
   onStop: () => {
     void computerHelper.cancel();
+    void chromeBridge?.request({ op: 'stop' }).catch(() => {});
     void engineRequest('/api/thread/stop', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -174,6 +176,35 @@ const computerOverlay = createComputerOverlay({
   },
   focusSelf: () => showEngine(),
 });
+let chromeBridge;
+function ensureChromeBridge() {
+  if (chromeBridge) return chromeBridge;
+  try {
+    chromeBridge = createChromeExtensionBridge({
+      stateDir: join(app.getPath('userData'), 'chrome-bridge'),
+      extensionId: process.env.NOD_CHROME_EXTENSION_ID || undefined,
+      storeUrl: process.env.NOD_CHROME_STORE_URL || undefined,
+      manifestDir: process.env.NOD_CHROME_NATIVE_HOST_DIR || undefined,
+      openExternal: (url) => shell.openExternal(url),
+      onStop: () => {
+        void engineRequest('/api/thread/stop', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ all: true }),
+        }).catch(() => {});
+      },
+    });
+    void chromeBridge.ready.catch((error) => {
+      void writeDiagnostic(`Chrome extension bridge failed to listen. ${error.message}`).catch(
+        () => {},
+      );
+    });
+  } catch (error) {
+    void writeDiagnostic(`Chrome extension bridge setup failed. ${error.message}`).catch(() => {});
+    return undefined;
+  }
+  return chromeBridge;
+}
 const computerHelper = createComputerHelper({
   presence: computerOverlay,
   binary: join(
@@ -249,12 +280,16 @@ function deferAppOpening() {
 }
 let setupWindow;
 let setupWindowLoaded;
+let setupFocusRequested = false;
 let engineWindow;
 let engineFocusRequested = false;
 let resumeWindow;
 let resumePort;
 let pendingFeedback = false;
+let unacknowledgedFeedback;
 let startupFeedbackOpen = false;
+let resumeChatAfterFeedback;
+let feedbackOpeningObserved = false;
 let engine;
 let engineFailure;
 let welcomePassed = false;
@@ -303,6 +338,9 @@ let waitingTimer;
 let trayKey;
 let openedInBackground = false;
 let resumeHidden = false;
+let resumedFromUpdate = false;
+let screenLocked = false;
+const idleUpdateSeconds = 5 * 60;
 let engineRestarts = [];
 let connectionSettingsOpen = false;
 let onboardingSetupOpen = false;
@@ -367,6 +405,7 @@ let zoomPersistence = Promise.resolve();
 let downloadShown = false;
 let bounceWhenReady = false;
 const pendingRenderers = new Map();
+const stalledRenderers = new WeakMap();
 const launchWindowMs = 30_000;
 let appPreferences = createAppPreferencesStore(join(profileRoot, 'preferences.json'), {
   request: (path, options) => engineRequest(path, options),
@@ -516,6 +555,10 @@ const lifecycle = createDesktopLifecycle({
         }
       : { environment: value.environment };
     runtimeFailureFacts = value.error ? startupErrorFacts(value.error) : undefined;
+    wslStartFailure =
+      value.error?.code === 'NOD_WSL_REQUIRED'
+        ? bounded(value.error.wslReason || value.error.message)
+        : undefined;
     sendComputerState();
     captureWslFailure();
     preloadPendingUpdate();
@@ -581,22 +624,31 @@ const showWslRestart = () =>
     'Restart your PC to finish installing WSL. Nod’s browser and workspace start after that.',
   );
 
-const wslHypervisorMissing = () =>
-  (status.runtime?.phase === 'error' ? status.runtime.failure : status.failure)?.wslCode ===
-  'HCS_E_HYPERV_NOT_INSTALLED';
-
-const showWslHypervisorMissing = () =>
-  showWslStep(
-    'WSL is installed, but Windows can’t start its virtual machine on this PC (HCS_E_HYPERV_NOT_INSTALLED), so installing WSL again won’t help. Turn on virtualization in your PC’s firmware (BIOS or UEFI) settings and check that the Virtual Machine Platform Windows feature is on. If Windows runs in a virtual machine, turn on nested virtualization for it. Then restart your PC.',
-  );
-
 let wslInstalledBeforeBoot = false;
+let wslStartFailure;
+
+const wslRecoverySteps = {
+  HCS_E_HYPERV_NOT_INSTALLED:
+    'Turn on virtualization in your PC’s firmware (BIOS or UEFI) settings and check that the Virtual Machine Platform Windows feature is on. If Windows runs in a virtual machine, turn on nested virtualization for it. Then restart your PC.',
+  HCS_E_SERVICE_NOT_AVAILABLE:
+    'Select Try again. If it still fails, check that Virtual Machine Platform is on and Windows can start the Hyper-V Host Compute Service (vmcompute).',
+};
+
+function showWslRecovery() {
+  if (!wslStartFailure || quitting) return;
+  const code = runtimeFailureFacts?.wslCode;
+  const steps = wslRecoverySteps[code];
+  const guidance = steps
+    ? `WSL is installed, but Windows can’t start its virtual machine (${code}). ${steps}`
+    : 'WSL setup finished, but Nod still can’t start WSL after the restart. Run wsl.exe --status in a terminal and check for updates with wsl.exe --update.';
+  showWslStep(`${guidance} ${wslStartFailure}`, !steps);
+}
 
 async function installWslOnce() {
   if (process.platform !== 'win32' || remoteConnection || quitting) return;
   if (!welcomePassed && !onboardingCompleted) return;
   if (wslInstalled) return showWslRestart();
-  if (wslInstalledBeforeBoot && wslHypervisorMissing()) return showWslHypervisorMissing();
+  if (wslInstalledBeforeBoot) return showWslRecovery();
   if (wslInstall) return;
   wslInstall = (async () => {
     const marker = await readWslInstall().catch(() => undefined);
@@ -606,7 +658,7 @@ async function installWslOnce() {
     }
     if (marker?.installedAt && !marker.readyAt) {
       wslInstalledBeforeBoot = true;
-      if (wslHypervisorMissing()) return showWslHypervisorMissing();
+      return showWslRecovery();
     }
     if (marker) return;
     await installWslWith('automatic');
@@ -678,7 +730,8 @@ function remindWslOnce() {
   if (!window) return;
   wslReminder = (async () => {
     const marker = await readWslInstall().catch(() => undefined);
-    if (!marker || marker.trigger || marker.readyAt || marker.remindedAt) return;
+    if (!marker || marker.trigger || marker.installedAt || marker.readyAt || marker.remindedAt)
+      return;
     await writeFile(
       wslInstallMarker(),
       JSON.stringify({ ...marker, remindedAt: new Date().toISOString() }),
@@ -713,6 +766,7 @@ function reportWslReady() {
     wslReadyReport
   )
     return;
+  wslInstalledBeforeBoot = false;
   wslReadyReport = (async () => {
     const marker = await readWslInstall();
     if (marker.readyAt || !wslTriggers.includes(marker.trigger)) return;
@@ -1417,19 +1471,21 @@ function waitForRenderer(window, present, onFailure) {
     }).catch(() => {});
     onFailure(reason);
   };
-  let stalledAt;
   window.on('unresponsive', () => {
-    if (quitting || stalledAt !== undefined) return;
-    stalledAt = Date.now();
+    if (quitting || stalledRenderers.has(window)) return;
+    stalledRenderers.set(window, Date.now());
+    if (window === engineWindow && (pendingFeedback || unacknowledgedFeedback === window))
+      showStartupFeedback();
     void writeDiagnostic(`${name} window stopped responding.`, {
       event: 'renderer_unresponsive',
       phase: status.phase,
     }).catch(() => {});
   });
   window.on('responsive', () => {
+    const stalledAt = stalledRenderers.get(window);
     if (quitting || stalledAt === undefined) return;
     const durationMs = Date.now() - stalledAt;
-    stalledAt = undefined;
+    stalledRenderers.delete(window);
     void writeDiagnostic(`${name} window responded again after ${durationMs} ms.`, {
       event: 'renderer_responsive',
       durationMs,
@@ -1464,11 +1520,11 @@ function openingBounds(bounds) {
   };
 }
 
-function showSettings(section = 'general', loading = false) {
+function showSettings(section = 'general', loading = false, { focus = true } = {}) {
   if (quitting) return;
   void app.dock?.show();
   if (!loading && onboardingCompleted && (engine || remoteConnection) && status.phase === 'ready') {
-    showEngine();
+    showEngine({ focus });
     const window = engineWindow;
     if (!window || window.isDestroyed()) return;
     const open = () => {
@@ -1480,10 +1536,12 @@ function showSettings(section = 'general', loading = false) {
   }
   if (setupWindow && !setupWindow.isDestroyed()) {
     const window = setupWindow;
-    if (!pendingRenderers.has(window)) {
+    if (pendingRenderers.has(window)) {
+      if (focus) setupFocusRequested = true;
+    } else if (focus) {
       window.show();
       window.focus();
-    }
+    } else window.showInactive();
     return setupWindowLoaded.then(() => {
       if (window.isDestroyed()) return;
       window.webContents.send('nod:status', status);
@@ -1491,6 +1549,7 @@ function showSettings(section = 'general', loading = false) {
   }
   const resumed = resumeWindow;
   resumeWindow = undefined;
+  setupFocusRequested = false;
   const bounds = openingBounds(resumed?.bounds ?? { width: 1200, height: 860 });
   setupWindow = new BrowserWindow({
     show: false,
@@ -1518,7 +1577,8 @@ function showSettings(section = 'general', loading = false) {
     window,
     () => {
       if ((!quitting || status.phase === 'updating') && !window.isDestroyed()) {
-        window.show();
+        if (focus || setupFocusRequested) window.show();
+        else window.showInactive();
         if (
           section === 'general' &&
           !onboardingCompleted &&
@@ -1557,9 +1617,11 @@ function showSettings(section = 'general', loading = false) {
     presented();
     if (setupWindow === window) {
       setupWindow = undefined;
+      setupFocusRequested = false;
       connectionSettingsOpen = false;
       onboardingSetupOpen = false;
       startupFeedbackOpen = false;
+      resumeChatAfterFeedback = undefined;
     }
   });
   void window
@@ -1668,26 +1730,9 @@ function showEngine({ focus = true } = {}) {
     window,
     () => {
       if (quitting || window.isDestroyed()) return;
-      const startup = setupWindow;
-      if (startup && !startup.isDestroyed()) {
-        window.setBounds(startup.getNormalBounds());
-        const waiting = pendingRenderers.has(startup);
-        if (startup.isMinimized()) window.minimize();
-        else if (startup.isVisible() || waiting) {
-          if (startup.isFocused() || waiting) window.show();
-          else window.showInactive();
-          if (startup.isMaximized()) window.maximize();
-        }
-        startup.destroy();
-      } else if (!previousSetup || engineFocusRequested) {
-        if (focus || engineFocusRequested) window.show();
-        else window.showInactive();
-      }
-      deliverFeedbackRequest(window);
-      deliverAppLink(window);
-      void loaded.then(() => {
-        if (!quitting && !window.isDestroyed() && replayingProductOnboarding) showEngine();
-      });
+      if (!remoteConnection) observeMainRenderer(window, captureDesktopEvent);
+      if (startupFeedbackOpen) resumeChatAfterFeedback = presentChat;
+      else presentChat();
     },
     (reason) => {
       welcomeNavigation ||= initialWelcome;
@@ -1698,13 +1743,45 @@ function showEngine({ focus = true } = {}) {
         void showSettings('general', true);
     },
   );
+  function presentChat() {
+    const startup = setupWindow;
+    if (startup && !startup.isDestroyed()) {
+      window.setBounds(startup.getNormalBounds());
+      const waiting = pendingRenderers.has(startup);
+      if (startup.isMinimized()) window.minimize();
+      else if (startup.isVisible() || waiting) {
+        if (startup.isFocused() || (waiting && (focus || setupFocusRequested))) window.show();
+        else window.showInactive();
+        if (startup.isMaximized()) window.maximize();
+      }
+      startup.destroy();
+    } else if (!previousSetup || engineFocusRequested) {
+      if (focus || engineFocusRequested) window.show();
+      else window.showInactive();
+    }
+    deliverFeedbackRequest(window);
+    deliverAppLink(window);
+    void loaded.then(() => {
+      if (!quitting && !window.isDestroyed() && replayingProductOnboarding) showEngine();
+    });
+  }
   window.webContents.on('did-finish-load', () => {
     deliverFeedbackRequest(window);
     deliverAppLink(window);
   });
+  window.webContents.on('ipc-message', (event, channel) => {
+    if (
+      channel === 'nod:feedback:opened' &&
+      event.senderFrame === window.webContents.mainFrame &&
+      unacknowledgedFeedback === window
+    )
+      unacknowledgedFeedback = undefined;
+  });
   engineWindow.on('closed', () => {
     pendingRenderers.delete(window);
     engineWindows.delete(window);
+    if (unacknowledgedFeedback === window) unacknowledgedFeedback = undefined;
+    if (resumeChatAfterFeedback === presentChat) resumeChatAfterFeedback = undefined;
     if (engineWindow === window) engineWindow = undefined;
   });
   const destination = nativePreferencesPending
@@ -1719,21 +1796,32 @@ function showEngine({ focus = true } = {}) {
   const loaded = window.loadURL(destination).catch(failed);
 }
 
+function showStartupFeedback() {
+  if (quitting) return;
+  pendingFeedback = false;
+  unacknowledgedFeedback = undefined;
+  const opening = !startupFeedbackOpen;
+  if (opening) feedbackOpeningObserved = false;
+  startupFeedbackOpen = true;
+  const loaded = showSettings('general', true);
+  const window = setupWindow;
+  void loaded.then(() => {
+    if (opening && startupFeedbackOpen && window === setupWindow && !window.isDestroyed())
+      window.webContents.send('nod:startup-feedback:open');
+  });
+}
+
 function showFeedback() {
   if (quitting) return;
   if (
+    startupFeedbackOpen ||
+    stalledRenderers.has(engineWindow) ||
     !enginePreferencesReady ||
     status.phase === 'error' ||
     status.windowError ||
     status.runtime?.phase === 'error'
-  ) {
-    startupFeedbackOpen = true;
-    void showSettings('general', true).then(() => {
-      if (startupFeedbackOpen && setupWindow && !setupWindow.isDestroyed())
-        setupWindow.webContents.send('nod:startup-feedback:open');
-    });
-    return;
-  }
+  )
+    return showStartupFeedback();
   pendingFeedback = true;
   showEngine();
 }
@@ -1761,6 +1849,7 @@ function deliverFeedbackRequest(window) {
   )
     return;
   pendingFeedback = false;
+  unacknowledgedFeedback = window;
   window.webContents.send('nod:feedback:open');
 }
 
@@ -1869,6 +1958,18 @@ async function answerComputer(child, { id, request }) {
     (error) => ({ error: error.message }),
   );
   if (engine === child) child.postMessage({ type: 'nod-computer-result', id, ...answer });
+}
+
+async function answerChrome(child, { id, request }) {
+  if (typeof id !== 'string' || !request || typeof request !== 'object') return;
+  const bridge = ensureChromeBridge();
+  const answer = bridge
+    ? await bridge.request(request).then(
+        (result) => ({ result }),
+        (error) => ({ error: error.message }),
+      )
+    : { error: 'Chrome extension bridge is unavailable.' };
+  if (engine === child) child.postMessage({ type: 'nod-chrome-result', id, ...answer });
 }
 
 async function moveToTrash(child, { id, path }) {
@@ -2316,7 +2417,10 @@ async function startRemote(connection) {
     runtime: { phase: 'ready', message: 'Your server is ready.' },
   });
   synchronizeNotifications();
-  if (!openedInBackground || openWindow()) showEngine();
+  const backgroundResume = resumedFromUpdate;
+  resumedFromUpdate = false;
+  if (!openedInBackground || openWindow())
+    showEngine({ focus: !backgroundResume || foregroundWindow() });
   if (connected.analyticsAllowed && !testInstall)
     void analyticsConfiguration()
       .then((analytics) => {
@@ -2532,8 +2636,30 @@ async function showKeptOnNotice() {
   notification.show();
 }
 
+function userIdleForUpdate() {
+  if (screenLocked) return true;
+  try {
+    const state = powerMonitor.getSystemIdleState?.(idleUpdateSeconds);
+    if (state === 'idle' || state === 'locked') return true;
+    if (state === 'active') return false;
+  } catch {}
+  try {
+    const seconds = powerMonitor.getSystemIdleTime?.();
+    if (Number.isFinite(seconds)) return seconds >= idleUpdateSeconds;
+  } catch {}
+  return false;
+}
+
 async function updateWhenIdle(current) {
-  if (!updates?.ready || quitting || checkingUpdates || macInstallerBusy || openWindow()) return;
+  if (
+    !updates?.ready ||
+    quitting ||
+    checkingUpdates ||
+    macInstallerBusy ||
+    openWindow() ||
+    !userIdleForUpdate()
+  )
+    return;
   if (
     !remoteConnection &&
     (!current ||
@@ -2543,7 +2669,14 @@ async function updateWhenIdle(current) {
     return;
   const staged = updates.ready.version;
   await checkForUpdates(false, true);
-  if (updates?.ready?.version !== staged || quitting || checkingUpdates || openWindow()) return;
+  if (
+    updates?.ready?.version !== staged ||
+    quitting ||
+    checkingUpdates ||
+    openWindow() ||
+    !userIdleForUpdate()
+  )
+    return;
   void updateEvent('idle-restart', { version: staged });
   await rememberState(undefined, true);
   await quit(installUpdate, undefined, true);
@@ -2551,6 +2684,7 @@ async function updateWhenIdle(current) {
 
 async function stopEngine() {
   void computerHelper.cancel().catch(() => {});
+  void chromeBridge?.request({ op: 'cancel' }).catch(() => {});
   waiting = undefined;
   stayAwake(false);
   enginePreferencesReady = false;
@@ -2757,6 +2891,7 @@ async function finishEnginePreparation() {
   if (!welcomeTransferError) await transferWelcome().catch(() => {});
   if (welcomeTransferError)
     update({ phase: 'error', error: welcomeTransferError, message: welcomeTransferError });
+  resumedFromUpdate = false;
   if (onboardingCompleted || welcomePassed) {
     if (pendingFeedback || foregroundWindow()) showEngine();
     else if (setupWindow && !setupWindow.isDestroyed()) showEngine({ focus: false });
@@ -2979,7 +3114,10 @@ function refreshTray() {
     { type: 'separator' },
     { label: 'Open Nod', click: showEngine },
     { label: 'Settings…', click: () => showSettings() },
-    { label: 'Report bug…', click: showFeedback },
+    {
+      label: 'Report bug…',
+      click: process.platform === 'win32' ? showStartupFeedback : showFeedback,
+    },
     {
       label: updateMenuLabel(),
       enabled: Boolean(updates) && !checkingUpdates && !macInstallerBusy,
@@ -3276,6 +3414,8 @@ async function resumeState() {
   await rm(resumePath, { force: true }).catch(() => {});
   try {
     const saved = JSON.parse(text);
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
+    resumedFromUpdate = true;
     if (typeof saved.version === 'string' && /^\d+\.\d+\.\d+$/.test(saved.version))
       void updateEvent('installed', {
         expected: saved.version,
@@ -3286,20 +3426,22 @@ async function resumeState() {
     pendingAppPath ||= appOpenPath(`nod://open${saved.path}`, appPages) || undefined;
     if (Number.isInteger(saved.port) && saved.port > 1023 && saved.port < 65536)
       resumePort = saved.port;
-    const { x, y, width, height } = saved.bounds;
-    if (
-      [x, y, width, height].every(Number.isInteger) &&
-      screen
-        .getAllDisplays()
-        .some(
-          ({ workArea: area }) =>
-            x < area.x + area.width &&
-            x + width > area.x &&
-            y < area.y + area.height &&
-            y + height > area.y,
-        )
-    )
-      resumeWindow = { bounds: { x, y, width, height }, maximized: saved.maximized === true };
+    if (saved.bounds && typeof saved.bounds === 'object') {
+      const { x, y, width, height } = saved.bounds;
+      if (
+        [x, y, width, height].every(Number.isInteger) &&
+        screen
+          .getAllDisplays()
+          .some(
+            ({ workArea: area }) =>
+              x < area.x + area.width &&
+              x + width > area.x &&
+              y < area.y + area.height &&
+              y + height > area.y,
+          )
+      )
+        resumeWindow = { bounds: { x, y, width, height }, maximized: saved.maximized === true };
+    }
   } catch {}
 }
 
@@ -3408,6 +3550,7 @@ async function quit(complete, failure = 'Nod could not finish shutting down.', u
   unreadBadge = undefined;
   for (const notification of displayedNotifications) notification.close();
   await stoppingUpdates;
+  await chromeBridge?.close().catch(() => {});
   await chatReadCursors.flush().catch(() => {});
   await finishQuit(complete, failure, update);
 }
@@ -3588,6 +3731,7 @@ async function startEngine({ database, signal }) {
     }
     if (engine === child && message?.type === 'nod-trash') void moveToTrash(child, message);
     if (engine === child && message?.type === 'nod-computer') void answerComputer(child, message);
+    if (engine === child && message?.type === 'nod-chrome') void answerChrome(child, message);
     if (
       engine === child &&
       !closingEngine &&
@@ -3926,6 +4070,7 @@ if (!app.requestSingleInstanceLock()) app.exit();
 else if (process.argv.includes('--quit')) app.exit();
 else if (await openedDuringUpdateRestart()) app.exit();
 else {
+  ensureChromeBridge();
   if (macInstallerBusy) void waitForMacInstaller();
   if (testInstall) process.on('SIGTERM', () => app.quit());
   app.on('second-instance', (_event, argv) => {
@@ -4133,6 +4278,15 @@ else {
       nativeTheme.on('updated', publishPreferences);
       for (const name of ['on-ac', 'on-battery']) powerMonitor.on(name, holdAwake);
       powerMonitor.on('resume', () => void checkWaiting());
+      powerMonitor.on('lock-screen', () => {
+        screenLocked = true;
+        void checkWaiting()
+          .then(updateWhenIdle)
+          .catch((error) => void writeDiagnostic(error.message).catch(() => {}));
+      });
+      powerMonitor.on('unlock-screen', () => {
+        screenLocked = false;
+      });
       watchWaiting();
       try {
         refreshLoginItem();
@@ -4355,7 +4509,17 @@ else {
       ipcMain.handle('nod:startup-feedback:close', (event) => {
         allowSetup(event);
         startupFeedbackOpen = false;
-        if (enginePreferencesReady && status.phase === 'ready') showEngine();
+        if (resumeChatAfterFeedback) return resumeChatAfterFeedback();
+        if (enginePreferencesReady && status.phase === 'ready') {
+          if (
+            engineWindow &&
+            !pendingRenderers.has(engineWindow) &&
+            !connectionSettingsOpen &&
+            !onboardingSetupOpen
+          )
+            setupWindow.destroy();
+          showEngine();
+        }
       });
       ipcMain.handle('nod:startup-feedback:action', (event, action, input) => {
         allowSetup(event);
@@ -4364,6 +4528,10 @@ else {
           !['context', 'review', 'send', 'status', 'repair', 'recover'].includes(action)
         )
           throw new Error('This report action is unavailable.');
+        if (action === 'context' && !remoteConnection && !feedbackOpeningObserved) {
+          feedbackOpeningObserved = true;
+          captureDesktopEvent('independent_feedback_opened', {});
+        }
         return (async () => {
           if (action === 'review') {
             await startupFeedback.request('snapshot', {
@@ -4580,7 +4748,9 @@ else {
           (resumeHidden || openedAtLogin()) &&
           Boolean(saved.serverUrl || saved.onboardingPreferenceStep === 'complete');
         if (openedInBackground) app.dock?.hide();
-        const presented = openedInBackground ? undefined : showSettings('general', true);
+        const presented = openedInBackground
+          ? undefined
+          : showSettings('general', true, { focus: !resumedFromUpdate });
         if (saved.serverUrl || saved.onboardingPreferenceStep === 'complete' || saved.welcome)
           void prepare().then(showStartupError);
         await presented;

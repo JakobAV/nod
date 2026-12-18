@@ -16,7 +16,7 @@ export function scheduleMatchesPatch(
   schedule: Schedule | undefined,
   body: Record<string, unknown>,
 ) {
-  if (!schedule) return false;
+  if (!schedule || ('prompt' in body && schedule.needsInstruction)) return false;
   const expectedRevision = body.expectedRevision;
   if (typeof expectedRevision === 'number' && schedule.revision <= expectedRevision) return false;
   return Object.entries(body).every(

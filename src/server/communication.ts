@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { chromeInternalArgs, isChromeAction } from './chrome-browser.ts';
 import { computerInternalArgs, isComputerAction } from './computer-use.ts';
 import { z } from 'zod';
 import type { ModelReview } from '../ports/decisions.ts';
@@ -517,6 +518,7 @@ export function createCommunication(options: {
       delete details[key];
     }
     if (isComputerAction(proposal.action)) for (const key of computerInternalArgs) delete args[key];
+    if (isChromeAction(proposal.action)) for (const key of chromeInternalArgs) delete args[key];
     if (proposal.action === 'NOD_browser') {
       delete args.target;
       if (args.step === 'click') delete args.command;
@@ -620,7 +622,9 @@ export function createCommunication(options: {
     const where =
       proposal.action === 'NOD_browser' && typeof args.website === 'string'
         ? ` (${control ? `${control} on ` : ''}${args.website})`
-        : '';
+        : isChromeAction(proposal.action) && typeof args.host === 'string'
+          ? ` in your signed-in Chrome (${args.host})`
+          : '';
     return {
       question: confirmationQuestion(`Can Nod go ahead: ${title}${where}?`, proposal.args),
       action: confirmationText(title),

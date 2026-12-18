@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, shell } from 'electron';
-import { createArtifactFiles, canOpenArtifact } from './artifact-files.mjs';
+import { createArtifactFiles, openArtifactFile } from './artifact-files.mjs';
 
 export function registerArtifactFileHandlers({ isEngine, origin, headers, window, icon }) {
   const attached = new WeakSet();
@@ -87,11 +87,8 @@ export function registerArtifactFileHandlers({ isEngine, origin, headers, window
         icon: nativeImage.createFromPath(icon).resize({ width: 64, height: 64 }),
       });
     if (action === 'show') shell.showItemInFolder(file.path);
-    if (action === 'open') {
-      if (!canOpenArtifact(file)) throw new Error('Save this file and open it from Downloads.');
-      const failure = await shell.openPath(file.path);
-      if (failure) throw new Error('The file could not be opened.');
-    }
+    if (action === 'open')
+      await openArtifactFile(file, { openPath: (path) => shell.openPath(path) });
   });
   ipcMain.handle('nod:file:menu', (event, id, image) => {
     if (

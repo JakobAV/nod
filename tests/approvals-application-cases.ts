@@ -2524,7 +2524,7 @@ export const approvalCases = inParts(
             ),
           );
           assert.match(log, /untrusted_tool_result source=\\"usage\\"/);
-          assert.ok(log.includes('Browser: click “Authorize payment” on bank.example.test'));
+          assert.ok(log.includes('Nod’s browser: click “Authorize payment” on bank.example.test'));
           const moved = await propose('click', { selector: '@e7' }, 'browser');
           const [stale] = await approvalsFor(moved);
           browserUrl = 'https://bank.example.test/payees/remove';
@@ -2713,6 +2713,44 @@ export const approvalCases = inParts(
               assert.equal(executedApps.length, before + 2);
               assert.deepEqual(await approvalsFor(turn), []);
             });
+
+            await t.test(
+              'a task card and progress message in the run do not block the retry',
+              async () => {
+                appRefusal = { status: 503, code: 'service_unavailable' };
+                const before = executedApps.length;
+                const prompt = `Synthetic retry after progress ${randomUUID()}`;
+                plans.set(prompt, {
+                  tool: 'apps',
+                  action: 'GMAIL_GET_DRAFT',
+                  args: { draft_id: 'synthetic-draft' },
+                });
+                const turn = await enqueueTurn(prompt, {
+                  source: 'task',
+                  parentTurnId: parent,
+                  background: true,
+                });
+                const threadId = (
+                  await pool.query('SELECT thread_id FROM turns WHERE id=$1', [turn])
+                ).rows[0].thread_id;
+                await pool.query(
+                  `INSERT INTO tasks(id,owner_id,turn_id,title,done_when,now_text,state)
+                   VALUES($1,$2,$3,'Synthetic scheduled task','Done.','Working.','open')`,
+                  [randomUUID(), ownerId, turn],
+                );
+                await pool.query(
+                  `INSERT INTO messages(id,owner_id,thread_id,turn_id,role,text)
+                   VALUES($1,$2,$3,$4,'assistant','Checking the synthetic inbox.')`,
+                  [randomUUID(), ownerId, threadId, turn],
+                );
+                for (let attempt = 0; attempt < 300 && executedApps.length === before; attempt++)
+                  await delay(10);
+                assert.equal(executedApps.length, before + 1);
+                appRefusal = undefined;
+                await waitFor(turn, 'succeeded');
+                assert.equal(executedApps.length, before + 2);
+              },
+            );
 
             await t.test('a 503 without a connection-service code is not retried', async () => {
               appRefusal = { status: 503 };
@@ -4412,9 +4450,11 @@ export const approvalCases = inParts(
             ],
             [{ messages: [], requiresReplacement: true }, /changes without source records/],
           ] as const) {
-            await pool.query('UPDATE schedules SET authority=$2 WHERE id=$1', [
+            const skipped = [{ at: new Date().toISOString(), reason: 'instruction' }];
+            await pool.query('UPDATE schedules SET authority=$2,skipped=$3 WHERE id=$1', [
               schedule.id,
               authority === null ? null : JSON.stringify(authority),
+              JSON.stringify(skipped),
             ]);
             const response = await request('POST', `/api/schedules/${schedule.id}/run`, {
               requestId: randomUUID(),
@@ -4427,11 +4467,14 @@ export const approvalCases = inParts(
             const failure = (await pool.query('SELECT error FROM turns WHERE id=$1', [turnId]))
               .rows[0];
             assert.match(failure.error, reason);
-            let notices: { text: string }[] = [];
+            let notices: {
+              text: string;
+              presentation: { type: string; code: string; skipped: unknown } | null;
+            }[] = [];
             for (let attempt = 0; attempt < 250 && !notices.length; attempt++) {
               notices = (
                 await pool.query(
-                  "SELECT text FROM messages WHERE turn_id=$1 AND role='assistant'",
+                  "SELECT text,presentation FROM messages WHERE turn_id=$1 AND role='assistant'",
                   [turnId],
                 )
               ).rows;
@@ -4440,6 +4483,9 @@ export const approvalCases = inParts(
             assert.equal(notices.length, 1);
             assert.ok(notices[0].text.includes(title));
             assert.match(notices[0].text, reason);
+            assert.equal(notices[0].presentation?.type, 'schedule-run');
+            assert.equal(notices[0].presentation?.code, 'owner_instruction_unavailable');
+            assert.deepEqual(notices[0].presentation?.skipped, skipped);
           }
           await pool.query('UPDATE schedules SET authority=$2 WHERE id=$1', [
             schedule.id,
@@ -4456,6 +4502,31 @@ export const approvalCases = inParts(
           await request('DELETE', `/api/schedules/${schedule.id}`);
         },
       );
+
+      await inPart('an automatic pause expires a pending instruction change', async () => {
+        const schedule = await reminder();
+        await pool.query('UPDATE schedules SET authority=NULL WHERE id=$1 AND owner_id=$2', [
+          schedule.id,
+          ownerId,
+        ]);
+        const turn = await propose('schedule_update', {
+          id: schedule.id,
+          prompt: 'Read the synthetic report and summarize it in Nod.',
+        });
+        const [approval] = await approvalsFor(turn);
+        assert.equal(approval.status, 'pending');
+        await pool.query(`UPDATE ${bossSchema}.job SET start_after=now() WHERE id=$1`, [
+          schedule.jobId,
+        ]);
+        await waitFor(turn, 'cancelled');
+        assert.equal((await approvalsFor(turn))[0].status, 'expired');
+        const reply = await request('POST', '/api/messages', {
+          text: 'Yes',
+          replyToMessageId: approval.confirmation_message_id,
+          clientMessageId: randomUUID(),
+        });
+        assert.equal(reply.statusCode, 404, reply.body);
+      });
 
       await inPart(
         'direct schedule pause or deletion retires an outstanding chat confirmation',

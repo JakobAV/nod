@@ -108,6 +108,15 @@ Nod uses apps only in work you started: a message you sent, a task that started 
 - The check can see only what the accessibility service provides. Apps can hide content from that service. A window can also change between the last check and the operating system receiving input.
 - Apps that draw their own controls, such as some games, show little to accessibility. Nod can't use them.
 
+## Your Chrome browser
+
+In the Nod desktop app, you can connect your existing Google Chrome browser through the Nod Chrome extension under **Settings > Computer use**.
+
+- Nod Desktop registers the native messaging host automatically; install the extension once to pair with no manual setup.
+- Personal Chrome access runs only in requests you start, never in scheduled or background runs.
+- Nod opens new tabs in its **Nod** tab group and can read and act in any open public tab (within your allowed sites when you turn off **Allow all public websites**), blocks local and private network addresses, and never reads password fields or cookies.
+- Any step that sends, submits, changes, or deletes something goes through the same [trust check and approval flow](/trust/approvals/).
+
 ## Related resources
 
 - [Local files](/connect/local-files/)

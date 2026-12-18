@@ -114,3 +114,11 @@ condition = "AND"
 paths = ['^docs/testing/composio-proxy/cp04\.v1\.results\.json$']
 regexTarget = "match"
 regexes = ['^s3key: executedAttachment\.s3key $']
+
+[[allowlists]]
+description = "Chrome Manifest V3 extension public key (SPKI RSA public key) fixes the unpacked extension ID for native messaging."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['^extension/chrome/manifest\.json$']
+regexTarget = "secret"
+regexes = ['^MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsr/km9lySGE8laroOOPhAt97pFHwDwOu4FkoZ9ObIrl67EmvAnvTkZyE4zgVvyiNLulVNlh8MydkCDyB3TKMTHaecyp9WT\+i\+i2ArqPB51VJ4Pwsc00thZ69H9NbyYTE7mDiB3u9bwqMP70aXIlkfdBi1XKkktqI1PSuWhsMyc20GgYTb3vPxWe1g/ha3vocLfZTRC/m3xiEHCz/JMMTIOVHp19XUUG\+vZA\+bxGcDIS2S5g2J13w2upCNTR6WbCSfRZdAYlnnmCBpAiIBeUlpbA97UAinGu\+Bc2dA2jlhu6j/KgNLjco4TTIkUhQqsw7FIkasMp5B2484vxKYFaq\+wIDAQAB$']

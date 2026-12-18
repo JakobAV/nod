@@ -7,6 +7,7 @@ import { loadAttachmentStyles } from './attachment-files';
 import { PreviewLoading, PreviewUnavailable } from './attachment-status';
 import { ArtifactDrawerContext } from './artifact-context';
 import { Button } from './ui';
+import type { Artifact } from '../../shared/contracts';
 import type { AttachmentTrigger, ImagePreview } from './attachment-images';
 
 function restoreAttachmentFocus(trigger: AttachmentTrigger | null) {
@@ -31,16 +32,63 @@ export function ArtifactWorkspace({
   className,
   children,
   aside,
+  onArtifactSaved,
 }: {
   files: ImagePreview[];
   className: string;
   children: ReactNode;
   aside?: ReactNode;
+  onArtifactSaved?(previousId: string, artifact: Artifact): void;
 }) {
   const [state, setState] = useState<{ id: string; source?: 'drafts' } | null>(null);
   const [drafts, setDrafts] = useState<ImagePreview[]>([]);
+  const [savedItems, setSavedItems] = useState<
+    { previousId: string; source?: 'drafts'; item: ImagePreview }[]
+  >([]);
+  const savedItemsRef = useRef(savedItems);
+  savedItemsRef.current = savedItems;
   const trigger = useRef<AttachmentTrigger | null>(null);
-  const items = state?.source === 'drafts' ? drafts : files;
+  const baseItems = state?.source === 'drafts' ? drafts : files;
+  const items = useMemo(() => {
+    if (!savedItems.length) return baseItems;
+    const known = new Set(baseItems.map((item) => item.id));
+    const relevant: ImagePreview[] = [];
+    let progress = true;
+    while (progress) {
+      progress = false;
+      for (const entry of savedItems) {
+        if (entry.source !== state?.source) continue;
+        if (known.has(entry.item.id) || !known.has(entry.previousId)) continue;
+        known.add(entry.item.id);
+        relevant.push(entry.item);
+        progress = true;
+      }
+    }
+    return relevant.length ? [...relevant, ...baseItems] : baseItems;
+  }, [baseItems, savedItems, state?.source]);
+  const handleSaved = useCallback(
+    (previousId: string, artifact: Artifact) => {
+      onArtifactSaved?.(previousId, artifact);
+      const saved: ImagePreview = {
+        id: artifact.id,
+        url: artifact.url,
+        name: artifact.name,
+        size: artifact.size,
+        mimeType: artifact.mimeType,
+        version: artifact.version,
+      };
+      setSavedItems((previous) => [
+        { previousId, source: state?.source, item: saved },
+        ...previous.filter((entry) => entry.item.id !== artifact.id),
+      ]);
+      setState((currentState) =>
+        currentState && currentState.id === previousId
+          ? { id: artifact.id, source: currentState.source }
+          : currentState,
+      );
+    },
+    [onArtifactSaved, state?.source],
+  );
   const retained = useRef<ImagePreview | null>(null);
   const current = state ? items.find((item) => item.id === state.id) : undefined;
   const [Drawer, setDrawer] = useState<typeof import('./artifact-drawer').default>();
@@ -66,7 +114,20 @@ export function ArtifactWorkspace({
     current ?? (retained.current && items.find((item) => item.id === retained.current!.id));
   const open = useCallback((id: string, from?: AttachmentTrigger, source?: 'drafts') => {
     trigger.current = from ?? null;
-    setState({ id, source });
+    let targetId = id;
+    if (source !== 'drafts') {
+      const seen = new Set<string>([targetId]);
+      for (;;) {
+        const next = savedItemsRef.current.find(
+          (entry) =>
+            entry.source === source && entry.previousId === targetId && !seen.has(entry.item.id),
+        );
+        if (!next) break;
+        targetId = next.item.id;
+        seen.add(targetId);
+      }
+    }
+    setState({ id: targetId, source });
   }, []);
   const close = useCallback(() => {
     setState(null);
@@ -86,7 +147,7 @@ export function ArtifactWorkspace({
           const link = event.target.closest<HTMLAnchorElement>('a[download]');
           const url = link?.getAttribute('href');
           if (!url || !ownedArtifactUrl(url)) return;
-          const file = [...files, ...drafts].find(
+          const file = [...items, ...files, ...drafts].find(
             (item) => item.url === url || item.downloadUrl === url,
           );
           if (!file) return;
@@ -128,6 +189,7 @@ export function ArtifactWorkspace({
             current={displayed}
             onSelect={(id) => setState({ id, source: state?.source })}
             onClose={close}
+            onSaved={state?.source === 'drafts' ? undefined : handleSaved}
           />
         )}
         {!current && aside}

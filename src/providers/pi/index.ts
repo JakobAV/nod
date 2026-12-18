@@ -45,7 +45,13 @@ import { audioContext, audioEntries, audioMessage, readsNativeAudio } from './au
 import { modelFailure, modelRequestError, piModelTrace, recordPiModelCall } from './traces.ts';
 import type { ModelTraces } from '../../ports/traces.ts';
 import type { ModelAccess } from '../../ports/models.ts';
-import type { Agent, AgentEvent, AgentTool, AgentToolResult } from '../../ports/agent.ts';
+import {
+  InvalidToolCallsError,
+  type Agent,
+  type AgentEvent,
+  type AgentTool,
+  type AgentToolResult,
+} from '../../ports/agent.ts';
 import {
   closeInterruptedCalls,
   completeAssistantMessage,
@@ -1014,6 +1020,7 @@ export function createPiAgent(options: {
               : (args) => repairToolArgs(args, tool.parameters as Record<string, unknown>),
           executionMode: tool.parallel ? 'parallel' : 'sequential',
           execute: async (id, prepared, signal) => {
+            if (streamGuardReason) throw new InvalidToolCallsError(streamGuardReason);
             const args =
               tool.name === 'send_message' || tool.name === 'ask_user'
                 ? restoreCard(prepared)
@@ -1671,6 +1678,7 @@ export function createPiAgent(options: {
             }
             textBlock = update.contentIndex;
           }
+          if (streamGuardReason) return;
           if (update.type === 'toolcall_delta') {
             const stat = toolStreamStats.get(update.contentIndex) ?? { bytes: 0, wsRun: 0 };
             const delta = update.delta ?? '';
@@ -1878,14 +1886,13 @@ export function createPiAgent(options: {
                 triggerTurn: true,
               });
             else await session.prompt(text, { images, expandPromptTemplates: false });
-            if (streamGuardReason) throw new Error(streamGuardReason);
           } catch (error) {
-            if (streamGuardReason) throw new Error(streamGuardReason);
-            throw modelRequestError(error);
+            if (!streamGuardReason) throw modelRequestError(error);
           } finally {
             settings.applyOverrides({ compaction: kept(), retry });
             if (dropFailedInput(manager)) session.refreshContext();
           }
+          if (streamGuardReason) throw new InvalidToolCallsError(streamGuardReason);
         },
         async abort() {
           await session.abort();

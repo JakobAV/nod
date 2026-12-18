@@ -371,6 +371,76 @@
   border-top: 1px solid var(--color-border-secondary);
 }
 
+.artifact-sheet-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-subtle);
+}
+
+.artifact-sheet-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.artifact-sheet-dirty {
+  color: var(--color-text-secondary);
+  font-size: var(--text-control);
+}
+
+.artifact-sheet-error {
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border-secondary);
+  color: var(--color-danger, #c4314b);
+  font-size: var(--text-control);
+}
+
+.artifact-sheet .is-editable-cell {
+  cursor: text;
+}
+
+.artifact-sheet .is-modified {
+  background: color-mix(in srgb, var(--color-bg-raised), var(--color-accent, #ff6d5a) 10%);
+}
+
+.artifact-sheet .is-editing {
+  padding: 0;
+  overflow: visible;
+}
+
+.artifact-sheet-input {
+  width: 100%;
+  min-width: 80px;
+  height: 31px;
+  padding: 0 11px;
+  border: 2px solid var(--color-accent, #ff6d5a);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.artifact-sheet-input.is-number {
+  text-align: right;
+}
+
+.artifact-sheet-input.is-multiline {
+  display: block;
+  min-width: 180px;
+  height: auto;
+  padding: 6px 11px;
+  line-height: 1.35;
+  resize: vertical;
+}
+
 .artifact-archive {
   flex: 1;
   min-height: 0;

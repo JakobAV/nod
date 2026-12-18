@@ -96,7 +96,12 @@ export default function WorkDialog({
               {work.open.map((item) => (
                 <WorkRow
                   key={item.id}
-                  title={item.title}
+                  assignedId={!botId ? item.botId : null}
+                  title={
+                    !botId && item.delegation
+                      ? `${item.delegation.name} · ${item.title}`
+                      : item.title
+                  }
                   line={taskHeadline(item)}
                   end={<StatusPill task={item} />}
                   onOpen={() => openTask(item.id)}
@@ -109,7 +114,12 @@ export default function WorkDialog({
               {(finishedOpen ? work.done : work.done.slice(0, 5)).map((item) => (
                 <WorkRow
                   key={item.id}
-                  title={item.title}
+                  assignedId={!botId ? item.botId : null}
+                  title={
+                    !botId && item.delegation
+                      ? `${item.delegation.name} · ${item.title}`
+                      : item.title
+                  }
                   line={taskHeadline(item)}
                   onOpen={() => openTask(item.id)}
                 />
@@ -133,7 +143,11 @@ export default function WorkDialog({
   } else if (view.kind === 'task') {
     body = task ? (
       <>
-        {head(task.title, botId ? `${name}’s task` : 'Task', <StatusPill task={task} />)}
+        {head(
+          task.title,
+          botId ? `${name}’s task` : (task.delegation?.name ?? 'Task'),
+          <StatusPill task={task} />,
+        )}
         <div className="work-dialog-body work-dialog-task">
           <TaskCard key={task.id} task={task} open />
         </div>

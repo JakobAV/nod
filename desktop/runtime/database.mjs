@@ -216,15 +216,15 @@ async function lockOwner(data) {
 async function stopLeftover({ data, password, pgCtl, env, signal }) {
   const lock = await lockOwner(data);
   if (!lock) return;
+  const beforeBoot = lock.started > 0 && lock.started < Date.now() / 1000 - uptime() - 1;
   for (let attempt = 0; alive(lock.pid) && attempt < 30; attempt++) {
     const client = await connect(lock.port, password, 'postgres').catch((error) => {
       if (error.code === 'ECONNREFUSED') return null;
-      const boot = Date.now() / 1000 - uptime();
-      if (error.code === '28P01' && lock.started > 0 && lock.started < boot - 1) return null;
+      if (error.code === '28P01' && beforeBoot) return null;
       if (error.code !== '57P03') throw error;
     });
     if (client === null) {
-      if (lock.ready && (await lockOwner(data))?.lock === lock.lock)
+      if ((lock.ready || beforeBoot) && (await lockOwner(data))?.lock === lock.lock)
         await rm(join(data, 'postmaster.pid'), { force: true });
       return;
     }

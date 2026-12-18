@@ -19,7 +19,7 @@ Open **Settings > Usage** (⌘5 in the Mac app, Ctrl+5 in the Windows or Linux a
 
 Workspace commands appear once in the log, with the command and its status. Select one to open its saved output. Running and interrupted commands are included. The log loads output only when you open the command. See [Watch Nod's commands](/use/workspace/#watch-nods-commands).
 
-The on-screen list and opened logs show times in your computer's current time zone. The time zone saved in **Settings → General** still controls CSV exports, schedules, quiet hours and the monthly spending period.
+The on-screen list and opened logs show times in your computer's current time zone. The time zone saved in **Settings → General** still controls CSV exports, schedules, quiet hours and the monthly spending period. If the database does not recognize the saved time zone, Nod uses UTC for spending limits, usage reports and chat history date filters. The saved time zone does not change.
 
 With a ChatGPT plan selected, Usage hides cost amounts, forecasts and monthly limit controls, including amounts on older API requests. Their logs still show the recorded models. With an API model selected, recorded API costs are visible again; plan usage stays labeled separately and its API-price estimate is never shown as a charge. A run that used both shows its recorded API cost, marked **API**.
 

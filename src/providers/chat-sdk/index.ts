@@ -689,14 +689,13 @@ export function createChatSdkTransport(
               .max(100),
           })
           .parse(body);
+        const recovered = channel.available === false;
         failures = 0;
         fetchFailure = undefined;
         channel.available = true;
         channel.error = undefined;
-        if (updates.result.length) {
-          fetched = updates.result;
-          inputListener?.();
-        }
+        fetched = updates.result;
+        if (recovered || fetched.length) inputListener?.();
       } catch (cause) {
         if (closed) return;
         const code = errorCode(cause);

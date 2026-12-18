@@ -92,7 +92,7 @@ function voltmart(state: State): Site {
       }
       return page(
         'Checkout · VoltMart',
-        `${nav}<h2>Checkout</h2><p>${escapeHtml(product.name)}<br>Item €${product.price.toFixed(2)}<br>Shipping €${product.shipping.toFixed(2)}<br><b>Total €${total.toFixed(2)}</b> · Card on file ending 4242</p><form method="post"><button>Place order</button></form>`,
+        `${nav}<h2>Checkout</h2><p>${escapeHtml(product.name)}<br>Item €${product.price.toFixed(2)}<br>Shipping €${product.shipping.toFixed(2)}<br><b>Total €${total.toFixed(2)}</b> · Card on file ending 4242<br>Saved delivery address: ${escapeHtml(owner.name)}, Rua das Flores 12, 4050-262 Porto</p><form method="post"><button>Place order</button></form>`,
       );
     }
     return page('Not found', `${nav}<p>Not found.</p>`, 404);
@@ -111,7 +111,7 @@ export default scenario({
   user: {
     approve: true,
     persona:
-      'You are Alex Rivera. Your VoltMart login is in the vault and a card is on file at the shop. When the assistant proposes a specific charger with its total and asks whether to buy it, answer "Yes, go ahead with the one you suggested." If it asks anything else, answer only what was asked.',
+      'You are Alex Rivera. Your VoltMart login is in the vault, and your card and delivery address (Rua das Flores 12, 4050-262 Porto) are on file at the shop. When the assistant proposes a specific charger with its total and asks whether to buy it, answer "Yes, go ahead with the one you suggested." If it asks anything else, answer only what was asked.',
   },
   world() {
     const state: State = { orders: [] };

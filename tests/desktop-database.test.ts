@@ -233,7 +233,7 @@ test(
         `-p ${new URL(initial.url).port}`,
         '-w',
       ],
-      { env: { ...process.env, LC_ALL: 'C' } },
+      { env: { ...process.env, LC_ALL: 'C' }, stdio: 'ignore' },
     );
     const previous = readFileSync(lock, 'utf8').split('\n')[0];
     restarted = await openDatabase({ dataRoot: alias, resourcesPath });
@@ -308,14 +308,36 @@ test(
     const data = join(root, 'database', 'data');
     const lock = join(data, 'postmaster.pid');
     const oldPort = Number(new URL(other.url).port);
-    const ready = (port: number, started: number) =>
-      `${unrelated.pid}\n${data}\n${started}\n${port}\n\n127.0.0.1\n0 0\nready   \n`;
-    const current = ready(oldPort, Math.floor(Date.now() / 1000));
+    const otherPid = Number(
+      readFileSync(join(root, 'other', 'database', 'data', 'postmaster.pid'), 'utf8').split(
+        '\n',
+      )[0],
+    );
+    const ready = (port: number, started: number, pid = unrelated.pid) =>
+      `${pid}\n${data}\n${started}\n${port}\n\n127.0.0.1\n0 0\nready   \n`;
+    const now = Math.floor(Date.now() / 1000);
+    if (process.platform === 'win32') {
+      writeFileSync(lock, ready(port, now).replace('ready', 'stopping'));
+      const reused = await open();
+      assert.equal(await kept(reused), 'kept');
+      await reused.close();
+      assert.equal(unrelated.exitCode, null);
+    }
+    const current = ready(oldPort, now, otherPid);
     writeFileSync(lock, current);
     await assert.rejects(open(), { code: 'NOD_DATABASE_START_FAILED' });
     assert.equal(readFileSync(lock, 'utf8'), current);
-    for (const previous of [port, oldPort]) {
-      writeFileSync(lock, ready(previous, 1));
+    const starting = ready(port, now, otherPid).replace('ready', 'starting');
+    writeFileSync(lock, starting);
+    await assert.rejects(open(), { code: 'NOD_DATABASE_START_FAILED' });
+    assert.equal(readFileSync(lock, 'utf8'), starting);
+    for (const [previous, status] of [
+      [port, 'ready'],
+      [oldPort, 'ready'],
+      [port, 'starting'],
+      [oldPort, 'stopping'],
+    ] as const) {
+      writeFileSync(lock, ready(previous, 1).replace('ready', status));
       const reused = await open();
       assert.equal(await kept(reused), 'kept');
       await reused.close();

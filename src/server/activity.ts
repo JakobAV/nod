@@ -111,8 +111,9 @@ const toolLabels = new Map([
   ['fetch content', 'Reading a web page'],
   ['get search content', 'Reading search results'],
   ['flights', 'Searching flights'],
-  ['browser', 'Using the browser'],
-  ['browser run', 'Using the browser'],
+  ['browser', 'Using Nod’s browser'],
+  ['browser run', 'Using Nod’s browser'],
+  ['chrome', 'Using your Chrome'],
   ['computer', 'Using an app'],
   ['delegate', 'Working with helpers'],
   ['create audio', 'Making audio'],
@@ -125,6 +126,19 @@ const skillVerbs: Record<string, [string, string]> = {
   'skills patch': ['Updating', 'Updated'],
 };
 
+const chromeLiveSteps: Record<string, string> = {
+  status: 'Checking your Chrome connection',
+  tabs: 'Checking your Chrome tabs',
+  open: 'Opening in your Chrome',
+  navigate: 'Opening in your Chrome',
+  snapshot: 'Reading in your Chrome',
+  click: 'Clicking in your Chrome',
+  type: 'Typing in your Chrome',
+  press: 'Pressing a key in your Chrome',
+  focus: 'Focusing your Chrome',
+  close: 'Closing a tab in your Chrome',
+};
+
 function labelTool(tool: string, site: string | null, detail: string | null, done: boolean) {
   if (tool === 'web search' && detail)
     return { tool: `${done ? 'Searched' : 'Searching'} “${detail}”`, site: null };
@@ -133,6 +147,16 @@ function labelTool(tool: string, site: string | null, detail: string | null, don
   const skillVerb = skillVerbs[tool];
   if (skillVerb && detail)
     return { tool: `${skillVerb[done ? 1 : 0]} your “${detail}” skill`, site: null };
+  if (tool === 'chrome' || tool.startsWith('chrome ')) {
+    const step = tool.startsWith('chrome ') ? tool.slice('chrome '.length) : '';
+    const live = (step && chromeLiveSteps[step]) || 'Using your Chrome';
+    const label = done ? toolTitle(tool) : live;
+    return { tool: site ? `${label} · ${site}` : label, site: null };
+  }
+  if (tool === 'browser' || tool === 'browser run' || tool.startsWith('browser ')) {
+    const label = done ? toolTitle(tool) : 'Using Nod’s browser';
+    return { tool: site ? `${label} · ${site}` : label, site: null };
+  }
   const label = done ? toolTitle(tool) : !site ? toolLabels.get(tool) : undefined;
   return { ...(label ? { tool: label } : {}), site };
 }

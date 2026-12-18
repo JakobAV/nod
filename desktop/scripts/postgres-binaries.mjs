@@ -141,9 +141,35 @@ export async function copyPostgres({
   return output;
 }
 
+export async function copyWindowsRuntime(target) {
+  const visualRuntime = (
+    await run(
+      join(process.env['ProgramFiles(x86)'], 'Microsoft Visual Studio/Installer/vswhere.exe'),
+      [
+        '-latest',
+        '-products',
+        '*',
+        '-find',
+        'VC\\Redist\\MSVC\\*\\x64\\Microsoft.VC*.CRT\\vcruntime140.dll',
+      ],
+      { output: 'stdout' },
+    )
+  )
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .sort((left, right) => left.localeCompare(right, 'en', { numeric: true }))
+    .at(-1);
+  if (!visualRuntime)
+    throw new Error('The Windows build needs the Visual C++ runtime files from Visual Studio.');
+  const directory = dirname(visualRuntime);
+  await cp(directory, join(target, 'postgres/bin'), { recursive: true });
+  return directory;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const build = builds[`${process.platform}-${process.arch}`];
   const current = await readFile(join(root, 'postgres', 'VERSION'), 'utf8').catch(() => '');
   if (current !== `${postgresVersion} ${build?.sha256}\n`) await copyPostgres({ target: root });
+  if (process.argv.includes('--windows-runtime')) await copyWindowsRuntime(root);
 }

@@ -48,6 +48,7 @@ jobs:
       desktop: ${{ steps.scope.outputs.desktop }}
       macos: ${{ steps.scope.outputs.macos }}
       windows: ${{ steps.scope.outputs.windows }}
+      windows_smoke: ${{ steps.scope.outputs.windows_smoke }}
       n8n: ${{ steps.scope.outputs.n8n }}
       evals: ${{ steps.scope.outputs.evals }}
       images: ${{ steps.scope.outputs.images }}
@@ -381,7 +382,7 @@ jobs:
       - name: Check local file rules on Windows
         run: pnpm exec tsx --test --test-name-pattern="local file rules" tests/sandbox.test.ts
       - name: Fetch the pinned PostgreSQL build for Windows
-        run: node desktop/scripts/postgres-binaries.mjs
+        run: node desktop/scripts/postgres-binaries.mjs --windows-runtime
       - name: Check the host database on Windows
         run: pnpm exec tsx --test tests/desktop-database.test.ts
       - name: Execute the PowerShell installer fixtures
@@ -408,9 +409,9 @@ jobs:
           if-no-files-found: ignore
 
   windows-startup:
-    name: Windows first setup, update and next start
+    name: Windows startup and responsiveness
     needs: checks
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.checks.outputs.windows_smoke == 'true'
     runs-on: windows-2025
     timeout-minutes: 75
     env:
@@ -454,9 +455,16 @@ jobs:
         run: node .github/scripts/desktop-release.mjs reuse-windows-runtime
       - name: Package the Windows installer
         run: node desktop/scripts/build-windows.mjs
+      - name: Check fresh install and 30 seconds of chat interaction
+        if: github.event_name == 'pull_request'
+        env:
+          NOD_WINDOWS_SMOKE: '1'
+        run: node desktop/scripts/check-windows-startup.mjs
       - name: Check WSL recovery and occupied install locations
+        if: github.event_name != 'pull_request'
         run: node desktop/scripts/check-windows.mjs
-      - name: Install the latest release, update, restart and check the sidebar and picker avatars
+      - name: Update the latest release and check chat responsiveness and avatars
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

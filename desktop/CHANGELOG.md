@@ -2,6 +2,55 @@
 
 Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](https://github.com/n8n-io/nod/releases).
 
+## 0.11.1 - 2026-12-17
+
+### Features
+
+- **chat:** Offer phone channel after first completed web answer. [#2339](https://github.com/n8n-io/nod/pull/2339) (80dc6a0)
+- **bots:** Remove a bot from its Settings tab. [#2337](https://github.com/n8n-io/nod/pull/2337) (3633915)
+- **landing:** Hand-off hero with job bots and result cards. [#2327](https://github.com/n8n-io/nod/pull/2327) (cd1a1a2)
+- **analytics:** Emit content-free $ai\_generation, $ai\_span and $ai\_trace. [#1140](https://github.com/n8n-io/nod/pull/1140) (40febbb)
+
+### Fixes
+
+- **threads:** Replace 30-minute wall-clock cap with inactivity timeout and 4-hour ceiling. [#2352](https://github.com/n8n-io/nod/pull/2352) (4dd67a4)
+- **desktop:** Replace partial downloads and clear stale database locks after a reboot. [#2356](https://github.com/n8n-io/nod/pull/2356) (a1e776c)
+- **workspace:** Check both drives and recover interrupted Docker connections. [#2354](https://github.com/n8n-io/nod/pull/2354) (f5b629c)
+- **browser:** Open pages before images finish and send only confirmed text. [#2355](https://github.com/n8n-io/nod/pull/2355) (2aa0a90)
+- **channels:** Resume queued replies after reconnect and finish WhatsApp pairing. [#2349](https://github.com/n8n-io/nod/pull/2349) (fdbc84b)
+- **runtime:** Check schedule instructions and time zones before a turn and stop invalid calls. [#2348](https://github.com/n8n-io/nod/pull/2348) (322463f)
+- **windows:** Keep bug reporting independent of chat and test responsiveness. [#2291](https://github.com/n8n-io/nod/pull/2291) (a59f589)
+- **landing:** Give each carousel card copy its own avatar. [#2353](https://github.com/n8n-io/nod/pull/2353) (ce41241)
+- **runtime:** Keep empty task results out of chat after a reply. [#2344](https://github.com/n8n-io/nod/pull/2344) (5352a23)
+- **browser:** Focus the keyboard after a touch tap during handoff. [#2347](https://github.com/n8n-io/nod/pull/2347) (b60934e)
+- **desktop:** Start PostgreSQL with a fixed locale and check the data folder before restart. [#2345](https://github.com/n8n-io/nod/pull/2345) (b136b73)
+- **desktop:** Check incomplete Docker replies before changing a workspace. [#2346](https://github.com/n8n-io/nod/pull/2346) (b4e79f1)
+- **whatsapp:** Retry a saved link once after a session error. [#2343](https://github.com/n8n-io/nod/pull/2343) (1056356)
+- **models:** Recommend Gemini 4 Hydrogen for Google and Vertex AI. [#2332](https://github.com/n8n-io/nod/pull/2332) (79e1ff9)
+- **models:** Detect thinking levels when gateways omit them. [#2328](https://github.com/n8n-io/nod/pull/2328) (23d7456)
+- **landing:** Restore 'build' as the default avatar arrival animation. [#2329](https://github.com/n8n-io/nod/pull/2329) (b000a11)
+- **docs:** Use the new colour tokens in the website UI previews. [#2324](https://github.com/n8n-io/nod/pull/2324) (ecf908a)
+
+### Performance
+
+- **runtime:** Shorten the agent prompt. [#2357](https://github.com/n8n-io/nod/pull/2357) (31722c4)
+- **landing:** Fix Firefox scroll lag from large box-shadow blurs. [#2326](https://github.com/n8n-io/nod/pull/2326) (aacc274)
+- **landing:** Fix scroll lag on the landing page. [#2325](https://github.com/n8n-io/nod/pull/2325) (a345d4a)
+
+### Documentation
+
+- **landing:** Point the Nod along video at the new update. [#2323](https://github.com/n8n-io/nod/pull/2323) (761ba4e)
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.11.0...4dd67a43b4e5440431589ecda1382ad3b49ea576)
+
+<details>
+<summary>Build details</summary>
+
+Source: `4dd67a43b4e5440431589ecda1382ad3b49ea576`
+Previous release: `nod-v0.11.0`
+
+</details>
+
 ## 0.11.0 - 2026-12-16
 
 ### Features

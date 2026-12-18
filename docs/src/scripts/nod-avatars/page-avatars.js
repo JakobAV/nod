@@ -184,10 +184,14 @@ export function mountPageAvatars(placement, { interactive = true, zIndex = 40, o
   layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;';
   document.body.append(layer);
 
-  const lives = placement.avatars.map((a) => {
+  const copiesOfAvatar = (a) => Math.max(1, ...[a, ...Object.values(a.at || {})].map((v) => (v.anchor?.name ? findAnchors(v.anchor).length : 1)));
+  const entries = placement.avatars.flatMap((a) => Array.from({ length: copiesOfAvatar(a) }, (_, copy) => ({ a, copy })));
+
+  const lives = entries.map(({ a, copy }) => {
     const node = document.createElement('div');
     node.className = 'nod-page-avatar';
     node.dataset.avatar = a.id;
+    if (copy) node.dataset.copy = String(copy);
     node.style.display = 'none';
     layer.append(node);
     const avatar = createAvatar(node, { character: a.character, color: a.color, state: 'idle' }, { animated: false, pending: interactive && !ticker.reduced });
@@ -195,6 +199,7 @@ export function mountPageAvatars(placement, { interactive = true, zIndex = 40, o
     avatar.still(held);
     return {
       a,
+      copy,
       node,
       avatar,
       held,
@@ -264,13 +269,15 @@ export function mountPageAvatars(placement, { interactive = true, zIndex = 40, o
     const watch = new Set();
     for (const l of lives) {
       l.v = variantAt(l.a, bp, breakpoints);
-      const found = l.v.hidden ? [] : findAnchors(l.v.anchor);
+      const all = l.v.hidden ? [] : findAnchors(l.v.anchor);
+      const pinned = all.length > 1;
+      const found = pinned ? (all[l.copy] ? [all[l.copy]] : []) : l.copy ? [] : all;
       const el = found[0] || null;
       l.el = el;
       l.clips = el && el !== root ? clippersOf(el) : [];
       l.dynamic = l.clips.length > 0;
       l.radius = el && el !== root && l.v.layer === 'back' ? parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 : 0;
-      l.els = el && el !== root && l.clips.length ? [...new Set([...found, ...copiesOf(el)])] : found;
+      l.els = el && el !== root && l.clips.length && !pinned ? [...new Set([...found, ...copiesOf(el)])] : found;
       if (el && el !== root && near) {
         for (const x of l.els) watch.add(x);
         l.near = l.els.some((x) => nearby.has(x));
@@ -354,7 +361,7 @@ export function mountPageAvatars(placement, { interactive = true, zIndex = 40, o
       if (!all && !l.dynamic && l.box) continue;
       let allow = null;
       let el = l.el;
-      if (!el || (!all && !l.near)) {
+      if (!el || (!all && !l.near && l.hidden)) {
         if (!el && l.drawn !== 'none') writes.push({ l, hide: true });
         continue;
       }
@@ -427,7 +434,7 @@ export function mountPageAvatars(placement, { interactive = true, zIndex = 40, o
   }
 
   const hasMovingDynamic = () =>
-    lives.some((l) => l.dynamic && l.el && l.near && l.clips.some((c) => c.el.dataset.moving === '1'));
+    lives.some((l) => l.dynamic && l.el && (l.near || !l.hidden) && l.clips.some((c) => c.el.dataset.moving === '1'));
 
   let raf = 0;
   const loop = () => {

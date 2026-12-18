@@ -149,7 +149,7 @@ export function createBots(options: {
          AND m.hidden_at IS NULL AND m.text<>'' AND ${activeThreadSql('m')}
          ORDER BY m.created_at DESC,m.id DESC LIMIT 1) last ON true
        LEFT JOIN LATERAL (SELECT m.id,m.created_at FROM messages m WHERE m.owner_id=b.owner_id AND m.bot_id=b.id
-         AND m.role='assistant' AND m.hidden_at IS NULL AND ${activeThreadSql('m')}
+         AND m.role='assistant' AND NOT m.quiet AND m.hidden_at IS NULL AND ${activeThreadSql('m')}
          ORDER BY m.created_at DESC,m.id DESC LIMIT 1) latest ON true
        WHERE b.owner_id=$1 AND b.archived_at IS NULL AND ($2::uuid IS NULL OR b.id=$2)
        ORDER BY COALESCE(last.created_at,b.created_at) DESC,b.id`,

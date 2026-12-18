@@ -3161,6 +3161,7 @@ test(
       "INSERT INTO messages(id,owner_id,thread_id,role,text,hidden_at,created_at) VALUES($1,$2,$3,'user','Maple fair cedar elm.',now(),$4)",
       [hiddenId, 'owner-a', active, new Date(Date.UTC(2026, 0, 1, 0, 19, 30))],
     );
+    await pool.query((await import('../src/server/preferences.ts')).createTimeZoneFunction);
     const search = createHistorySearch({ pool, ownerId: 'owner-a' });
     for (const order of ['relevance', 'newest']) {
       const found: string[] = [];

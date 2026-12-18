@@ -196,9 +196,16 @@ export default function WorkspaceView({
       state && {
         ...state,
         turns: state.turns.filter((turn) => !turn.botId),
-        tasks: state.tasks?.filter((task) => !task.botId),
+        tasks: state.tasks
+          ?.filter((task) => !task.botId || task.delegation)
+          .map((task) =>
+            task.delegation ? { ...task, messageId: task.delegation.messageId } : task,
+          ),
         verificationRequests: state.verificationRequests?.filter((request) => !request.botId),
-        activity: state.activity?.filter((item) => !item.botId),
+        activity: state.activity?.filter(
+          (item) =>
+            !item.botId || state.tasks?.some((task) => task.delegation && task.id === item.taskId),
+        ),
       },
     [state],
   );

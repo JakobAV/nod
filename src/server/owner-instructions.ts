@@ -185,9 +185,13 @@ export async function recentOwnerWords(
   taskId: string | null = null,
   turnId?: string,
 ) {
-  const chat = turnId
+  const currentChat = turnId
     ? `(SELECT cu.bot_id FROM turns cu WHERE cu.id='${z.uuid().parse(turnId)}'::uuid AND cu.owner_id=$1)`
     : 'NULL::uuid';
+  const delegated = taskId
+    ? `EXISTS(SELECT 1 FROM tasks d WHERE d.owner_id=$1 AND d.id=$4 AND d.main_message_id IS NOT NULL AND d.bot_id=${currentChat})`
+    : 'false';
+  const chat = `CASE WHEN ${delegated} THEN NULL::uuid ELSE ${currentChat} END`;
   const { rows } = await pool.query<{
     id: string;
     text: string;
@@ -212,7 +216,7 @@ export async function recentOwnerWords(
            }),
      anchors AS (${
        taskId
-         ? 'SELECT t.created_at FROM tasks t WHERE t.id=$4::uuid AND t.owner_id=$1'
+         ? `SELECT CASE WHEN ${delegated} THEN s.created_at ELSE t.created_at END AS created_at FROM tasks t LEFT JOIN messages s ON s.owner_id=t.owner_id AND s.id=t.source_message_id WHERE t.id=$4::uuid AND t.owner_id=$1`
          : 'SELECT m.created_at FROM messages m WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.id=ANY($3::uuid[])'
      }),
      recent AS (${
@@ -255,7 +259,8 @@ export async function recentOwnerWords(
          CASE WHEN explicit.id IS NOT NULL THEN explicit.presentation ELSE implicit.presentation END AS presentation,
          COALESCE(explicit.withdrawn,implicit.withdrawn) AS withdrawn) r
      WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.role='user' AND m.text<>'' AND m.hidden_at IS NULL
-       AND m.approval_answer IS NULL AND NOT ${withdrawnSql('m')} AND m.bot_id IS NOT DISTINCT FROM ${chat}
+       AND m.approval_answer IS NULL AND NOT ${withdrawnSql('m')} AND (m.bot_id IS NOT DISTINCT FROM ${chat}
+       ${taskId ? `OR (${delegated} AND m.bot_id=${currentChat} AND EXISTS(SELECT 1 FROM turns own WHERE own.owner_id=$1 AND own.task_id=$4 AND (own.id=m.turn_id OR own.message_id=m.id)))` : ''})
        AND m.text NOT IN (SELECT task->>'title' FROM messages offer,jsonb_array_elements(offer.suggestions->'tasks') task
          WHERE offer.owner_id=$1 AND offer.thread_id=$2 AND offer.suggestions IS NOT NULL AND task->>'title' IS NOT NULL)
      ORDER BY m.created_at,m.id`,

@@ -7,7 +7,7 @@ sidebar:
 
 import { Steps } from '@astrojs/starlight/components';
 
-GitHub's `windows-2025` runners are Windows Server 2025 machines with WSL 2, so they can run the whole Windows app. Pull requests and the merge queue skip the Windows jobs to save runner time. Start them yourself when you change Windows code.
+GitHub's `windows-2025` runners are Windows Server 2025 machines with WSL 2, so they can run the whole Windows app. Pull requests that touch desktop startup, the chat window, avatar rendering or the Windows startup check run a shorter test on a fresh installation. The merge queue skips Windows jobs. Start the full checks yourself to test an upgrade.
 
 ## Choose how to test
 

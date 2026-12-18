@@ -82,7 +82,7 @@ import { validateRequestText } from './request-text.ts';
 import { confirmationChangedEvent } from './approvals.ts';
 import { createCardInteractions } from './card-interactions.ts';
 
-const messageFields = `m.id,m.role,m.text,m.bot_id AS "botId",CASE WHEN m.role='user' THEN m.display_text END AS "displayText",m.audio_caption AS "audioCaption",m.turn_id AS "turnId",m.created_at AS "createdAt",m.attachments,m.stream_id AS "streamId",m.reaction,m.assistant_reaction AS "assistantReaction",m.reply_to_message_id AS "replyToMessageId",m.suggestions,m.presentation,m.answer_choices AS "answerChoices",(${pendingAnswerChoicesSql}) AS "answerChoicesPending",
+const messageFields = `m.id,m.mentions,m.speaker_bot_id AS "speakerBotId",(SELECT b.name FROM bots b WHERE b.owner_id=m.owner_id AND b.id=m.speaker_bot_id) AS "speakerName",m.role,m.text,m.bot_id AS "botId",CASE WHEN m.role='user' THEN m.display_text END AS "displayText",m.audio_caption AS "audioCaption",m.turn_id AS "turnId",m.created_at AS "createdAt",m.attachments,m.stream_id AS "streamId",m.reaction,m.assistant_reaction AS "assistantReaction",m.reply_to_message_id AS "replyToMessageId",m.suggestions,m.presentation,m.answer_choices AS "answerChoices",(${pendingAnswerChoicesSql}) AS "answerChoicesPending",
  (m.role='user' AND (m.approval_answer IS NOT NULL OR (m.question_answer IS NOT NULL AND m.text<>'' AND jsonb_array_length(m.attachments)=0))) AS "cardAnswer",
  (m.role='user' AND m.card_choice) AS "cardChoice",
  CASE WHEN m.role='assistant' AND m.answer_choices IS NOT NULL THEN (SELECT json_build_object('answer',a.question_answer,'text',a.text) FROM messages a
@@ -1131,6 +1131,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       {
         channel: 'web',
         displayText: input.displayText,
+        mentions: input.mentions,
         replyToMessageId: input.replyToMessageId,
         replyQuote: input.replyQuote,
         seenMessageId: input.seenMessageId,
@@ -1178,7 +1179,9 @@ export async function createApp(dependencies: AppDependencies = {}) {
             }
           : event.type === 'trace' && event.ownerId === ownerId
             ? { type: 'trace', turnId: event.turnId }
-            : undefined;
+            : event.type === 'chrome' && event.ownerId === ownerId
+              ? { type: 'chrome' }
+              : undefined;
   const eventStreams = new Set<ServerResponse>();
   let keepalive: ReturnType<typeof setInterval> | undefined;
   const writable = (stream: ServerResponse) => !stream.destroyed && !stream.writableEnded;
@@ -1186,7 +1189,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
     if (!eventStreams.size && !revision) return;
     const payload = clientEvent(event);
     if (!payload) return;
-    if (event.type !== 'trace') revision = undefined;
+    if (event.type !== 'trace' && event.type !== 'chrome') revision = undefined;
     if (!eventStreams.size) return;
     const frame = `data: ${JSON.stringify(payload)}\n\n`;
     for (const stream of eventStreams) {
@@ -1285,6 +1288,13 @@ export async function createApp(dependencies: AppDependencies = {}) {
     const versions = await artifacts.readArtifactVersions(request.params.id);
     if (!versions.length) return reply.code(404).send({ error: 'Artifact not found.' });
     return { versions };
+  });
+  app.put<{ Params: { id: string } }>('/api/artifacts/:id', async (request) => {
+    const file = await request.file();
+    if (!file) throw Object.assign(new Error('Choose a file to save.'), { statusCode: 400 });
+    const saved = await artifacts.saveArtifactVersion(request.params.id, await file.toBuffer());
+    refresh();
+    return saved;
   });
   app.delete<{ Params: { id: string } }>('/api/artifacts/:id', async (request, reply) => {
     if (!(await artifacts.deleteArtifact(request.params.id)))

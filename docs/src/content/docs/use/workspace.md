@@ -94,16 +94,16 @@ Desktop file actions prepare private copies in the system temporary folder, up t
 
 Native opening is limited to supported document and raster image types. Save other formats and open them from your file manager.
 
-| File                                    | How it opens                                                       |
-| --------------------------------------- | ------------------------------------------------------------------ |
-| Images, video and audio                 | At full size. Select an image to zoom; audio shows its waveform    |
-| PDF                                     | Every page, with zoom                                              |
-| Word (`.docx`) and PowerPoint (`.pptx`) | As a page or slides. The layout is close to, not exactly, Office's |
-| Excel, CSV and TSV                      | As a table with its sheets, up to the first 200 rows               |
-| Markdown, HTML and SVG                  | Rendered, with a **Code** view                                     |
-| n8n workflows (`.n8n.json`)             | As a canvas of nodes and connections, with a **Code** view         |
-| Code, JSON and text                     | With syntax highlighting                                           |
-| ZIP                                     | The list of files inside                                           |
+| File                                    | How it opens                                                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Images, video and audio                 | At full size. Select an image to zoom; audio shows its waveform                                                                            |
+| PDF                                     | Every page, with zoom                                                                                                                      |
+| Word (`.docx`) and PowerPoint (`.pptx`) | As a page or slides. The layout is close to, not exactly, Office's                                                                         |
+| Excel, CSV and TSV                      | As a table with its sheets, up to the first 200 rows. CSV, TSV and `.xlsx` artifacts can be edited in the panel and saved as a new version |
+| Markdown, HTML and SVG                  | Rendered, with a **Code** view                                                                                                             |
+| n8n workflows (`.n8n.json`)             | As a canvas of nodes and connections, with a **Code** view                                                                                 |
+| Code, JSON and text                     | With syntax highlighting                                                                                                                   |
+| ZIP                                     | The list of files inside                                                                                                                   |
 
 Ask for a page, a specification, a runbook, a reference page, a weekly update or meeting notes to view on screen, and Nod writes one HTML file that follows your light or dark theme and prints cleanly. Ask for PowerPoint, Word or PDF when you plan to edit or forward the file. Slides come as PowerPoint.
 

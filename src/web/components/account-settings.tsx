@@ -16,6 +16,7 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Notice }
 import { DataSharing } from './data-sharing';
 import { SettingRow } from './setting-row';
 import { LocalFilesSettings } from './local-files-settings';
+import { ChromeBrowserSettings } from './chrome-browser-settings';
 import { ComputerUseSettings } from './computer-use-settings';
 import { ModelSettings } from './models';
 import { VoiceSettings } from './voice-settings';
@@ -390,6 +391,7 @@ export function AccountSettings({
                     Computer use
                   </h2>
                   <ComputerUseSettings />
+                  <ChromeBrowserSettings />
                 </section>
                 {pagesVisited && (
                   <Suspense fallback={null}>

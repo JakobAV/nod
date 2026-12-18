@@ -41,13 +41,13 @@ import {
   serverToken,
   setupResource,
 } from '../main/settings.mjs';
-import { createDesktopAnalytics } from '../main/analytics.mjs';
+import { createDesktopAnalytics, observeMainRenderer } from '../main/analytics.mjs';
 import { createAppPreferencesStore } from '../main/app-preferences.mjs';
 import { createChatReadCursorStore } from '../main/chat-read-cursors.mjs';
 import { createComputerHelper } from '../main/computer-helper.mjs';
 import { createReadinessNotice, createUnreadBadge, isQuietTime } from '../main/notifications.mjs';
 import { saveArtifactDownload } from '../main/downloads.mjs';
-import { createArtifactFiles } from '../main/artifact-files.mjs';
+import { createArtifactFiles, openArtifactFile } from '../main/artifact-files.mjs';
 import {
   computerNeedsReset,
   createDesktopLifecycle,
@@ -643,6 +643,8 @@ async function runningDesktop(
     version = '0.0.0-test',
     argv = [],
     onBattery = () => false,
+    idleState = () => 'idle',
+    idleTime = () => 600,
     prompt = () => assert.fail('No restart prompt is needed.'),
     reveal = () => assert.fail('No file should be revealed.'),
     openExternal,
@@ -815,6 +817,7 @@ async function runningDesktop(
       showOpenDialog: async () => openDialog(),
     },
     Menu: {
+      buildFromTemplate: (items) => items,
       getApplicationMenu: () => ({
         getMenuItemById: (id) => (id === 'desktop-restart' ? restartMenu : updateMenu),
       }),
@@ -893,6 +896,7 @@ async function runningDesktop(
     desktopContentPolicy,
     createHash,
     createDesktopAnalytics,
+    observeMainRenderer,
     createAppPreferencesStore: () => ({
       sync: async () => {},
       get: async () => ({
@@ -901,8 +905,23 @@ async function runningDesktop(
     }),
     createChatReadCursorStore,
     createComputerHelper: () => ({ request: async () => ({}), cancel: async () => {} }),
+    createChromeExtensionBridge: () => ({
+      ready: Promise.resolve(),
+      status: () => ({
+        chromeInstalled: false,
+        nativeHostRegistered: false,
+        connected: false,
+        extensionVersion: null,
+        profileName: null,
+        activeTab: null,
+        installUrl: null,
+      }),
+      request: async () => ({}),
+      close: async () => {},
+    }),
     createComputerOverlay: () => ({}),
     createArtifactFiles: createFiles,
+    openArtifactFile,
     saveArtifactDownload,
     createReadinessNotice,
     createUnreadBadge,
@@ -946,7 +965,11 @@ async function runningDesktop(
       }
     },
     clipboard: { writeText: (text) => clipboardText.push(text) },
-    powerMonitor: { isOnBatteryPower: () => onBattery() },
+    powerMonitor: {
+      isOnBatteryPower: () => onBattery(),
+      getSystemIdleState: (threshold) => idleState(threshold),
+      getSystemIdleTime: () => idleTime(),
+    },
     createSystemAwake: () => ({
       set: (hold) => systemHolds.push(hold),
       close: () => systemHolds.push('closed'),
@@ -1022,6 +1045,7 @@ async function runningDesktop(
           setWindowOpenHandler(handler) {
             this.openWindow = handler;
           },
+          isDestroyed: () => this.isDestroyed(),
           isLoadingMainFrame: () => Boolean(this.loading),
           getURL: () => this.webContents.mainFrame.url,
           getZoomFactor: () => this.zoomFactor ?? 1,
@@ -1195,6 +1219,12 @@ async function runningDesktop(
       showSettings,
       replayOnboarding,
       showFeedback,
+      trayMenu: () => {
+        let menu;
+        tray = { setContextMenu: (items) => { menu = items; }, setToolTip() {} };
+        refreshTray();
+        return menu;
+      },
       writeDiagnostic,
       bounded,
       engineRoot,
@@ -1229,6 +1259,7 @@ async function runningDesktop(
   return {
     ...context.running,
     openLink: (value) => appEvents.emit('open-url', { preventDefault() {} }, value),
+    activate: () => appEvents.emit('activate'),
     secondInstance: (argv) => appEvents.emit('second-instance', {}, argv),
     windows,
     children,
@@ -2419,9 +2450,8 @@ test('a failed WSL install names the Windows exit code and offers Install WSL ag
   }
 });
 
-test('a WSL install that still has no hypervisor after a restart stops offering Install WSL', async (t) => {
-  for (const wslCode of ['HCS_E_HYPERV_NOT_INSTALLED', 'HCS_E_SERVICE_NOT_AVAILABLE']) {
-    const blocked = wslCode === 'HCS_E_HYPERV_NOT_INSTALLED';
+test('after a restart WSL recovery retries service and hypervisor failures without reinstalling', async (t) => {
+  for (const wslCode of ['HCS_E_HYPERV_NOT_INSTALLED', 'HCS_E_SERVICE_NOT_AVAILABLE', undefined]) {
     let installs = 0;
     let attempts = 0;
     const f = await runningDesktop(
@@ -2439,8 +2469,10 @@ test('a WSL install that still has no hypervisor after a restart stops offering 
         },
         prepareRuntime: async () => {
           attempts++;
+          if (attempts === 3) return { environment: {} };
           throw Object.assign(new Error('Synthetic WSL start failure'), {
             code: 'NOD_WSL_REQUIRED',
+            wslReason: 'Synthetic Windows reason',
             wslCode,
           });
         },
@@ -2451,15 +2483,15 @@ test('a WSL install that still has no hypervisor after a restart stops offering 
         () => {
           assert.equal(attempts, count);
           assert.equal(f.status().runtime?.phase, 'error');
-          assert.equal(f.status().runtime?.needsWsl, !blocked);
-          if (blocked) {
-            assert.match(f.status().runtime?.message ?? '', /^WSL is installed.*virtualization/);
-            assert.equal(
-              f.children[0].sent.filter((message) => message.type === 'nod-runtime').at(-1)?.error
-                ?.message,
-              f.status().runtime.message,
-            );
-          }
+          const runtime = f.status().runtime;
+          assert.equal(runtime.needsWsl, !wslCode);
+          assert.ok(runtime.message.includes('Synthetic Windows reason'));
+          if (wslCode) assert.ok(runtime.message.includes(wslCode));
+          assert.equal(
+            f.children[0].sent.filter((message) => message.type === 'nod-runtime').at(-1)?.error
+              ?.message,
+            runtime.message,
+          );
         },
         { attempts: 80, interval: 10 },
       );
@@ -2479,6 +2511,12 @@ test('a WSL install that still has no hypervisor after a restart stops offering 
       await settled(1);
       await f.prepare({ retry: true });
       await settled(2);
+      await f.prepare({ retry: true });
+      await waitFor(() => assert.equal(f.status().runtime?.phase, 'ready'), {
+        attempts: 80,
+        interval: 10,
+      });
+      assert.equal(f.status().runtime.needsWsl, false);
       assert.equal(installs, 0);
     } finally {
       await f.close();
@@ -3364,6 +3402,8 @@ test('native windows wait for owned renderer readiness before replacing startup'
     'minimized',
     'closed',
     'resized',
+    'report-before-renderer',
+    'report-before-service',
     'late-load-failure',
     'early-load-failure',
     'load-failure',
@@ -3385,6 +3425,7 @@ test('native windows wait for owned renderer readiness before replacing startup'
           ),
         {
           initialState: scenario.startsWith('upgrade-') ? 'upgrade' : 'fresh',
+          platform: scenario.startsWith('report-') ? 'win32' : undefined,
           argv: scenario.includes('replay') ? ['--onboarding'] : [],
           allowStart: true,
           readyRenderers: false,
@@ -3508,6 +3549,30 @@ test('native windows wait for owned renderer readiness before replacing startup'
         loaded.resolve();
         await new Promise(setImmediate);
         assert.equal(engine.isVisible(), false);
+        if (scenario.startsWith('report-')) {
+          f.setReady(false);
+          f.trayMenu()
+            .find((item) => item.label === 'Report bug…')
+            .click();
+          setup.bounds = { x: 150, y: 75, width: 1300, height: 900 };
+          if (scenario === 'report-before-service') await f.rendererReady(engine);
+          else f.setReady(true);
+          assert.ok(setup.isVisible());
+          assert.ok(!engine.isVisible());
+          await f.handlers.get('nod:startup-feedback:close')({
+            sender: setup.webContents,
+            senderFrame: setup.webContents.mainFrame,
+          });
+          if (scenario === 'report-before-renderer') {
+            assert.ok(setup.isVisible());
+            assert.ok(!engine.isVisible());
+            await f.rendererReady(engine);
+          }
+          assert.ok(engine.isVisible());
+          assert.deepEqual(engine.getBounds(), setup.getNormalBounds());
+          assert.ok(setup.isDestroyed());
+          return;
+        }
         if (!['foreground', 'resized'].includes(scenario)) setup.focused = false;
         if (scenario === 'resized') setup.bounds = { x: 150, y: 75, width: 1300, height: 900 };
         if (scenario === 'minimized') {
@@ -5941,6 +6006,131 @@ test('a ready update installs by itself only when Nod is idle, closed and no run
   assert.equal(resume.version, '0.10.3');
 });
 
+test('idle auto-updates wait for system idle or screen lock and abort if the user returns during the check', async (t) => {
+  const installs = [];
+  let state = 'active';
+  let becomeActiveOnCheck = false;
+  const f = await runningDesktop(
+    t,
+    async (url) =>
+      new URL(url).pathname === '/api/desktop/status'
+        ? Response.json({ running: [], next: null, channels: [] })
+        : Response.json({ ok: true }),
+    {
+      platform: 'win32',
+      allowStart: true,
+      idleState: () => state,
+      startWindowsInstall: async (options) => installs.push(options.relaunch),
+    },
+  );
+  t.after(() => f.close());
+  f.crash();
+  assert.equal((await f.prepare()).phase, 'ready');
+  const updater = {
+    ready: { version: '0.10.4' },
+    check: async () => {
+      if (becomeActiveOnCheck) state = 'active';
+      return updater.ready;
+    },
+    dispose: async () => {},
+  };
+  f.setUpdates(updater);
+  const idle = async () => {
+    await f.updateWhenIdle(await f.checkWaiting());
+  };
+  await idle();
+  assert.deepEqual(installs, []);
+  state = 'idle';
+  becomeActiveOnCheck = true;
+  await idle();
+  assert.deepEqual(installs, []);
+  state = 'locked';
+  becomeActiveOnCheck = false;
+  await idle();
+  assert.deepEqual(installs, [true]);
+});
+
+test('relaunching after an update reopens windows without stealing focus and handles hidden resumes without bounds', async (t) => {
+  const visible = await runningDesktop(
+    t,
+    async (url) =>
+      new URL(url).pathname === '/api/session'
+        ? Response.json({ settings: { onboardingCompleted: true } })
+        : Response.json({ ok: true }),
+    {
+      platform: 'darwin',
+      initialState: 'upgrade',
+      allowStart: true,
+      updateResume: {
+        version: '0.10.4',
+        hidden: false,
+        bounds: { x: 120, y: 90, width: 1000, height: 700 },
+      },
+    },
+  );
+  t.after(() => visible.close());
+  await visible.launch();
+  await visible.settle();
+  assert.equal(visible.windows.length, 2);
+  assert.equal(visible.windows[0].inactiveShows, 1);
+  assert.ok(!visible.windows[0].isFocused());
+  assert.equal(visible.windows[1].inactiveShows, 1);
+  assert.ok(!visible.windows[1].isFocused());
+  assert.deepEqual(visible.windows[1].getBounds(), { x: 120, y: 90, width: 1000, height: 700 });
+
+  const hidden = await runningDesktop(
+    t,
+    async (url) =>
+      new URL(url).pathname === '/api/session'
+        ? Response.json({ settings: { onboardingCompleted: true } })
+        : Response.json({ ok: true }),
+    {
+      platform: 'darwin',
+      initialState: 'upgrade',
+      allowStart: true,
+      updateResume: { version: '0.10.4', hidden: true },
+    },
+  );
+  t.after(() => hidden.close());
+  await hidden.launch();
+  await hidden.settle();
+  assert.equal(hidden.windows.length, 0);
+
+  let releaseSetup;
+  const setupLoaded = new Promise((resolve) => {
+    releaseSetup = resolve;
+  });
+  const activated = await runningDesktop(
+    t,
+    async (url) =>
+      new URL(url).pathname === '/api/session'
+        ? Response.json({ settings: { onboardingCompleted: true } })
+        : Response.json({ ok: true }),
+    {
+      platform: 'darwin',
+      initialState: 'upgrade',
+      allowStart: true,
+      nativePageLoaded: setupLoaded,
+      updateResume: {
+        version: '0.10.4',
+        hidden: false,
+        bounds: { x: 120, y: 90, width: 1000, height: 700 },
+      },
+    },
+  );
+  t.after(() => activated.close());
+  const launching = activated.launch();
+  while (activated.windows.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+  activated.activate();
+  releaseSetup();
+  await launching;
+  await activated.settle();
+  assert.equal(activated.windows.length, 2);
+  assert.equal(activated.windows[0].inactiveShows ?? 0, 0);
+  assert.equal(activated.windows[1].inactiveShows ?? 0, 0);
+  assert.ok(activated.windows[1].isFocused());
+});
+
 async function fixture(t, platform = 'win32') {
   const directory = await mkdtemp(join(tmpdir(), 'nod-desktop-settings-'));
   t.after(() => rm(directory, { recursive: true, force: true, maxRetries: 10 }));
@@ -7118,6 +7308,21 @@ app.whenReady().then(async () => {
       ],
       windowsEnvironment(),
     );
+    await execute(
+      powershell,
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `$ErrorActionPreference = 'Stop'
+$folder = Get-Item -LiteralPath $env:NOD_STORAGE_TEST_PROFILE
+$owner = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl = $folder.GetAccessControl()
+$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($owner, 'TakeOwnership', 'Deny')))
+$folder.SetAccessControl($acl)`,
+      ],
+      { ...windowsEnvironment(), NOD_STORAGE_TEST_PROFILE: profile },
+    );
     await protectWindowsProfile(profile, engineRoot);
     const restarted = await run('read');
     assert.deepEqual(restarted, first);
@@ -7863,9 +8068,17 @@ test('feedback screenshots stay in the trusted visible app and exclude private v
 
 test('engine preload exposes no credential reveal and withholds privileged IPC event objects', async () => {
   const listeners = new Map();
+  const frames = [];
+  const messages = [];
+  const input = new Map();
   let bridge;
   runInNewContext(await readFile(new URL('../preload/engine.cjs', import.meta.url), 'utf8'), {
     process: { argv: [] },
+    window: {
+      addEventListener: (type, listener) => input.set(type, listener),
+      removeEventListener: (type) => input.delete(type),
+    },
+    requestAnimationFrame: (callback) => frames.push(callback),
     require: () => ({
       contextBridge: {
         exposeInMainWorld(_name, value) {
@@ -7874,9 +8087,21 @@ test('engine preload exposes no credential reveal and withholds privileged IPC e
       },
       ipcRenderer: {
         on: (channel, receive) => listeners.set(channel, receive),
+        send: (...values) => messages.push(values),
       },
     }),
   });
+  listeners.get('nod:check-responsiveness')();
+  input.get('keydown')({ isTrusted: false, key: 'synthetic' });
+  assert.equal(frames.length, 1);
+  input.get('keydown')({ isTrusted: true, key: 'private' });
+  assert.equal(input.size, 0);
+  assert.deepEqual(messages, []);
+  for (const frame of frames) frame();
+  assert.deepEqual(messages, [
+    ['nod:renderer-responsive', 'frame'],
+    ['nod:renderer-responsive', 'input'],
+  ]);
   for (const field of [
     'revealKey',
     'revealComposioKey',
@@ -10554,7 +10779,8 @@ test('native readiness notification follows the engine without waiting for the c
 });
 
 test('artifact exports keep owned bytes, safe names, separate saves and restricted opening, and remove failed downloads', async () => {
-  const { createArtifactFiles, canOpenArtifact } = await import('../main/artifact-files.mjs');
+  const { createArtifactFiles, canOpenArtifact, openArtifactFile } =
+    await import('../main/artifact-files.mjs');
   const root = await mkdtemp(join(tmpdir(), 'nod-artifact-contract-'));
   let requests = 0;
   let filename = '../report.pdf';
@@ -10587,8 +10813,53 @@ test('artifact exports keep owned bytes, safe names, separate saves and restrict
     );
     await assert.rejects(files.prepare('../../private'), /unavailable/);
     assert.equal(canOpenArtifact(first), true);
+    assert.equal(canOpenArtifact({ name: 'notes.md', type: 'text/markdown' }), true);
+    assert.equal(
+      canOpenArtifact({ name: 'notes.md', type: 'text/x-markdown; charset=utf-8' }),
+      true,
+    );
+    assert.equal(canOpenArtifact({ name: 'notes.md', type: 'text/plain' }), true);
+    assert.equal(
+      canOpenArtifact({ name: 'notes.markdown', type: 'application/octet-stream' }),
+      true,
+    );
+    assert.equal(canOpenArtifact({ name: 'notes.md', type: '' }), true);
+    assert.equal(canOpenArtifact({ name: null, type: 'text/markdown' }), false);
+    assert.equal(canOpenArtifact({ name: 'script.sh', type: 'text/plain' }), false);
     assert.equal(canOpenArtifact({ name: 'report.desktop', type: 'application/pdf' }), false);
     assert.equal(canOpenArtifact({ name: 'report.pdf', type: 'text/html' }), false);
+    const fallbackPaths = [];
+    await openArtifactFile(
+      { path: '/tmp/notes.md', name: 'notes.md', type: 'text/markdown' },
+      {
+        platform: 'darwin',
+        openPath: async () => 'No application knows how to open /tmp/notes.md',
+        openText: async (path) => {
+          fallbackPaths.push(path);
+        },
+      },
+    );
+    assert.deepEqual(fallbackPaths, ['/tmp/notes.md']);
+    await assert.rejects(
+      openArtifactFile(
+        { path: '/tmp/notes.md', name: 'notes.md', type: 'text/markdown' },
+        {
+          platform: 'darwin',
+          openPath: async () => 'No application knows how to open /tmp/notes.md',
+          openText: async () => {
+            throw new Error('TextEdit missing');
+          },
+        },
+      ),
+      /No application knows how to open/,
+    );
+    await assert.rejects(
+      openArtifactFile(
+        { path: '/tmp/report.desktop', name: 'report.desktop', type: 'application/pdf' },
+        { openPath: async () => '' },
+      ),
+      /Save this file and open it from Downloads/,
+    );
     filename = 'report:Q4?.pdf';
     assert.equal((await files.prepare(randomUUID())).name, 'report_Q4_.pdf');
     filename = 'CON.pdf';
@@ -13241,13 +13512,13 @@ test(
   },
 );
 
-test('Windows update resumes when a server ignores ranges and rejects corrupt saved bytes', async (t) => {
-  for (const response of ['full', 'wrong-range', 'corrupt-prefix']) {
+test('Windows update replaces a damaged prefix when the server sends the full installer', async (t) => {
+  for (const response of ['full', 'wrong-range', 'corrupt-prefix', 'corrupt-range']) {
     const f = await updateDownloadFixture(t);
     await mkdir(f.target, { recursive: true });
     const path = join(f.target, f.candidate.installer.file);
     const bytes = f.bytes[f.candidate.installer.file];
-    await writeFile(path, response === 'corrupt-prefix' ? Buffer.alloc(7) : bytes.subarray(0, 7));
+    await writeFile(path, response.startsWith('corrupt') ? Buffer.alloc(7) : bytes.subarray(0, 7));
     let calls = 0;
     const operation = stageWindowsUpdate(f.candidate, {
       ...f.options,
@@ -13255,6 +13526,11 @@ test('Windows update resumes when a server ignores ranges and rejects corrupt sa
       fetch: (_url, { headers }) => {
         calls++;
         assert.equal(headers.range, calls === 1 ? 'bytes=7-' : undefined);
+        if (response === 'corrupt-range')
+          return new Response(bytes.subarray(7), {
+            status: 206,
+            headers: { 'content-range': `bytes 7-${bytes.length - 1}/${bytes.length}` },
+          });
         if (response === 'wrong-range' && calls === 1)
           return new Response(bytes.subarray(8), {
             status: 206,
@@ -13263,11 +13539,12 @@ test('Windows update resumes when a server ignores ranges and rejects corrupt sa
         return new Response(bytes);
       },
     });
-    if (response === 'corrupt-prefix') {
+    if (response === 'corrupt-range') {
       await assert.rejects(operation, /integrity check/);
       await assert.rejects(stat(path), { code: 'ENOENT' });
-      await stageWindowsUpdate(f.candidate, { ...f.options, includeRuntime: false });
-    } else await operation;
+      continue;
+    }
+    await operation;
     assert.deepEqual(await readFile(path), bytes);
     assert.equal(calls, response === 'wrong-range' ? 2 : 1);
   }
@@ -13345,6 +13622,72 @@ test('background checks cap the retry wait and retry on wake after a failure', a
   t.mock.timers.tick(1);
   await settle();
   assert.equal(calls, before + 1);
+});
+
+test('Windows tray and stalled chat reports use one independent window even as chat recovers', async (t) => {
+  const calls = [];
+  const f = await runningDesktop(t, async () => assert.fail('Reports must not need chat.'), {
+    platform: 'win32',
+    readyRenderers: false,
+    startupFeedbackAction: async (message) => {
+      calls.push(message);
+    },
+  });
+  t.after(() => {
+    f.crash();
+    return f.quit(() => {});
+  });
+  f.showEngine();
+  const [chat] = f.windows;
+  f.showFeedback();
+  const report = f.trayMenu().find((item) => item.label === 'Report bug…');
+  report.click();
+  report.click();
+  const setup = f.windows[1];
+  await f.rendererReady(setup);
+  chat.emit('unresponsive');
+  f.showFeedback();
+  await f.rendererReady(chat);
+  assert.ok(setup.isVisible());
+  const event = { sender: setup.webContents, senderFrame: setup.webContents.mainFrame };
+  const action = f.handlers.get('nod:startup-feedback:action');
+  await action(event, 'review', { feedback: 'Synthetic hang.', includeReport: true });
+  await action(event, 'send', randomUUID());
+  assert.deepEqual(
+    calls.map(({ action }) => action),
+    ['initialize', 'snapshot', 'review', 'send'],
+  );
+  assert.equal(calls[1].input.status.phase, 'ready');
+  assert.equal(setup.sent.filter(([name]) => name === 'nod:startup-feedback:open').length, 1);
+  const close = f.handlers.get('nod:startup-feedback:close');
+  await close(event);
+  assert.ok(setup.isDestroyed());
+  f.showFeedback();
+  const recovery = f.windows[2];
+  await f.rendererReady(recovery);
+  chat.emit('responsive');
+  f.showFeedback();
+  await close({ sender: recovery.webContents, senderFrame: recovery.webContents.mainFrame });
+  assert.equal(recovery.sent.filter(([name]) => name === 'nod:startup-feedback:open').length, 1);
+  assert.ok(!chat.sent.some(([name]) => name === 'nod:feedback:open'));
+  f.showFeedback();
+  assert.equal(chat.sent.filter(([name]) => name === 'nod:feedback:open').length, 1);
+  chat.emit('unresponsive');
+  const fallback = f.windows[3];
+  assert.ok(fallback);
+  await f.rendererReady(fallback);
+  assert.equal(fallback.sent.filter(([name]) => name === 'nod:startup-feedback:open').length, 1);
+  chat.emit('responsive');
+  await close({ sender: fallback.webContents, senderFrame: fallback.webContents.mainFrame });
+  f.showFeedback();
+  assert.equal(chat.sent.filter(([name]) => name === 'nod:feedback:open').length, 2);
+  chat.webContents.emit(
+    'ipc-message',
+    { senderFrame: chat.webContents.mainFrame },
+    'nod:feedback:opened',
+  );
+  chat.emit('unresponsive');
+  assert.equal(f.windows.length, 4);
 });
 
 test('startup bug reports open without the engine and refuse other renderer frames', async (t) => {

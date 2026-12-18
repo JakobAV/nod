@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
+import { EventEmitter } from 'node:events';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -39,6 +40,44 @@ import {
   onboardingPersonProperties,
   onboardingProfileAnswers,
 } from '../src/shared/onboarding-analytics.ts';
+
+test('desktop renderer observations separate elapsed time from input and exclude private data', async (t) => {
+  const { observeMainRenderer } = await import('../desktop/main/analytics.mjs' as string);
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const events: unknown[] = [];
+  const open = () => {
+    const webContents = Object.assign(new EventEmitter(), {
+      mainFrame: {},
+      isDestroyed: () => false,
+      send: () => events.push('probe'),
+    });
+    const window = Object.assign(new EventEmitter(), { webContents, isDestroyed: () => false });
+    observeMainRenderer(window, (...args: unknown[]) => events.push(args));
+    return window;
+  };
+  const window = open();
+  open().emit('closed');
+  const reply = (value: string, senderFrame = window.webContents.mainFrame) =>
+    window.webContents.emit('ipc-message', { senderFrame }, 'nod:renderer-responsive', value);
+  reply('input');
+  t.mock.timers.tick(120_000);
+  reply('input', {});
+  reply('private');
+  assert.deepEqual(events, [['renderer_ready', {}], ['renderer_ready', {}], 'probe']);
+  reply('frame');
+  window.emit('unresponsive');
+  t.mock.timers.tick(11_111);
+  window.emit('unresponsive');
+  window.emit('responsive');
+  reply('input');
+  reply('input');
+  assert.deepEqual(events.slice(3), [
+    ['renderer_responsive_after_120s', { evidence: 'frame', stalled: false }],
+    ['renderer_unresponsive', {}],
+    ['renderer_recovered', { duration_bucket: '10s_to_1m' }],
+    ['renderer_responsive_after_120s', { evidence: 'input', stalled: true }],
+  ]);
+});
 
 test('channel reconnect analytics count only accepted requests with bounded properties', async () => {
   const app = Fastify();

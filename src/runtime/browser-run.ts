@@ -120,13 +120,36 @@ rl.on('line', (line) => {
   else entry.reject(new Error(msg.error));
 });
 
+const inflight = new Set();
+
 function invoke(method, args) {
-  return new Promise((resolve, reject) => {
+  const promise = new Promise((resolve, reject) => {
     const id = nextId++;
     pending.set(id, { resolve, reject });
     send({ type: 'call', id, method, args });
   });
+  inflight.add(promise);
+  const forget = () => {
+    inflight.delete(promise);
+  };
+  promise.then(forget, forget);
+  return promise;
 }
+
+async function settleCalls() {
+  while (inflight.size > 0) {
+    await Promise.allSettled(Array.from(inflight));
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+const unhandledRejections = new Map();
+process.on('unhandledRejection', (reason, promise) => {
+  unhandledRejections.set(promise, reason);
+});
+process.on('rejectionHandled', (promise) => {
+  unhandledRejections.delete(promise);
+});
 
 function safeSerialize(value) {
   if (value === undefined) return '';
@@ -290,6 +313,11 @@ async function runScript(code) {
       filename: 'browser_run.js',
     });
     const value = await script.runInContext(context);
+    await new Promise((resolve) => setImmediate(resolve));
+    await settleCalls();
+    if (unhandledRejections.size > 0) {
+      throw unhandledRejections.values().next().value;
+    }
     const hasResult = value !== undefined;
     const result = hasResult ? safeSerialize(value) : '';
     payload = { type: 'done', result, hasResult, logs };

@@ -102,8 +102,8 @@ export function StartupFeedback({
       }}
     >
       <DialogContent className="startup-feedback" aria-busy={busy}>
-        <DialogTitle>Report a startup bug</DialogTitle>
-        <p>Nod can send this report while its background service is stopped.</p>
+        <DialogTitle>Report a bug</DialogTitle>
+        <p>You can review the report before sending it, even if chat isn’t responding.</p>
         {context && (
           <p>
             Recipient:{' '}

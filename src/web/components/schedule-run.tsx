@@ -9,7 +9,7 @@ import {
   type ScheduleNoticeKind,
 } from '../lib/analytics';
 import { api, errorMessage } from '../lib/api';
-import { formatDateTime, formatTime, useDateFormat } from '../lib/date-format';
+import { browserDateFormat, formatDateTime, formatTime, useDateFormat } from '../lib/date-format';
 import { schedulesPath, uncertainScheduleMutation } from '../lib/schedule-reconciliation';
 import { Check, CircleAlert, Play, Server } from './icons';
 import { ModelFailureFix, modelFailureBlocksRetry, NoticeDetails } from './model-failure';
@@ -27,10 +27,12 @@ function lateness(run: ScheduleRunPresentation) {
 
 function skippedText(run: ScheduleRunPresentation) {
   const stopped = run.skipped.filter((skip) => skip.reason === 'stopped').length;
-  const paused = run.skipped.length - stopped;
+  const paused = run.skipped.filter((skip) => skip.reason === 'paused').length;
+  const incomplete = run.skipped.filter((skip) => skip.reason === 'instruction').length;
   return [
     stopped ? `${runs(stopped)} skipped while Nod was off or this computer was asleep.` : '',
     paused ? `${runs(paused)} skipped while the model was paused after failed requests.` : '',
+    incomplete ? `${runs(incomplete)} skipped because the saved instruction was incomplete.` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -47,7 +49,7 @@ function noticeKind(run: ScheduleRunPresentation): ScheduleNoticeKind {
     ? 'failed_model'
     : run.link === 'usage'
       ? 'failed_usage'
-      : run.code
+      : run.code && run.code !== 'owner_instruction_unavailable'
         ? 'failed_offline'
         : 'failed_other';
 }
@@ -107,7 +109,7 @@ function RunNow({ run, onStarted }: { run: ScheduleRunPresentation; onStarted: (
 
 export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
   const format = useDateFormat();
-  const zoned = { ...format, timeZone: run.timeZone };
+  const zoned = browserDateFormat(format, run.timeZone);
   const [restarted, setRestarted] = useState(false);
   const kind = noticeKind(run);
   const root = useAnalyticsView<HTMLElement, 'schedule_notice_viewed'>(
@@ -120,11 +122,11 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
   const failed = run.outcome === 'failed';
   const late = scheduleRunLate(run);
   const day = (value: string | number) =>
-    new Intl.DateTimeFormat('en-CA', { timeZone: run.timeZone }).format(new Date(value));
+    new Intl.DateTimeFormat('en-CA', { timeZone: zoned.timeZone }).format(new Date(value));
   const time = (value: string) =>
     day(value) === day(Date.now())
       ? formatTime(value, zoned)
-      : formatDateTime(value, format, { timeZone: run.timeZone, weekday: true });
+      : formatDateTime(value, zoned, { weekday: true });
   const skipped = skippedText(run);
   const settled = !failed || restarted;
   const modelFailure = failed && run.reason ? describeModelFailure(run.reason) : undefined;
@@ -137,10 +139,13 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
         : firstSentence(run.reason ?? '') || 'Something went wrong while it ran.';
   const alternative = modelFailure ? modelFailureAlternative(run.reason ?? '') : undefined;
   const stated = run.reason?.trim().replace(/(?<![.!?])$/, '.');
+  const needsInstruction = run.code === 'owner_instruction_unavailable';
   const details = modelFailure
     ? modelFailure.details
-    : [stated !== reason ? run.reason : '', run.code].filter(Boolean).join(' · ');
-  const blocked = run.link === 'usage' || modelFailureBlocksRetry(modelFailure);
+    : [stated !== reason ? run.reason : '', needsInstruction ? '' : run.code]
+        .filter(Boolean)
+        .join(' · ');
+  const blocked = run.link === 'usage' || needsInstruction || modelFailureBlocksRetry(modelFailure);
   const headline = failed
     ? `${run.title} didn't run at ${time(run.dueAt)}`
     : late
@@ -164,6 +169,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
       {failed ? (
         <p className="chat-notice-text">
           {reason}
+          {needsInstruction && ' Review and save the complete instruction in Scheduled.'}
           {alternative ? ` ${alternative}` : ''}
           {late ? ` Tried at ${time(run.startedAt)}, when Nod was running again.` : ''}
         </p>

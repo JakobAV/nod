@@ -407,7 +407,9 @@ export function WhatsAppSetup({
             <div className="channel-wizard-actions">{startAgain}</div>
           ) : (
             link?.pairingId && (
-              <p className="whatsapp-setup-hint">Closing this window cancels setup.</p>
+              <p className="whatsapp-setup-hint">
+                Closing this window before you scan cancels setup.
+              </p>
             )
           )}
         </>

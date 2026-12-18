@@ -23,7 +23,7 @@ For your own accounts, Nod uses the browser last. When a [connected app or MCP s
 - Download files and upload files from its [workspace](/use/workspace/).
 - Sign in with logins you saved in [Vault](/trust/vault/), without seeing the password.
 
-Steps on the way to what you asked for just run, such as a cookie banner, adding to a basket or choosing delivery, unless you asked Nod to check with you first. Before a step that could send, submit, pay or change something you didn't ask for, Nod asks you. Paying with a card saved in Nod always needs your approval. See [Browser steps](/trust/approvals/#browser-steps) and [Payments](/trust/payments/).
+Steps on the way to what you asked for just run, such as a cookie banner, adding to a basket or picking a shipping option, unless you asked Nod to check with you first. Before checkout, Nod asks you to confirm the delivery address unless you gave it, saved it in memory, or have an unambiguous address saved in your signed-in shop account; it never relies on an IP-guessed location or an address from emails or calendar events. Before a step that could send, submit, pay or change something you didn't ask for, Nod asks you. Paying with a card saved in Nod always needs your approval. See [Browser steps](/trust/approvals/#browser-steps) and [Payments](/trust/payments/).
 
 ## Take over the browser
 
@@ -32,7 +32,7 @@ When Nod needs you on a page, such as a website's sign-in, it pauses the task an
 <Steps>
 
 1. Open Nod on the desktop or the web. The live page appears in a panel under Nod's message, and the chat scrolls to it. The panel's title shows the page's address, such as **discord.com**, with a lock for a secure page. It says **You have control** when it is ready.
-2. Click, type and scroll on the page. Use **Back** and **Reload** if you need them, or **Enlarge browser** for a bigger view. On a phone or tablet, tap the page to click and open the on-screen keyboard. Drag to scroll. If you close the keyboard, select **Keyboard** to open it again.
+2. Click, type and scroll on the page. Use **Back** and **Reload** if you need them, or **Enlarge browser** for a bigger view. When you use an input method to compose a character, Nod sends the text when you confirm it or move to another field. On a phone or tablet, tap the page to click and open the on-screen keyboard. Drag to scroll. If you close the keyboard, select **Keyboard** to open it again.
 3. When you're finished, select **Return to Nod**. Nod looks at the page to see what you did and carries on. Returning control does not post a message for you.
 
 </Steps>
@@ -46,6 +46,8 @@ A task that is waiting for you in its browser shows **Open browser** on its card
 Nod doesn't watch or act while you have the browser. If you started on Telegram or WhatsApp, open Nod to take over, because chat apps can't show the page.
 
 If the view disconnects, Nod keeps the task waiting. Select **Reconnect view** to try again. The tab stays open while the task waits. Reconnecting does not repeat your last input.
+
+Nod can read a new page when the browser has parsed the document. An image that loads slowly does not delay this first view. Parts of the page can still change as it loads.
 
 Pointer input follows the page’s zoom level in both the chat and enlarged views and keeps working while the next frame loads.
 
@@ -100,6 +102,10 @@ Nod downloads files into its workspace, up to 90 MB each, and uploads workspace 
 </CardGrid>
 
 When you sign in once, Nod's browser stays signed in for later tasks.
+
+## Using your own Chrome browser
+
+When a task needs a website you are already signed into in Chrome, you can connect personal Chrome from **Settings > Computer use** in the Nod desktop app. Nod keeps its own isolated browser for public web research, Vault logins, and scheduled work. See [Computer use](/connect/computer-use/#your-chrome-browser).
 
 ## Related resources
 

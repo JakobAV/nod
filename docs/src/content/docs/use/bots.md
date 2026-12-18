@@ -23,7 +23,21 @@ Open a bot in the sidebar and write in its chat. Its questions, approvals and an
 
 Select the name at the top of a chat to open its panel. **Tasks** shows that chat's open tasks, the ones that need you first, how many it finished today, and its schedules. Select a task or schedule to open it in a window with its details and controls, **See all** for every task, or **Manage** for all of that chat's schedules and ideas for new ones. **Settings** has its model and instructions. The panel opens by itself the first time a chat gets a task or a schedule. While it's closed, the name at the top shows when a task is running or needs you. When a chat saves a schedule, **See schedule** under its reply opens it in the same window.
 
-Bots don't send work to each other. To ask a bot for something, write in its chat. When a bot or Nod writes something another bot should work on, such as a draft for your writing bot, it shows the text with a **Send to** button in that bot's avatar and color. Select it to send the text in that bot's chat as your message without leaving this chat; the button then becomes **Sent to**, which opens that chat when you want to check on it. If that bot is waiting for your answer in its own chat, Nod asks you to answer there first instead of sending over it. Read the text first: once sent, it counts as your words, like anything you type. If you keep talking here instead of sending it, the button hides. `/clear` works in Nod's chat only.
+## Give a bot work from main chat
+
+Type `@` in main chat and select a bot. Use the arrow keys and Enter or Tab, or select a name with the pointer. Press Escape to close the list. You can also type the full name.
+
+Nod reads your message first. For example, after you discuss a trip, write “Have @Scout check those flights.” Nod uses the conversation to explain the job to Scout. “Rename @Scout to Atlas” changes the name instead. Nod can also assign work when it clearly matches a bot's job. If the match is unclear, Nod handles it.
+
+Each assignment is a saved task in both chats. Select **Needs you** to open the question in the bot's chat. The bot posts its answer in both chats. Reply to the task or its answer in main chat to continue. If you continue a finished task in the bot's chat, the new answer stays there.
+
+For one combined answer, try “Have @Scout check flights and @Penny check my budget, then compare the options.” Nod posts one message in main chat for the combined task. Each bot keeps its report in its own chat. If you stop one assignment, Nod uses the other results. If you stop the combined task, Nod stops all its open assignments.
+
+To stop one task, open it and select **Stop**. “Stop @Scout” stops all of Scout's current work, including work you started in Scout's chat. **Stop** in main chat stops Nod and its assignments. It leaves independent bot work and future schedules alone.
+
+## Send a draft manually
+
+Bots don't assign work to each other. When a bot or Nod writes something another bot should work on, such as a draft for your writing bot, it shows the text with a **Send to** button in that bot's avatar and color. Select it to send the text in that bot's chat as your message without leaving this chat; the button then becomes **Sent to**, which opens that chat when you want to check on it. If that bot is waiting for your answer in its own chat, Nod asks you to answer there first instead of sending over it. Read the text first: once sent, it counts as your words, like anything you type. If you keep talking here instead of sending it, the button hides. `/clear` works in Nod's chat only.
 
 ## What each bot owns
 
@@ -47,4 +61,4 @@ Right-click it in the sidebar and select **Remove**, or select **Remove** at the
 
 ## What stays with Nod
 
-Telegram and WhatsApp stay with Nod. Every action a bot takes goes through the same trust check, payments and sign-ins come to you for approval, and no bot sees a saved password, code or card. A "yes" in one chat can't approve what another chat asked.
+On [Telegram and WhatsApp](/use/channels/), you can tag bots in messages to Nod. Every action a bot takes goes through the same trust check, payments and sign-ins come to you for approval, and no bot sees a saved password, code or card. A "yes" in one chat can't approve what another chat asked.

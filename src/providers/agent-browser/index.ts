@@ -786,7 +786,8 @@ export function createAgentBrowserComputer(options: {
         '--download-path',
         incomingDownloads,
         '--args',
-        '--disable-quic,--force-webrtc-ip-handling-policy=disable_non_proxied_udp,--disable-background-networking,--disable-crash-reporter,--disable-breakpad,--disable-gpu-rasterization,--enable-unsafe-swiftshader,--disable-blink-features=AutomationControlled,--disable-features=BackForwardCache,--disable-background-timer-throttling,--disable-renderer-backgrounding,--disable-backgrounding-occluded-windows' +
+        '--disable-quic,--force-webrtc-ip-handling-policy=disable_non_proxied_udp,--disable-background-networking,--disable-crash-reporter,--disable-breakpad,--disable-blink-features=AutomationControlled,--disable-features=BackForwardCache,--disable-background-timer-throttling,--disable-renderer-backgrounding,--disable-backgrounding-occluded-windows' +
+          (platform === 'linux' ? ',--disable-gpu-rasterization,--enable-unsafe-swiftshader' : '') +
           `,--disk-cache-dir=${cacheRoot},--disk-cache-size=67108864` +
           (locale ? `,--accept-lang=${locale}` : '') +
           (sandbox ? '' : ',--no-sandbox') +
@@ -1384,7 +1385,7 @@ export function createAgentBrowserComputer(options: {
             });
           await command(
             state,
-            { action: 'navigate', url: url.href },
+            { action: 'navigate', url: url.href, waitUntil: 'domcontentloaded' },
             { signal, readOnly: mode?.reopen },
           );
           state.saved.navigationFailed = false;

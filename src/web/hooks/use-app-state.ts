@@ -213,6 +213,10 @@ export function useAppState(accountId?: string) {
           }
           if (data.type === 'trace' && typeof data.turnId === 'string')
             window.dispatchEvent(new CustomEvent('nod:trace', { detail: { turnId: data.turnId } }));
+          if (data.type === 'chrome') {
+            pageDataCache.revalidateActive('/api/chrome-browser');
+            window.dispatchEvent(new CustomEvent('nod:chrome'));
+          }
           if (data.type === 'refresh') {
             pageDataCache.revalidateActive();
             const expected = data.eventRevision;

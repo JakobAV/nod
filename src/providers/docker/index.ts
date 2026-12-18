@@ -131,7 +131,7 @@ finally:
 `;
 
 const daemonUnavailable =
-  /cannot connect to the docker daemon|is the docker daemon running|error during connect|write eof|connection refused|container .* is not running|no such container|container .* is restarting/i;
+  /cannot connect to the docker daemon|failed to connect to the docker api|is the docker daemon running|error during connect|runtime unavailable\b|(?:write|unexpected) eof|\b(?:EPIPE|ECONNRESET)\b|connection (?:refused|reset by peer)|container .* is not running|no such container|container .* is restarting/i;
 const daemonRecoveryTimeoutMs = 15_000;
 const daemonRecoveryIntervalMs = 250;
 
@@ -172,7 +172,8 @@ export function createDockerWorkspace(options: {
               if (
                 signal?.aborted ||
                 remaining <= 0 ||
-                !daemonUnavailable.test(cause instanceof Error ? cause.message : String(cause))
+                !(cause instanceof WorkspaceCommandError && cause.uncertain) ||
+                !daemonUnavailable.test(cause.message)
               )
                 throw cause;
               if (ready) await ready(signal);

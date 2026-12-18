@@ -20,6 +20,7 @@ import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
+import { chromeRequestArgs, isChromeAction } from './chrome-browser.ts';
 import { computerRequestArgs, isComputerAction } from './computer-use.ts';
 import { createErrorRedactor } from './redaction.ts';
 import type { CaptureAnalytics } from './analytics.ts';
@@ -304,7 +305,7 @@ export async function turnOrigin(turnId: string) {
   }
 }
 
-export async function turnStartedSideEffect(turnId: string) {
+export async function turnStartedSideEffect(turnId: string, replies = true) {
   return Boolean(
     (
       await pool.query<{ started: boolean }>(
@@ -312,10 +313,10 @@ export async function turnStartedSideEffect(turnId: string) {
            EXISTS (SELECT 1 FROM turns WHERE id=$1 AND owner_id=$2 AND outside_action_at IS NOT NULL)
            OR EXISTS (SELECT 1 FROM approvals WHERE owner_id=$2 AND (turn_id=$1 OR execution_turn_id=$1)
              AND status IN ('pending','confirmed','executing','uncertain','completed','declined','expired'))
-           OR EXISTS (SELECT 1 FROM tasks WHERE owner_id=$2 AND turn_id=$1)
-           OR EXISTS (SELECT 1 FROM messages WHERE owner_id=$2 AND turn_id=$1 AND role='assistant')
+           OR ($3 AND EXISTS (SELECT 1 FROM tasks WHERE owner_id=$2 AND turn_id=$1))
+           OR ($3 AND EXISTS (SELECT 1 FROM messages WHERE owner_id=$2 AND turn_id=$1 AND role='assistant'))
            AS started`,
-        [turnId, ownerId],
+        [turnId, ownerId, replies],
       )
     ).rows[0]?.started,
   );
@@ -426,7 +427,9 @@ export async function createApprovals(
       ? ['version']
       : isComputerAction(action)
         ? computerRequestArgs
-        : [];
+        : isChromeAction(action)
+          ? chromeRequestArgs
+          : [];
     const loose = ignored.length > 0;
     let details = options.details ? JSON.stringify(options.details) : undefined;
     turn = { ...turn };

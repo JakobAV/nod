@@ -27,6 +27,7 @@ import { usePageData } from '../hooks/use-page-data';
 import { api, errorMessage } from '../lib/api';
 import { navigate } from '../lib/navigation';
 import {
+  browserDateFormat,
   dayKey,
   formatDayLabel,
   formatNumber,
@@ -72,8 +73,13 @@ function saveLimits(body: { monthlyUsd?: number | null; preparationUsd?: number 
   return api('/api/trust/limit', { method: 'PUT', body: JSON.stringify(body) });
 }
 
-function Chart({ month, limit }: { month: TrustView['month']; limit: number | undefined }) {
+function useMonthFormat(month: TrustView['month']) {
   const format = useDateFormat();
+  return month.timeZone ? browserDateFormat(format, month.timeZone) : format;
+}
+
+function Chart({ month, limit }: { month: TrustView['month']; limit: number | undefined }) {
+  const format = useMonthFormat(month);
   const count = Math.max(1, Math.min(month.daily.length, Math.ceil(month.elapsedDays)));
   const [selected, setSelected] = useState(count - 1);
   const current = Math.min(selected, count - 1);
@@ -179,8 +185,8 @@ function Chart({ month, limit }: { month: TrustView['month']; limit: number | un
 }
 
 function Month({ view }: { view: TrustView }) {
-  const format = useDateFormat();
   const { month, limit } = view;
+  const format = useMonthFormat(month);
   const pace = month.spentUsd / Math.max(month.elapsedDays, 1);
   const crossing =
     limit && !limit.reached && month.forecastUsd > limit.monthlyUsd && pace > 0
@@ -312,8 +318,8 @@ function UsageSummary({
   plan?: string;
   onSaved(): void;
 }) {
-  const format = useDateFormat();
   const { month, limit } = view;
+  const format = useMonthFormat(month);
   const name = new Date(month.start).toLocaleDateString(format.locale, {
     month: 'long',
     timeZone: format.timeZone,

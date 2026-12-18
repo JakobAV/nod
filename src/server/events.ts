@@ -14,8 +14,9 @@ type DeltaEvent = {
 };
 type ActivityEvent = { type: 'activity'; ownerId: string; items: Activity[] };
 type TraceEvent = { type: 'trace'; ownerId: string; turnId: string };
+type ChromeEvent = { type: 'chrome'; ownerId: string };
 export type ServerEvent =
-  { type: 'refresh' } | { type: 'working' } | DeltaEvent | ActivityEvent | TraceEvent;
+  { type: 'refresh' } | { type: 'working' } | DeltaEvent | ActivityEvent | TraceEvent | ChromeEvent;
 
 export const events = new EventEmitter<{ event: [ServerEvent] }>();
 events.setMaxListeners(50);

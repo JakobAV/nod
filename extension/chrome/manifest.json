@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Nod for Chrome",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsr/km9lySGE8laroOOPhAt97pFHwDwOu4FkoZ9ObIrl67EmvAnvTkZyE4zgVvyiNLulVNlh8MydkCDyB3TKMTHaecyp9WT+i+i2ArqPB51VJ4Pwsc00thZ69H9NbyYTE7mDiB3u9bwqMP70aXIlkfdBi1XKkktqI1PSuWhsMyc20GgYTb3vPxWe1g/ha3vocLfZTRC/m3xiEHCz/JMMTIOVHp19XUUG+vZA+bxGcDIS2S5g2J13w2upCNTR6WbCSfRZdAYlnnmCBpAiIBeUlpbA97UAinGu+Bc2dA2jlhu6j/KgNLjco4TTIkUhQqsw7FIkasMp5B2484vxKYFaq+wIDAQAB",
+  "description": "Connect your Chrome browser to Nod Desktop for signed-in web tasks.",
+  "permissions": [
+    "nativeMessaging",
+    "tabs",
+    "tabGroups",
+    "scripting",
+    "activeTab",
+    "storage",
+    "webNavigation"
+  ],
+  "host_permissions": ["https://*/*", "http://*/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Nod for Chrome",
+    "default_popup": "popup.html"
+  }
+}

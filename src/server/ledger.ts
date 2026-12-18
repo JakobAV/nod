@@ -33,6 +33,7 @@ import { becauseOf, type TrustBasis } from './trust-basis.ts';
 import { workKindSql, workOriginSql } from './turn-chain.ts';
 import { recordedAction, toolTitle } from './action-presentation.ts';
 import { workspaceCommandsSql, workspaceCommand } from './workspace-commands.ts';
+import { createTimeZoneFunction, ownerTimeZoneSql as zone } from './preferences.ts';
 import { formattingLocale, localeRegion, timeZoneRegion } from '../shared/date-locale.ts';
 import type { UsageReport } from './usage-report.ts';
 import { afterCommit, transaction } from './transaction.ts';
@@ -71,7 +72,6 @@ export const limitsInput = z
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Choose a limit to change.');
 
-const zone = `COALESCE((SELECT time_zone FROM preferences WHERE owner_id=$1),'UTC')`;
 const monthStart = `(date_trunc('month', now() AT TIME ZONE ${zone}) AT TIME ZONE ${zone})`;
 const spentThisMonth = `COALESCE((SELECT sum(cost_usd::text::numeric) FROM model_usage WHERE owner_id=$1 AND created_at>=${monthStart}),0)::float8`;
 const pageSize = 30;
@@ -347,7 +347,8 @@ export function createLedger({
     ExecutionScope & Pick<AgentSessionOptions, 'onEvent'>
   >();
   async function initialize() {
-    await pool.query(`CREATE TABLE IF NOT EXISTS model_usage (
+    await pool.query(`${createTimeZoneFunction}
+    CREATE TABLE IF NOT EXISTS model_usage (
       id text PRIMARY KEY, owner_id text NOT NULL, turn_id uuid REFERENCES turns(id) ON DELETE SET NULL,
       cost_usd double precision, created_at timestamptz NOT NULL DEFAULT now()
     );
@@ -1310,7 +1311,7 @@ export function createLedger({
            usage_window.month_plan,
            usage_window.unpriced,
            usage_window.plan_usage,
-           ${monthStart} AS start,
+           ${monthStart} AS start, ${zone} AS zone,
            extract(day FROM date_trunc('month', now() AT TIME ZONE ${zone}) + interval '1 month - 1 day')::int AS days,
            extract(day FROM now() AT TIME ZONE ${zone})::int AS today,
            extract(epoch FROM now()-${monthStart})::float8/86400 AS elapsed
@@ -1375,6 +1376,7 @@ export function createLedger({
       },
       month: {
         start: row.start.toISOString(),
+        timeZone: row.zone,
         days: row.days,
         elapsedDays: elapsed,
         spentUsd: spent,

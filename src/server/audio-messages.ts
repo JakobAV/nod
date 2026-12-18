@@ -35,6 +35,17 @@ export const messageInput = z
     replyQuote: z.string().trim().min(1).max(4000).optional(),
     seenMessageId: z.uuid().optional(),
     botId: z.uuid().optional(),
+    mentions: z
+      .array(
+        z.strictObject({
+          botId: z.uuid(),
+          name: z.string().min(1).max(100),
+          offset: z.number().int().nonnegative(),
+          displayOffset: z.number().int().nonnegative().optional(),
+        }),
+      )
+      .max(100)
+      .optional(),
     clientMessageId: z.uuid().optional(),
     threadId: z.uuid().optional(),
     chatClearedAt: z.iso.datetime().nullable().optional(),

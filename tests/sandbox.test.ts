@@ -1379,7 +1379,7 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
       403,
     );
     const { connect } = await import('node:net');
-    const attach = (body: unknown) =>
+    const attach = (body: unknown, split = false) =>
       new Promise<{ head: string; stream: ReturnType<typeof connect> }>((resolve, reject) => {
         const stream = connect(address.port, '127.0.0.1');
         const payload = JSON.stringify(body);
@@ -1391,14 +1391,19 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
           stream.off('data', read);
           resolve({ head, stream });
         });
-        stream.write(
-          `POST /v1.44/exec/${executionId}/start HTTP/1.1\r\nHost: docker\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(payload)}\r\n\r\n${payload}`,
-        );
+        const headers = `POST /v1.44/exec/${executionId}/start HTTP/1.1\r\nHost: docker\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(payload)}\r\n\r\n`;
+        if (split) {
+          stream.write(headers + payload.slice(0, 5));
+          setTimeout(() => stream.write(payload.slice(5)), 20);
+        } else stream.write(headers + payload);
       });
     const refused = await attach({ Detach: true, Tty: false });
     assert.match(refused.head, /^HTTP\/1\.1 403 /);
     refused.stream.destroy();
-    const attached = await attach({ Detach: false, Tty: false });
+    const rejected = await attach({ Detach: false, Tty: true }, true);
+    assert.match(rejected.head, /^HTTP\/1\.1 403 /);
+    rejected.stream.destroy();
+    const attached = await attach({ Detach: false, Tty: false }, true);
     assert.match(attached.head, /^HTTP\/1\.1 101 /);
     assert.equal(forwarded.at(-1)!.path, `/v1.44/exec/${executionId}/start`);
     proxy.closeAllConnections();
@@ -3654,6 +3659,13 @@ test('sandbox file tools reject Windows host paths and direct callers to the loc
 
 test('docker workspace polls through transient daemon or container restarts without weakening process fencing', async (t) => {
   for (const failure of [
+    ...[
+      'failed to connect to the docker API at unix:///fixture.sock',
+      'Error response from daemon: Runtime unavailable.',
+      'unexpected EOF',
+      'write EPIPE',
+      'read: connection reset by peer',
+    ].map((stop) => ({ initial: 'unexpected EOF', stop, withReady: true })),
     {
       initial:
         'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n',

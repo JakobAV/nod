@@ -78,6 +78,7 @@ export interface TrustView extends TrustPage {
   week: { things: number; actions: number; spentUsd: number; planUsd: number };
   month: {
     start: string;
+    timeZone?: string;
     days: number;
     elapsedDays: number;
     spentUsd: number;

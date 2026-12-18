@@ -42,6 +42,7 @@ import { applyOpenRouterReportedCost } from '@earendil-works/pi-ai/utils/openrou
 import {
   appConfirmation,
   ContextLimitError,
+  InvalidToolCallsError,
   ModelRequestError,
   PreparationLimitError,
   type AgentEvent,
@@ -9712,6 +9713,26 @@ test('the live line shows a model retry and the text before a tool call while th
         send({ role: 'assistant', content: 'Partial synthetic update.' });
         return response.end();
       }
+      if (requests === 5) {
+        send({
+          role: 'assistant',
+          tool_calls: [
+            {
+              index: 0,
+              id: 'fixture-loop',
+              type: 'function',
+              function: { name: 'bash', arguments: '{' },
+            },
+          ],
+        });
+        for (const size of [2500, 2000])
+          send({ tool_calls: [{ index: 0, function: { arguments: ' '.repeat(size) } }] });
+        send({
+          tool_calls: [{ index: 0, function: { arguments: '"command":"fixture-must-not-run"}' } }],
+        });
+        send({}, 'tool_calls');
+        return response.end('data: [DONE]\n\n');
+      }
       if (requests > 3) {
         send({ role: 'assistant', content: 'The synthetic notes are read.' });
         send({}, 'stop');
@@ -9789,6 +9810,24 @@ test('the live line shows a model retry and the text before a tool call while th
   assert.equal(released, 'step');
   assert.equal(scripts.filter((script) => script.includes('fixture-read-notes')).length, 1);
   assert.equal(requests, 4);
+  await assert.rejects(
+    runtime.runTurn({
+      ...context(directory),
+      sessionId: 'fixture-live-line',
+      turnId: randomUUID(),
+      prompt: 'Test the interrupted tool stream.',
+    }),
+    InvalidToolCallsError,
+  );
+  assert.equal(requests, 5);
+  assert.ok(!scripts.some((script) => script.includes('fixture-must-not-run')));
+  await runtime.runTurn({
+    ...context(directory),
+    sessionId: 'fixture-live-line',
+    turnId: randomUUID(),
+    prompt: 'Read the next synthetic request.',
+  });
+  assert.equal(requests, 6);
   assert.equal(exposedTools.has('set_status'), false);
   assert.ok(emitted.find(([type]) => type === 'retry')?.[1].includes(definition.choice.name));
 });

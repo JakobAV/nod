@@ -18,7 +18,7 @@ import {
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { Readable, Transform, Writable } from 'node:stream';
+import { Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { createGunzip } from 'node:zlib';
@@ -740,7 +740,7 @@ export async function installRuntimeArchive({
   }).done;
 }
 
-export function timeLeft(span = 45_000) {
+function timeLeft(span = 45_000) {
   const samples = [];
   return (fetched, remaining) => {
     const now = Date.now();
@@ -755,12 +755,14 @@ export function timeLeft(span = 45_000) {
 export async function resumableDownload(
   url,
   path,
-  { bytes, fetch: request = fetch, signal, save = true, onData = () => {} },
+  { bytes, fetch: request = fetch, signal, save = true, onData = () => {}, onEnd = () => {} },
 ) {
   const metadata = save ? await lstat(path).catch(() => undefined) : undefined;
   const start = metadata?.isFile() && metadata.size < bytes ? metadata.size : 0;
   if (!start) await rm(path, { force: true });
   let interrupted = false;
+  let reused = 0;
+  const estimate = timeLeft();
   async function respond(ranged) {
     let response;
     for (let redirects = 0; redirects <= 3; redirects++) {
@@ -781,9 +783,15 @@ export async function resumableDownload(
     }
     return response;
   }
-  async function* network() {
+  async function* stream({ signal: reading }) {
+    let file;
+    let response;
+    let reader;
+    let incoming;
+    const cancel = () => reader?.cancel().catch(() => {});
+    reading.addEventListener('abort', cancel, { once: true });
     try {
-      let response = await respond(start > 0);
+      response = await respond(start > 0);
       const resumed =
         response?.status === 206 &&
         response.headers.get('content-range') === `bytes ${start}-${bytes - 1}/${bytes}`;
@@ -792,39 +800,66 @@ export async function resumableDownload(
         response = await respond(false);
       }
       if (!response?.ok || !response.body || (response.status === 206 && !resumed)) {
-        await response?.body?.cancel();
-        throw Object.assign(new Error('The Nod download is unavailable. Try again.'), {
+        const reason = response?.ok ? 'returned invalid data' : 'failed';
+        throw Object.assign(new Error(`The Nod download ${reason} (HTTP ${response?.status}).`), {
           status: response?.status,
         });
       }
-      let skip = resumed ? 0 : start;
-      for await (const chunk of response.body) {
+      reader = response.body.getReader();
+      reused = resumed ? start : 0;
+      let received = reused;
+      async function next() {
+        const { done, value } = await reader.read().catch((error) => {
+          interrupted = true;
+          throw error;
+        });
+        if (done) return;
         onData();
-        const data = chunk.subarray(Math.min(skip, chunk.length));
-        skip -= chunk.length - data.length;
-        if (data.length) yield data;
+        received += value.length;
+        if (received > bytes) throw new Error('The Nod download is larger than expected.');
+        if (save && !file) {
+          if (start && !reused) await rm(path, { force: true });
+          file = await open(path, reused ? 'a' : 'wx', 0o600);
+        }
+        await file?.appendFile(value);
+        return value;
       }
+      if (reused) {
+        let offset = 0;
+        let saved = reused;
+        async function saveAhead() {
+          while (offset < saved) {
+            const chunk = await next();
+            if (!chunk || offset === saved) return chunk;
+            saved = received;
+          }
+        }
+        incoming = saveAhead();
+        incoming.catch(() => {});
+        while (offset < saved) {
+          const end = saved;
+          yield* createReadStream(path, { start: offset, end: end - 1, signal: reading });
+          offset = end;
+        }
+        const pending = await incoming;
+        if (pending) yield pending;
+      }
+      for (let chunk; (chunk = await next());) yield chunk;
     } catch (error) {
-      interrupted = true;
+      interrupted = !reading.aborted && (!reader || interrupted);
+      if (!reader) await response?.body?.cancel().catch(() => {});
       throw error;
-    }
-  }
-  async function* whole() {
-    let file;
-    try {
-      if (start) yield* createReadStream(path, { end: start - 1, signal });
-      for await (const chunk of network()) {
-        if (save) file ??= await open(path, 'a', 0o600);
-        await file?.appendFile(chunk);
-        yield chunk;
-      }
     } finally {
+      reading.removeEventListener('abort', cancel);
+      await cancel();
+      await incoming?.catch(() => {});
       await file?.close();
+      onEnd();
     }
   }
   return {
-    start,
-    stream: Readable.from(whole(), { objectMode: false }),
+    secondsLeft: (received) => estimate(Math.max(0, received - reused), bytes - received),
+    stream,
     interrupted: () => interrupted || Boolean(signal?.aborted),
   };
 }
@@ -860,7 +895,6 @@ function downloadRuntime(release, options) {
     throw new Error('The Nod runtime download address is invalid.');
   const partial = `${root}.${release.archive.sha256.slice(0, 12)}.download`;
   const total = release.archive.bytes;
-  const estimate = timeLeft();
   let download;
   const assets = unpackRuntime(
     release,
@@ -876,8 +910,8 @@ function downloadRuntime(release, options) {
         signal: downloadSignal,
         save,
         onData: alive,
+        onEnd: () => clearTimeout(timer),
       });
-      download.stream.once('end', () => clearTimeout(timer));
       return download.stream;
     },
     {
@@ -885,11 +919,7 @@ function downloadRuntime(release, options) {
       failure: 'The Nod runtime download did not complete. Try again.',
       onStatus: (value) => {
         if (!download || !Number.isFinite(value.progress)) return onStatus(value);
-        const received = value.progress * total;
-        onStatus({
-          ...value,
-          secondsLeft: estimate(Math.max(0, received - download.start), total - received),
-        });
+        onStatus({ ...value, secondsLeft: download.secondsLeft(value.progress * total) });
       },
       onBytes: alive,
       finish: async (error) => {

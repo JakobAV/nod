@@ -20,6 +20,7 @@ export function fileName(name: string) {
 const mimeTypes: Record<string, string> = {
   '.txt': 'text/plain',
   '.md': 'text/markdown',
+  '.markdown': 'text/markdown',
   '.csv': 'text/csv',
   '.json': 'application/json',
   '.vcf': 'text/vcard',

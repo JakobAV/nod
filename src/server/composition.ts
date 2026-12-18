@@ -72,8 +72,10 @@ import { privateEmailResult } from './integration-result.ts';
 import { createMailCheck } from './mail-check.ts';
 import type { CredentialKeyStore } from '../ports/key-store.ts';
 import type { Trash } from '../ports/trash.ts';
+import type { ChromeBridge } from '../ports/chrome.ts';
 import type { DesktopControl } from '../ports/desktop.ts';
 import { desktopTrash } from '../providers/trash.ts';
+import { chromeControl } from '../providers/chrome.ts';
 import { desktopControl } from '../providers/desktop.ts';
 import type { KeepAwake } from '../ports/keep-awake.ts';
 import { desktopKeepAwake } from '../providers/keep-awake.ts';
@@ -104,6 +106,7 @@ import { createDiscoveredOAuth } from '../providers/discovered/oauth.ts';
 import { createDiscoveredConnections } from './discovered-connections.ts';
 import { bundledApps } from './app-catalog.ts';
 import { createLocalFiles, isLocalFilesAction } from './local-files.ts';
+import { createChromeBrowser, isChromeAction } from './chrome-browser.ts';
 import { createComputerUse, isComputerAction } from './computer-use.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
 import { createDockerWorkspace } from '../providers/docker/index.ts';
@@ -160,7 +163,7 @@ import {
 } from './owner-instructions.ts';
 import { localArtifacts } from './artifacts.ts';
 import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
-import { createChannels } from './channels.ts';
+import { channelReplyBot, createChannels } from './channels.ts';
 import { channelConnected, createPhoneOffer } from './phone-offer.ts';
 import { createSleepNotice } from './sleep-notice.ts';
 import { createChannelSettings, managedChannelEnvironment } from './channel-settings.ts';
@@ -227,6 +230,8 @@ import {
   runningTurnFence,
   startThreadWorkers,
   stopSignal,
+  abortTurns,
+  stopThread,
   stopThreadWorkers,
   sweepTurns,
   turnStreamedReply,
@@ -272,6 +277,7 @@ export interface ApplicationAdapters {
   keyStore: CredentialKeyStore;
   trash?: Trash;
   desktop?: DesktopControl;
+  chrome?: ChromeBridge;
   keepAwake?: KeepAwake;
   localFilesHome?: string;
   memoryCurator?: MemoryCurator;
@@ -747,6 +753,7 @@ export function createDefaultAdapters(
     }),
     trash: desktopMode ? desktopTrash() : undefined,
     desktop: desktopMode ? desktopControl() : undefined,
+    chrome: desktopMode ? chromeControl() : undefined,
     keepAwake: desktopMode ? desktopKeepAwake() : undefined,
     workspace: createDockerWorkspace({
       container: env.WORKSPACE_CONTAINER || 'nod-workspace',
@@ -1653,6 +1660,12 @@ async function initializeApplication(
   const previews = adapters.linkPreviews;
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
   const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
+  const chromeBrowser = createChromeBrowser(pool, ownerId, {
+    chrome: adapters.chrome,
+    stopTurns: async (turnIds) => {
+      abortTurns(turnIds);
+    },
+  });
   const localFiles = createLocalFiles(pool, ownerId, {
     dataRoot,
     home: adapters.localFilesHome,
@@ -1891,6 +1904,21 @@ async function initializeApplication(
           ),
           { notRun: true },
         );
+      if (isChromeAction(action)) {
+        const result = await chromeBrowser.execute(
+          { threadId: provenance.threadId, turnId: provenance.turnId },
+          action,
+          args,
+          provenance.signal,
+        );
+        await ledger.action(
+          provenance.turnId,
+          action,
+          provenance.basis ?? { kind: 'approved' },
+          actionTarget(action, args, provenance.details),
+        );
+        return result;
+      }
       if (isComputerAction(action)) {
         const result = await computerUse.execute(
           { threadId: provenance.threadId, turnId: provenance.turnId },
@@ -2094,7 +2122,8 @@ async function initializeApplication(
         ['NOD_browser', 'NOD_vault_allow', 'NOD_bug_report_send', 'NOD_workspace_command'].includes(
           action,
         ) ||
-        isComputerAction(action)
+        isComputerAction(action) ||
+        isChromeAction(action)
       )
         return;
       if (action === 'NOD_limits_update') limitsInput.parse(args);
@@ -3062,8 +3091,39 @@ async function initializeApplication(
       },
       localFiles: localFiles.available,
       computerUse: computerUse.available,
+      chromeBrowser: chromeBrowser.available,
+      endTurn: (turnId) => chromeBrowser.endTurn(turnId),
       integration: async (turn, action, args, options) => {
         if (action === 'CONNECTED_HTTP') args = structuredClone(args);
+        if (isChromeAction(action)) {
+          const prepared = await chromeBrowser.prepare(turn, action, args, options.signal);
+          if (!chromeBrowser.needsCheck(action)) {
+            await options.admit?.(false, true);
+            return chromeBrowser.execute(turn, action, prepared, options.signal);
+          }
+          const verdict = await trust.check(
+            turn,
+            action,
+            chromeBrowser.checked(action, prepared),
+            options.signal,
+          );
+          await options.admit?.(verdict.confirm);
+          return approvals.request(turn, action, prepared, {
+            allowed: !verdict.confirm,
+            signal: options.signal,
+            run: async () => {
+              const result = await chromeBrowser.execute(turn, action, prepared, options.signal);
+              await ledger.action(
+                turn.turnId,
+                action,
+                verdict.confirm ? { kind: 'approved' } : verdict.basis,
+                actionTarget(action, prepared),
+              );
+              return result;
+            },
+            details: verdict.confirm ? { reason: verdict.reason } : {},
+          });
+        }
         if (isComputerAction(action)) {
           if (action === 'COMPUTER_KEEP_OUT') {
             await options.admit?.(false);
@@ -3128,6 +3188,7 @@ async function initializeApplication(
         };
         const turnAlreadyCommitted = async () =>
           turnStreamedReply(turn.turnId) || (await turnStartedSideEffect(turn.turnId));
+        const scheduledRunActed = () => turnStartedSideEffect(turn.turnId, false);
         const executeApp = async (
           input: Record<string, unknown>,
           binding: string | undefined,
@@ -3186,7 +3247,7 @@ async function initializeApplication(
             if (
               !refusal.coded ||
               hasWorkspaceFiles(input) ||
-              (await turnAlreadyCommitted()) ||
+              (await scheduledRunActed()) ||
               !(await confirmReadRetryIsReadOnly(input, options.signal, false))
             )
               throw unresolved;
@@ -3200,7 +3261,7 @@ async function initializeApplication(
               await withTurnLock(
                 { turnId: turn.turnId, signal: options.signal, fenceToken: scheduledFence },
                 async () => {
-                  if (await turnAlreadyCommitted()) throw unresolved;
+                  if (await scheduledRunActed()) throw unresolved;
                 },
               );
             };
@@ -3482,6 +3543,7 @@ async function initializeApplication(
   integrations.registerRoutes(app);
   localFiles.registerRoutes(app);
   computerUse.registerRoutes(app);
+  chromeBrowser.registerRoutes(app);
   personal.registerRoutes(app);
   scheduleIdeas.registerRoutes(app);
   phoneOffer.registerRoutes(app);
@@ -3550,6 +3612,8 @@ async function initializeApplication(
     const messaging = setup
       ? await setup.create(await channelSettings!.environment())
       : adapters.messaging!;
+    const relayBot = (channel: string, id?: string, client: Pick<typeof pool, 'query'> = pool) =>
+      channelReplyBot(client, ownerId, channel, id);
     channels = await createChannels(pool, {
       admission,
       ownerId,
@@ -3633,6 +3697,7 @@ async function initializeApplication(
       ) =>
         (
           await userMessages.submit(text, attachments, {
+            botId: await relayBot(channel, replyToMessageId, client),
             sourceId,
             channel,
             client,
@@ -3645,11 +3710,16 @@ async function initializeApplication(
         ).turnId,
       stopSignal,
       messageAccepted: ownerMessageAccepted,
-      answer: (text, channel, replyToMessageId) =>
-        userMessages.answer(text, { channel, replyToMessageId }),
+      answer: async (text, channel, replyToMessageId) =>
+        userMessages.answer(text, {
+          channel,
+          replyToMessageId,
+          botId: await relayBot(channel, replyToMessageId),
+        }),
       acceptApproval: async (client, input) => {
         const { threadId, messageId, approvalId, approved, channel, label, stopSignal } = input;
         await userMessages.submit(label ?? (approved ? 'Approve' : 'Cancel'), [], {
+          botId: await relayBot(channel, messageId, client),
           client,
           threadId,
           channel,
@@ -3661,6 +3731,7 @@ async function initializeApplication(
       acceptInteraction: async (client, input) =>
         (
           await userMessages.submit(input.text, [], {
+            botId: await relayBot(input.channel, input.replyToMessageId, client),
             threadId: input.threadId,
             sourceId: input.sourceId,
             channel: input.channel,

@@ -31,7 +31,15 @@ import {
   downloadFile,
   readDownload,
 } from '../src/providers/agent-browser/downloads.ts';
-import { fileBytes } from '../src/shared/files.ts';
+import { fileBytes, fileMimeType } from '../src/shared/files.ts';
+import {
+  applyCsvEdits,
+  applyWorkbookEdits,
+  cellKey,
+  formatExcelDate,
+  hasUnsupportedXlsxParts,
+  isValidUtf8,
+} from '../src/web/lib/sheet-edit.ts';
 import { createComposioFiles } from '../src/providers/composio/downloads.ts';
 import {
   createContainerBrowserComputer,
@@ -1204,3 +1212,278 @@ test('Composio file links that are private, insecure, rebinding or oversized are
       }),
     );
 });
+
+test('spreadsheet edits preserve full CSV and XLSX workbooks, quoting, types and markdown MIME', async () => {
+  assert.equal(fileMimeType('notes.markdown'), 'text/markdown');
+  const csvSource =
+    '\uFEFFitem;qty;note\n' +
+    Array.from({ length: 210 }, (_, index) => `row-${index};${index};ok`).join('\n');
+  const csvBytes = applyCsvEdits(
+    csvSource,
+    'budget.csv',
+    'text/csv',
+    new Map([
+      [cellKey(0, 1, 2), 'updated; "quoted"'],
+      [cellKey(0, 211, 0), 'appended'],
+      [cellKey(0, 0, 3), 'extra'],
+    ]),
+    1,
+    1,
+  );
+  const csvOut = new TextDecoder('utf-8', { ignoreBOM: true }).decode(csvBytes);
+  assert.equal(csvOut.startsWith('\uFEFF'), true);
+  const lines = csvOut.slice(1).split('\n');
+  assert.equal(lines.length, 212);
+  assert.equal(lines[0], 'item;qty;note;extra');
+  assert.equal(lines[1], 'row-0;0;"updated; ""quoted""";');
+  assert.equal(lines[205], 'row-204;204;ok;');
+  assert.equal(lines[211], 'appended;;;');
+
+  const { read, utils, write } = await import('@e965/xlsx');
+  const workbook = utils.book_new();
+  const budgetSheet = utils.aoa_to_sheet([
+    ['Name', 'Amount', 'Rate', 'Date', 'When', 'Time'],
+    ['Alpha', 10, 0.12, 46023, 46023.604166666664, 0.6041666666666666],
+    ['Beta', 20, 0.25, 46024, 46024.375, 0.375],
+  ]);
+  budgetSheet.C2.z = '0%';
+  budgetSheet.D2.z = 'm/d/yy';
+  budgetSheet.E2.z = 'm/d/yy h:mm';
+  budgetSheet.F2.z = 'h:mm AM/PM';
+  assert.equal(formatExcelDate(46023, 'm/d/yy'), '2026-01-01');
+  assert.equal(formatExcelDate(46023.604166666664, 'm/d/yy h:mm'), '2026-01-01 14:30');
+  assert.equal(formatExcelDate(0.6041666666666666, 'h:mm AM/PM'), '14:30');
+  utils.book_append_sheet(workbook, budgetSheet, 'Budget');
+  utils.book_append_sheet(workbook, utils.aoa_to_sheet([['Keep', 99]]), 'Notes');
+  const original = write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  assert.equal(await hasUnsupportedXlsxParts(original), false);
+  const edited = await applyWorkbookEdits(
+    original,
+    new Map([
+      [cellKey(0, 1, 1), '42.5'],
+      [cellKey(0, 2, 0), 'Gamma'],
+      [cellKey(0, 1, 2), '15%'],
+      [cellKey(0, 1, 3), '2026-03-15'],
+      [cellKey(0, 1, 4), '2026-03-15 16:45'],
+      [cellKey(0, 1, 5), '4:45 PM'],
+      [cellKey(0, 3, 1), '=== done'],
+    ]),
+    new Map([[0, 1]]),
+  );
+  const reopened = read(edited, { type: 'array', cellFormula: true, cellNF: true });
+  assert.deepEqual(reopened.SheetNames, ['Budget', 'Notes']);
+  assert.equal(reopened.Sheets.Budget.B2.t, 'n');
+  assert.equal(reopened.Sheets.Budget.B2.v, 42.5);
+  assert.equal(reopened.Sheets.Budget.A3.v, 'Gamma');
+  assert.equal(reopened.Sheets.Budget.C2.t, 'n');
+  assert.equal(reopened.Sheets.Budget.C2.v, 0.15);
+  assert.equal(reopened.Sheets.Budget.C2.z, '0%');
+  assert.equal(reopened.Sheets.Budget.D2.t, 'n');
+  assert.equal(reopened.Sheets.Budget.D2.z, 'm/d/yy');
+  assert.equal(formatExcelDate(reopened.Sheets.Budget.D2.v, 'm/d/yy'), '2026-03-15');
+  assert.equal(reopened.Sheets.Budget.E2.t, 'n');
+  assert.equal(reopened.Sheets.Budget.E2.z, 'm/d/yy h:mm');
+  assert.equal(formatExcelDate(reopened.Sheets.Budget.E2.v, 'm/d/yy h:mm'), '2026-03-15 16:45');
+  assert.equal(reopened.Sheets.Budget.F2.t, 'n');
+  assert.equal(reopened.Sheets.Budget.F2.z, 'h:mm AM/PM');
+  assert.equal(formatExcelDate(reopened.Sheets.Budget.F2.v, 'h:mm AM/PM'), '16:45');
+  assert.equal(reopened.Sheets.Budget.B4.t, 's');
+  assert.equal(reopened.Sheets.Budget.B4.v, '=== done');
+  assert.equal(reopened.Sheets.Budget.B4.f, undefined);
+  assert.equal(reopened.Sheets.Notes.A1.v, 'Keep');
+  assert.equal(reopened.Sheets.Notes.B1.v, 99);
+
+  const { zipSync } = await import('fflate');
+  const chartZip = zipSync({
+    'xl/worksheets/sheet1.xml': new TextEncoder().encode('<worksheet/>'),
+    'xl/charts/chart1.xml': new TextEncoder().encode('<chartSpace/>'),
+  });
+  assert.equal(await hasUnsupportedXlsxParts(chartZip.buffer as ArrayBuffer), true);
+  const cfZip = zipSync({
+    'xl/worksheets/sheet1.xml': new TextEncoder().encode(
+      '<worksheet><conditionalFormatting sqref="A1"/></worksheet>',
+    ),
+  });
+  assert.equal(await hasUnsupportedXlsxParts(cfZip.buffer as ArrayBuffer), true);
+
+  const offsetWb = utils.book_new();
+  utils.book_append_sheet(
+    offsetWb,
+    { B2: { t: 's', v: 'Name' }, C2: { t: 'n', v: 10 }, '!ref': 'B2:C2' },
+    'Offset',
+  );
+  const offsetBuf = write(offsetWb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  const offsetEdited = await applyWorkbookEdits(
+    offsetBuf,
+    new Map([[cellKey(0, 0, 0), 'TopLeft']]),
+  );
+  const offsetReopened = read(offsetEdited, { type: 'array' });
+  assert.equal(offsetReopened.Sheets.Offset['!ref'], 'A1:C2');
+  assert.equal(offsetReopened.Sheets.Offset.A1.v, 'TopLeft');
+  assert.equal(offsetReopened.Sheets.Offset.B2.v, 'Name');
+
+  const crlfEdited = applyCsvEdits(
+    'a,b\r\n1,2\r\n',
+    'win.csv',
+    'text/csv',
+    new Map([[cellKey(0, 1, 0), '9']]),
+  );
+  assert.equal(new TextDecoder().decode(crlfEdited), 'a,b\r\n9,2\r\n');
+
+  const hugeCsv = 'a,b\n' + '1,2\n'.repeat(150_000);
+  const hugeEdited = applyCsvEdits(
+    hugeCsv,
+    'huge.csv',
+    'text/csv',
+    new Map([[cellKey(0, 1, 0), '99']]),
+  );
+  assert.equal(new TextDecoder().decode(hugeEdited).startsWith('a,b\n99,2\n'), true);
+
+  assert.equal(isValidUtf8(new TextEncoder().encode('café').buffer as ArrayBuffer), true);
+  assert.equal(isValidUtf8(new Uint8Array([0x63, 0x61, 0x66, 0xe9]).buffer), false);
+
+  const bomRestored = applyCsvEdits(
+    'a,b\n1,2',
+    'bom.csv',
+    'text/csv',
+    new Map([[cellKey(0, 1, 0), '9']]),
+    0,
+    0,
+    true,
+  );
+  assert.deepEqual([...bomRestored.slice(0, 3)], [0xef, 0xbb, 0xbf]);
+
+  const trailingEmptyQuoted = applyCsvEdits(
+    'a\n""',
+    'single.csv',
+    'text/csv',
+    new Map([[cellKey(0, 0, 0), 'header']]),
+  );
+  assert.equal(new TextDecoder().decode(trailingEmptyQuoted), 'header\n');
+
+  const nativeDateWb = utils.book_new();
+  utils.book_append_sheet(
+    nativeDateWb,
+    {
+      A1: { t: 's', v: 'Date' },
+      A2: { t: 'd', v: new Date(Date.UTC(2026, 0, 1)), z: 'General' },
+      '!ref': 'A1:A2',
+    },
+    'Dates',
+  );
+  const nativeDateBuf = write(nativeDateWb, {
+    type: 'array',
+    bookType: 'xlsx',
+    cellDates: true,
+  }) as ArrayBuffer;
+  const nativeDateEdited = await applyWorkbookEdits(
+    nativeDateBuf,
+    new Map([[cellKey(0, 1, 0), '2026-04-20']]),
+  );
+  const nativeDateReopened = read(nativeDateEdited, { type: 'array', cellNF: true });
+  assert.equal(nativeDateReopened.Sheets.Dates.A2.t, 'n');
+  assert.equal(nativeDateReopened.Sheets.Dates.A2.z, 'yyyy-mm-dd');
+  assert.equal(
+    formatExcelDate(nativeDateReopened.Sheets.Dates.A2.v, nativeDateReopened.Sheets.Dates.A2.z),
+    '2026-04-20',
+  );
+});
+
+test(
+  'saveArtifactVersion enforces owner isolation, optimistic versioning and no-op preservation',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'nod-artifact-versions-'));
+    const schema = 'test_artifact_versions_' + randomUUID().replaceAll('-', '');
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const database = new pg.Pool({
+      connectionString: process.env.TEST_DATABASE_URL,
+      options: `-c search_path=${schema}`,
+    });
+    try {
+      await database.query(`
+        CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text NOT NULL);
+        CREATE TABLE artifacts(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid REFERENCES threads(id),
+          name text NOT NULL,mime_type text NOT NULL,size integer NOT NULL,storage_path text NOT NULL,
+          created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz,deleting_at timestamptz,
+          artifact_group_id uuid,artifact_version integer,artifact_title text,source_path text,artifact_type text);
+      `);
+      const thread = randomUUID();
+      await database.query('INSERT INTO threads VALUES($1,$2)', [thread, 'owner-one']);
+      const ownerOne = createArtifactService({
+        database,
+        ownerId: 'owner-one',
+        localRoot: join(root, 'owner-one'),
+      });
+      const ownerTwo = createArtifactService({
+        database,
+        ownerId: 'owner-two',
+        localRoot: join(root, 'owner-two'),
+      });
+      const initial = Buffer.from('a,b\n1,2\n');
+      const v1 = await ownerOne.storeArtifact(initial, 'sheet.csv', 'text/csv', thread);
+      await database.query("UPDATE artifacts SET expires_at=now()+interval '1 hour' WHERE id=$1", [
+        v1.id,
+      ]);
+
+      const noop = await ownerOne.saveArtifactVersion(v1.id, initial);
+      assert.equal(noop.id, v1.id);
+      assert.equal(noop.version, undefined);
+      const unpromoted = (
+        await database.query('SELECT artifact_group_id, expires_at FROM artifacts WHERE id=$1', [
+          v1.id,
+        ])
+      ).rows[0];
+      assert.equal(unpromoted.artifact_group_id, null);
+      assert.notEqual(unpromoted.expires_at, null);
+
+      const updatedBytes = Buffer.from('a,b\n1,9\n');
+      const v2 = await ownerOne.saveArtifactVersion(v1.id, updatedBytes);
+      assert.notEqual(v2.id, v1.id);
+      assert.equal(v2.version?.version, 2);
+      assert.equal((await ownerOne.readArtifact(v2.id)).toString(), 'a,b\n1,9\n');
+      const promoted = (
+        await database.query(
+          'SELECT artifact_group_id, artifact_version, expires_at FROM artifacts WHERE id=$1',
+          [v1.id],
+        )
+      ).rows[0];
+      assert.equal(promoted.artifact_group_id, v2.version?.id);
+      assert.equal(promoted.artifact_version, 1);
+      assert.equal(promoted.expires_at, null);
+
+      const versions = await ownerOne.readArtifactVersions(v2.version!.id);
+      assert.deepEqual(
+        versions.map((item) => item.version),
+        [2, 1],
+      );
+
+      const sameLatest = await ownerOne.saveArtifactVersion(v2.id, updatedBytes);
+      assert.equal(sameLatest.id, v2.id);
+      assert.equal((await ownerOne.readArtifactVersions(v2.version!.id)).length, 2);
+
+      await assert.rejects(
+        ownerOne.saveArtifactVersion(v1.id, Buffer.from('a,b\n1,3\n')),
+        (error: Error & { statusCode?: number }) => error.statusCode === 409,
+      );
+      await assert.rejects(
+        ownerTwo.saveArtifactVersion(v2.id, Buffer.from('a,b\n1,4\n')),
+        (error: Error & { statusCode?: number }) => error.statusCode === 404,
+      );
+      await assert.rejects(
+        ownerOne.saveArtifactVersion(v2.id, Buffer.alloc(0)),
+        (error: Error & { statusCode?: number }) => error.statusCode === 400,
+      );
+      await assert.rejects(
+        ownerOne.saveArtifactVersion(v2.id, Buffer.alloc(fileBytes + 1)),
+        (error: Error & { statusCode?: number }) => error.statusCode === 400,
+      );
+    } finally {
+      await database.end();
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);

@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { ChatBots } from '../lib/bots';
+import { BotAvatar } from './bot-avatar';
 import Markdown from 'react-markdown';
 import type { Schedule, Task } from '../../shared/contracts';
 import { taskHeadline, taskLabels } from '../../shared/task-status';
@@ -34,7 +36,9 @@ function today(value: string | null) {
 }
 
 export function sortWork(tasks: Task[], botId?: string) {
-  const own = tasks.filter((task) => (botId ? task.botId === botId : !task.botId));
+  const own = tasks.filter((task) =>
+    botId ? task.botId === botId : !task.botId || task.delegation,
+  );
   const open = own
     .filter((task) => !closed(task))
     .sort((a, b) => rank(a) - rank(b) || b.createdAt.localeCompare(a.createdAt));
@@ -61,18 +65,22 @@ export function StatusPill({ task }: { task: Task }) {
 }
 
 export function WorkRow({
+  assignedId,
   title,
   line,
   end,
   onOpen,
 }: {
+  assignedId?: string | null;
   title: string;
   line: string;
   end?: ReactNode;
   onOpen(): void;
 }) {
+  const assigned = useContext(ChatBots).find((b) => b.id === assignedId);
   return (
     <button type="button" className="work-row" onClick={onOpen}>
+      {assigned && <BotAvatar name={assigned.name} avatar={assigned.avatar} size="sm" paused />}
       <span className="work-row-text">
         <span className="work-row-title">{title}</span>
         {line && (
@@ -103,7 +111,9 @@ function scheduleTiming(schedule: Schedule, dateFormat: ReturnType<typeof useDat
         ? scheduleDate(schedule.runAt, schedule.timeZone, dateFormat)
         : 'One time'
       : scheduleLabel(schedule.cron ?? '', dateFormat);
-  return schedule.enabled ? timing : `Paused · ${timing}`;
+  return [!schedule.enabled && 'Paused', schedule.needsInstruction && 'Review instruction', timing]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function EmptyCard({
@@ -176,7 +186,10 @@ export function PanelWork({
             {work.open.slice(0, shown).map((task) => (
               <WorkRow
                 key={task.id}
-                title={task.title}
+                assignedId={!botId ? task.botId : null}
+                title={
+                  !botId && task.delegation ? `${task.delegation.name} · ${task.title}` : task.title
+                }
                 line={taskHeadline(task)}
                 end={<StatusPill task={task} />}
                 onOpen={() => onOpen({ kind: 'task', id: task.id })}

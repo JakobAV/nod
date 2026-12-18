@@ -535,6 +535,103 @@ export function createArtifactService(options: {
       )
     ).rows.map(artifactVersion);
   }
+  async function saveArtifactVersion(id: string, bytes: Buffer): Promise<Artifact> {
+    const artifactId = z.uuid().parse(id).toLowerCase();
+    if (!bytes.length || bytes.length > fileBytes)
+      throw Object.assign(
+        new Error(`Files must be between 1 byte and ${fileBytes / 1024 / 1024} MB.`),
+        { statusCode: 400 },
+      );
+    return transact(async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        `artifact:${options.ownerId}:${artifactId}`,
+      ]);
+      let row = (
+        await client.query(
+          'SELECT * FROM artifacts WHERE id=$1 AND owner_id=$2 AND deleting_at IS NULL',
+          [artifactId, options.ownerId],
+        )
+      ).rows[0];
+      if (!row) throw Object.assign(new Error('File not found.'), { statusCode: 404 });
+      const type = row.artifact_type
+        ? storedType(row.artifact_type)
+        : (artifactType(row.mime_type, row.name) ?? 'files');
+      let groupId: string | null = row.artifact_group_id;
+      if (!groupId) {
+        if (row.size === bytes.length && (await readRow(row)).equals(bytes))
+          return artifactView(row);
+        const candidateGroupId = randomUUID();
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+          `artifact-group:${options.ownerId}:${candidateGroupId}`,
+        ]);
+        const title = row.artifact_title ?? artifactTitle(bytes, row.name, false);
+        const updated = await client.query(
+          `UPDATE artifacts
+           SET artifact_group_id=$1,artifact_version=1,artifact_title=$2,artifact_type=$3,expires_at=NULL
+           WHERE id=$4 AND owner_id=$5 AND artifact_group_id IS NULL AND deleting_at IS NULL`,
+          [candidateGroupId, title, type, artifactId, options.ownerId],
+        );
+        if (updated.rowCount) {
+          groupId = candidateGroupId;
+        } else {
+          row = (
+            await client.query(
+              'SELECT * FROM artifacts WHERE id=$1 AND owner_id=$2 AND deleting_at IS NULL',
+              [artifactId, options.ownerId],
+            )
+          ).rows[0];
+          if (!row) throw Object.assign(new Error('File not found.'), { statusCode: 404 });
+          groupId = row.artifact_group_id;
+          if (!groupId) throw Object.assign(new Error('File not found.'), { statusCode: 404 });
+          await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+            `artifact-group:${options.ownerId}:${groupId}`,
+          ]);
+        }
+      } else {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+          `artifact-group:${options.ownerId}:${groupId}`,
+        ]);
+        row = (
+          await client.query(
+            'SELECT * FROM artifacts WHERE id=$1 AND owner_id=$2 AND deleting_at IS NULL',
+            [artifactId, options.ownerId],
+          )
+        ).rows[0];
+        if (!row) throw Object.assign(new Error('File not found.'), { statusCode: 404 });
+      }
+      const latest = (
+        await client.query(
+          'SELECT * FROM artifacts WHERE owner_id=$1 AND artifact_group_id=$2 AND deleting_at IS NULL ORDER BY artifact_version DESC LIMIT 1',
+          [options.ownerId, groupId],
+        )
+      ).rows[0];
+      if (!latest) throw Object.assign(new Error('File not found.'), { statusCode: 404 });
+      if (latest.id !== artifactId)
+        throw Object.assign(
+          new Error('A newer version of this file exists. Open the latest version before saving.'),
+          { statusCode: 409 },
+        );
+      if (latest.size === bytes.length && (await readRow(latest)).equals(bytes))
+        return artifactView(latest);
+      return storeArtifact(
+        bytes,
+        row.name,
+        row.mime_type,
+        row.thread_id ?? undefined,
+        client,
+        undefined,
+        false,
+        {
+          id: groupId,
+          version: (latest.artifact_version ?? 0) + 1,
+          title:
+            latest.artifact_title ?? row.artifact_title ?? artifactTitle(bytes, row.name, false),
+          sourcePath: latest.source_path ?? row.source_path ?? '',
+          type: latest.artifact_type ? storedType(latest.artifact_type) : type,
+        },
+      );
+    });
+  }
   async function deleteArtifact(id: string) {
     const groupId = z.uuid().parse(id).toLowerCase();
     const removed = await transact(async (client) => {
@@ -729,6 +826,7 @@ export function createArtifactService(options: {
     planArtifact,
     listArtifacts,
     readArtifactVersions,
+    saveArtifactVersion,
     deleteArtifact,
     resolvePublication,
     readArtifact,

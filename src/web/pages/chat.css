@@ -783,6 +783,9 @@ button.message-work:is(:hover, :focus-visible) {
   color: var(--color-text);
   overflow-x: auto;
 }
+.chat-page .message-content.bot-tone .message-body {
+  --message-background: var(--accent-soft);
+}
 .chat-page .message-user .message-body {
   --message-background: var(--chat-sent);
   padding: 8px 16px;
@@ -1381,9 +1384,60 @@ button.message-work:is(:hover, :focus-visible) {
 }
 .message-task {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   min-width: 0;
   max-width: 100%;
   margin-top: 8px;
+}
+.bot-mention-list {
+  position: fixed;
+  z-index: 200;
+  width: min(300px, calc(100vw - 24px));
+  max-height: min(280px, 40vh);
+  overflow-y: auto;
+}
+.delegated-speaker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  margin-bottom: 6px;
+  font-size: var(--text-control);
+  font-weight: 550;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.bot-mention-list .menu-item > span:last-child {
+  min-width: 0;
+}
+.bot-mention-list strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+.bot-mention-list small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+.bot-mention,
+.message-text a.bot-mention {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 1px 5px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 550;
+}
+.message-text a.bot-mention:hover,
+.delegated-speaker:hover {
+  text-decoration: underline;
 }
 .task-chip {
   display: inline-flex;
@@ -1404,6 +1458,10 @@ button.message-work:is(:hover, :focus-visible) {
     box-shadow 240ms ease,
     border-color 240ms ease;
 }
+.task-chip.bot-tone {
+  --color-border-secondary: var(--accent-border);
+  background: var(--accent-soft);
+}
 button.task-chip {
   cursor: pointer;
 }
@@ -1412,6 +1470,14 @@ button.task-chip:is(:hover, :focus-visible) {
 }
 button.task-chip:is(:hover, :focus-visible) {
   border-color: var(--color-text-tertiary);
+}
+.task-chip-assignee {
+  max-width: 30%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
 }
 .task-chip-kicker {
   flex: none;

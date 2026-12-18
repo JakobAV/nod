@@ -14707,6 +14707,17 @@ test(
         "INSERT INTO model_usage(id,owner_id,turn_id,cost_usd) VALUES('extra','owner',NULL,0.5)",
       );
       assert.equal(await ledger.limitReached(), true);
+      await pool.query(
+        "INSERT INTO preferences(owner_id,time_zone) VALUES('owner','Fixture/Missing')",
+      );
+      assert.equal(await ledger.limitReached(), true);
+      const fallback = await ledger.report();
+      assert.equal(fallback.timeZone, 'UTC');
+      assert.equal(fallback.view.month.timeZone, 'UTC');
+      assert.equal((await app.inject('/api/trust')).json().limit.reached, true);
+      await pool.query("UPDATE preferences SET time_zone='Asia/Kathmandu' WHERE owner_id='owner'");
+      assert.equal((await ledger.report()).timeZone, 'Asia/Kathmandu');
+      await pool.query("DELETE FROM preferences WHERE owner_id='owner'");
       const limited = (await app.inject('/api/trust')).json();
       assert.deepEqual(limited.limit, { monthlyUsd: 1, reached: true });
       assert.equal(Math.round(limited.month.backgroundUsd * 100) / 100, 0.6);

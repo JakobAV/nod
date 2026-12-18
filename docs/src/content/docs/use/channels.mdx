@@ -80,7 +80,7 @@ Nod ignores groups, status updates, other chats and message history. In **Messag
 
 The QR code updates automatically. When WhatsApp accepts the code, Nod hides it while the connection starts. If the code expires or Nod cannot check the connection, Nod hides it until a new check succeeds. Select **Start again** if setup does not continue.
 
-Closing an unfinished setup cancels that setup. Once connected, closing the panel keeps WhatsApp connected. Nod keeps the device credentials and Signal keys encrypted on your installation. Select **Disconnect** to remove them. You can also remove Nod from **Linked Devices** on your phone. To get a new link after a sign-out, select **Reconnect**, then **Start again**.
+Closing the panel before WhatsApp confirms the scan cancels setup. After WhatsApp confirms the scan, Nod keeps the link even if you close the panel before the connection opens. Nod keeps the device credentials and Signal keys encrypted on your installation. Select **Disconnect** to remove them. You can also remove Nod from **Linked Devices** on your phone. To get a new link after a sign-out, select **Reconnect**, then **Start again**.
 
 <details>
 <summary>Use the Meta Cloud API</summary>
@@ -147,7 +147,7 @@ For a short reply with one image, video or document, the reply text is its capti
 
 Nod saves the WhatsApp device keys encrypted in its database. The keys stay on the server. They do not enter the model, sandbox, analytics or chat. The QR code is available only in the private setup panel and is not saved in channel settings.
 
-After a restart or network loss, Nod uses the saved link to connect again. The link stays saved however long WhatsApp can't be reached; only a sign-out from your phone, **Disconnect** or **Start again** removes it. Replies that have not started sending wait while WhatsApp is disconnected. A send with an unclear result is not repeated automatically. This prevents duplicate messages; check Nod if a reply does not arrive. When a phone can't read a message from Nod, or Nod can't read one from you, WhatsApp asks for the same message again; this never creates a second message.
+After a restart or network loss, Nod uses the saved link to connect again. The link stays saved however long WhatsApp can't be reached; only a sign-out from your phone, **Disconnect** or **Start again** removes it. If WhatsApp requests a restart after pairing, Nod saves the device keys and starts the new connection. A reply waits if WhatsApp or Telegram loses its connection before Nod starts to send it. Nod checks the account and the chat again when the connection returns. A send with an unclear result is not repeated automatically. This prevents duplicate messages; check Nod if a reply does not arrive. When a phone can't read a message from Nod, or Nod can't read one from you, WhatsApp asks for the same message again; this never creates a second message.
 
 If WhatsApp returns error 500, Nod tries the saved link once more. If the same error occurs before the connection opens again or within a minute after it opens again, Nod stops. Select **Reconnect**. If the error continues, check **Linked Devices** on your phone.
 
@@ -192,6 +192,12 @@ sequenceDiagram
 ```
 
 When Nod needs you to sign in to a website or enter a code, because no saved login or authenticator key covers it, Nod shows you the page in [Nod's browser](/use/browser/) in the Nod app, because chat apps can't show the page. Sign in there and select **Return to Nod**. Card security codes also work only in the Nod app. See [Vault](/trust/vault/) and [Payments](/trust/payments/).
+
+## Ask a bot for help
+
+Type the bot's full name, for example “Ask @Penny to check the February bills.” Nod reads the request first. For a task you start here, the bot's questions and answers include its name. Work you start in the bot's own chat stays there.
+
+Use the app's **Reply** on the exact question. If the latest message here is a bot's unanswered question, a plain answer can go to that bot. A plain “yes” cannot approve a bot's action. To approve it, reply directly to the confirmation or use its approval button. Sign in and complete payments in Nod.
 
 ## While Nod works
 

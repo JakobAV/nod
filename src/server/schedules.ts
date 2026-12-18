@@ -34,6 +34,7 @@ import { lockKey } from './locks.ts';
 import { awakeMs } from './awake.ts';
 import { firstBrief, morningBriefCron, type ScheduleDefaultKey } from '../shared/morning-brief.ts';
 import {
+  hasOwnerInstructions,
   mergeOwnerInstructions,
   ownerEdit,
   validateInstructionChange,
@@ -43,7 +44,10 @@ import {
 
 const queue = 'scheduled-task';
 const skippedCountLimit = 100;
+const recordSkip = `skipped=(CASE WHEN jsonb_array_length(skipped)>=${skippedCountLimit} THEN skipped-0 ELSE skipped END)
+  ||jsonb_build_array(jsonb_build_object('at',$3::text,'reason',$4::text))`;
 const settleAfterWakeMs = 90_000;
+export const scheduleStartSpreadMs = 90_000;
 const runTurn = `JOIN LATERAL (
   SELECT u.* FROM turns u WHERE u.owner_id=r.owner_id AND (u.id=r.turn_id OR u.session_id=r.turn_id)
     AND (u.id=r.turn_id OR NOT (u.status='succeeded' AND u.started_at IS NULL
@@ -234,6 +238,18 @@ interface RunRow {
   observedAt: Date | null;
 }
 
+function needsInstruction(authority: OwnerInstructions | null) {
+  return authority?.requiresReplacement || !hasOwnerInstructions(authority);
+}
+
+function requireInstruction(authority: OwnerInstructions | null) {
+  if (needsInstruction(authority))
+    throw Object.assign(
+      invalid('Edit this schedule and save a complete work instruction before you start it.'),
+      { notRun: true },
+    );
+}
+
 function invalid(message: string) {
   return Object.assign(new Error(message), { statusCode: 400 });
 }
@@ -405,11 +421,18 @@ export function createSchedules(dependencies: ScheduleDependencies) {
     return `\nThis run was due at ${format.format(due)} and started at ${format.format(started)}.${gap}`;
   }
 
+  function spreadStart(schedule: ScheduleRow, due: Date) {
+    if (schedule.kind !== 'recurring') return due;
+    const offset =
+      createHash('sha256').update(schedule.id).digest().readUInt32BE(0) % scheduleStartSpreadMs;
+    return new Date(due.getTime() + offset);
+  }
+
   async function enqueue(
     client: PoolClient,
     schedule: ScheduleRow,
     due: Date | null,
-    startAfter = due,
+    startAfter?: Date,
   ) {
     let jobId: string | null = null;
     if (due) {
@@ -421,7 +444,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           scheduledFor: due.toISOString(),
         },
         {
-          startAfter: startAfter ?? due,
+          startAfter: startAfter ?? spreadStart(schedule, due),
           retryLimit: 5,
           retryDelay: 15,
           retryBackoff: true,
@@ -483,7 +506,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
     );
     const paused =
       (
-        await client.query<{ skipped: { at: string; reason: 'paused' }[] }>(
+        await client.query<{ skipped: { at: string; reason: 'paused' | 'instruction' }[] }>(
           `UPDATE schedules s SET skipped='[]'::jsonb FROM (SELECT skipped FROM schedules WHERE id=$1 AND owner_id=$2) old
            WHERE s.id=$1 AND s.owner_id=$2 RETURNING old.skipped`,
           [row.id, ownerId],
@@ -634,17 +657,19 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       return;
     }
     const watched = (
-      await pool.query<Pick<ScheduleRow, 'watch' | 'kind'>>(
-        'SELECT watch,kind FROM schedules WHERE id=$1 AND owner_id=$2 AND enabled AND job_id=$3 AND revision=$4 AND next_run_at=$5',
+      await pool.query<Pick<ScheduleRow, 'watch' | 'kind' | 'authority'>>(
+        'SELECT watch,kind,authority FROM schedules WHERE id=$1 AND owner_id=$2 AND enabled AND job_id=$3 AND revision=$4 AND next_run_at=$5',
         [job.data.scheduleId, ownerId, job.id, job.data.revision, job.data.scheduledFor],
       )
     ).rows[0];
+    if (!watched) return;
+    const recurring = watched.kind === 'recurring' && !needsInstruction(watched.authority);
     const marker =
-      watched?.kind === 'recurring' && watched.watch?.length
+      recurring && watched.watch?.length
         ? await dependencies.watchState?.(watched.watch).catch(() => null)
         : null;
     job.signal.throwIfAborted();
-    if (watched?.kind === 'recurring') await cancelWaitingRun(job.data.scheduleId);
+    if (recurring) await cancelWaitingRun(job.data.scheduleId);
     job.signal.throwIfAborted();
     const accepted = await transaction(async (client) => {
       const row = (
@@ -655,6 +680,16 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       ).rows[0];
       if (!row || !current(row, job)) return false;
       job.signal.throwIfAborted();
+      if (needsInstruction(row.authority)) {
+        await client.query(
+          `UPDATE schedules SET ${recordSkip},enabled=false,job_id=NULL,next_run_at=NULL,revision=revision+1
+           WHERE id=$1 AND owner_id=$2`,
+          [row.id, ownerId, job.data.scheduledFor, 'instruction'],
+        );
+        await dependencies.retireScheduleConfirmations?.(client, row.id, true);
+        job.signal.throwIfAborted();
+        return true;
+      }
       const busy = await activeRun(client, row.id);
       if (row.kind === 'once' && busy) {
         await enqueue(client, row, new Date(now().getTime() + 60_000));
@@ -686,12 +721,12 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           )
         ).rows[0]?.modelFailed
       ) {
-        await client.query(
-          `UPDATE schedules SET skipped=(CASE WHEN jsonb_array_length(skipped)>=$4 THEN skipped-0 ELSE skipped END)
-             ||jsonb_build_array(jsonb_build_object('at',$3::text,'reason','paused'))
-           WHERE id=$1 AND owner_id=$2`,
-          [row.id, ownerId, row.nextRun!.toISOString(), skippedCountLimit],
-        );
+        await client.query(`UPDATE schedules SET ${recordSkip} WHERE id=$1 AND owner_id=$2`, [
+          row.id,
+          ownerId,
+          row.nextRun!.toISOString(),
+          'paused',
+        ]);
         return true;
       }
       const unchanged = marker ? `${row.revision}:${marker}` : null;
@@ -1060,6 +1095,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       runAt: row.runAt?.toISOString() ?? null,
       timeZone: row.timeZone,
       enabled: row.enabled,
+      needsInstruction: needsInstruction(row.authority),
       revision: row.revision,
       nextRun: row.nextRun?.toISOString() ?? null,
       lastRun: (await history({ limit: 1, scheduleId: row.id }, false, connection)).runs[0] ?? null,
@@ -1139,6 +1175,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       runAt: row.runAt?.toISOString() ?? null,
       timeZone: row.timeZone,
       enabled: row.enabled,
+      needsInstruction: needsInstruction(row.authority),
       revision: row.revision,
       nextRun: row.nextRun?.toISOString() ?? null,
       lastRun: lastRuns.get(row.id) ?? null,
@@ -1172,6 +1209,8 @@ export function createSchedules(dependencies: ScheduleDependencies) {
   }
 
   function updateValue(previous: ScheduleRow, input: z.infer<typeof updateSchema>) {
+    if (input.enabled === true && input.prompt === undefined)
+      requireInstruction(previous.authority);
     const inheritedWatch =
       previous.kind === 'once' || input.kind === 'once' ? null : previous.watch;
     const next = {
@@ -1543,6 +1582,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           : fresh
             ? mergeOwnerInstructions(previous.authority, fresh)
             : previous.authority;
+      if (input.enabled === true) requireInstruction(authorized);
       await cancelPending(client, previous);
       const timingChanged = ['kind', 'cron', 'runAt', 'timeZone', 'enabled'].some(
         (key) => key in input,
@@ -1552,7 +1592,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           `UPDATE schedules SET title=$3,prompt=$4,kind=$5,cron=$6,run_at=$7,time_zone=$8,
              enabled=$9,authority=$10::jsonb,
              baseline_observation=COALESCE($11::jsonb,baseline_observation),
-             watch=$12::jsonb,skipped=CASE WHEN $13 THEN '[]'::jsonb ELSE skipped END,
+             watch=$12::jsonb,skipped=CASE WHEN $13 THEN jsonb_path_query_array(skipped,'$[*] ? (@.reason == "instruction")') ELSE skipped END,
              revision=revision+1 WHERE id=$1 AND owner_id=$2 RETURNING ${columns}`,
           [
             id,

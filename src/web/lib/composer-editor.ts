@@ -1,4 +1,4 @@
-import { Extension, InputRule, Mark, Editor, type JSONContent } from '@tiptap/core';
+import { Extension, InputRule, Mark, Editor, Node, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -71,6 +71,22 @@ export function createComposerExtensions(callbacks: {
   placeholder?: string | (() => string);
 }) {
   return [
+    Node.create({
+      name: 'botMention',
+      group: 'inline',
+      inline: true,
+      atom: true,
+      selectable: false,
+      addAttributes() {
+        return { botId: { default: null }, name: { default: '' } };
+      },
+      renderHTML({ node }) {
+        return ['span', { class: 'bot-mention' }, `@${node.attrs.name}`];
+      },
+      renderText({ node }) {
+        return `@${node.attrs.name}`;
+      },
+    }),
     StarterKit.configure({
       underline: false,
       link: {

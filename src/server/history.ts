@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Pool } from 'pg';
+import { ownerTimeZoneSql } from './preferences.ts';
 import { withdrawnSql } from './turn-chain.ts';
 export function activeThreadSql(alias = 'm') {
   return `${alias}.thread_id=(SELECT th.id FROM threads th WHERE th.owner_id=${alias}.owner_id AND th.archived_at IS NULL)`;
@@ -85,7 +86,7 @@ export function createHistorySearch({
       : undefined;
     if (before && !boundary) throw new Error('This history result is unavailable.');
     const terms = `WITH terms AS (SELECT replace(plainto_tsquery('english',coalesce($2,''))::text,'&','|')::tsquery AS q,
-      coalesce((SELECT time_zone FROM preferences WHERE owner_id=$1),'UTC') AS zone,
+      ${ownerTimeZoneSql} AS zone,
       (SELECT th.id FROM threads th WHERE th.owner_id=$1 AND th.archived_at IS NULL) AS thread_id)`;
     const timestamp = (from ?? to)?.includes('T');
     const type = timestamp ? 'timestamptz' : 'date';

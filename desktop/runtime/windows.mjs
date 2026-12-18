@@ -10,6 +10,7 @@ import {
   readFile,
   rename,
   rm,
+  rmdir,
   stat,
   statfs,
   writeFile,
@@ -18,7 +19,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path';
 import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import { assetHash, execute, resumableDownload, timeLeft } from './assets.mjs';
+import { assetHash, execute, resumableDownload } from './assets.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 
 const holders = new Map();
@@ -87,6 +88,20 @@ async function readComputerState(path, distribution) {
     return saved;
 }
 
+async function removeStaging(saved, distribution) {
+  const folder = saved?.staging;
+  if (!generatedComputerPath(folder, `${distribution}-extract`)) return;
+  try {
+    if ((await lstat(folder)).isDirectory()) {
+      await rm(join(folder, 'guest.tar'), { force: true });
+      await rmdir(folder);
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT' && error.code !== 'ENOTEMPTY') throw error;
+  }
+  delete saved.staging;
+}
+
 const unrepairableWslCodes = new Set([
   'ERROR_FILE_EXISTS',
   'ERROR_ALREADY_EXISTS',
@@ -123,6 +138,7 @@ async function runWsl(wsl, args, options, source = 'host') {
       ),
       {
         code: 'NOD_WSL_REQUIRED',
+        wslReason: error.message,
         exitCode: error.exitCode,
         ...(wslCode && { wslCode }),
         details: [error.code, error.stack || error.message, error.details]
@@ -184,14 +200,13 @@ async function download(
     );
     timer.unref?.();
   };
-  const { start, stream, interrupted } = await resumableDownload(url, path, {
+  const { secondsLeft, stream, interrupted } = await resumableDownload(url, path, {
     bytes,
     fetch,
     signal: downloadSignal,
     onData: alive,
   });
   const hash = createHash('sha256');
-  const estimate = timeLeft();
   let received = 0;
   let reported = 0;
   const check = new Writable({
@@ -200,7 +215,7 @@ async function download(
       hash.update(chunk);
       if (Date.now() - reported > 250) {
         reported = Date.now();
-        onProgress(received / bytes, estimate(Math.max(0, received - start), bytes - received));
+        onProgress(received / bytes, secondsLeft(received));
       }
       callback(received > bytes ? new Error('The Nod download is larger than expected.') : null);
     },
@@ -370,6 +385,7 @@ async function prepareWindows(options, onComputerStart, progress) {
   const distribution = distributionName(dataRoot);
   const configPath = join(controlRoot, 'state.json');
   let saved = await readComputerState(configPath, distribution);
+  await removeStaging(saved, distribution);
   progress.step = 'wsl';
   const { ready, registered } = await distributions(wsl, hostEnvironment, signal);
   const finished = saved !== undefined && saved.initializing !== true;
@@ -407,7 +423,7 @@ async function prepareWindows(options, onComputerStart, progress) {
   };
   saved.initializing = !existing;
   const computerPath = existing
-    ? saved.computerPath
+    ? (saved.computerPath ?? controlRoot)
     : options.computerDirectory
       ? resolve(options.computerDirectory)
       : controlRoot;
@@ -437,8 +453,8 @@ async function prepareWindows(options, onComputerStart, progress) {
         await rm(join(controlRoot, name), { force: true });
     const archive = present ? placed : join(controlRoot, archiveName);
     const partial = present ? 0 : ((await stat(archive).catch(() => undefined))?.size ?? 0);
-    const elsewhere = !existing && options.computerDirectory;
-    if (elsewhere) await mkdir(computerPath, { recursive: true });
+    const elsewhere = computerPath !== controlRoot;
+    if (elsewhere && !existing) await mkdir(computerPath, { recursive: true });
     const free = async (path) => {
       const space = await (options.inspectDisk ?? statfs)(path);
       return {
@@ -449,17 +465,20 @@ async function prepareWindows(options, onComputerStart, progress) {
     const computer =
       manifest.guest.expandedBytes +
       manifest.images.reduce((bytes, image) => bytes + image.size, 0);
-    const staging =
-      manifest.guest.expandedBytes +
-      (present ? 0 : Math.max(0, manifest.guest.bytes - partial)) +
-      2 * 1024 ** 3;
+    const reserve = 2 * 1024 ** 3;
+    const downloadBytes = present ? 0 : Math.max(0, manifest.guest.bytes - partial);
     const sourceSpace = await free(controlRoot);
     const targetSpace = elsewhere ? await free(computerPath) : sourceSpace;
     const separateDrive = sourceSpace.device !== targetSpace.device;
-    if (
-      sourceSpace.bytes < staging + (separateDrive ? 0 : computer) ||
-      (separateDrive && targetSpace.bytes < computer + 2 * 1024 ** 3)
-    )
+    const extractOnTarget =
+      separateDrive && sourceSpace.bytes < reserve + downloadBytes + manifest.guest.expandedBytes;
+    const sourceNeeded =
+      reserve +
+      downloadBytes +
+      (extractOnTarget ? 0 : manifest.guest.expandedBytes) +
+      (separateDrive ? 0 : computer);
+    const targetNeeded = reserve + computer + (extractOnTarget ? manifest.guest.expandedBytes : 0);
+    if (sourceSpace.bytes < sourceNeeded || (separateDrive && targetSpace.bytes < targetNeeded))
       throw Object.assign(
         new Error(
           existing
@@ -468,8 +487,14 @@ async function prepareWindows(options, onComputerStart, progress) {
         ),
         existing ? {} : { code: 'NOD_COMPUTER_STORAGE_FULL' },
       );
-    const image = join(controlRoot, 'guest.tar');
+    if (extractOnTarget)
+      saved.staging = await mkdtemp(join(computerPath, `${distribution}-extract-`));
+    const image = join(extractOnTarget ? saved.staging : controlRoot, 'guest.tar');
     try {
+      if (extractOnTarget) {
+        await protectWindowsProfile(saved.staging, resourcesPath);
+        await save();
+      }
       if (!present) {
         if (!options.resolveDownloadUrl)
           throw new Error(
@@ -531,10 +556,18 @@ async function prepareWindows(options, onComputerStart, progress) {
       }
       saved.guest = manifest.guest.sha256;
       await save();
+      await rm(archive, { force: true });
+    } catch (error) {
+      if (!existing && (error.wslCode === 'ERROR_DISK_FULL' || error.code === 'ENOSPC')) {
+        error.code = 'NOD_COMPUTER_STORAGE_FULL';
+        error.message = `Nod ran out of disk space. Free space or choose another drive for the private computer. ${error.message}`;
+      }
+      throw error;
     } finally {
-      await rm(image, { force: true });
+      if (extractOnTarget) await removeStaging(saved, distribution);
+      else await rm(image, { force: true });
     }
-    await rm(archive, { force: true });
+    if (extractOnTarget) await save();
   }
   progress.step = 'start';
   status({ phase: 'starting', message: 'Starting your private computer…' });
@@ -644,6 +677,7 @@ export async function removeWindowsComputer(dataRoot) {
   const env = windowsEnvironment();
   const wsl = join(env.SYSTEMROOT, 'System32/wsl.exe');
   const saved = await readComputerState(join(dataRoot, 'desktop-runtime/state.json'), distribution);
+  await removeStaging(saved, distribution);
   const listed = await distributions(wsl, env);
   if (listed.registered.includes(distribution))
     await execute(wsl, ['--unregister', distribution], { env, timeout: 300_000 });

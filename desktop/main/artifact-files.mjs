@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { constants, createWriteStream } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
@@ -140,8 +141,16 @@ export function createArtifactFiles({ temporary, downloads, fetchArtifact }) {
   };
 }
 
+const textFallbackExtensions = new Set(['.md', '.markdown', '.txt', '.csv']);
+
 export function canOpenArtifact({ name, type }) {
+  const safeName = typeof name === 'string' ? name : '';
+  const normalized = String(type ?? '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
   const extensions = {
+    '': ['.md', '.markdown'],
     'image/png': ['.png'],
     'image/jpeg': ['.jpg', '.jpeg'],
     'image/webp': ['.webp'],
@@ -149,12 +158,39 @@ export function canOpenArtifact({ name, type }) {
     'image/avif': ['.avif'],
     'image/bmp': ['.bmp'],
     'application/pdf': ['.pdf'],
-    'text/plain': ['.txt'],
+    'text/plain': ['.txt', '.md', '.markdown'],
     'text/markdown': ['.md', '.markdown'],
+    'text/x-markdown': ['.md', '.markdown'],
+    'application/octet-stream': ['.md', '.markdown'],
     'text/csv': ['.csv'],
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
     'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'],
   };
-  return extensions[type]?.includes(extname(name).toLowerCase()) ?? false;
+  return extensions[normalized]?.includes(extname(safeName).toLowerCase()) ?? false;
+}
+
+function openWithTextEdit(path) {
+  return new Promise((resolve, reject) => {
+    execFile('open', ['-a', 'TextEdit', path], (error) => {
+      if (error) reject(error);
+      else resolve();
+    });
+  });
+}
+
+export async function openArtifactFile(
+  file,
+  { openPath, platform = process.platform, openText = openWithTextEdit },
+) {
+  if (!canOpenArtifact(file)) throw new Error('Save this file and open it from Downloads.');
+  const failure = await openPath(file.path);
+  if (!failure) return;
+  if (platform === 'darwin' && textFallbackExtensions.has(extname(file.name).toLowerCase())) {
+    try {
+      await openText(file.path);
+      return;
+    } catch {}
+  }
+  throw new Error(`The file could not be opened: ${failure}`);
 }

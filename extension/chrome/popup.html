@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nod for Chrome</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="card">
+      <header class="row">
+        <span id="dot" class="dot"></span>
+        <strong id="status">Checking connection…</strong>
+      </header>
+      <p id="detail" class="detail">Ready to pair with Nod Desktop.</p>
+      <div class="actions">
+        <button id="stop" type="button" class="btn secondary" hidden>Stop</button>
+        <button id="toggle" type="button" class="btn primary">Disconnect</button>
+      </div>
+    </main>
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>

@@ -7,7 +7,7 @@ import { assetHash } from '../runtime/assets.mjs';
 import { missingWindowsDatabaseFiles } from '../runtime/database.mjs';
 import { copyBundleSource, copyEngineDependencies } from './engine-dependencies.mjs';
 import { buildDesktopUI } from './build-ui.mjs';
-import { copyPostgres } from './postgres-binaries.mjs';
+import { copyPostgres, copyWindowsRuntime } from './postgres-binaries.mjs';
 import { copyAgentDesktop, desktopBuildOptions, hardenElectron, run } from './release-tools.mjs';
 import { signWindowsFiles, windowsCodeFiles } from './windows-signing.mjs';
 
@@ -51,26 +51,7 @@ await mkdir(output, { recursive: true });
 await copyEngineSource({ root, target: engine, platform: 'win32' });
 await copyEngineDependencies({ root, target: engine, platform: 'win32', arch: 'x64' });
 await copyPostgres({ target: engine, platform: 'win32', arch: 'x64' });
-const visualRuntime = (
-  await run(
-    join(process.env['ProgramFiles(x86)'], 'Microsoft Visual Studio/Installer/vswhere.exe'),
-    [
-      '-latest',
-      '-products',
-      '*',
-      '-find',
-      'VC\\Redist\\MSVC\\*\\x64\\Microsoft.VC*.CRT\\vcruntime140.dll',
-    ],
-    { output: 'stdout' },
-  )
-)
-  .split(/\r?\n/)
-  .filter(Boolean)
-  .sort((left, right) => left.localeCompare(right, 'en', { numeric: true }))
-  .at(-1);
-if (!visualRuntime)
-  throw new Error('The Windows build needs the Visual C++ runtime files from Visual Studio.');
-await cp(dirname(visualRuntime), join(engine, 'postgres/bin'), { recursive: true });
+const visualRuntime = await copyWindowsRuntime(engine);
 const missingPostgresFiles = await missingWindowsDatabaseFiles(join(engine, 'postgres/bin'));
 if (missingPostgresFiles.length)
   throw new Error(
@@ -128,7 +109,7 @@ const [application] = await packager({
 });
 console.log('Windows application packaged.');
 await rename(engine, join(application, 'resources/engine'));
-await cp(dirname(visualRuntime), application, { recursive: true });
+await cp(visualRuntime, application, { recursive: true });
 await hardenElectron(join(application, 'nod.exe'));
 await copyAgentDesktop(application, 'win32', 'x64');
 if (signed) await signWindowsFiles(await windowsCodeFiles(application));

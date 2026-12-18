@@ -45,6 +45,7 @@ export const analyticsTool = z.enum([
   'ask_user',
   'browser',
   'browser_run',
+  'chrome',
   'computer',
   'create_audio',
   'delegate',

@@ -181,10 +181,15 @@ export function createRuntimeProxy({
   const gateway = http.createServer((request, response) => handle(request, response));
   gateway.on('upgrade', (request, socket, head) => {
     socket.on('error', () => socket.destroy());
-    socket.setTimeout(10_000, () => socket.destroy());
+    request.socket.setTimeout(10_000, () => socket.destroy());
     const response = new http.ServerResponse(request);
     response.assignSocket(socket);
     response.on('finish', () => socket.end());
+    if (!request.complete || request.readableLength) {
+      request.once('end', () => request.socket.setTimeout(0));
+      if (head.length) socket.unshift(head);
+      return handle(request, response);
+    }
     const body = upgradeBody(request, socket, head);
     body.catch(() => {});
     handle(request, response, body);

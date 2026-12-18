@@ -1,0 +1,59 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  width: 260px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+  background: #ffffff;
+  color: #111111;
+}
+.card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #9ca3af;
+}
+.dot.on {
+  background: #16a34a;
+}
+.detail {
+  margin: 0;
+  font-size: 12px;
+  color: #52525b;
+  line-height: 1.4;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+.btn {
+  flex: 1;
+  border-radius: 6px;
+  border: 1px solid #e4e4e7;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn.primary {
+  background: #18181b;
+  color: #ffffff;
+  border-color: #18181b;
+}
+.btn.secondary {
+  background: #ffffff;
+  color: #18181b;
+}
