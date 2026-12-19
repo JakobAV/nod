@@ -645,8 +645,21 @@ export async function createApp(dependencies: AppDependencies = {}) {
   });
   app.get('/api/messages/around/:id', async (request) => {
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
-    const { botId } = z.object({ botId: z.uuid().optional() }).parse(request.query);
+    const { botId, limit } = z
+      .object({
+        botId: z.uuid().optional(),
+        limit: z.coerce.number().int().min(1).max(60).optional(),
+      })
+      .parse(request.query);
     const thread = await activeThread(pool);
+    if (limit === 1) {
+      const { rows } = await pool.query(
+        `SELECT ${messageFields} FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL WHERE m.id=$1 AND m.owner_id=$2 AND m.thread_id=$3 AND m.hidden_at IS NULL AND ${chatScopeSql('$4')}`,
+        [id, ownerId, thread.id, botId ?? null],
+      );
+      if (!rows.length) throw Object.assign(new Error('Message not found.'), { statusCode: 404 });
+      return messageViews(rows);
+    }
     const hit = (
       await pool.query(
         `SELECT m.created_at FROM messages m WHERE m.id=$1 AND m.owner_id=$2 AND m.thread_id=$3 AND m.hidden_at IS NULL AND ${chatScopeSql('$4')}`,
@@ -655,8 +668,8 @@ export async function createApp(dependencies: AppDependencies = {}) {
     ).rows[0];
     if (!hit) throw Object.assign(new Error('Message not found.'), { statusCode: 404 });
     const { rows } = await pool.query(
-      `SELECT ${messageFields} FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.hidden_at IS NULL AND ${chatScopeSql('$5')} AND m.created_at BETWEEN $3::timestamptz-interval '1 day' AND $3::timestamptz+interval '1 day' ORDER BY (m.id=$4) DESC,abs(extract(epoch FROM m.created_at-$3::timestamptz)),m.id LIMIT 60`,
-      [ownerId, thread.id, hit.created_at, id, botId ?? null],
+      `SELECT ${messageFields} FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.hidden_at IS NULL AND ${chatScopeSql('$5')} AND m.created_at BETWEEN $3::timestamptz-interval '1 day' AND $3::timestamptz+interval '1 day' ORDER BY (m.id=$4) DESC,abs(extract(epoch FROM m.created_at-$3::timestamptz)),m.id LIMIT $6`,
+      [ownerId, thread.id, hit.created_at, id, botId ?? null, limit ?? 60],
     );
     return messageViews(rows);
   });

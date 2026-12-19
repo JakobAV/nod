@@ -480,6 +480,19 @@ function httpError(message: string, statusCode = 409) {
 const turnStopped = () => httpError('This turn is no longer active.');
 const messageIdInUse = () =>
   httpError('This message ID is already in use. Send this as a new message.');
+const sameQuestionAnswer = (
+  left: QuestionAnswer | null | undefined,
+  right: QuestionAnswer | null | undefined,
+) => {
+  if (!left && !right) return true;
+  if (!left || !right) return false;
+  if (Boolean(left.custom) !== Boolean(right.custom)) return false;
+  const leftIds = 'choiceIds' in left ? left.choiceIds : undefined;
+  const rightIds = 'choiceIds' in right ? right.choiceIds : undefined;
+  if (!leftIds && !rightIds) return true;
+  if (!leftIds || !rightIds || leftIds.length !== rightIds.length) return false;
+  return leftIds.every((id, index) => id === rightIds[index]);
+};
 
 export async function withTurnLock<T>(
   turn: string | { turnId: string; signal: AbortSignal; fenceToken?: number },
@@ -1056,8 +1069,7 @@ export async function submitUserMessage(
           previous.audio_caption !== (options.audioCaption ?? null) ||
           previous.reply_to_message_id !== (options.replyToMessageId ?? null) ||
           previous.reply_quote !== (options.replyQuote ?? null) ||
-          JSON.stringify(previous.question_answer) !==
-            JSON.stringify(options.questionAnswer ?? null) ||
+          !sameQuestionAnswer(previous.question_answer, options.questionAnswer) ||
           Boolean(previous.card_choice) !== Boolean(options.cardChoice) ||
           previous.approval_answer !== (options.approvalAnswer?.approved ?? null) ||
           (options.approvalAnswer && previous.approval_id !== options.approvalAnswer.approvalId) ||

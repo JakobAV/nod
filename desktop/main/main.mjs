@@ -2926,6 +2926,7 @@ function publicUpdateStatus() {
     checking: Boolean(checkingUpdates),
     ...(updateProgress === undefined ? {} : { progress: updateProgress }),
     ...(updates?.ready ? { readyVersion: updates.ready.version } : {}),
+    ...(updates?.ready?.highlights ? { readyHighlights: updates.ready.highlights } : {}),
     ...(dismissedUpdateVersion ? { dismissedVersion: dismissedUpdateVersion } : {}),
     ...(updateFailure ? { failure: { ...updateFailure } } : {}),
   };

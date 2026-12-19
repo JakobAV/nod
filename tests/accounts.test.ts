@@ -696,6 +696,7 @@ test('Join sends fixed answers only with a matching confirmed share', async (t) 
     url: 'https://nod.example.test/onboarding',
     pretendToBeVisual: true,
   });
+  Object.defineProperty(dom.window, 'matchMedia', { value: () => ({ matches: true }) });
   const globals = {
     window: dom.window,
     document: dom.window.document,
@@ -742,10 +743,16 @@ test('Join sends fixed answers only with a matching confirmed share', async (t) 
     onboarding_jobs: ['research', 'other'],
   };
   const posted: unknown[] = [];
+  let failUpdatesEmail = false;
   t.mock.method(globalThis, 'fetch', async (path: RequestInfo | URL, options?: RequestInit) => {
     assert.equal(String(path), '/api/onboarding/updates-email');
     assert.equal(options?.method, 'POST');
     posted.push(JSON.parse(String(options?.body)));
+    if (failUpdatesEmail)
+      return Response.json(
+        { error: 'The updates service didn’t confirm your email signup.' },
+        { status: 502 },
+      );
     return Response.json({ ok: true });
   });
   let completed = 0;
@@ -771,6 +778,7 @@ test('Join sends fixed answers only with a matching confirmed share', async (t) 
   assert.ok(email);
   assert.ok(consent);
   assert.ok(next);
+  assert.equal(dom.window.document.querySelector('.ob-footer-end button:not(.ob-next)'), null);
   await act(async () => {
     Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(
       email,
@@ -778,6 +786,14 @@ test('Join sends fixed answers only with a matching confirmed share', async (t) 
     );
     email.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
   });
+  const skip = dom.window.document.querySelector<HTMLButtonElement>(
+    '.ob-footer-end button:not(.ob-next)',
+  );
+  assert.ok(skip);
+  await act(async () => skip.click());
+  assert.deepEqual(posted, []);
+  assert.equal(completed, 1);
+  completed = 0;
   await act(async () => next.click());
   assert.deepEqual(posted, []);
   assert.equal(completed, 0);
@@ -796,6 +812,14 @@ test('Join sends fixed answers only with a matching confirmed share', async (t) 
   await act(async () => next.click());
   assert.deepEqual(posted[3], { email: 'owner@example.test', consent: true });
   assert.equal(completed, 4);
+  failUpdatesEmail = true;
+  await act(async () => next.click());
+  assert.equal(posted.length, 5);
+  assert.equal(completed, 4);
+  assert.ok(dom.window.document.querySelector('#ob-join-error'));
+  await act(async () => next.click());
+  assert.equal(posted.length, 5);
+  assert.equal(completed, 5);
 });
 
 test('decision catalog filters native text decisions, expires and refuses failed lookups', async (t) => {

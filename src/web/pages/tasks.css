@@ -512,6 +512,22 @@ button.task-status[data-status='needs_you']:hover,
   min-height: 0;
   overflow: hidden;
 }
+.task-needs-you {
+  display: grid;
+  gap: 12px;
+}
+.task-reply-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.task-reply-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 160px;
+  resize: vertical;
+}
 .task-preview-question {
   display: grid;
   gap: 12px;

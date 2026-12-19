@@ -10,6 +10,7 @@ import { buildDesktopUI } from './build-ui.mjs';
 import { copyPostgres, copyWindowsRuntime } from './postgres-binaries.mjs';
 import { copyAgentDesktop, desktopBuildOptions, hardenElectron, run } from './release-tools.mjs';
 import { signWindowsFiles, windowsCodeFiles } from './windows-signing.mjs';
+import { checkRelease } from '../../.github/scripts/prepare-desktop-release.mjs';
 
 if (process.platform !== 'win32' || process.arch !== 'x64')
   throw new Error('Build the Windows app on Windows x64.');
@@ -149,6 +150,20 @@ await writeFile(
 );
 console.log(`Windows installer ready: ${installer}`);
 
+let releaseHighlights;
+if (signed && process.env.NOD_RELEASE_PLAN)
+  releaseHighlights = (await checkRelease(root, configuration.version)).highlights;
+else {
+  try {
+    const releaseManifest = JSON.parse(await readFile(join(root, 'desktop/release.json'), 'utf8'));
+    if (
+      releaseManifest.version === configuration.version &&
+      typeof releaseManifest.highlights === 'string' &&
+      releaseManifest.highlights.trim()
+    )
+      releaseHighlights = releaseManifest.highlights.trim();
+  } catch {}
+}
 const guest = join(output, 'nod-Runtime-win32-x64.tar.gz');
 await writeFile(
   join(output, 'release-win32-x64.json'),
@@ -157,6 +172,7 @@ await writeFile(
       version: configuration.version,
       source: configuration.nodBuild.source,
       platform: 'win32-x64',
+      ...(releaseHighlights ? { highlights: releaseHighlights } : {}),
       ...(updateSourceUrl ? { updateSourceUrl } : {}),
       signing: { mode: signed ? 'artifact-signing' : 'unsigned' },
       installer: {

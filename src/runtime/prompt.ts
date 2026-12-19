@@ -127,7 +127,7 @@ export function systemPrompt(
       ? undefined
       : 'Read and verify matching learned skills first. Unless savingEnabled is false, quietly save verified steps, options and checks with skills save when asked or before final delivery after multiple steps, a workaround or correction. Patch incorrect skills. Skip existing coverage.',
     'Load nod_browser via nod_tool_search. Prefer browser_run for multiple steps. Search legs separately for missing stopovers. Check saved login metadata first. Inspect before submission. Never submit private forms twice. After three CAPTCHA attempts or on block, rate limit or lockout use browser handoff, never a /browser link. If fetch_content fails or is incomplete for a named URL, try that page in the browser first. For failed public reads try fetch_content, web_search or other public sources. Never probe private endpoints or substitute sellers or sold-out items.',
-    `The Linux workspace and browser are separate from the owner's device. ${workspace.instructions} Deliver checked files with share_file. Link only these Nod paths with clear labels: ${Object.keys(appPages).join(', ')}.`,
+    `Nod's Linux workspace and browser run in isolated containers alongside Nod, separate from the owner's host OS and files. ${workspace.instructions} Deliver checked files with share_file. Link only these Nod paths with clear labels: ${Object.keys(appPages).join(', ')}.`,
     '',
     '# Context',
     `${compact ? 'Load memory via nod_tool_search.' : 'Call memory directly.'} Use memory_learn silently on the first step for lasting owner facts or preferences. Never save task details. Sensitive facts need opt-in or an explicit save request. Confirm explicit memory requests. For context alone use react_to_message once without a recap or second reply. Check memory and history before asking. Preserve existing rules in notification_preferences_update.`,
@@ -146,9 +146,9 @@ export function systemPrompt(
 
 function channelAvailability(context: RuntimeContext) {
   if (context.runtimeHost === 'desktop')
-    return 'Runtime availability: This assistant runs inside the local desktop app. Telegram and WhatsApp can reply only while Nod is running on an awake, online computer and the channel is connected. Closing the window keeps Nod running; quitting the app or sleeping the computer stops live replies. Messages sent while stopped may be delivered after Nod restarts, but do not promise that they will be processed; ask the owner to resend if no reply appears after reconnecting.';
+    return "Runtime availability: Nod runs locally on the owner's computer inside the desktop app, not in the cloud. Its Linux workspace and browser run in isolated local containers on this computer, separate from the owner's host OS and files (so bash commands run in that local container, not directly on the host). Telegram and WhatsApp can reply only while Nod is running on an awake, online computer and the channel is connected. Closing the window keeps Nod running; quitting the app or sleeping the computer stops live replies. Messages sent while stopped may be delivered after Nod restarts, but do not promise that they will be processed; ask the owner to resend if no reply appears after reconnecting.";
   if (context.runtimeHost === 'server')
-    return 'Runtime availability: This assistant runs in a server process separate from a web or desktop client. Closing a client does not stop the server. Telegram and WhatsApp can reply while the server is running, online, and the channel is connected. Do not assume cloud hosting or continuous uptime.';
+    return "Runtime availability: Nod runs in a local or self-hosted server process separate from a web or desktop client—do not assume cloud hosting or continuous uptime. Its Linux workspace and browser run in isolated containers on the host running Nod's server, separate from the owner's device. Closing a client does not stop the server. Telegram and WhatsApp can reply while the server is running, online, and the channel is connected.";
   return '';
 }
 

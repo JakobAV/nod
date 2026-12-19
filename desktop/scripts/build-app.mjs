@@ -67,9 +67,22 @@ const configuration = JSON.parse(await readFile(join(desktop, 'package.json'), '
 const version = process.env.NOD_DESKTOP_VERSION || configuration.version;
 if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))
   throw new Error('The desktop version is invalid.');
-if (signed && process.env.NOD_RELEASE_PLAN) await checkRelease(root, version);
+let releaseHighlights;
+if (signed && process.env.NOD_RELEASE_PLAN)
+  releaseHighlights = (await checkRelease(root, version)).highlights;
 else if (signed && version !== configuration.version)
   throw new Error('Prepare the desktop package version before its signed release.');
+else {
+  try {
+    const manifest = JSON.parse(await readFile(join(desktop, 'release.json'), 'utf8'));
+    if (
+      manifest.version === version &&
+      typeof manifest.highlights === 'string' &&
+      manifest.highlights.trim()
+    )
+      releaseHighlights = manifest.highlights.trim();
+  } catch {}
+}
 configuration.version = version;
 const repository = process.env.GITHUB_REPOSITORY || 'n8n-io/nod';
 if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repository))
@@ -341,6 +354,7 @@ await writeFile(
       platform: `darwin-${process.arch}`,
       minimumSystemVersion,
       source: await sourceRevision(),
+      ...(releaseHighlights ? { highlights: releaseHighlights } : {}),
       ...(updateSourceUrl ? { updateSourceUrl } : {}),
       signing: signing ? signingMetadata(signing) : { mode: 'ad-hoc' },
       notarized: signing?.mode === 'developer-id',

@@ -26,10 +26,10 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
   } | null>(null);
   const submitting = useRef(false);
   const canSubscribe = Boolean(updatesEmail && usageShared);
+  const address = email.trim();
 
   async function advance(retry = false) {
     if (submitting.current) return;
-    const address = email.trim();
     if (!canSubscribe || !address || (error?.field === 'server' && !retry)) return onNext();
     if (address.length > 254 || !regexes.email.test(address)) {
       setError({ field: 'email', message: 'Enter a valid email address.' });
@@ -81,8 +81,8 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
           <Bubble>
             {canSubscribe ? (
               <>
-                <strong>Stay up to date.</strong> Leave your email for updates about Nod and other
-                n8n products.
+                <strong>Stay up to date (optional).</strong> Nod doesn’t require an account. Leave
+                your email only if you want updates about Nod and other n8n products.
               </>
             ) : (
               <>Join the Nod community on Discord or the forum.</>
@@ -112,23 +112,25 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
               void advance();
             }}
           >
-            <label className="sr-only" htmlFor="ob-join-email">
-              Email address
-            </label>
-            <Input
-              id="ob-join-email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              disabled={saving}
-              aria-invalid={error?.field === 'email'}
-              aria-describedby={error?.field === 'email' ? 'ob-join-error' : undefined}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setError(null);
-              }}
-            />
+            <div className="ob-join-field">
+              <label className="field-label" htmlFor="ob-join-email">
+                Email address <span className="ob-join-optional">optional</span>
+              </label>
+              <Input
+                id="ob-join-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                disabled={saving}
+                aria-invalid={error?.field === 'email'}
+                aria-describedby={error?.field === 'email' ? 'ob-join-error' : undefined}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError(null);
+                }}
+              />
+            </div>
             <label className="ob-join-consent">
               <Checkbox
                 checked={consent}
@@ -196,8 +198,12 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
       </div>
       <Footer
         onBack={onBack}
+        onSkip={canSubscribe && address && error?.field !== 'server' ? onNext : undefined}
+        skipLabel="Skip"
         onNext={() => void advance()}
-        nextLabel={error?.field === 'server' ? 'Continue to chat' : (nextLabel ?? 'Continue')}
+        nextLabel={
+          error?.field === 'server' ? 'Continue without subscribing' : (nextLabel ?? 'Continue')
+        }
         busy={saving}
       />
     </section>

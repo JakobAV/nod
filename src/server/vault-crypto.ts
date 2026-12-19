@@ -1,5 +1,14 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
+export function parseVaultKey(value: string) {
+  const trimmed = value.trim();
+  const key = Buffer.from(trimmed, 'base64');
+  if (key.length !== 32 || key.toString('base64') !== trimmed) {
+    throw new Error('The Vault key must contain exactly 32 bytes encoded as base64.');
+  }
+  return key;
+}
+
 export function sealVaultValue(key: Buffer, binding: readonly string[], value: string) {
   const nonce = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, nonce);

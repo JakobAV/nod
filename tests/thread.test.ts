@@ -8937,11 +8937,16 @@ test(
             };
             for (const text of [choiceAnswerText(picked), `${choiceAnswerText(picked)}\n `, 'Own'])
               assert.equal((await sendJson({ ...written, text })).statusCode, 400);
-            const added = await sendJson({
+            const addedPayload = {
               ...written,
               text: `${choiceAnswerText(picked)}\nSynthetic addition`,
-            });
+            };
+            const added = await sendJson(addedPayload);
             assert.equal(added.statusCode, 200);
+            const retriedAdded = await sendJson(addedPayload);
+            assert.equal(retriedAdded.statusCode, 200);
+            assert.equal(retriedAdded.json().turnId, added.json().turnId);
+            assert.equal(retriedAdded.json().messageId, added.json().messageId);
             created.push(added.json().turnId);
             await waitFor(settled(added.json().turnId));
             assert.equal((await shown(added.json().messageId)).cardAnswer, true);
@@ -12008,12 +12013,23 @@ test(
                 message.id !== seatsId,
             ),
           );
-          for (const id of [foreign, archived.id])
+          for (const id of [foreign, archived.id]) {
             assert.equal((await request('GET', `/api/messages/around/${id}`)).statusCode, 404);
+            assert.equal(
+              (await request('GET', `/api/messages/around/${id}?limit=1`)).statusCode,
+              404,
+            );
+          }
           const around = await request('GET', `/api/messages/around/${matches[0].id}`);
           assert.equal(around.statusCode, 200);
           assert.ok(
             around.json<Array<{ id: string }>>().some((message) => message.id === matches[0].id),
+          );
+          const single = await request('GET', `/api/messages/around/${matches[0].id}?limit=1`);
+          assert.equal(single.statusCode, 200);
+          assert.deepEqual(
+            single.json<Array<{ id: string }>>().map(({ id }) => id),
+            [matches[0].id],
           );
           const expected = new Set(
             (
@@ -12037,6 +12053,67 @@ test(
             cursor = `?before=${encodeURIComponent(page.messages[0].createdAt)}&beforeId=${page.messages[0].id}&threadId=${freshThread}`;
           }
           assert.deepEqual(seen, expected);
+          const hiddenId = randomUUID();
+          const scopedBotId = randomUUID();
+          const otherBotId = randomUUID();
+          const botMessageId = randomUUID();
+          await db.pool.query(
+            `INSERT INTO bots(id,owner_id,name,job,model,uid) VALUES($1,$2,'AroundBot','Lookup','{}',100201)`,
+            [scopedBotId, ownerId],
+          );
+          await db.pool.query(
+            "INSERT INTO messages(id,owner_id,role,text,thread_id,hidden_at) VALUES($1,$2,'assistant','Hidden message',$3,now())",
+            [hiddenId, ownerId, freshThread],
+          );
+          await db.pool.query(
+            "INSERT INTO messages(id,owner_id,role,text,thread_id,bot_id) VALUES($1,$2,'assistant','Bot question',$3,$4)",
+            [botMessageId, ownerId, freshThread, scopedBotId],
+          );
+          try {
+            assert.equal(
+              (await request('GET', `/api/messages/around/${hiddenId}?limit=1`)).statusCode,
+              404,
+            );
+            assert.equal(
+              (await request('GET', `/api/messages/around/${botMessageId}?limit=1`)).statusCode,
+              404,
+            );
+            assert.equal(
+              (
+                await request(
+                  'GET',
+                  `/api/messages/around/${botMessageId}?limit=1&botId=${otherBotId}`,
+                )
+              ).statusCode,
+              404,
+            );
+            assert.equal(
+              (
+                await request(
+                  'GET',
+                  `/api/messages/around/${matches[0].id}?limit=1&botId=${scopedBotId}`,
+                )
+              ).statusCode,
+              404,
+            );
+            const scoped = await request(
+              'GET',
+              `/api/messages/around/${botMessageId}?limit=1&botId=${scopedBotId}`,
+            );
+            assert.equal(scoped.statusCode, 200);
+            assert.deepEqual(
+              scoped.json<Array<{ id: string; text: string }>>().map(({ id, text }) => ({
+                id,
+                text,
+              })),
+              [{ id: botMessageId, text: 'Bot question' }],
+            );
+          } finally {
+            await db.pool.query('DELETE FROM messages WHERE id=ANY($1::uuid[])', [
+              [hiddenId, botMessageId],
+            ]);
+            await db.pool.query('DELETE FROM bots WHERE id=$1', [scopedBotId]);
+          }
           const quoted = await db.pool.connect();
           try {
             await quoted.query('BEGIN');

@@ -38,6 +38,10 @@ import { RemoveBotDialog } from './remove-bot-dialog';
 import { usePageData } from '../hooks/use-page-data';
 import { schedulesPath } from '../lib/schedule-reconciliation';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
+import { desktopSettingsAvailable } from '../lib/desktop';
+const DesktopUpdateButton = lazy(() =>
+  import('./desktop-update-button').then((module) => ({ default: module.DesktopUpdateButton })),
+);
 
 const EditBotDialog = lazy(() =>
   import('./bot-settings').then((m) => ({ default: m.EditBotDialog })),
@@ -490,6 +494,11 @@ export function BotNav({
           <Settings size={16} aria-hidden="true" />
           <span>Settings</span>
         </button>
+        {desktopSettingsAvailable() && (
+          <Suspense fallback={null}>
+            <DesktopUpdateButton rail={rail} />
+          </Suspense>
+        )}
       </div>
       {menu && (
         <ContextMenu

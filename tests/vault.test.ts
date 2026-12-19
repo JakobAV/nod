@@ -3421,3 +3421,237 @@ test('route analytics stay in the consent period that accepted the request', asy
     await analytics.shutdown();
   }
 });
+
+test('parseVaultKey validates 32-byte base64 keys', async () => {
+  const { parseVaultKey } = await import('../src/server/vault-crypto.ts');
+  const raw = randomBytes(32);
+  assert.deepEqual(parseVaultKey(raw.toString('base64')), raw);
+  assert.throws(() => parseVaultKey('not-valid-base64'));
+  assert.throws(() => parseVaultKey(randomBytes(16).toString('base64')));
+});
+
+test(
+  'rotateVaultKey re-encrypts all vault tables and integration identity files atomically',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
+  async () => {
+    const { createCipheriv, createDecipheriv, createHash } = await import('node:crypto');
+    const { mkdir, mkdtemp, readFile, rm, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { openVaultValue, sealVaultValue } = await import('../src/server/vault-crypto.ts');
+    const { rotateVaultKey } = await import('../src/server/vault-rotate.ts');
+
+    const schema = `test_rotate_${randomUUID().replaceAll('-', '')}`;
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const pool = new pg.Pool({
+      connectionString: process.env.TEST_DATABASE_URL,
+      options: `-c search_path=${schema}`,
+      connectionTimeoutMillis: 1000,
+    });
+    const dataRoot = await mkdtemp(join(tmpdir(), 'nod-rotate-vault-'));
+    try {
+      const owner = 'local-development';
+      const oldKey = randomBytes(32);
+      const newKey = randomBytes(32);
+      const wrongKey = randomBytes(32);
+      const entryId = randomUUID();
+      const cardId = randomUUID();
+      const grantId = randomUUID();
+
+      await pool.query(`
+        CREATE TABLE vault_entries (id uuid PRIMARY KEY, owner_id text NOT NULL, origin text NOT NULL, ciphertext text NOT NULL);
+        CREATE TABLE vault_cards (id uuid PRIMARY KEY, owner_id text NOT NULL, ciphertext text NOT NULL);
+        CREATE TABLE vault_app_grants (id uuid PRIMARY KEY, owner_id text NOT NULL, ciphertext text NOT NULL);
+        CREATE TABLE channel_settings (owner_id text NOT NULL, provider text NOT NULL, ciphertext text, PRIMARY KEY (owner_id, provider));
+        CREATE TABLE channel_session_keys (owner_id text NOT NULL, slot text NOT NULL, ciphertext text NOT NULL, PRIMARY KEY (owner_id, slot));
+        CREATE TABLE vault_key_check (owner_id text PRIMARY KEY, ciphertext text NOT NULL);
+        CREATE TABLE integration_identities (owner_id text PRIMARY KEY, public_key text NOT NULL);
+      `);
+
+      await pool.query(
+        'INSERT INTO vault_entries(id,owner_id,origin,ciphertext) VALUES($1,$2,$3,$4)',
+        [
+          entryId,
+          owner,
+          'https://example.test',
+          sealVaultValue(
+            oldKey,
+            ['nod-vault-v1', owner, 'https://example.test', entryId],
+            JSON.stringify({ username: 'alice', password: 'synthetic-password' }),
+          ),
+        ],
+      );
+      await pool.query('INSERT INTO vault_cards(id,owner_id,ciphertext) VALUES($1,$2,$3)', [
+        cardId,
+        owner,
+        sealVaultValue(
+          oldKey,
+          ['nod-vault-card-v1', owner, cardId],
+          JSON.stringify({ number: '4111111111111111' }),
+        ),
+      ]);
+      await pool.query('INSERT INTO vault_app_grants(id,owner_id,ciphertext) VALUES($1,$2,$3)', [
+        grantId,
+        owner,
+        sealVaultValue(oldKey, ['nod-app-grant-v1', owner, grantId], 'synthetic-oauth-grant'),
+      ]);
+      await pool.query(
+        'INSERT INTO channel_settings(owner_id,provider,ciphertext) VALUES($1,$2,$3)',
+        [
+          owner,
+          'telegram',
+          sealVaultValue(
+            oldKey,
+            ['nod-channel-settings-v1', owner, 'telegram'],
+            JSON.stringify({ TELEGRAM_BOT_TOKEN: 'synthetic-bot-token' }),
+          ),
+        ],
+      );
+      await pool.query(
+        'INSERT INTO channel_session_keys(owner_id,slot,ciphertext) VALUES($1,$2,$3)',
+        [
+          owner,
+          'creds',
+          sealVaultValue(
+            oldKey,
+            ['nod', 'channel-session', owner, 'whatsapp', 'creds'],
+            'synthetic-wa-session',
+          ),
+        ],
+      );
+      await pool.query('INSERT INTO vault_key_check(owner_id,ciphertext) VALUES($1,$2)', [
+        owner,
+        sealCredential(
+          oldKey,
+          { id: 'key-check', owner_id: owner, origin: 'nod:vault' },
+          { username: '', password: '' },
+        ),
+      ]);
+      await pool.query('INSERT INTO integration_identities(owner_id,public_key) VALUES($1,$2)', [
+        owner,
+        'synthetic-public-key',
+      ]);
+
+      const identityDir = join(dataRoot, 'integration-identity');
+      await mkdir(identityDir, { recursive: true, mode: 0o700 });
+      const identityFile = join(
+        identityDir,
+        `${createHash('sha256').update(owner).digest('hex')}.encrypted`,
+      );
+      const identityPlaintext = Buffer.from('synthetic-ed25519-pkcs8');
+      const nonce = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', oldKey, nonce);
+      cipher.setAAD(Buffer.from(JSON.stringify(['nod-integration-identity-v1', owner])));
+      const encryptedIdentity = Buffer.concat([cipher.update(identityPlaintext), cipher.final()]);
+      const sealedIdentity = Buffer.concat([nonce, cipher.getAuthTag(), encryptedIdentity]);
+      await writeFile(identityFile, sealedIdentity, { mode: 0o600 });
+
+      await assert.rejects(() => rotateVaultKey(pool, { oldKey: wrongKey, newKey, dataRoot }));
+
+      const beforeEntry = (
+        await pool.query<{ ciphertext: string }>('SELECT ciphertext FROM vault_entries')
+      ).rows[0]!.ciphertext;
+      assert.equal(
+        JSON.parse(
+          openVaultValue(
+            oldKey,
+            ['nod-vault-v1', owner, 'https://example.test', entryId],
+            beforeEntry,
+          ),
+        ).password,
+        'synthetic-password',
+      );
+
+      const summary = await rotateVaultKey(pool, { oldKey, newKey, dataRoot });
+      assert.deepEqual(summary, {
+        tables: {
+          vault_entries: 1,
+          vault_cards: 1,
+          vault_app_grants: 1,
+          channel_settings: 1,
+          channel_session_keys: 1,
+          vault_key_check: 1,
+        },
+        identityFiles: 1,
+      });
+
+      const rotatedEntry = (
+        await pool.query<{ ciphertext: string }>('SELECT ciphertext FROM vault_entries')
+      ).rows[0]!.ciphertext;
+      assert.throws(() =>
+        openVaultValue(
+          oldKey,
+          ['nod-vault-v1', owner, 'https://example.test', entryId],
+          rotatedEntry,
+        ),
+      );
+      assert.equal(
+        JSON.parse(
+          openVaultValue(
+            newKey,
+            ['nod-vault-v1', owner, 'https://example.test', entryId],
+            rotatedEntry,
+          ),
+        ).password,
+        'synthetic-password',
+      );
+
+      const rotatedGrant = (
+        await pool.query<{ ciphertext: string }>('SELECT ciphertext FROM vault_app_grants')
+      ).rows[0]!.ciphertext;
+      assert.equal(
+        openVaultValue(newKey, ['nod-app-grant-v1', owner, grantId], rotatedGrant),
+        'synthetic-oauth-grant',
+      );
+
+      const rotatedSettings = (
+        await pool.query<{ ciphertext: string }>('SELECT ciphertext FROM channel_settings')
+      ).rows[0]!.ciphertext;
+      assert.equal(
+        JSON.parse(
+          openVaultValue(newKey, ['nod-channel-settings-v1', owner, 'telegram'], rotatedSettings),
+        ).TELEGRAM_BOT_TOKEN,
+        'synthetic-bot-token',
+      );
+
+      const rotatedSession = (
+        await pool.query<{ ciphertext: string }>('SELECT ciphertext FROM channel_session_keys')
+      ).rows[0]!.ciphertext;
+      assert.equal(
+        openVaultValue(
+          newKey,
+          ['nod', 'channel-session', owner, 'whatsapp', 'creds'],
+          rotatedSession,
+        ),
+        'synthetic-wa-session',
+      );
+
+      const rotatedIdentity = await readFile(identityFile);
+      const decipher = createDecipheriv('aes-256-gcm', newKey, rotatedIdentity.subarray(0, 12), {
+        authTagLength: 16,
+      });
+      decipher.setAAD(Buffer.from(JSON.stringify(['nod-integration-identity-v1', owner])));
+      decipher.setAuthTag(rotatedIdentity.subarray(12, 28));
+      const openedIdentity = Buffer.concat([
+        decipher.update(rotatedIdentity.subarray(28)),
+        decipher.final(),
+      ]);
+      assert.deepEqual(openedIdentity, identityPlaintext);
+
+      const checked = checkedKeyStore(pool, {
+        id: 'test',
+        configured: true,
+        async getKey() {
+          return newKey;
+        },
+      });
+      assert.deepEqual(await checked.getKey(), newKey);
+    } finally {
+      await rm(dataRoot, { recursive: true, force: true });
+      await pool.end();
+      await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      await admin.end();
+    }
+  },
+);

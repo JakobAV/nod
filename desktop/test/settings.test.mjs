@@ -11297,11 +11297,18 @@ test('the update notice shows failure recovery and keeps newer status after a la
     stdin: {
       contents: `import {createRoot} from 'react-dom/client';
         import {flushSync} from 'react-dom';
-        import {createElement} from 'react';
+        import {createElement, Fragment} from 'react';
         import {DesktopUpdateToast} from './src/web/components/desktop-update-toast';
-        export {flushSync};
+        import {DesktopUpdateButton, summarizeUpdateHighlights} from './src/web/components/desktop-update-button';
+        export {flushSync, summarizeUpdateHighlights};
         const root = createRoot(document.getElementById('root'));
-        export function mount() { flushSync(() => root.render(createElement(DesktopUpdateToast))); }
+        export function mount() {
+          flushSync(() =>
+            root.render(
+              createElement(Fragment, null, createElement(DesktopUpdateButton), createElement(DesktopUpdateToast)),
+            ),
+          );
+        }
         export function close() { flushSync(() => root.unmount()); }`,
       resolveDir: fileURLToPath(new URL('../..', import.meta.url)),
     },
@@ -11318,16 +11325,21 @@ test('the update notice shows failure recovery and keeps newer status after a la
   t.after(() => page.window.close());
   const initial = deferred();
   const retried = deferred();
+  const restarted = deferred();
   const retries = [];
   const dismissals = [];
   let downloads = 0;
-  let listener;
+  let restarts = 0;
+  const listeners = new Set();
+  const listener = (value) => {
+    for (const receive of listeners) receive(value);
+  };
   page.window.nodDesktop = {
     updateStatus: () => initial.promise,
     onUpdateStatus: (receive) => {
-      listener = receive;
+      listeners.add(receive);
       return () => {
-        listener = undefined;
+        listeners.delete(receive);
       };
     },
     retryUpdate: async (id) => {
@@ -11340,6 +11352,10 @@ test('the update notice shows failure recovery and keeps newer status after a la
     downloadUpdate: async () => {
       downloads++;
       return true;
+    },
+    restartUpdate: async () => {
+      restarts++;
+      await restarted.promise;
     },
   };
   page.window.eval(bundled.outputFiles[0].text);
@@ -11360,7 +11376,9 @@ test('the update notice shows failure recovery and keeps newer status after a la
   assert.match(document.querySelector('[role="alert"]').textContent, /timed out/);
   view.flushSync(() => listener({ ...failed, checking: true }));
   assert.match(document.querySelector('[role="alert"]').textContent, /timed out/);
+  assert.equal(document.querySelector('aside button').disabled, true);
   view.flushSync(() => listener(failed));
+  assert.equal(document.querySelector('aside button').disabled, false);
   assert.equal(
     document.querySelector('a').href,
     'https://nod.n8n.io/docs/get-started/install-desktop/',
@@ -11373,25 +11391,43 @@ test('the update notice shows failure recovery and keeps newer status after a la
   assert.deepEqual(retries, [1]);
   assert.equal(button('Please wait…').disabled, true);
   assert.equal(button('Dismiss').disabled, false);
+  view.flushSync(() => button('Dismiss').click());
   retried.reject(new Error('The update failure has changed. Check the update notice.'));
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.match(document.body.textContent, /failure has changed/);
   view.flushSync(() => listener({ ...failed, failure: { ...failed.failure, dismissed: true } }));
-  assert.match(document.body.textContent, /Nod 0.5.1 is ready/);
+  assert.equal(document.querySelector('aside.desktop-update-toast'), null);
   assert.equal(document.body.textContent.includes('failure has changed'), false);
-  view.flushSync(() => listener({ phase: 'ready', checking: false, readyVersion: '0.5.2' }));
-  assert.equal(document.body.textContent.includes('failure has changed'), false);
+  assert.equal(button('Restart to update').disabled, true);
   view.flushSync(() => listener({ ...failed, failure: { ...failed.failure, id: 2 } }));
   view.flushSync(() => button('Dismiss').click());
   assert.deepEqual(dismissals, [1, 2]);
-  view.flushSync(() => listener({ ...failed, failure: { ...failed.failure, dismissed: true } }));
-  assert.match(document.body.textContent, /Nod 0.5.1 is ready/);
-  view.flushSync(() => listener({ phase: 'ready', checking: false, readyVersion: '0.5.2' }));
-  assert.match(document.body.textContent, /Nod 0.5.2 is ready/);
-  assert.equal(document.body.textContent.includes('failure has changed'), false);
+  view.flushSync(() =>
+    listener({
+      phase: 'ready',
+      checking: false,
+      readyVersion: '0.5.2',
+      readyHighlights:
+        '## Faster replies\n\nReplies stream sooner.\n\n## Also in this release\n\n- **Schedules** pause when incomplete.',
+    }),
+  );
+  assert.equal(document.querySelector('aside.desktop-update-toast'), null);
   assert.equal(button('Restart to update').disabled, false);
-  view.flushSync(() => button('Later').click());
-  assert.deepEqual(dismissals, [1, 2, '0.5.2']);
+  assert.deepEqual(
+    [
+      ...view.summarizeUpdateHighlights(
+        '## Faster replies\n\nReplies stream sooner.\n\n## Also in this release\n\n- **Schedules** pause when incomplete.',
+      ),
+    ],
+    ['Faster replies', 'Schedules pause when incomplete.'],
+  );
+  view.flushSync(() => button('Restart to update').click());
+  assert.equal(restarts, 1);
+  assert.equal(button('Restarting…').disabled, true);
+  restarted.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  view.flushSync(() => listener({ phase: 'idle', checking: false }));
+  assert.equal(document.querySelector('button.bot-foot-update'), null);
 });
 
 test('ready desktop updates share Later across engine windows and reopen for a new version', async (t) => {
@@ -11400,7 +11436,7 @@ test('ready desktop updates share Later across engine windows and reopen for a n
   const updater = {
     ready: undefined,
     async check() {
-      this.ready = { version };
+      this.ready = { version, highlights: '## Faster startup\n\nStarts quicker.' };
       return this.ready;
     },
     async restart() {
@@ -11424,6 +11460,7 @@ test('ready desktop updates share Later across engine windows and reopen for a n
   await f.checkUpdates(updater, false);
   assert.equal(f.notifications.length, 0);
   assert.equal(status(event).readyVersion, version);
+  assert.equal(status(event).readyHighlights, '## Faster startup\n\nStarts quicker.');
   assert.equal(status(event).checking, false);
   assert.ok(
     window.sent.some(

@@ -28,6 +28,7 @@ import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/work
 import { pageDataCache } from '../lib/page-data-cache';
 import { api } from '../lib/api';
 import { NewPlan, PlanToast, ScheduleTask } from '../components/plan-controls';
+import { TaskNeedsYou } from '../components/task-reply';
 import { Button, Loading, Notice } from '../components/ui';
 import { MessageText } from '../components/message';
 import { focusMessage, botPath } from '../lib/bots';
@@ -137,7 +138,15 @@ function TaskCommands({ id }: { id: string }) {
   );
 }
 
-export function TaskCard({ task, open }: { task: Task; open?: boolean }) {
+export function TaskCard({
+  task,
+  open,
+  onAnswered,
+}: {
+  task: Task;
+  open?: boolean;
+  onAnswered?(): void;
+}) {
   const headingId = useId();
   const [toggled, setExpanded] = useState(false);
   const expanded = open || toggled;
@@ -222,10 +231,17 @@ export function TaskCard({ task, open }: { task: Task; open?: boolean }) {
                 await pageDataCache.refresh('/api/tasks', true);
               }}
             />
-            {task.status === 'needs_you' && task.question && (
-              <div className="task-preview-question">
-                <MessageText text={task.question} />
-              </div>
+            {task.status === 'needs_you' && (task.question || task.questionMessageId) && (
+              <TaskNeedsYou
+                task={task}
+                active={expanded}
+                onAnswered={onAnswered}
+                onStopTask={async () => {
+                  captureAnalytics('task_action', { action: 'stop' });
+                  await post(`/api/tasks/${task.id}/stop`);
+                  onAnswered?.();
+                }}
+              />
             )}
             {closed(task) && task.result && (
               <div className="task-preview-result">

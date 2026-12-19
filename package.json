@@ -31,7 +31,8 @@
     "eval:voice": "tsx scripts/voice-eval.ts",
     "eval:capability": "tsx evals/src/cli.ts",
     "typecheck": "bun check --no-script",
-    "generate:app-schemas": "tsx scripts/app-schemas.ts"
+    "generate:app-schemas": "tsx scripts/app-schemas.ts",
+    "rotate:vault-key": "tsx src/server/rotate-vault-key.ts"
   },
   "dependencies": {
     "@audio/decode-mp3": "1.3.1",

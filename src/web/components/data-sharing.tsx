@@ -101,10 +101,11 @@ export function DataSharing({
           </Item>
         </ul>
         <p>
-          When Composio Zero Data Retention is on, it limits covered execution logs. Composio's own
-          sign-in apps need a Composio Enterprise plan for this coverage. Composio still processes
-          calls and keeps metadata. Tool search queries, files and trigger events have separate
-          rules.
+          n8n&apos;s default connection service uses Composio Enterprise with Zero Data Retention
+          enabled, so covered calls—including calls through Composio&apos;s own sign-in apps—stay
+          out of execution logs. Custom connection services follow their operator&apos;s plan and
+          settings. Composio still processes calls and keeps metadata; tool search queries, files
+          and trigger events have separate rules.
         </p>
         <p>
           n8n&apos;s default services store usage data and traces in the EU. Custom trace services

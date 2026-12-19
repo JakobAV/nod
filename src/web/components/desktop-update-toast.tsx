@@ -1,142 +1,111 @@
 import { useEffect, useState } from 'react';
-import { ArrowUp } from './core-icons';
-import { Button } from './controls';
 import {
+  type DesktopUpdateStatus,
   desktopUpdateStatus,
-  downloadDesktopUpdate,
   dismissDesktopUpdate,
-  restartDesktopUpdate,
+  downloadDesktopUpdate,
   retryDesktopUpdate,
   subscribeDesktopUpdateStatus,
-  type DesktopUpdateStatus,
 } from '../lib/desktop';
+import { Button } from './controls';
 
-const steps: Partial<Record<DesktopUpdateStatus['phase'], string>> = {
-  checking: 'Checking…',
-  preparing: 'Preparing…',
-  downloading: 'Downloading…',
-};
+const DESKTOP_DOWNLOAD_URL = 'https://nod.n8n.io/docs/get-started/install-desktop/';
+
+type Pending = { key: string; action: 'retry' | 'dismiss' };
+type Failed = { key: string; message: string };
+
+function failureHeading(phase: 'checking' | 'preparing' | 'downloading' | 'restart'): string {
+  switch (phase) {
+    case 'checking':
+      return 'Nod could not check for updates';
+    case 'preparing':
+      return 'Nod could not prepare the update';
+    case 'downloading':
+      return 'Nod could not download the update';
+    case 'restart':
+      return 'Nod could not restart to update';
+  }
+}
 
 export function DesktopUpdateToast() {
-  const [status, setStatus] = useState<DesktopUpdateStatus>();
-  const [pending, setPending] = useState<{ version: string }>();
-  const [failed, setFailed] = useState<{ key: string; message: string }>();
-  const failure = status?.failure?.dismissed ? undefined : status?.failure;
-  const statusKey = `${failure?.id ?? ''}:${status?.readyVersion ?? ''}`;
+  const [status, setStatus] = useState<DesktopUpdateStatus | undefined>();
+  const [pending, setPending] = useState<Pending | undefined>();
+  const [failed, setFailed] = useState<Failed | undefined>();
 
   useEffect(() => {
+    let active = true;
     let received = false;
-    const unsubscribe = subscribeDesktopUpdateStatus((value) => {
+    const stop = subscribeDesktopUpdateStatus((next) => {
       received = true;
-      setStatus(value);
+      setStatus(next);
     });
-    void desktopUpdateStatus()
-      ?.then((value) => {
-        if (!received) setStatus(value);
-      })
-      .catch(() => {});
-    return unsubscribe;
+    void desktopUpdateStatus()?.then((initial) => {
+      if (active && !received && initial) setStatus(initial);
+    });
+    return () => {
+      active = false;
+      stop();
+    };
   }, []);
 
-  const version = status?.readyVersion ?? pending?.version ?? '';
-  if (!status || (!failure && (!version || version === status.dismissedVersion))) return null;
-  const busy = Boolean(pending) || status.checking;
-  const step =
-    status.phase === 'downloading' && status.progress !== undefined
-      ? `Downloading ${status.progress}%`
-      : (steps[status.phase] ?? 'Please wait…');
-  const title = failure
-    ? pending
-      ? 'Nod is trying again'
-      : {
-          checking: 'Nod could not check for updates',
-          preparing: 'Nod could not prepare the update',
-          downloading: 'Nod could not download the update',
-          restart: 'Nod could not restart to update',
-        }[failure.phase]
-    : `Nod ${version} is ready`;
+  const failure = status?.failure && !status.failure.dismissed ? status.failure : undefined;
+  const activeKey = failure ? `failure:${failure.id}` : undefined;
+  useEffect(() => {
+    setFailed((current) => (current && current.key === activeKey ? current : undefined));
+  }, [activeKey]);
 
+  if (!status || !failure) return null;
+
+  const busy = pending?.key === activeKey;
+  const retrying = busy && pending?.action === 'retry';
+  const dismissing = busy && pending?.action === 'dismiss';
+  const run = (action: Pending['action'], work: () => Promise<void>) => {
+    setPending({ key: `failure:${failure.id}`, action });
+    setFailed(undefined);
+    void work()
+      .catch((error) => setFailed({ key: `failure:${failure.id}`, message: error.message }))
+      .finally(() => setPending(undefined));
+  };
   return (
-    <aside className="desktop-update-toast" role="status" aria-label="Nod update">
-      <span className="desktop-update-toast-icon" aria-hidden="true">
-        <ArrowUp size={14} />
-      </span>
+    <aside className="desktop-update-toast" role="alert" aria-live="assertive">
       <div className="desktop-update-toast-content">
-        <strong>{title}</strong>
-        {failure ? (
-          !pending && (
-            <>
-              <p role="alert">{failure.message}</p>
-              <p>You can keep using Nod.</p>
-            </>
-          )
-        ) : (
-          <p>
-            Nod will update when you quit. You can also restart now.{' '}
-            <a
-              href={`https://github.com/n8n-io/nod/releases/tag/nod-v${encodeURIComponent(version)}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Release notes
-            </a>
-          </p>
-        )}
-        {failed?.key === statusKey && <p role="alert">{failed.message}</p>}
+        <strong>{failureHeading(failure.phase)}</strong>
+        <p>{failure.message}</p>
+        {failed && failed.key === activeKey && <p role="alert">{failed.message}</p>}
         <div className="desktop-update-toast-actions">
           <Button
-            type="button"
             size="sm"
-            disabled={busy || (!failure && status.phase !== 'ready')}
-            onClick={() => {
-              setPending({ version });
-              setFailed(undefined);
-              void (failure ? retryDesktopUpdate(failure.id) : restartDesktopUpdate())
-                .catch((error) => setFailed({ key: statusKey, message: error.message }))
-                .finally(() => setPending(undefined));
-            }}
+            disabled={busy || status.checking}
+            onClick={() => run('retry', () => retryDesktopUpdate(failure.id))}
           >
-            {busy
-              ? step
-              : failure
-                ? failure.phase === 'restart'
-                  ? 'Retry restart'
-                  : 'Try again'
-                : 'Restart to update'}
+            {retrying || status.checking ? 'Please wait…' : 'Try again'}
           </Button>
-          {failure && (
-            <Button
-              variant="outline"
-              size="sm"
-              render={
-                <a
-                  href="https://nod.n8n.io/docs/get-started/install-desktop/"
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    void downloadDesktopUpdate()
-                      .then((opened) => (opened ? dismissDesktopUpdate(failure.id) : undefined))
-                      .catch((error) => setFailed({ key: statusKey, message: error.message }));
-                  }}
-                />
-              }
-            >
-              Download Nod
-            </Button>
-          )}
           <Button
-            type="button"
-            variant="ghost"
             size="sm"
-            onClick={() => {
-              setFailed(undefined);
-              void dismissDesktopUpdate(failure ? failure.id : version).catch((error) =>
-                setFailed({ key: statusKey, message: error.message }),
-              );
-            }}
+            variant="outline"
+            render={
+              <a
+                href={DESKTOP_DOWNLOAD_URL}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(event) => {
+                  event.preventDefault();
+                  void downloadDesktopUpdate().catch((error) =>
+                    setFailed({ key: `failure:${failure.id}`, message: error.message }),
+                  );
+                }}
+              />
+            }
           >
-            {failure ? 'Dismiss' : 'Later'}
+            Download manually
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={dismissing}
+            onClick={() => run('dismiss', () => dismissDesktopUpdate(failure.id))}
+          >
+            Dismiss
           </Button>
         </div>
       </div>

@@ -12,6 +12,8 @@ import { build } from 'esbuild';
 import { sourceAnalyticsVersion } from '../scripts/source-version.ts';
 import { runProcess } from '../src/providers/process.ts';
 import { createN8nOnboardingEmail } from '../src/providers/n8n/onboarding-email.ts';
+import { createPostHogAnalytics } from '../src/providers/posthog/analytics.ts';
+import { withFailureLog } from '../src/ports/failure-log.ts';
 import {
   analyticsModel,
   createAnalytics,
@@ -220,6 +222,85 @@ test('onboarding email delivery sends consent and fixed answers without typed an
       url: 'http://internal.example.test/webhook/nod/onboarding-updates',
     }),
   );
+
+  const logged: Array<{ event: string; error: unknown; context?: Record<string, unknown> }> = [];
+  const privateCanary = 'private-canary@example.test';
+  const privateDistinctId = 'local:PRIVATE_DISTINCT_CANARY';
+  await withFailureLog(
+    (event, error, context) => {
+      logged.push({ event, error, context });
+    },
+    async () => {
+      const notFound = createN8nOnboardingEmail({
+        url: 'https://internal.example.test/webhook/nod/onboarding-updates',
+        request: async () =>
+          Response.json({ code: 404, message: `secret ${privateCanary}` }, { status: 404 }),
+      });
+      assert.equal(await notFound.submit({ email: privateCanary }, signal), false);
+      const networkError = createN8nOnboardingEmail({
+        url: 'https://internal.example.test/webhook/nod/onboarding-updates',
+        request: async () => {
+          throw Object.assign(new TypeError(`fetch failed for ${privateCanary}`), {
+            cause: { code: 'ENOTFOUND' },
+          });
+        },
+      });
+      assert.equal(await networkError.submit({ email: privateCanary }, signal), false);
+
+      const originalFetch = globalThis.fetch;
+      const posthog = createPostHogAnalytics();
+      try {
+        globalThis.fetch = async () => new Response(privateCanary, { status: 503 });
+        assert.equal(
+          await posthog.setPersonProperties!(
+            { distinctId: privateDistinctId, properties: { email: privateCanary } },
+            signal,
+          ),
+          false,
+        );
+        globalThis.fetch = async () => {
+          throw Object.assign(new TypeError(`blocked ${privateDistinctId}`), {
+            cause: { code: 'ECONNREFUSED' },
+          });
+        };
+        assert.equal(
+          await posthog.setPersonProperties!(
+            { distinctId: privateDistinctId, properties: { email: privateCanary } },
+            signal,
+          ),
+          false,
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+        await posthog.shutdown();
+      }
+    },
+  );
+  assert.deepEqual(logged, [
+    {
+      event: 'onboarding_email_failed',
+      error: { name: 'HttpStatusError', status: 404 },
+      context: { reason: 'http_status', status: 404 },
+    },
+    {
+      event: 'onboarding_email_failed',
+      error: { name: 'TypeError', code: 'ENOTFOUND' },
+      context: { reason: 'network', code: 'ENOTFOUND' },
+    },
+    {
+      event: 'analytics_person_properties_failed',
+      error: { name: 'HttpStatusError', status: 503 },
+      context: { reason: 'http_status', status: 503 },
+    },
+    {
+      event: 'analytics_person_properties_failed',
+      error: { name: 'TypeError', code: 'ECONNREFUSED' },
+      context: { reason: 'network', code: 'ECONNREFUSED' },
+    },
+  ]);
+  const serialized = JSON.stringify(logged);
+  assert.equal(serialized.includes(privateCanary), false);
+  assert.equal(serialized.includes(privateDistinctId), false);
 });
 
 test('usage sharing captures bounded events without recording screens or reviving old consent', async () => {

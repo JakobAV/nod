@@ -149,7 +149,7 @@ export default function WorkDialog({
           <StatusPill task={task} />,
         )}
         <div className="work-dialog-body work-dialog-task">
-          <TaskCard key={task.id} task={task} open />
+          <TaskCard key={task.id} task={task} open onAnswered={onClose} />
         </div>
       </>
     ) : (

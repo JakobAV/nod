@@ -58,6 +58,7 @@ export type DesktopUpdateStatus = {
   checking: boolean;
   progress?: number;
   readyVersion?: string;
+  readyHighlights?: string;
   dismissedVersion?: string;
   failure?: {
     id: number;
