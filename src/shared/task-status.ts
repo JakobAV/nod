@@ -12,7 +12,8 @@ export const taskLabels: Record<TaskStatus, string> = {
 };
 
 export function taskHeadline(task: Task) {
-  if (task.status === 'done' || task.status === 'cancelled') return task.result || task.now;
+  if (task.status === 'done') return task.result || 'Finished without a result.';
+  if (task.status === 'cancelled') return task.result || task.now;
   if (task.status === 'needs_you') return task.question ?? 'Reply to continue this task.';
   if (task.status === 'failed') return 'This task failed. Reply to continue, or stop the task.';
   return task.now;

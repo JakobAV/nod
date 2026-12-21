@@ -2,6 +2,7 @@ import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
+import { isQuietReply } from '../shared/quiet-reply.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
@@ -576,11 +577,8 @@ export function createAgentRuntime(dependencies: {
     let scheduleObserved = false;
     let screened = false;
     const speaks = !context.proactivity && (!context.background || Boolean(context.taskContext));
-    const isQuietScheduleSignal = (value: string) =>
-      /^\s*`?NO_REPLY`?(?!@)(?:\b|$)/i.test(value) ||
-      (value.trim().length <= 200 && /\bNO_REPLY\b(?!@)/i.test(value));
     const isQuietNudgeReply = (value: string) => {
-      if (isQuietScheduleSignal(value)) return true;
+      if (isQuietReply(value)) return true;
       const trimmed = value.trim();
       return (
         trimmed.length <= 160 &&
@@ -2029,7 +2027,7 @@ export function createAgentRuntime(dependencies: {
         !scheduleObserved
       ) {
         const undelivered = finalText;
-        if (undelivered && !isQuietScheduleSignal(undelivered)) {
+        if (undelivered && !isQuietReply(undelivered)) {
           finalText = '';
           answered = false;
           let nudgeSucceeded = false;
@@ -2104,7 +2102,7 @@ export function createAgentRuntime(dependencies: {
       const answer =
         context.taskContext && status === 'succeeded'
           ? finalDelivered
-            ? lastReply || context.taskContext.title
+            ? lastReply
             : finalText
           : '';
       waitingForUser = status !== 'succeeded';

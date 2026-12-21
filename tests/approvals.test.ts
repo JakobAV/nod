@@ -3666,6 +3666,97 @@ test(
         );
       });
       await t.test(
+        'an owner update taken into a running task turn is the request behind its schedule proposal',
+        async (t) => {
+          const parent = await begin('Set up the synthetic board task.');
+          t.after(() => finish(parent.turnId, 'cancelled'));
+          const task = (await tasks.execute(
+            parent,
+            {
+              action: 'start',
+              title: 'Synthetic board task',
+              message: 'Setting up the synthetic board task.',
+              doneWhen: 'The board task is set up.',
+              now: 'Working',
+            },
+            (await row(parent.turnId)).message_id,
+          )) as { id: string };
+          t.after(async () => {
+            await db.pool.query(
+              "UPDATE turns SET task_id=NULL,status='cancelled',finished_at=now() WHERE task_id=$1",
+              [task.id],
+            );
+            await db.pool.query('DELETE FROM tasks WHERE id=$1', [task.id]);
+          });
+          await finish(parent.turnId, 'succeeded');
+          const worker = await running(
+            (
+              await db.pool.query("SELECT id FROM turns WHERE task_id=$1 AND source='task'", [
+                task.id,
+              ])
+            ).rows[0].id,
+          );
+          await tasks.inherit(worker);
+          const update = await begin('Also create a Friday schedule to read the synthetic board.');
+          t.after(() => finish(update.turnId, 'cancelled'));
+          const updateMessageId = (await row(update.turnId)).message_id as string;
+          await tasks.execute(update, { action: 'reply', ids: [task.id] }, updateMessageId);
+          await finish(update.turnId, 'succeeded');
+          const taken = await thread.takeQueuedMessages(
+            worker.turnId,
+            (await row(worker.turnId)).session_id,
+            'web',
+          );
+          assert.deepEqual(
+            taken.map((message) => message.id),
+            [updateMessageId],
+          );
+          const args = {
+            title: 'Synthetic Friday board',
+            prompt: 'Read the synthetic board.',
+            kind: 'recurring',
+            cron: '0 9 * * 5',
+            timeZone: 'UTC',
+          };
+          const elsewhere = await begin('Unrelated synthetic message.');
+          await finish(elsewhere.turnId, 'succeeded');
+          const elsewhereMessageId = (await row(elsewhere.turnId)).message_id as string;
+          await assert.rejects(
+            approvals.request(worker, 'NOD_schedule_create', args, {
+              allowed: false,
+              sourceMessageId: elsewhereMessageId,
+            }),
+            /direct request/,
+          );
+          for (const source of ['schedule', 'event'] as const) {
+            const background = await begin('Synthetic background work.', { source });
+            t.after(() => finish(background.turnId, 'cancelled'));
+            await assert.rejects(
+              approvals.request(background, 'NOD_schedule_create', args, {
+                allowed: false,
+                sourceMessageId: updateMessageId,
+              }),
+              /direct request/,
+            );
+            assert.equal(await proposal(background.turnId), undefined);
+          }
+          const before = calls.length;
+          const result = await approvals.request(worker, 'NOD_schedule_create', args, {
+            allowed: false,
+            sourceMessageId: updateMessageId,
+          });
+          assert.ok(result && typeof result === 'object' && appConfirmation in result);
+          const card = await proposal(worker.turnId);
+          assert.equal(card.status, 'pending');
+          assert.equal(card.source_message_id, updateMessageId);
+          assert.equal(calls.length, before);
+          await db.pool.query("UPDATE approvals SET status='expired' WHERE turn_id=$1", [
+            worker.turnId,
+          ]);
+          await finish(worker.turnId, 'succeeded');
+        },
+      );
+      await t.test(
         'owner rules reach the checker in chat, scheduled and background work, only owners with rules get the rules prompt, and only a real rule is named as the reason to ask',
         async () => {
           const setRules = (rules: string) =>

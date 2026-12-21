@@ -817,6 +817,23 @@ test('final visual delivery finishes only for a new delivered result', async () 
   }
 });
 
+test('a task finished by a visual alone never reports its title as the result', async () => {
+  const visual: Presentation = {
+    version: 1,
+    type: 'diagram',
+    title: 'Synthetic result',
+    sources: [],
+    nodes: [{ id: 'one', label: 'Synthetic node' }],
+    edges: [],
+  };
+  const { result } = await taskFixture(async (tools, emit) => {
+    await call(tools, 'send_message', { text: '', presentation: visual, intent: 'final' });
+    emit({ type: 'final', text: '' });
+  });
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.completed, undefined);
+});
+
 test('an owner message steered during final delivery keeps the newer request active', async () => {
   const queued = [{ id: randomUUID(), text: 'Include the second fact.', attachments: [] }];
   const delivered: string[] = [];
