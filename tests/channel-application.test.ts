@@ -16,7 +16,7 @@ import type { MessagingTransport } from '../src/ports/messaging.ts';
 import type { SpeechProvider } from '../src/ports/speech.ts';
 import type { MessagingAttachment } from '../src/ports/messaging.ts';
 import { createLedger } from '../src/server/ledger.ts';
-import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
+import { componentProcess, fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
 import { createPostHogAnalytics } from '../src/providers/posthog/analytics.ts';
 import { posthogConfig } from '../src/shared/analytics.ts';
 import { accessCookie } from '../src/server/access.ts';
@@ -569,7 +569,7 @@ test(
       await rm(data, { recursive: true, force: true });
     });
     await admin.query('CREATE SCHEMA ' + schema);
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 25_000,
       env: {
         ...serviceEnvironment(),
@@ -680,7 +680,7 @@ test(
   'saved voice changes reach the next explicit and automatic audio delivery',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
   async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 25_000,
       env: { ...serviceEnvironment(), TEST_DATABASE_URL: process.env.TEST_DATABASE_URL },
       input: String.raw`

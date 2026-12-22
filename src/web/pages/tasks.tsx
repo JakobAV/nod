@@ -14,7 +14,7 @@ import {
   LockKeyhole,
   MessageCircle,
   MessageSquare,
-} from '../components/icons';
+} from '../ui/icons';
 import type {
   Activity,
   Schedule,
@@ -29,7 +29,7 @@ import { pageDataCache } from '../lib/page-data-cache';
 import { api } from '../lib/api';
 import { NewPlan, PlanToast, ScheduleTask } from '../components/plan-controls';
 import { TaskNeedsYou } from '../components/task-reply';
-import { Button, Loading, Notice } from '../components/ui';
+import { Button, Loading, Notice } from '../ui/ui';
 import { MessageText } from '../components/message';
 import { focusMessage, botPath } from '../lib/bots';
 import { usePageData } from '../hooks/use-page-data';
@@ -40,6 +40,7 @@ import { post, errorMessage } from '../lib/api';
 import { ScheduleRow } from './schedule';
 import { ScheduleIdeas } from '../components/schedule-ideas';
 import { WorkModel } from '../components/model-choices';
+import './tasks.css';
 
 const icons = {
   queued: Clock,

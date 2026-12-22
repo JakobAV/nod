@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Unlink,
   UserRound,
-} from './icons';
+} from '../ui/icons';
 import { ServiceLogo } from './service-logo';
 import {
   AlertDialog,
@@ -23,7 +23,8 @@ import {
   Field,
   Input,
   Notice,
-} from './ui';
+} from '../ui/ui';
+import './app-account-manager.css';
 
 function accountLabel(account: Connection) {
   const identity = connectionIdentity(account);
@@ -37,6 +38,8 @@ export function AppAccountManager({
   suspended = false,
   busy,
   error,
+  warnings,
+  onDismissWarning,
   titleRef,
   onDismissError,
   onClose,
@@ -50,6 +53,8 @@ export function AppAccountManager({
   suspended?: boolean;
   busy: boolean;
   error?: string;
+  warnings?: Array<{ id: string; message: string }>;
+  onDismissWarning?(id: string): void;
   titleRef?: RefObject<HTMLHeadingElement | null>;
   onDismissError(): void;
   onClose(): void;
@@ -192,6 +197,13 @@ export function AppAccountManager({
               <Notice onDismiss={onDismissError}>{error}</Notice>
             </div>
           )}
+          {warnings?.map((entry) => (
+            <div key={entry.id} data-analytics-private>
+              <Notice kind="info" onDismiss={() => onDismissWarning?.(entry.id)}>
+                {entry.message}
+              </Notice>
+            </div>
+          ))}
           <div className="app-manage-accounts" role="list">
             {group?.accounts.map((account) => {
               const identity = connectionIdentity(account);

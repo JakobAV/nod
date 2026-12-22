@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Check, ExternalLink, LoaderCircle } from './icons';
+import { Check, ExternalLink, LoaderCircle } from '../ui/icons';
 import { QRCodeSVG } from 'qrcode.react';
 import type { ChannelSetupSummary } from '../../shared/contracts';
 import { telegramState } from '../hooks/use-channel-settings';
-import { Button, Field, Input, Notice } from './ui';
+import { Button, Field, Input, Notice } from '../ui/ui';
+import './telegram-setup.css';
 
 export function TelegramLink({
   url,

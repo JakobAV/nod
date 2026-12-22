@@ -22,14 +22,15 @@ import {
   onboardingPersonProperties,
   onboardingProfileAnswers,
 } from '../../../../shared/onboarding-analytics';
-import { Check, Pencil, X } from '../../../components/icons';
-import { prefersReducedMotion, Rise } from '../../../components/motion';
-import { Notice } from '../../../components/ui';
+import { Check, Pencil, X } from '../../../ui/icons';
+import { prefersReducedMotion, Rise } from '../../../ui/motion';
+import { Notice } from '../../../ui/ui';
 import { api, ApiError, errorMessage } from '../../../lib/api';
 import { analyticsForCurrentSession } from '../../../lib/analytics';
 import type { StepProps } from '..';
 import { Bubble, Footer, Messages, useReveal } from '../motion';
 import { readStored, writeStored } from '../storage';
+import './about.css';
 
 type Question = 'scope' | 'roles' | 'whoFor' | 'size' | 'jobs';
 type State = {

@@ -6,7 +6,7 @@ import {
   onboardingVersion,
   type OnboardingStep,
 } from '../../../shared/onboarding';
-import { Button, Notice } from '../../components/ui';
+import { Button, Notice } from '../../ui/ui';
 import { SetupProgress } from '../../components/setup-progress';
 import {
   desktopRuntimeAvailable,

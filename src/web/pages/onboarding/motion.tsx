@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { BrandMark } from '../../components/brand';
 import { ClayAvatar } from '../../components/clay-avatar';
-import { prefersReducedMotion } from '../../components/motion';
+import { prefersReducedMotion } from '../../ui/motion';
 import { useClayAvailable } from '../../lib/clay-avatar';
 import { defaultNodClayAvatar } from '../../../shared/clay-avatar';
-import { Button } from '../../components/ui';
+import { Button } from '../../ui/ui';
 import { clsx as cn } from 'clsx';
 
 export type RevealStep = { wait?: number; typing?: number };

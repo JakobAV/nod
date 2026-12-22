@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { KeepOutList } from './keep-out-list';
-import { Switch } from './check-controls';
-import { SettingRow } from './setting-row';
-import { Notice } from './ui';
+import { Switch } from '../ui/check-controls';
+import { SettingRow } from '../ui/setting-row';
+import { Notice } from '../ui/ui';
 import { api, errorMessage } from '../lib/api';
 import { usePageData } from '../hooks/use-page-data';
 import { savePreferences } from '../lib/preferences';

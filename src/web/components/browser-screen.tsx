@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, Monitor } from './icons';
-import { Button, Dialog, DialogContent, DialogTitle, Notice } from './ui';
+import { Maximize2, Monitor } from '../ui/icons';
+import { Button, Dialog, DialogContent, DialogTitle, Notice } from '../ui/ui';
 import { post, errorMessage, apiResponse } from '../lib/api';
 import { formatTime } from '../lib/date-format';
 import type { CurrentBrowser } from '../../shared/contracts';

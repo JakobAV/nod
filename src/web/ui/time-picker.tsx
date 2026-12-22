@@ -8,6 +8,7 @@ import {
   usesTwelveHourClock,
   type DateFormat,
 } from '../lib/date-format';
+import './time-picker.css';
 
 type Segment = 'hours' | 'minutes';
 type TimePickerProps = {

@@ -3,8 +3,9 @@ import type { ClayAvatarConfig } from '../../shared/clay-avatar';
 import { analyticsForCurrentSession } from '../lib/analytics';
 import { useClayAvailable } from '../lib/clay-avatar';
 import { ClayAvatar } from './clay-avatar';
-import { CalendarClock, MessageCircle, Users } from './icons';
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from './ui';
+import { CalendarClock, MessageCircle, Users } from '../ui/icons';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/ui';
+import './meet-nods.css';
 
 const avatars: ClayAvatarConfig[] = [
   { character: 'nod', color: 'pink' },

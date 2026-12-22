@@ -2,10 +2,10 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Progress } from '@base-ui/react/progress';
 import type { SpeechVoice } from '../../shared/speech';
-import { Check, ChevronDown, Download, LoaderCircle, Play, RefreshCw, Square } from './icons';
-import { ActionMenuItem, ActionMenuPopup, useActionMenu } from './action-menu';
+import { Check, ChevronDown, Download, LoaderCircle, Play, RefreshCw, Square } from '../ui/icons';
+import { ActionMenuItem, ActionMenuPopup, useActionMenu } from '../ui/action-menu';
 import { ModelProviderLogo } from './models';
-import { Button, SearchField } from './ui';
+import { Button, SearchField } from '../ui/ui';
 
 export const voiceProviderNames = {
   local: 'Free voices',

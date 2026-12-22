@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Slider } from '@base-ui/react/slider';
+import './recording-seek.css';
 
 export default function RecordingSeek({
   current,

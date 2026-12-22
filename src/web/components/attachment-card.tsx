@@ -10,6 +10,7 @@ import { useArtifactDrawer } from './artifact-context';
 import { observeAnalyticsView } from '../lib/analytics';
 import { ImageGallery, type AttachmentTrigger, type ImagePreview } from './attachment-images';
 import type { loadPreviewPdf, PreviewPdfDocument, PreviewPdfLoading } from './attachment-pdf';
+import './attachment-card.css';
 
 type LoadPdf = typeof loadPreviewPdf;
 const defaultLoadPdf: LoadPdf = async (...args) =>

@@ -6,9 +6,10 @@ import { ownedArtifactUrl } from '../lib/attachment-url';
 import { loadAttachmentStyles } from './attachment-files';
 import { PreviewLoading, PreviewUnavailable } from './attachment-status';
 import { ArtifactDrawerContext } from './artifact-context';
-import { Button } from './ui';
+import { Button } from '../ui/ui';
 import type { Artifact } from '../../shared/contracts';
 import type { AttachmentTrigger, ImagePreview } from './attachment-images';
+import './artifact-drawer.css';
 
 function restoreAttachmentFocus(trigger: AttachmentTrigger | null) {
   if (!trigger?.element.isConnected) return;
@@ -32,9 +33,13 @@ export function ArtifactWorkspace({
   className,
   children,
   aside,
+  fullView,
+  besideLabel,
   onArtifactSaved,
 }: {
   files: ImagePreview[];
+  fullView?: boolean;
+  besideLabel?: string;
   className: string;
   children: ReactNode;
   aside?: ReactNode;
@@ -185,6 +190,8 @@ export function ArtifactWorkspace({
         {Drawer && displayed && (
           <Drawer
             visible={Boolean(current)}
+            fullView={fullView}
+            besideLabel={besideLabel}
             items={items}
             current={displayed}
             onSelect={(id) => setState({ id, source: state?.source })}

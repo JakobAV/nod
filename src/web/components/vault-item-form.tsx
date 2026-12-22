@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { CreditCard, Globe } from './icons';
+import { CreditCard, Globe } from '../ui/icons';
 import type { VaultEntry, VaultEntryDetails, VaultListEntry } from '../../shared/contracts';
 import { api, ApiError } from '../lib/api';
-import { Checkbox } from './check-controls';
-import { Button, Field, Input, Notice } from './ui';
+import { Checkbox } from '../ui/check-controls';
+import { Button, Field, Input, Notice } from '../ui/ui';
 import { suggestLoginName } from '../lib/vault-name';
 import { VaultTitle } from './vault-surface';
 import { useSettingsDraft } from './settings-drafts';
+import './vault-details.css';
 
 function filled(form: HTMLFormElement | null) {
   return Boolean(form && [...new FormData(form).values()].some((value) => String(value).trim()));

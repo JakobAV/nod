@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Copy, Eye, EyeOff } from './icons';
+import { Copy, Eye, EyeOff } from '../ui/icons';
 import type {
   VaultEntry,
   VaultEntryDetails,
@@ -26,7 +26,8 @@ import {
   DialogTitle,
   Loading,
   Notice,
-} from './ui';
+} from '../ui/ui';
+import './vault-details.css';
 
 function hasChanges(form: HTMLFormElement, details: VaultEntryDetails) {
   const data = new FormData(form);

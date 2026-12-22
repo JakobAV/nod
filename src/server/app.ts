@@ -59,6 +59,7 @@ import { VaultError } from './vault.ts';
 import { loopbackHost } from '../shared/loopback.ts';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { accessKey, registerLocalAccess } from './access.ts';
+import { registerAuditLog, type AuditLogSink } from './audit-log.ts';
 import { logFailure, withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { fileBytes } from '../shared/files.ts';
 import { BrowserActionError, type BrowserViewFrame, type Computer } from '../ports/computer.ts';
@@ -288,6 +289,7 @@ function messageView(row: MessageRow): Message {
 
 export interface AppDependencies {
   accountSession?: ReturnType<typeof createAccountSession>;
+  auditLog?: AuditLogSink;
   failureLog?: FailureLogSink;
   analytics?: CaptureAnalytics;
   admission?: WorkAdmission;
@@ -386,6 +388,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
     stopEventFanout();
     for (const stream of streams) stream.end();
   });
+  registerAuditLog(app, dependencies.auditLog);
   registerLocalAccess(
     app,
     port,

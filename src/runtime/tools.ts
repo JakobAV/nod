@@ -1931,13 +1931,11 @@ export function nodTools(
         ]
       : []),
     bind(toolDefinitions.apps, async (p) => {
-      if (p.action.startsWith('LOCAL_FILES_'))
-        throw new Error('Use the files tool for local files.');
-      if (p.action.startsWith('COMPUTER_'))
-        throw new Error('Use the computer tool for native apps.');
-      if (p.action.startsWith('CHROME_'))
-        throw new Error('Use the chrome tool for personal Chrome.');
-      const result = await context.integration(p.action, p.args, signal);
+      const action = p.action.toUpperCase();
+      if (action.startsWith('LOCAL_FILES_')) throw new Error('Use the files tool for local files.');
+      if (action.startsWith('COMPUTER_')) throw new Error('Use the computer tool for native apps.');
+      if (action.startsWith('CHROME_')) throw new Error('Use the chrome tool for personal Chrome.');
+      const result = await context.integration(action, p.args, signal);
       signal.throwIfAborted();
       return confirm(result);
     }),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Trash2 } from './icons';
+import { Trash2 } from '../ui/icons';
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -8,7 +8,7 @@ import {
   DialogDescription,
   DialogTitle,
   Notice,
-} from './ui';
+} from '../ui/ui';
 import type { Schedule } from '../../shared/contracts';
 import { api, ApiError, errorMessage, requestAccountVersion } from '../lib/api';
 import { pageDataCache } from '../lib/page-data-cache';

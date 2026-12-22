@@ -28,6 +28,7 @@ import type { VaultCardEntry, VaultLoginEntry } from '../src/shared/contracts.ts
 import { parsePasswordCsv } from '../src/shared/password-import.ts';
 import { createPayments } from '../src/server/payments.ts';
 import type { CardEntry } from '../src/ports/computer.ts';
+import { componentProcess } from './runtime-fixtures.ts';
 import { withFailureLog } from '../src/server/failure-log.ts';
 import { cancelTurnOperations } from '../src/server/turn-cancellation.ts';
 import { afterCommit } from '../src/server/transaction.ts';
@@ -2160,7 +2161,7 @@ test('analytics routes collapse private paths to known pages', async () => {
 });
 
 test('desktop onboarding saves native preferences once and follows model updates without stale reads', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 30_000,
     input: String.raw`
 import assert from 'node:assert/strict';
@@ -2449,7 +2450,7 @@ process.exit(0);
 });
 
 test('visible outputs keep private content out of analytics and fence delayed file actions', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 60_000,
     input: String.raw`
 import assert from 'node:assert/strict';
@@ -2606,7 +2607,7 @@ process.exit(0);
 });
 
 test('app completion analytics preserve the originating entry and require an owned confirmed result', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 30_000,
     input: String.raw`
 import assert from 'node:assert/strict';
@@ -2668,7 +2669,7 @@ process.exit(0);
 });
 
 test('app discovery redirects and managed chat links preserve confirmed connection attribution', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 30_000,
     input: String.raw`
 import assert from 'node:assert/strict';
@@ -2780,7 +2781,7 @@ process.exit(0);
 });
 
 test('feedback reconciles an uncertain submission and fences a discarded status check', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 20_000,
     input: String.raw`
 import assert from 'node:assert/strict';
@@ -2924,7 +2925,7 @@ process.exit(0);
 });
 
 test('local settings and successful UI actions preserve consent and owner boundaries', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 60_000,
     input: String.raw`
 import assert from 'node:assert/strict';
@@ -3145,7 +3146,7 @@ process.exit(0);
 });
 
 test('internal file drops record reuse intent without changing attachment acceptance', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 30_000,
     input: String.raw`
 import assert from 'node:assert/strict';
@@ -3261,7 +3262,7 @@ process.exit(0);
 });
 
 test('desktop startup theme changes use the persisted preference without stale reads', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 15_000,
     input: String.raw`
 import assert from 'node:assert/strict';

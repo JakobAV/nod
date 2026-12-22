@@ -1,6 +1,7 @@
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs';
 import type { ComponentProps, ReactNode } from 'react';
 import { clsx as cn } from 'clsx';
+import './tabs.css';
 
 export function Tabs<Value extends string>({
   id,

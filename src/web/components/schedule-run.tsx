@@ -11,9 +11,10 @@ import {
 import { api, errorMessage } from '../lib/api';
 import { browserDateFormat, formatDateTime, formatTime, useDateFormat } from '../lib/date-format';
 import { schedulesPath, uncertainScheduleMutation } from '../lib/schedule-reconciliation';
-import { Check, CircleAlert, Play, Server } from './icons';
+import { Check, CircleAlert, Play, Server } from '../ui/icons';
 import { ModelFailureFix, modelFailureBlocksRetry, NoticeDetails } from './model-failure';
-import { Button } from './ui';
+import { Button } from '../ui/ui';
+import './schedule-run.css';
 
 function runs(count: number) {
   return `${count >= 100 ? '100 or more' : count} ${count === 1 ? 'run' : 'runs'}`;

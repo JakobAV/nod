@@ -2,9 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { QRCodeSVG } from 'qrcode.react';
 import type { ChannelLinkStatus, ChannelSetupSummary } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
-import { Check, LoaderCircle } from './icons';
-import { Checkbox } from './check-controls';
-import { Button, Notice } from './ui';
+import { Check, LoaderCircle } from '../ui/icons';
+import { Checkbox } from '../ui/check-controls';
+import { Button, Notice } from '../ui/ui';
+import './whatsapp-setup.css';
+import './models.css';
 
 export type WhatsAppSetupStep = 'start' | 'link' | 'linked' | 'hello' | 'done' | 'reconnect';
 

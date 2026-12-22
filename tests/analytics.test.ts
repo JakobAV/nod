@@ -29,7 +29,7 @@ import { BrowserActionError } from '../src/ports/computer.ts';
 import { captureConnectionInventory } from '../src/server/analytics-connections.ts';
 import { createLedger } from '../src/server/ledger.ts';
 import type { AgentEvent } from '../src/ports/agent.ts';
-import { fakeExecution, fakeWorkspace } from './runtime-fixtures.ts';
+import { componentProcess, fakeExecution, fakeWorkspace } from './runtime-fixtures.ts';
 import type { ProductAnalytics } from '../src/ports/analytics.ts';
 import {
   profileJobs,
@@ -304,7 +304,7 @@ test('onboarding email delivery sends consent and fixed answers without typed an
 });
 
 test('usage sharing captures bounded events without recording screens or reviving old consent', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 30_000,
     input: String.raw`
 import assert from 'node:assert/strict';
@@ -424,7 +424,7 @@ assert.ok(checks.every(check=>check.pass),checks.filter(check=>!check.pass).map(
 });
 
 test('desktop first-open capture follows consent changes while its bridge is pending', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 30_000,
     input: String.raw`
 import assert from 'node:assert/strict';
@@ -751,7 +751,7 @@ test('onboarding answers and updates email update one profile only while usage s
 });
 
 test('onboarding answers and consented contact stay queryable by separate installation identities', async () => {
-  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+  const result = await runProcess(process.execPath, componentProcess, {
     timeoutMs: 30_000,
     input: String.raw`
 import assert from 'node:assert/strict';

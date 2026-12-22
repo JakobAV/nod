@@ -1,5 +1,5 @@
 import type { Configuration } from '../../shared/contracts';
-import { Notice } from './ui';
+import { Notice } from '../ui/ui';
 
 export function SetupNotice({ configuration }: { configuration: Configuration }) {
   if (configuration.integrationsReady) return null;

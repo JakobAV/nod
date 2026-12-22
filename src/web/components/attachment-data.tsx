@@ -1,4 +1,4 @@
-import { Tooltip } from './tooltip';
+import { Tooltip } from '../ui/tooltip';
 import {
   lazy,
   Suspense,
@@ -13,7 +13,7 @@ import {
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { remarkLinkDestinations } from '../lib/markdown';
-import { ExternalLink, FileText, Folder, Plus } from './icons';
+import { ExternalLink, FileText, Folder, Plus } from '../ui/icons';
 import { safeMessageLink } from '../lib/message-links';
 import { formatNumber } from '../lib/date-format';
 import { fileSize, textPreviewBytes } from '../lib/attachment-kind';
@@ -34,7 +34,7 @@ import {
 import type { Artifact } from '../../shared/contracts';
 import type { ImagePreview } from './attachment-images';
 import { FileGlyph } from './attachment-glyph';
-import { Button } from './ui';
+import { Button } from '../ui/ui';
 import { CodeView, codeLanguage, formatJson } from './attachment-code';
 import {
   documentFrame,
@@ -44,7 +44,7 @@ import {
   sandboxedDocument,
 } from './attachment-frame';
 import { SlidesView } from './attachment-slides';
-import { Tabs } from './tabs';
+import { Tabs } from '../ui/tabs';
 
 type DataKind =
   | 'markdown'
@@ -84,6 +84,8 @@ const WorkflowCanvas = lazy(() => import('./n8n-canvas'));
 const numberLike = /^[-+(]?[$€£¥]?\s?\d[\d,.\s]*%?\)?(?:\s?[$€£¥]|\s?[A-Z]{3})?$/;
 
 import { PreviewLoading, PreviewUnavailable } from './attachment-status';
+import './artifact-preview.css';
+import './artifact-drawer.css';
 export { PreviewLoading, PreviewUnavailable };
 
 function SpreadsheetLink({ href }: { href: string }) {

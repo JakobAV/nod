@@ -1,3 +1,4 @@
+import './task-mark.css';
 export function TaskMark({
   status,
   size = 19,

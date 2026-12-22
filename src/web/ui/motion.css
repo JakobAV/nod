@@ -149,3 +149,36 @@
     transition: none !important;
   }
 }
+@keyframes bot-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes bot-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes bot-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes bot-fade {
+  from {
+    opacity: 0;
+  }
+}
+.ob-rise {
+  transition:
+    opacity 220ms var(--ease-enter) var(--rise-delay, 0ms),
+    transform 300ms var(--ease-reveal) var(--rise-delay, 0ms);
+}
+.ob-rise[data-show='false'] {
+  opacity: 0;
+  transform: var(--rise-from, translateY(14px));
+  pointer-events: none;
+}

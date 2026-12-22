@@ -46,6 +46,7 @@ import {
 import { untrustedBlock } from '../src/shared/untrusted.ts';
 import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
 import { BrowserActionError } from '../src/ports/computer.ts';
+import { ScheduledAppReadError } from '../src/ports/integrations.ts';
 import { createMailCheck } from '../src/server/mail-check.ts';
 import type { MemoryCurator } from '../src/ports/memory-curator.ts';
 import { createMemoryRecall } from '../src/server/memory-recall.ts';
@@ -4423,22 +4424,149 @@ test('scheduled runs never drop substantive plain text and keep conditional watc
     'Synthetic daily digest delivered even when the model emits plain text twice.',
   ]);
 
-  let silentToolPrompts = 0;
-  const silentToolCheck = await fixture(
+  const silentBrief = async (followUp: string) => {
+    let prompts = 0;
+    const run = await fixture(
+      async (tools, emit, _options, request) => {
+        prompts++;
+        if (prompts === 1) {
+          emit({ type: 'message_start' });
+          emit({ type: 'text_delta', text: 'Checking synthetic calendar for the morning brief.' });
+          emit({ type: 'message_end', beforeTool: 'apps' });
+          await call(tools, 'apps', { action: 'CALENDAR_LIST_EVENTS', args: {} });
+        } else assert.match(request, /send_message/);
+        emit({ type: 'message_start' });
+        emit({ type: 'final', text: prompts === 1 ? ' ' : followUp });
+        emit({ type: 'message_end', status: 'succeeded' });
+      },
+      { background: true, scheduledRun: true },
+    );
+    return { prompts, ...run };
+  };
+  const silentToolCheck = await silentBrief('');
+  assert.equal(silentToolCheck.prompts, 2);
+  assert.deepEqual(silentToolCheck.replies, []);
+  assert.equal(silentToolCheck.result.status, 'failed');
+  assert.match(String(silentToolCheck.result.error), /finished without sending a message/);
+  assert.equal(silentToolCheck.result.failure, 'no_message');
+  const silentConfirmedQuiet = await silentBrief('NO_REPLY');
+  assert.equal(silentConfirmedQuiet.prompts, 2);
+  assert.deepEqual(silentConfirmedQuiet.replies, []);
+  assert.equal(silentConfirmedQuiet.result.status, 'succeeded');
+
+  const silentEnding = async (
+    first: string,
+    followUp: (tools: Map<string, AgentTool>, emit: (event: AgentEvent) => void) => Promise<void>,
+    overrides: Partial<RuntimeContext> = {},
+  ) => {
+    let prompts = 0;
+    const run = await fixture(
+      async (tools, emit) => {
+        prompts++;
+        if (prompts > 1) return followUp(tools, emit);
+        emit({ type: 'message_start' });
+        emit({ type: 'final', text: first });
+        emit({ type: 'message_end', status: 'succeeded' });
+      },
+      { background: true, scheduledRun: true, ...overrides },
+    );
+    return { prompts, ...run };
+  };
+  const end = (emit: (event: AgentEvent) => void, text: string) => {
+    emit({ type: 'message_start' });
+    emit({ type: 'final', text });
+    emit({ type: 'message_end', status: 'succeeded' });
+  };
+  const quietNoReply = await silentEnding('NO_REPLY', async () => {
+    throw new Error('NO_REPLY should not trigger a follow-up prompt.');
+  });
+  assert.equal(quietNoReply.prompts, 1);
+  assert.deepEqual(quietNoReply.replies, []);
+  assert.equal(quietNoReply.result.status, 'succeeded');
+  const markup =
+    '<invoke name="send_message"><parameter name="text">Synthetic brief</parameter></invoke>';
+  for (const ending of [markup, '\u200b']) {
+    const unsent = await silentEnding(ending, async (_tools, emit) => end(emit, ending));
+    assert.equal(unsent.prompts, 2);
+    assert.deepEqual(unsent.replies, []);
+    assert.equal(unsent.result.status, 'failed');
+    assert.equal(unsent.result.failure, 'no_message');
+  }
+  const failedFollowUp = await silentEnding('', async (_tools, emit) => {
+    emit({ type: 'message_start' });
+    emit({
+      type: 'error',
+      message: '429 Too Many Requests',
+      failure: { kind: 'rate_limited', status: 429 },
+    });
+  });
+  assert.equal(failedFollowUp.prompts, 2);
+  assert.deepEqual(failedFollowUp.replies, []);
+  assert.equal(failedFollowUp.result.status, 'failed');
+  assert.equal(failedFollowUp.result.failure, 'no_message');
+  assert.match(String(failedFollowUp.result.error), /429/);
+  assert.equal(failedFollowUp.result.cause instanceof ModelRequestError, true);
+  assert.equal((failedFollowUp.result.cause as ModelRequestError).failure?.kind, 'rate_limited');
+  const sharedFollowUp = await silentEnding(
+    '',
     async (tools, emit) => {
-      silentToolPrompts++;
-      emit({ type: 'message_start' });
-      emit({ type: 'text_delta', text: 'Checking synthetic inbox before reading messages.' });
-      emit({ type: 'message_end', beforeTool: 'apps' });
-      await call(tools, 'apps', { action: 'CALENDAR_LIST_EVENTS', args: {} });
+      await call(tools, 'share_file', { path: 'synthetic-brief.md' });
+      end(emit, '');
+    },
+    {
+      publish: async () => ({
+        id: randomUUID(),
+        name: 'synthetic-brief.md',
+        mimeType: 'text/markdown',
+        size: 32,
+        url: '/api/artifacts/synthetic-brief',
+      }),
+    },
+  );
+  assert.equal(sharedFollowUp.prompts, 2);
+  assert.equal(sharedFollowUp.result.status, 'succeeded');
+
+  let refusedPrompts = 0;
+  const refused = await fixture(
+    async (tools, emit) => {
+      refusedPrompts++;
+      await assert.rejects(
+        call(tools, 'apps', { action: 'CALENDAR_LIST_EVENTS', args: {} }),
+        /HTTP 429/,
+      );
       emit({ type: 'message_start' });
       emit({ type: 'final', text: '' });
       emit({ type: 'message_end', status: 'succeeded' });
     },
+    {
+      background: true,
+      scheduledRun: true,
+      integration: async () => {
+        throw new ScheduledAppReadError('The connection service refused the read with HTTP 429.');
+      },
+    },
+  );
+  assert.equal(refusedPrompts, 1);
+  assert.deepEqual(refused.replies, []);
+  assert.equal(refused.result.status, 'failed');
+  assert.equal(refused.result.failure, 'connection_service');
+
+  let emptyFollowUpPrompts = 0;
+  const emptyFollowUp = await fixture(
+    async (_tools, emit) => {
+      emptyFollowUpPrompts++;
+      emit({ type: 'message_start' });
+      emit({
+        type: 'final',
+        text: emptyFollowUpPrompts === 1 ? 'Synthetic weekly report: two invoices due.' : '',
+      });
+      emit({ type: 'message_end', status: 'succeeded' });
+    },
     { background: true, scheduledRun: true },
   );
-  assert.equal(silentToolPrompts, 1);
-  assert.deepEqual(silentToolCheck.replies, []);
+  assert.equal(emptyFollowUpPrompts, 2);
+  assert.equal(emptyFollowUp.result.status, 'succeeded');
+  assert.deepEqual(emptyFollowUp.replies, ['Synthetic weekly report: two invoices due.']);
 
   let quietPrompts = 0;
   const quiet = await fixture(
@@ -4455,6 +4583,7 @@ test('scheduled runs never drop substantive plain text and keep conditional watc
   );
   assert.equal(quietPrompts, 1);
   assert.deepEqual(quiet.replies, []);
+  assert.equal(quiet.result.status, 'succeeded');
 
   let lowercaseQuietPrompts = 0;
   const lowercaseQuiet = await fixture(
@@ -4468,6 +4597,7 @@ test('scheduled runs never drop substantive plain text and keep conditional watc
   );
   assert.equal(lowercaseQuietPrompts, 1);
   assert.deepEqual(lowercaseQuiet.replies, []);
+  assert.equal(lowercaseQuiet.result.status, 'succeeded');
 
   const senderText = 'Synthetic storage alert from no_reply@example.test: free space by Friday.';
   let senderPrompts = 0;
@@ -5099,4 +5229,33 @@ test('ownerContext reports computer use independently of localFiles availability
     both,
     /work with files on the owner's computer.*use apps on it with the computer tool/,
   );
+});
+
+test('apps passes an action name in upper case and keeps local and Chrome names out in any case', async () => {
+  const called: string[] = [];
+  await fixture(
+    async (tools) => {
+      const apps = tools.get('apps')!;
+      await apps.execute({ action: 'googlecalendar_List_events', args: {} });
+      await assert.rejects(
+        apps.execute({ action: 'chrome_click', args: {} }),
+        /Use the chrome tool/,
+      );
+      await assert.rejects(
+        apps.execute({ action: 'Computer_press', args: {} }),
+        /Use the computer tool/,
+      );
+      await assert.rejects(
+        apps.execute({ action: 'local_files_read', args: {} }),
+        /Use the files tool/,
+      );
+    },
+    {
+      integration: async (action) => {
+        called.push(action);
+        return { ok: true };
+      },
+    },
+  );
+  assert.deepEqual(called, ['GOOGLECALENDAR_LIST_EVENTS']);
 });

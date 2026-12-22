@@ -8,6 +8,7 @@ import type {
   SignInModelProvider,
 } from '../../shared/models';
 import { usePageData } from './use-page-data';
+import { pageDataCache } from '../lib/page-data-cache';
 import { defaultEffort, defaultModel } from '../../shared/model-defaults';
 import { ApiError, api, errorMessage, post } from '../lib/api';
 import { connectionUrl } from '../lib/connection-url';
@@ -72,6 +73,16 @@ export function keyConnection(provider: ModelProvider, key: string, settings: Ke
   };
 }
 
+let latestChange = 0;
+
+export async function saveModels(request: () => Promise<ModelsResponse>) {
+  const ticket = ++latestChange;
+  const result = await request();
+  if (ticket === latestChange) pageDataCache.update('/api/models', () => result);
+  else void pageDataCache.refresh('/api/models', true);
+  return result;
+}
+
 export function useModels() {
   const page = usePageData<ModelsResponse>('/api/models');
   const pending = useRef(false);
@@ -87,11 +98,12 @@ export function useModels() {
     setBusy(true);
     setError('');
     try {
-      const result = await api<ModelsResponse>(path, {
-        method,
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      });
-      page.update(() => result);
+      await saveModels(() =>
+        api<ModelsResponse>(path, {
+          method,
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        }),
+      );
       if (path === '/api/models/keys') setWorkspaces([]);
       return true;
     } catch (cause) {

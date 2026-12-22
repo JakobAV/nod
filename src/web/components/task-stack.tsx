@@ -4,6 +4,7 @@ import { BotAvatar } from './bot-avatar';
 import { ArrowDown } from 'lucide-react';
 import { parseClayAvatar } from '../../shared/clay-avatar';
 import type { Task } from '../../shared/contracts';
+import './task-stack.css';
 
 const started = (task: Task) => task.status === 'queued' || task.status === 'working';
 

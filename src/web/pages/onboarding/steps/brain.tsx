@@ -6,13 +6,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  LoaderCircle,
-} from '../../../components/icons';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle } from '../../../ui/icons';
 import type { ModelConnection, ModelProvider, ModelsResponse } from '../../../../shared/models';
 import { describeModelFailure } from '../../../../shared/model-quota';
 import { modelKeyError } from '../../../../shared/model-keys';
@@ -23,7 +17,7 @@ import {
   modelSource,
   usesServerAddress,
 } from '../../../../shared/models';
-import { Button, Input, Notice, SearchField } from '../../../components/ui';
+import { Button, Input, Notice, SearchField } from '../../../ui/ui';
 import {
   CloudKeyFields,
   ModelKeyHelp,
@@ -46,9 +40,10 @@ import { analyticsForCurrentSession } from '../../../lib/analytics';
 import { ApiError, api, errorMessage } from '../../../lib/api';
 import { pageDataCache } from '../../../lib/page-data-cache';
 import type { StepProps } from '..';
-import { Rise } from '../../../components/motion';
+import { Rise } from '../../../ui/motion';
 import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion';
 import { desktopRuntimeAvailable } from '../../../lib/desktop';
+import './brain.css';
 
 const sequence: RevealStep[] = [{ typing: 450 }, { wait: 200 }, { wait: 300 }];
 

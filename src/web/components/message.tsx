@@ -15,9 +15,9 @@ import { Popover } from '@base-ui/react/popover';
 import { parseClayAvatar } from '../../shared/clay-avatar';
 import { TaskMark } from './task-mark';
 import { ChatBot, ChatBots, botIdOf, botPath, focusMessage, type Bot } from '../lib/bots';
-import { navigate } from '../lib/navigation';
+import { openWork } from '../lib/open-work';
 import { createPortal } from 'react-dom';
-import { CalendarClock, Copy, Check, CornerUpLeft, Ellipsis, SmilePlus } from './common-icons';
+import { CalendarClock, Copy, Check, CornerUpLeft, Ellipsis, SmilePlus } from '../ui/common-icons';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type rehypeRaw from 'rehype-raw';
@@ -31,8 +31,8 @@ import { ModelFailureCard, type ModelRecovery } from './model-failure';
 import { LiveLine } from './live-line';
 import { reactionEmoji } from '../../shared/emoji';
 import { usePresentations } from '../hooks/use-presentations';
-import { Button, Loading, Notice, PopoverPositioner, PopoverRoot } from './ui';
-import { ActionMenuItem, ActionMenuPopup, focusMenuItem, useActionMenu } from './action-menu';
+import { Button, Loading, Notice, PopoverPositioner, PopoverRoot } from '../ui/ui';
+import { ActionMenuItem, ActionMenuPopup, focusMenuItem, useActionMenu } from '../ui/action-menu';
 import { errorMessage, post } from '../lib/api';
 import {
   analyticsForCurrentSession,
@@ -55,13 +55,7 @@ import {
   remarkLinkDestinations,
 } from '../lib/markdown';
 import { nextReaction, reactionName } from '../lib/reactions';
-const SetupActions = lazy(() =>
-  Promise.all([
-    import('./setup-link'),
-    import.meta.env?.SSR === false && import('./app-discovery-dialog.css'),
-    import.meta.env?.SSR === false && import('./app-connection-dialog.css'),
-  ]).then(([m]) => ({ default: m.SetupActions })),
-);
+const SetupActions = lazy(() => import('./setup-link').then((m) => ({ default: m.SetupActions })));
 import { TelegramChatLink, useTelegramChatUrl } from './telegram-chat-link';
 import { loadAttachmentStyles, messageFiles } from './attachment-files';
 
@@ -77,11 +71,13 @@ import {
   MessageLinkTooltip,
   useMessageLinkPreview,
 } from './message-link-tooltip';
-import { Tooltip, TooltipGroup, TooltipTrigger } from './tooltip';
+import { Tooltip, TooltipGroup, TooltipTrigger } from '../ui/tooltip';
 import type { ImagePreview } from './attachment-images';
 import { CardPickContext, type CardPick } from './card-pick-context';
 import { formatFullDateTime, formatTime, useDateFormat } from '../lib/date-format';
 import { copyContent, selectedText } from '../lib/clipboard';
+import './message-actions.css';
+import './message.css';
 
 const Choices = lazy(() =>
   import('./answer-choices').then(
@@ -303,25 +299,7 @@ function mentionsSchedules(text: string, origin: string) {
 }
 
 function openSchedule(schedule?: Schedule) {
-  const open = () =>
-    !window.dispatchEvent(
-      new CustomEvent('nod:open-schedule', {
-        cancelable: true,
-        detail: { scheduleId: schedule?.id },
-      }),
-    );
-  const home = schedule?.botId ? botPath(schedule.botId) : '/';
-  if (!schedule || botIdOf(window.location.pathname) === (schedule.botId ?? undefined)) {
-    open();
-    return;
-  }
-  navigate(home);
-  let frames = 60;
-  const retry = () => {
-    if (window.location.pathname === home && open()) return;
-    if (--frames > 0) requestAnimationFrame(retry);
-  };
-  requestAnimationFrame(retry);
+  openWork('schedule', schedule?.id, schedule?.botId);
 }
 
 function ScheduleActions({ scheduleId }: { scheduleId?: string }) {

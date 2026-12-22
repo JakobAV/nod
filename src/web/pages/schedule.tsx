@@ -7,7 +7,7 @@ import {
   Play,
   Sparkles,
   Square,
-} from '../components/icons';
+} from '../ui/icons';
 import type { Activity, Schedule, ScheduleHistory, ScheduleRun } from '../../shared/contracts';
 import { StatusIcon, statusLabels } from '../components/turn-status';
 import { usePageData } from '../hooks/use-page-data';
@@ -22,9 +22,10 @@ import { describeModelFailure } from '../../shared/model-quota';
 import { ModelFailureInline } from '../components/model-failure';
 import { MessageText } from '../components/message';
 import { PauseSwitch, ScheduleEditor, useDirectChange } from '../components/plan-controls';
-import { Button, Loading, Notice } from '../components/ui';
+import { Button, Loading, Notice } from '../ui/ui';
 import { money } from '../lib/money';
 import { ScheduleCost, ScheduleModel } from '../components/model-choices';
+import './tasks.css';
 
 const instructionNotice = (
   <Notice>Nod needs a complete instruction. Select Edit schedule to review and save it.</Notice>

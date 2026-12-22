@@ -1,9 +1,10 @@
 import { useRef } from 'react';
-import { ChevronRight, LoaderCircle } from './icons';
+import { ChevronRight, LoaderCircle } from '../ui/icons';
 import type { WorkspaceCommand } from '../../shared/contracts';
 import type { TrustStep } from '../../shared/trust';
 import { usePageData } from '../hooks/use-page-data';
-import { Dialog, DialogContent, DialogDescription, DialogTitle, Loading, Notice } from './ui';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, Loading, Notice } from '../ui/ui';
+import './workspace-command.css';
 
 type Command = NonNullable<TrustStep['command']>;
 

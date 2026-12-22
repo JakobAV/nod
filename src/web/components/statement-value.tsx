@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Popover } from '@base-ui/react/popover';
-import { focusFirstField, keepFocusInside, PopoverPositioner, PopoverRoot } from './ui';
+import { focusFirstField, keepFocusInside, PopoverPositioner, PopoverRoot } from '../ui/ui';
 
 export function StatementValue({
   text,

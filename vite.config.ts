@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { brotliCompress } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import './scripts/css-imports.mjs';
 
 const brotli = promisify(brotliCompress);
 
@@ -193,7 +194,7 @@ export default defineConfig(({ mode }) => {
                   { name: 'editor', test: /[\\/]web[\\/]lib[\\/]composer-editor\.ts$/ },
                   {
                     name: 'controls',
-                    test: /[\\/]web[\\/]components[\\/](?:ui\.tsx|icon-drawings\.ts)$/,
+                    test: /[\\/]web[\\/]ui[\\/](?:ui\.tsx|icon-drawings\.ts)$/,
                   },
                   {
                     name: 'file-controls',
@@ -206,7 +207,7 @@ export default defineConfig(({ mode }) => {
                   },
                   {
                     name: 'connections',
-                    test: /[\\/](?:shared[\\/]model-quota|web[\\/]lib[\\/](?:secondary-pages|connection-url)|web[\\/]components[\\/](?:service-logo|model-failure|connect-row|action-menu)|web[\\/]hooks[\\/]use-app-sign-in)\.tsx?$/,
+                    test: /[\\/](?:shared[\\/]model-quota|web[\\/]lib[\\/](?:secondary-pages|connection-url)|web[\\/]components[\\/](?:service-logo|model-failure|connect-row)|web[\\/]ui[\\/]action-menu|web[\\/]hooks[\\/]use-app-sign-in)\.tsx?$/,
                   },
                   {
                     name: 'preferences',

@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ComponentProps } from 'react';
-import { ExternalLink } from './icons';
-import { NodGlyph } from './motion';
+import { ExternalLink } from '../ui/icons';
+import { NodGlyph } from '../ui/motion';
 import { ServiceLogo } from './service-logo';
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from './ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/ui';
+import './app-connection-dialog.css';
 
 export type AppSignIn = {
   service: string;

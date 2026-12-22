@@ -1,4 +1,4 @@
-import { Maximize2, Play } from './icons';
+import { Maximize2, Play } from '../ui/icons';
 import { useEffect, useRef } from 'react';
 import { FileActions, fileDrag, prepareFile } from './file-actions';
 import type { Artifact } from '../../shared/contracts';
@@ -9,7 +9,8 @@ import { FileGlyph } from './attachment-glyph';
 import { useArtifactDrawer } from './artifact-context';
 import { StickerPlayer } from './media-players';
 import { AttachmentVideo } from './attachment-video';
-import { Button } from './ui';
+import { Button } from '../ui/ui';
+import './attachment-images.css';
 
 export interface ImagePreview {
   id: string;

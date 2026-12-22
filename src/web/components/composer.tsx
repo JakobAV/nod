@@ -25,13 +25,13 @@ import {
   Mic,
   LoaderCircle,
   CircleAlert,
-} from './common-icons';
+} from '../ui/common-icons';
 import type { Artifact, Message } from '../../shared/contracts';
 import { fileBytes } from '../../shared/files';
 import { messageTextLimit, messageTooLongError } from '../../shared/message-limits';
 import { api, errorMessage } from '../lib/api';
 import { isEditingTarget, shortcutLabel } from '../lib/navigation';
-import { Tooltip } from './tooltip';
+import { Tooltip } from '../ui/tooltip';
 import { captureAnalytics } from '../lib/analytics';
 import { createChatEditor, subscribeTouchKeyboard, touchKeyboard } from '../lib/composer-editor';
 import {
@@ -40,7 +40,7 @@ import {
   parseComposerMarkdown,
 } from '../lib/composer-markdown';
 import { EditorFormatting } from './formatting';
-import { Button, Notice } from './ui';
+import { Button, Notice } from '../ui/ui';
 import type { ImagePreview } from './attachment-images';
 import { FileGlyph } from './attachment-glyph';
 import { attachmentKind, fileSize, localPreviewable } from '../lib/attachment-kind';
@@ -52,6 +52,7 @@ import { usePageData } from '../hooks/use-page-data';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
 import { MessageQuote } from './message';
+import './composer.css';
 const MentionPicker = lazy(() =>
   import('./bot-mentions').then((module) => ({ default: module.MentionPicker })),
 );

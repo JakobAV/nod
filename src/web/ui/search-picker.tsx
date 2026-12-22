@@ -5,6 +5,7 @@ import { Check, ChevronDown } from './icons';
 import { Button, SearchField } from './ui';
 import { Tooltip } from './tooltip';
 import { useUnmountOnClose } from './unmount-on-close';
+import './search-picker.css';
 
 function searchText(value: string) {
   return value

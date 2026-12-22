@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
 import { useUnmountOnClose } from './unmount-on-close';
+import './tooltip.css';
 
 let closeActive: (() => void) | undefined;
 const collisionAvoidance = { fallbackAxisSide: 'none' } as const;

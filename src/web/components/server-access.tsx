@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { EyeOff } from 'lucide-react';
 import { connectToServer, sessionStore } from '../lib/session';
 import { BrandMark } from './brand';
-import { Button, Field, Input, Notice } from './controls';
+import { Button, Field, Input, Notice } from '../ui/controls';
 
 export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> }) {
   const [key, setKey] = useState('');

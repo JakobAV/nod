@@ -1,11 +1,12 @@
 import { useNotificationChoice } from '../../../components/browser-notifications';
 import { useDesktopSettings } from '../../../components/desktop-settings';
-import { Ellipsis, X } from '../../../components/icons';
-import { Rise } from '../../../components/motion';
-import { Button } from '../../../components/ui';
+import { Ellipsis, X } from '../../../ui/icons';
+import { Rise } from '../../../ui/motion';
+import { Button } from '../../../ui/ui';
 import { desktopSettingsAvailable } from '../../../lib/desktop';
 import type { StepProps } from '..';
 import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion';
+import './notifications.css';
 
 type Choice = {
   on: boolean;

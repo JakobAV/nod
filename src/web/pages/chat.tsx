@@ -1,4 +1,4 @@
-import { Tooltip } from '../components/tooltip';
+import { Tooltip } from '../ui/tooltip';
 const ResetChat = lazy(() =>
   import('../components/reset-chat').then((m) => ({ default: m.ResetChat })),
 );
@@ -17,14 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import {
-  ArrowDown,
-  Check,
-  CornerUpLeft,
-  LoaderCircle,
-  Repeat,
-  Route,
-} from '../components/common-icons';
+import { ArrowDown, Check, CornerUpLeft, LoaderCircle, Repeat, Route } from '../ui/common-icons';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 
 const TraceDrawer = lazy(() =>
@@ -70,7 +63,7 @@ const PhoneOfferCard = lazy(() =>
 import { BrandMark } from '../components/brand';
 import { BotAvatar, NodAvatar } from '../components/bot-avatar';
 import { FeedbackLauncher } from '../components/feedback-discovery';
-import { Button, Notice } from '../components/ui';
+import { Button, Notice } from '../ui/ui';
 import type { ModelSelection } from '../../shared/models';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { usePageData } from '../hooks/use-page-data';
@@ -83,7 +76,7 @@ import {
   suggestedTaskStatus,
 } from '../lib/chat-messages';
 import { formatDayLabel, isSameDay, useDateFormat } from '../lib/date-format';
-import { Rise, prefersReducedMotion } from '../components/motion';
+import { Rise, prefersReducedMotion } from '../ui/motion';
 import { LiveLine } from '../components/live-line';
 const TaskChip = lazy(() =>
   import('../components/task-stack').then((m) => ({ default: m.TaskChip })),
@@ -99,6 +92,8 @@ import {
   unreadChatMessageIds,
   type ChatReadCursor,
 } from '../lib/chat-unread';
+import './chat.css';
+import '../components/schedule-ideas.css';
 
 type ComposerReply = NonNullable<Message['replyTo']> & { answerQuestion?: true; from?: string };
 type UnreadVisit = {

@@ -10,7 +10,7 @@ import {
   ScanSearch,
   Undo2,
   Zap,
-} from '../components/icons';
+} from '../ui/icons';
 import {
   becauseText,
   type TrustEntry,
@@ -37,10 +37,12 @@ import {
   type DateFormat,
 } from '../lib/date-format';
 import { StatementValue } from '../components/statement-value';
-import { Button, Loading, Notice } from '../components/ui';
+import { Button, Loading, Notice } from '../ui/ui';
 import { VaultUse } from '../components/vault-activity';
 import { money } from '../lib/money';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
+import './usage.css';
+import '../components/vault-details.css';
 
 const day = 86_400_000;
 const sources: Record<TrustSource, { icon: typeof Zap; label: string }> = {

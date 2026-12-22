@@ -23,6 +23,8 @@ import {
 } from './owner-instructions.ts';
 
 import { createTrustReview } from './trust-review.ts';
+import { recordedTitle } from './action-presentation.ts';
+import { shorten } from '../shared/text.ts';
 
 export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule';
 
@@ -249,12 +251,12 @@ export function createTrust(options: {
       ...(words.scheduledInstructions || change ? [ownerInstructionPolicy] : []),
       ...(rules || 'currentRules' in args ? [rulesInstructions] : []),
     ].join('\n');
-    let failed = false;
+    let failure: { error: unknown } | undefined;
     const answer = replacementNeedsApproval
       ? { run: false }
       : await review(instructions, input, signal, undefined, trustResponseSchema(sources)).catch(
           (error: unknown) => {
-            failed = true;
+            failure = { error };
             if (!signal?.aborted) logFailure('trust_check_failed', error);
             return undefined;
           },
@@ -291,7 +293,7 @@ export function createTrust(options: {
         }
       : {};
     const verdict = (answer as { run?: unknown } | undefined)?.run;
-    if (!basis && !failed && verdict !== false)
+    if (!basis && !failure && verdict !== false)
       logFailure('trust_check_unusable', {
         name: 'TrustCheckUnusable',
         code:
@@ -324,11 +326,29 @@ export function createTrust(options: {
     }
     if (
       (['schedule', 'event'].includes(origin.source) || origin.scheduledResume) &&
-      (answer as { run?: unknown } | undefined)?.run !== false
-    )
+      verdict !== false
+    ) {
+      const blocked = `"${recordedTitle(action)}" (${action})`;
+      if (replacesInstruction && verdict === true && !sources.length)
+        throw new Error(
+          `The trust check couldn't allow ${blocked}: only the owner's own chat message can set or replace a schedule's instruction. It didn't run and the owner wasn't asked. Nothing was sent or changed. To change it, the owner sends Nod a new chat message; a reply to this scheduled run doesn't count.`,
+        );
+      const failed = failure?.error as { message?: unknown; code?: unknown; status?: unknown };
+      const details = [
+        typeof failed?.code === 'string' && /^[\w-]{1,60}$/.test(failed.code)
+          ? failed.code
+          : undefined,
+        Number.isInteger(failed?.status) ? `HTTP ${failed.status}` : undefined,
+      ].filter(Boolean);
+      const cause = failure
+        ? `The review failed: ${shorten(String(failed?.message ?? failure.error), 400)}${details.length ? ` (${details.join(', ')})` : ''}`
+        : verdict === true
+          ? `The review allowed it but named no source that can allow it${evaluated.reason ? ` (${evaluated.reason})` : ''}.`
+          : 'The review gave no usable answer.';
       throw new Error(
-        "The trust check couldn't decide this action, so it didn't run and the owner wasn't asked. Nothing was sent or changed.",
+        `The trust check couldn't decide ${blocked}, so it didn't run and the owner wasn't asked. Nothing was sent or changed. ${cause}`,
       );
+    }
     return {
       confirm: true,
       ...revision,

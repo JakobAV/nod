@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DataSharing } from '../../../components/data-sharing';
-import { Rise } from '../../../components/motion';
-import { Button } from '../../../components/ui';
+import { Rise } from '../../../ui/motion';
+import { Button } from '../../../ui/ui';
 import { errorMessage } from '../../../lib/api';
 import type { StepProps } from '..';
 import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion';

@@ -7,7 +7,7 @@ import { botsChanged, toast, type Bot } from '../lib/bots';
 import { useClayAvailable } from '../lib/clay-avatar';
 import { useModels } from '../hooks/use-models';
 import { modelOf } from './model-targets';
-import { Pencil, ChevronRight } from './icons';
+import { Pencil, ChevronRight } from '../ui/icons';
 import { NodAvatar, BotAvatar } from './bot-avatar';
 import { ClayAvatarDialog } from './clay-avatar-dialog';
 import {
@@ -19,20 +19,15 @@ import {
   Input,
   Loading,
   Notice,
-} from './ui';
-import { Tabs } from './tabs';
+} from '../ui/ui';
+import { Tabs } from '../ui/tabs';
 import { PanelWork, type WorkView } from './bot-work';
 import { RemoveBotDialog } from './remove-bot-dialog';
+import './bot-settings.css';
+import './emoji-picker.css';
 
 const EmojiCatalog = lazy(() => import('./emoji-catalog'));
-const BotModel = lazy(() =>
-  Promise.all([
-    import('./model-choices'),
-    import.meta.env?.SSR === false && import('./models.css'),
-  ]).then(([m]) => ({
-    default: m.BotModel,
-  })),
-);
+const BotModel = lazy(() => import('./model-choices').then((m) => ({ default: m.BotModel })));
 function NodModelName() {
   const models = useModels();
   const data = models.data;

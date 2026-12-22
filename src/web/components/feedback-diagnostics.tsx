@@ -1,11 +1,12 @@
 import { useId, useMemo, useState } from 'react';
-import { ChevronDown, Code, Download } from './icons';
+import { ChevronDown, Code, Download } from '../ui/icons';
 import type { FeedbackReport } from '../../shared/feedback';
 import { parseFeedbackActivity } from '../../shared/feedback-activity';
 import { integrationMetadata } from '../../shared/integrations';
-import { Checkbox } from './check-controls';
-import { Button } from './ui';
-import { Tabs } from './tabs';
+import { Checkbox } from '../ui/check-controls';
+import { Button } from '../ui/ui';
+import { Tabs } from '../ui/tabs';
+import './feedback-diagnostics.css';
 
 type ReportRecord = Record<string, unknown>;
 

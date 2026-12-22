@@ -1,12 +1,14 @@
-import { Tooltip } from './tooltip';
+import { Tooltip } from '../ui/tooltip';
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Meter } from '@base-ui/react/meter';
 import type { useVoiceRecorder } from '../hooks/use-voice-recorder';
-import { Check, LoaderCircle, Mic, Pause, Play, Trash2, X } from './common-icons';
-import { Button, keepFocusInside, PopoverPositioner, PopoverRoot } from './ui';
-import { ActionMenuItem, ActionMenuPopup, focusMenuItem, useActionMenu } from './action-menu';
+import { Check, LoaderCircle, Mic, Pause, Play, Trash2, X } from '../ui/common-icons';
+import { Button, keepFocusInside, PopoverPositioner, PopoverRoot } from '../ui/ui';
+import { ActionMenuItem, ActionMenuPopup, focusMenuItem, useActionMenu } from '../ui/action-menu';
+import './audio-player.css';
+import './voice-recorder.css';
 
 export function MicrophonePicker({
   recorder,

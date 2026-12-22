@@ -11317,6 +11317,7 @@ test('the update notice shows failure recovery and keeps newer status after a la
     globalName: 'updateNotice',
     write: false,
     jsx: 'automatic',
+    loader: { '.css': 'empty' },
   });
   const page = new JSDOM('<!doctype html><div id="root"></div>', {
     url: 'https://app.example.invalid',

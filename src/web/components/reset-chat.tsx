@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RotateCcw } from './common-icons';
+import { RotateCcw } from '../ui/common-icons';
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -8,8 +8,8 @@ import {
   DialogDescription,
   DialogTitle,
   Notice,
-} from './ui';
-import { Tooltip } from './tooltip';
+} from '../ui/ui';
+import { Tooltip } from '../ui/tooltip';
 import { errorMessage } from '../lib/api';
 
 export function ResetChat({ onReset }: { onReset(): Promise<unknown> }) {

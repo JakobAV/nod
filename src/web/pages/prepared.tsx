@@ -1,5 +1,5 @@
 import type { ProactiveIssue } from '../../shared/proactivity';
-import { Button, Loading, Notice } from '../components/ui';
+import { Button, Loading, Notice } from '../ui/ui';
 import { usePageData } from '../hooks/use-page-data';
 import { navigate } from '../lib/navigation';
 import { safeMessageLink } from '../lib/message-links';

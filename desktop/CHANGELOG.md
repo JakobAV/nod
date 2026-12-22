@@ -2,6 +2,59 @@
 
 Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](https://github.com/n8n-io/nod/releases).
 
+## 0.11.2 - 2026-12-21
+
+### Features
+
+- **onboarding:** Add a Terms of Use line above the start button. [#2439](https://github.com/n8n-io/nod/pull/2439) (9cab90b)
+- **apps:** Revoke MCP OAuth tokens on disconnect and warn when unsupported. [#2390](https://github.com/n8n-io/nod/pull/2390) (0628256)
+- **security:** Add redacted Caddy access logs and settings audit log. [#2388](https://github.com/n8n-io/nod/pull/2388) (e16e0a2)
+- **web:** Answer delegated needs-you tasks inline from main chat. [#2396](https://github.com/n8n-io/nod/pull/2396) (3c5159e)
+- **vault:** Add transactional NOD\_VAULT\_KEY rotation CLI. [#2387](https://github.com/n8n-io/nod/pull/2387) (dda5731)
+- **web:** Move ready desktop update action to sidebar footer with hover summary. [#2386](https://github.com/n8n-io/nod/pull/2386) (10e1496)
+- **browser:** Set deterministic public key in Chrome extension manifest. [#2377](https://github.com/n8n-io/nod/pull/2377) (c9a1bf4)
+- **chat:** Mention Nods and delegate work from main chat. [#2365](https://github.com/n8n-io/nod/pull/2365) (9f529c3)
+- **browser,desktop:** Reduce 403 blocks and add personal Chrome access. [#2351](https://github.com/n8n-io/nod/pull/2351) (97762d6)
+- **artifacts:** Fix Markdown desktop open and add inline CSV/XLSX editing. [#2341](https://github.com/n8n-io/nod/pull/2341) (317cda8)
+
+### Fixes
+
+- **docker:** Copy scripts/css-imports.mjs for vite build. [#2441](https://github.com/n8n-io/nod/pull/2441) (ae5da92)
+- **landing:** Stop page avatars from causing side scroll on mobile. [#2401](https://github.com/n8n-io/nod/pull/2401) (b6e4844)
+- **desktop:** App fails to start on Windows after a database creation error. [#2379](https://github.com/n8n-io/nod/pull/2379) (18c37ad)
+- **trust:** Find why scheduled checks return no answer and name the blocked action. [#2369](https://github.com/n8n-io/nod/pull/2369) (504eccf)
+- **apps:** Accept connected-app action names in any letter case. [#2406](https://github.com/n8n-io/nod/pull/2406) (e86fc3a)
+- **schedules:** Never end a delivery schedule's run as succeeded when nothing was sent. [#2409](https://github.com/n8n-io/nod/pull/2409) (bbcd79c)
+- **tasks:** Settle task cards by what the turn delivered. [#2408](https://github.com/n8n-io/nod/pull/2408) (d9ddbe9)
+- **approvals:** Accept owner-started task turns as a direct request. [#2407](https://github.com/n8n-io/nod/pull/2407) (0543ae1)
+- **apps:** Reflect Composio Enterprise Zero Data Retention in connect notice and privacy docs. [#2403](https://github.com/n8n-io/nod/pull/2403) (0e04b9c)
+- **onboarding:** Clarify optional updates email step and log failures. [#2392](https://github.com/n8n-io/nod/pull/2392) (64df2d1)
+- **runtime:** Clarify Nod's local execution environment in prompts. [#2385](https://github.com/n8n-io/nod/pull/2385) (101ada7)
+- **desktop:** Prevent stealing focus when restarting for updates. [#2374](https://github.com/n8n-io/nod/pull/2374) (914ceba)
+- **runtime:** Allow saved shop-account delivery address, update eval and docs. [#2373](https://github.com/n8n-io/nod/pull/2373) (6a6e41c)
+- **runtime:** Require owner-confirmed delivery address before checkout. [#2371](https://github.com/n8n-io/nod/pull/2371) (294ee9b)
+- **schedules:** Retry a refused scheduled read after a task card, and spread recurring starts. [#2319](https://github.com/n8n-io/nod/pull/2319) (88eacf1)
+- **runtime:** Wait for un-awaited page calls and report their failures. [#1810](https://github.com/n8n-io/nod/pull/1810) (37cd57e)
+- **windows:** Stabilize responsiveness probe before timing. [#2361](https://github.com/n8n-io/nod/pull/2361) (53676e6)
+
+<details>
+<summary>Maintenance (2 changes)</summary>
+
+- **web:** Let components own their style sheets and move reusable ones into src/web/ui. [#2436](https://github.com/n8n-io/nod/pull/2436) (c19a5ec)
+- **ci:** Allowlist Chrome extension public RSA key in gitleaks. [#2376](https://github.com/n8n-io/nod/pull/2376) (9725ff0)
+
+</details>
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.11.1...ae5da92fa5ad132b4ca21eb9f58a52571fafd57e)
+
+<details>
+<summary>Build details</summary>
+
+Source: `ae5da92fa5ad132b4ca21eb9f58a52571fafd57e`
+Previous release: `nod-v0.11.1`
+
+</details>
+
 ## 0.11.1 - 2026-12-17
 
 ### Features

@@ -5,8 +5,9 @@ import { desktopSettingsAvailable } from '../lib/desktop';
 import { isEditingTarget, isPrimaryModifier, shortcutLabel } from '../lib/navigation';
 import type { Bot } from '../lib/bots';
 import type { ImagePreview } from './attachment-images';
-import { Button, Dialog, DialogContent, DialogTitle, Notice, SearchField } from './ui';
-import { Search } from './common-icons';
+import { Button, Dialog, DialogContent, DialogTitle, Notice, SearchField } from '../ui/ui';
+import { Search } from '../ui/common-icons';
+import './chat-tools.css';
 
 export interface SearchItems {
   files: ImagePreview[];

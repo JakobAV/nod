@@ -7768,6 +7768,43 @@ export const approvalCases = inParts(
               }
             },
           );
+          await t.test(
+            'a lower-case Calendar action name runs through the trust check as the connected action',
+            async () => {
+              const checked = calendarTrust.length;
+              const { turn: id, approval: card } = await submit('googlecalendar_events_get', {
+                connectionId,
+                calendar_id: 'primary',
+                event_id: event.id,
+              });
+              assert.equal(card, undefined);
+              assert.equal(await failure(id), null);
+              assert.deepEqual(
+                calls.map((call) => call.action),
+                ['GOOGLECALENDAR_EVENTS_GET'],
+              );
+              assert.ok(
+                calendarTrust
+                  .slice(checked)
+                  .some((input) => input.action?.name === 'GOOGLECALENDAR_EVENTS_GET'),
+              );
+              assert.equal(
+                (
+                  await pool.query('SELECT basis FROM app_actions WHERE turn_id=$1 AND action=$2', [
+                    id,
+                    'GOOGLECALENDAR_EVENTS_GET',
+                  ])
+                ).rows[0]?.basis.kind,
+                'read',
+              );
+              calls.length = 0;
+              const { turn: unknown } = await submit('unconnectedservice_list_events', {
+                connectionId,
+              });
+              assert.match(await failure(unknown), /exact name SEARCH_TOOLS returned/);
+              assert.equal(calls.length, 0);
+            },
+          );
           const before = calendarWording.length;
           turn = await propose('GOOGLECALENDAR_PATCH_EVENT', args, 'apps');
           const [approval] = await approvalsFor(turn);

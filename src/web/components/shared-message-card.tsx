@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Download, ExternalLink, MapPin, UserRound } from './icons';
+import { Download, ExternalLink, MapPin, UserRound } from '../ui/icons';
 import type { contactCards, SharedLocation } from '../../shared/channel-content';
 import { textPreviewBytes } from '../lib/attachment-kind';
 import { apiBytes } from '../lib/api';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
-import { Button } from './ui';
+import { Button } from '../ui/ui';
 
 export function SharedMessageCard({
   item,

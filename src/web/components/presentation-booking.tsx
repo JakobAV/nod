@@ -1,10 +1,10 @@
-import './presentation-booking.css';
 import { useState, type ReactNode } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { reviewCount, type Presentation } from '../../shared/presentation';
 import { useArtifactDrawer } from './artifact-context';
-import { ArrowUpRight, CalendarClock, ChevronDown, ExternalLink, Maximize2 } from './icons';
-import { Toggle, ToggleGroup } from './ui';
+import { ArrowUpRight, CalendarClock, ChevronDown, ExternalLink, Maximize2 } from '../ui/icons';
+import { Toggle, ToggleGroup } from '../ui/ui';
+import './presentation-booking.css';
 
 const priceLabel = /price|fare|cost|total|cena|preis|prix|precio|prezzo/i;
 

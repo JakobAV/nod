@@ -15,8 +15,9 @@ import {
   useClayFinish,
 } from '../lib/clay-avatar';
 import { ClayAvatar } from './clay-avatar';
-import { Pencil } from './icons';
-import { Button, Dialog, DialogContent, DialogTitle, Notice } from './ui';
+import { Pencil } from '../ui/icons';
+import { Button, Dialog, DialogContent, DialogTitle, Notice } from '../ui/ui';
+import './clay-avatar-dialog.css';
 
 function pickRandom<T>(list: readonly T[]): T {
   return list[Math.floor(Math.random() * list.length)]!;

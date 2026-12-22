@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { clsx as cn } from 'clsx';
+import './setting-row.css';
 
 export function SettingRow({
   label,

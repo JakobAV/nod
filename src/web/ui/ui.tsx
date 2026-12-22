@@ -8,6 +8,7 @@ import { LoaderCircle, Search, X } from './common-icons';
 import { clsx as cn } from 'clsx';
 import { useUnmountOnClose } from './unmount-on-close';
 import { Button, Input } from './controls';
+import './dialog.css';
 
 export { Button, Field, Input, Notice } from './controls';
 

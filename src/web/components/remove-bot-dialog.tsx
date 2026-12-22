@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, errorMessage } from '../lib/api';
 import { botsChanged, toast, type Bot } from '../lib/bots';
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Notice } from './ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Notice } from '../ui/ui';
 
 async function removeBot(id: string) {
   await api(`/api/bots/${id}`, { method: 'DELETE' });

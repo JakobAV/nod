@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import Picker, { Categories, EmojiStyle, Theme } from 'emoji-picker-react';
-import { Flag, Gamepad2, Heart, Leaf, Lightbulb, Plane, Smile, Utensils } from './icons';
+import { Flag, Gamepad2, Heart, Leaf, Lightbulb, Plane, Smile, Utensils } from '../ui/icons';
 import { currentTheme, subscribeTheme } from '../lib/theme';
 
 const EmojiPicker = (Picker as typeof Picker & { default?: typeof Picker }).default ?? Picker;

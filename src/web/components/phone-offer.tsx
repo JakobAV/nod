@@ -4,7 +4,8 @@ import { analyticsForCurrentSession, observeAnalyticsView } from '../lib/analyti
 import { errorMessage, post } from '../lib/api';
 import { navigate } from '../lib/navigation';
 import { ChoiceBadge, ChoiceCopy } from './choice';
-import { ChevronRight } from './common-icons';
+import { ChevronRight } from '../ui/common-icons';
+import './phone-offer.css';
 
 const names: Record<ChannelProvider, string> = { telegram: 'Telegram', whatsapp: 'WhatsApp' };
 

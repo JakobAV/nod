@@ -1,6 +1,6 @@
 import { plainText } from '../shared/plain-text';
 import { lazy, Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft } from './components/common-icons';
+import { ArrowLeft } from './ui/common-icons';
 import { ChatTop, BotNav, PanelProvider, NewBotDialog, Toasts, newBot } from './components/bots';
 import {
   ChatBots,
@@ -15,10 +15,10 @@ import type { useAppState } from './hooks/use-app-state';
 import type { Artifact } from '../shared/contracts';
 import { useChatUnread } from './hooks/use-chat-unread';
 import { usePageData } from './hooks/use-page-data';
-import { Button, Notice } from './components/ui';
+import { Button, Notice } from './ui/ui';
 import { ChatSkeleton } from './components/startup';
 import { Sidebar } from './components/sidebar';
-import { PageHeader } from './components/page-title';
+import { PageHeader, pagesWithOwnHeader } from './components/page-title';
 import { useSleepNotice } from './components/sleep-notice';
 import { navigate, replaceNavigation, sidebarItems } from './lib/navigation';
 import { preparedWorkId } from '../shared/app-links';
@@ -29,50 +29,13 @@ import type { AccountControls } from './components/account-menu';
 import { resolveBrowserRegion, setDateFormat } from './lib/date-format';
 import { useBrowserTimeZone } from './hooks/use-browser-time-zone';
 import { subscribeDesktopFocusMessage } from './lib/desktop';
-import './components/editor-formatting.css';
-import './components/feedback-discovery.css';
-import './components/message-presentation.css';
-import './components/bots.css';
-import './components/message-actions.css';
-import './components/action-card.css';
-import './components/schedule-run.css';
-import './components/telegram-chat-link.css';
-import './components/composer.css';
-import './pages/chat.css';
-import './pages/plan-controls.css';
-import './components/emoji-picker.css';
-import './components/audio-player.css';
-import './components/artifact-drawer.css';
 
 const Chat = lazy(() => import('./pages/chat').then((m) => ({ default: m.Chat })));
 const BotChat = lazy(() => import('./pages/bot-chat').then((m) => ({ default: m.BotChat })));
-const Apps = lazy(() =>
-  Promise.all([
-    import('./pages/apps'),
-    import('./components/app-discovery-dialog.css'),
-    import('./components/app-connection-dialog.css'),
-    import('./components/app-account-manager.css'),
-    import('./pages/apps.css'),
-    import('./components/integration-card.css'),
-  ]).then(([m]) => ({ default: m.Apps })),
-);
-const Channels = lazy(() =>
-  Promise.all([
-    import('./pages/channels'),
-    import('./components/app-account-manager.css'),
-    import('./pages/channels.css'),
-    import('./components/integration-card.css'),
-  ]).then(([m]) => ({ default: m.Channels })),
-);
+const Apps = lazy(() => import('./pages/apps').then((m) => ({ default: m.Apps })));
+const Channels = lazy(() => import('./pages/channels').then((m) => ({ default: m.Channels })));
 const Artifacts = lazy(() => import('./pages/artifacts').then((m) => ({ default: m.Artifacts })));
-const Scheduled = lazy(() =>
-  Promise.all([
-    import('./pages/tasks'),
-    import('./pages/tasks.css'),
-    import('./components/models.css'),
-    import('./components/workspace-command.css'),
-  ]).then(([m]) => ({ default: m.Scheduled })),
-);
+const Scheduled = lazy(() => import('./pages/tasks').then((m) => ({ default: m.Scheduled })));
 const PreparedWork = lazy(() =>
   import('./pages/prepared').then((m) => ({ default: m.PreparedWork })),
 );
@@ -353,7 +316,7 @@ export default function WorkspaceView({
           <div className="workspace-frame">
             <div className="workspace-body">
               <main id="workspace" className="main-workspace" tabIndex={-1}>
-                <PageHeader path={path} />
+                {!pagesWithOwnHeader.has(path) && <PageHeader path={path} />}
                 <Suspense fallback={<ChatSkeleton />}>
                   {(path === '/' || chatVisited) && (
                     <div className="chat-route chat-surface" hidden={path !== '/'}>

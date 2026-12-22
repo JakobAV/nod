@@ -2,6 +2,7 @@ import { trackResize } from '../lib/track-resize';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { isEditingTarget, navigationShortcut } from '../lib/navigation';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
+import './sidebar.css';
 
 const defaultWidth = 260;
 const minimumWidth = 240;

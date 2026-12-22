@@ -14,12 +14,13 @@ import {
   List,
   ListOrdered,
   Underline,
-} from './common-icons';
+} from '../ui/common-icons';
 import { formatSelectedText } from '../lib/editor-formatting';
 import { EditorLink } from './editor-link';
-import { Tooltip } from './tooltip';
-import { useUnmountOnClose } from './unmount-on-close';
+import { Tooltip } from '../ui/tooltip';
+import { useUnmountOnClose } from '../ui/unmount-on-close';
 import { isPrimaryModifier, shortcutLabel } from '../lib/navigation';
+import './editor-formatting.css';
 
 const styles = [
   ['paragraph', 'Text', 'T'],

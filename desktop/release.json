@@ -1,10 +1,10 @@
 {
-  "version": "0.11.1",
-  "previousTag": "nod-v0.11.0",
-  "source": "4dd67a43b4e5440431589ecda1382ad3b49ea576",
-  "highlights": "## 📱 Message Nod from your phone\n\nAfter your first answer in the main chat, Nod can offer to connect WhatsApp or Telegram. Choose a service to start setup. Select **Not now** to skip the offer and connect later in **Channels**.\n\n## Remove a Nod from Settings\n\nOpen a Nod’s **Settings** tab and select **Remove** at the bottom. Review what will change before you confirm. Removing a Nod stops its work and deletes its schedules. You keep its workspace files and saved notes.\n\n## Also in this release\n\n- **Schedules** with incomplete instructions now pause. Open **Scheduled**, check the instructions and save them before you resume.\n- **Long requests** can continue past 30 minutes while Nod makes progress. Each request has a four-hour limit.\n- **Setup** can replace a partial download when the server sends the full file. On Windows, Nod can unpack your private computer on the drive you chose.\n- **Browser pages** open while images load. On a phone or tablet, tap the page to open the keyboard.\n- **WhatsApp** can finish pairing after a reconnect. WhatsApp and Telegram can then send replies that were waiting.",
+  "version": "0.11.2",
+  "previousTag": "nod-v0.11.1",
+  "source": "ae5da92fa5ad132b4ca21eb9f58a52571fafd57e",
+  "highlights": "## 🤝 Hand off work to your Nods from main chat\n\nMention a Nod like `@Scout` in your main chat to delegate a task without repeating the conversation. You can run multiple tasks in parallel and answer approvals or follow-up questions right inside main chat instead of switching tabs.\n\n## 📊 Edit spreadsheets inline and open Markdown files\n\nEdit CSV and Excel files directly inside Nod without leaving the chat. Markdown attachments now open reliably on desktop, falling back to TextEdit on Mac when no default app is set.\n\n## ✨ Review updates from the sidebar\n\nWhen a desktop update is ready, a **Restart to update** button appears in the bottom-left sidebar. Hover over it to see what changed before you restart. Automatic updates also wait until you are away from your computer so Nod does not steal focus.\n\n## Also in this release\n\n- **Scheduled tasks** now show as failed when a delivery sends nothing, explain when an action is blocked, and retry brief connection hiccups.\n- **Browsing** reduces blocks on stricter websites and adds support for using your personal Chrome browser.\n- **Connected apps** now revoke access tokens on disconnect when the service supports it, and handle app actions more reliably.\n- **Windows startup** gives a clearer error message and bug report if the local database fails to start.",
   "video": {
-    "url": "https://github.com/user-attachments/assets/adc868c1-af5b-4de0-b0cd-4fee4ad77274",
-    "releaseSha256": "eea64f6536b0b446986ce7465c444c715b88c42f8365ee05103bc341f824bc41"
+    "url": "https://github.com/user-attachments/assets/b56d7d26-5473-457c-ab8a-975782ff2ec1",
+    "releaseSha256": "afaf018c43b30fece5ffbf01013f559191e1bf338efaf22fb76596bf349a1c8e"
   }
 }

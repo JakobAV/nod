@@ -8,10 +8,11 @@ import {
 import { errorMessage } from '../lib/api';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { sessionStore } from '../lib/session';
-import { Switch } from './check-controls';
-import { SettingRow } from './setting-row';
-import { Button, Notice } from './ui';
+import { Switch } from '../ui/check-controls';
+import { SettingRow } from '../ui/setting-row';
+import { Button, Notice } from '../ui/ui';
 import { analyticsForCurrentSession } from '../lib/analytics';
+import './account-region.css';
 
 export function useNotificationChoice(ownerId: string) {
   const [, refresh] = useState(0);

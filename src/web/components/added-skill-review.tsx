@@ -6,8 +6,8 @@ import {
   type AddedSkillPreview,
 } from '../../shared/memory';
 import { clsx as cn } from 'clsx';
-import { ChevronDown, FileCode } from './icons';
-import { Notice } from './ui';
+import { ChevronDown, FileCode } from '../ui/icons';
+import { Notice } from '../ui/ui';
 
 const skillSource = (source: string) => (/^(~\/|https?:)/.test(source) ? `From ${source}` : source);
 

@@ -132,13 +132,17 @@ export function subscribeNavigation(listener: () => void) {
   };
 }
 
-export function navigate(path: string) {
-  if (window.location.pathname + window.location.search + window.location.hash === path) return;
+export function navigate(path: string, arrived?: () => void) {
+  if (window.location.pathname + window.location.search + window.location.hash === path) {
+    arrived?.();
+    return;
+  }
   const proceed = () => {
     window.history.pushState({ nodNavigationIndex: navigationIndex() + 1 }, '', path);
     committedNavigation = true;
     window.dispatchEvent(new PopStateEvent('popstate'));
     committedNavigation = false;
+    arrived?.();
   };
   if (!navigationGuard || navigationGuard(path, proceed)) proceed();
 }

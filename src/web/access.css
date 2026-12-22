@@ -2,7 +2,7 @@
 @import 'tailwindcss/preflight.css' layer(base);
 @import './base.css';
 @import './theme.css';
-@import './components/tooltip.css';
+@import './ui/tooltip.css';
 
 .server-access .ob-glyph {
   display: block;

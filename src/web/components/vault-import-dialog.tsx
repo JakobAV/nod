@@ -3,7 +3,8 @@ import type { VaultImportResult } from '../../shared/contracts';
 import { parsePasswordCsv, type ImportedLogin } from '../../shared/password-import';
 import { api, errorMessage } from '../lib/api';
 import { formatNumber } from '../lib/date-format';
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Notice } from './ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Notice } from '../ui/ui';
+import './vault-details.css';
 
 function logins(count: number) {
   return count === 1 ? '1 login' : `${formatNumber(count)} logins`;

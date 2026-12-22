@@ -6,6 +6,7 @@ import { feedbackLimits } from '../../shared/feedback';
 import { createComposerExtensions } from '../lib/composer-editor';
 import { composerMarkdown, parseComposerMarkdown } from '../lib/composer-markdown';
 import { EditorFormatting } from './formatting';
+import './composer.css';
 
 export interface FeedbackEditorHandle {
   focus(options?: FocusOptions): void;

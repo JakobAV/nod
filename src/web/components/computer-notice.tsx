@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from './controls';
+import { Button } from '../ui/controls';
 import {
   chooseDesktopComputerFolder,
   desktopStatus,

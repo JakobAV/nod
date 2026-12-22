@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { choiceAnswerText } from '../../shared/answer-text';
 import type { AnswerChoices as AnswerChoicesValue } from '../../shared/answer-choices';
 import type { Message } from '../../shared/contracts';
-import { PenLine } from './common-icons';
+import { PenLine } from '../ui/common-icons';
+import './choice.css';
 
 export function ChoiceBadge({
   index,

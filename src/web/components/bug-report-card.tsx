@@ -8,9 +8,11 @@ import { sessionStore } from '../lib/session';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import { ActionCard } from './action-card';
 import { FeedbackDiagnostics, feedbackReportData } from './feedback-diagnostics';
-import { AlertCircle, Bug, Check, CircleAlert, Send } from './icons';
+import { AlertCircle, Bug, Check, CircleAlert, Send } from '../ui/icons';
 import { NoticeDetails } from './model-failure';
-import { Button } from './ui';
+import { Button } from '../ui/ui';
+import './feedback.css';
+import './bug-report-card.css';
 
 type Draft = {
   summary: string;

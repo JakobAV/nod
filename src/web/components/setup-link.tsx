@@ -1,7 +1,7 @@
-import { Tooltip } from './tooltip';
+import { Tooltip } from '../ui/tooltip';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Globe2, KeyRound, Link2 } from './icons';
+import { Globe2, KeyRound, Link2 } from '../ui/icons';
 import type { AppSetupStatus } from '../../shared/contracts';
 import { api, ApiError } from '../lib/api';
 import { appConnectionAnalytics, captureAnalytics } from '../lib/analytics';
@@ -11,7 +11,7 @@ import { desktopLinksAvailable, openConnection } from '../lib/desktop';
 import { AppConnectionDialog, type AppSignIn } from './app-connection-dialog';
 import { ServiceLogo } from './service-logo';
 import { usePrivateEntry } from './private-entry';
-import { Button } from './ui';
+import { Button } from '../ui/ui';
 
 const AppDiscoveryDialog = lazy(() =>
   import('./app-discovery-dialog').then((m) => ({ default: m.AppDiscoveryDialog })),

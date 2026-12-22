@@ -26,7 +26,7 @@ import {
   Trash2,
   Undo2,
   X,
-} from '../components/icons';
+} from '../ui/icons';
 import {
   areaLabels,
   memoryAreas,
@@ -49,7 +49,7 @@ import {
   skillTitle,
 } from '../../shared/memory';
 import { memoryImportPrompt, parseMemoryImport, type ImportedNote } from '../lib/memory-import';
-import { Switch } from '../components/check-controls';
+import { Switch } from '../ui/check-controls';
 import {
   Button,
   Dialog,
@@ -62,14 +62,14 @@ import {
   SearchField,
   Toggle,
   ToggleGroup,
-} from '../components/ui';
-import Select from '../components/select';
+} from '../ui/ui';
+import Select from '../ui/select';
 import { usePageData } from '../hooks/use-page-data';
 import { api, ApiError, errorMessage } from '../lib/api';
 import { downloadExport } from '../lib/download';
-import { Tooltip } from '../components/tooltip';
+import { Tooltip } from '../ui/tooltip';
 import { AddedSkillReview, SkillBody, SkillHeader } from '../components/added-skill-review';
-import { ActionMenu, ActionMenuItem } from '../components/action-menu';
+import { ActionMenu, ActionMenuItem } from '../ui/action-menu';
 import { useSettingsDraft } from '../components/settings-drafts';
 import {
   dayKey,
@@ -80,6 +80,7 @@ import {
 } from '../lib/date-format';
 import { clsx as cn } from 'clsx';
 import { isPrimaryModifier } from '../lib/navigation';
+import './memory.css';
 
 type Stage = MemoryStatus | 'archive' | 'skills';
 type Selection =

@@ -1,8 +1,9 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
-import { Check, X } from './common-icons';
+import { Check, X } from '../ui/common-icons';
 import type { VaultListEntry } from '../../shared/contracts';
 import { pageDataCache } from '../lib/page-data-cache';
-import { Button } from './ui';
+import { Button } from '../ui/ui';
+import './private-entry.css';
 
 const VaultItemForm = lazy(() =>
   import('./vault-item-form').then((m) => ({ default: m.VaultItemForm })),

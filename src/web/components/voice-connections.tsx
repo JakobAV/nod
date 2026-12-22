@@ -1,13 +1,13 @@
 import { useLayoutEffect, useState } from 'react';
 import type { SpeechVoice } from '../../shared/speech';
 import { useModelSignIn, useModels } from '../hooks/use-models';
-import { Check, ExternalLink, LoaderCircle, RefreshCw } from './icons';
+import { Check, ExternalLink, LoaderCircle, RefreshCw } from '../ui/icons';
 import { modelProviderNames } from '../../shared/models';
 import { ModelKeyHelp } from './models';
 import { useSettingsDraft } from './settings-drafts';
 import { navigate } from '../lib/navigation';
 import type { ModelConnection } from '../../shared/models';
-import { AlertDialog, Button, DialogContent, DialogTitle, Field, Input, Notice } from './ui';
+import { AlertDialog, Button, DialogContent, DialogTitle, Field, Input, Notice } from '../ui/ui';
 
 export function VoiceConnections({
   voices,

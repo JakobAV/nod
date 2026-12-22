@@ -1,12 +1,13 @@
-import { Tooltip } from './tooltip';
+import { Tooltip } from '../ui/tooltip';
 import { useEffect, useRef, useState } from 'react';
-import { CircleHelp, CreditCard, Hash, KeyRound, Pause } from './icons';
+import { CircleHelp, CreditCard, Hash, KeyRound, Pause } from '../ui/icons';
 import type { VaultActivity, VaultActivityEntry } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { formatDayLabel, formatTime, useDateFormat, type DateFormat } from '../lib/date-format';
-import { Button, Notice } from './ui';
+import { Button, Notice } from '../ui/ui';
 import { becauseText } from '../../shared/trust';
 import { vaultActivityTitle, vaultReasons as reasons } from '../../shared/vault-activity';
+import './vault-details.css';
 
 const icons = {
   sign_in: KeyRound,

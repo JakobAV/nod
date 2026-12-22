@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Toast } from '@base-ui/react/toast';
-import { LoaderCircle, Pencil, Plus } from './icons';
+import { LoaderCircle, Pencil, Plus } from '../ui/icons';
 import type { PhoneOffer, Schedule } from '../../shared/contracts';
-import { Checkbox, Switch } from './check-controls';
+import { Checkbox, Switch } from '../ui/check-controls';
 import {
   Button,
   Dialog,
@@ -12,10 +12,10 @@ import {
   Field,
   Input,
   Notice,
-} from './ui';
+} from '../ui/ui';
 import { PhoneOfferCard } from './phone-offer';
-import { SearchPicker, type PickerOption } from './search-picker';
-import { TimeZonePicker } from './time-zone-picker';
+import { SearchPicker, type PickerOption } from '../ui/search-picker';
+import { TimeZonePicker } from '../ui/time-zone-picker';
 import { api, ApiError, errorMessage, requestAccountVersion } from '../lib/api';
 import { pageDataCache } from '../lib/page-data-cache';
 import { navigate } from '../lib/navigation';
@@ -35,6 +35,8 @@ import {
   scheduleWeekDays,
   type ScheduleFrequency,
 } from '../lib/schedules';
+import '../pages/plan-controls.css';
+import './plan-controls.css';
 
 async function patchSchedule(id: string, body: Record<string, unknown>) {
   const saved = await api<Schedule>(`${schedulesPath}/${encodeURIComponent(id)}`, {

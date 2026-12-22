@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChatBots, type Bot } from '../lib/bots';
 import { BotAvatar } from './bot-avatar';
+import './bot-mentions.css';
 
 export function MentionPicker({ editor }: { editor: Editor }) {
   const bots = useContext(ChatBots);

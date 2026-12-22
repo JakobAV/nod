@@ -1,11 +1,12 @@
 import { useEffect, type CSSProperties } from 'react';
-import { DataSharing } from '../../../components/data-sharing';
-import { LockKeyhole, MousePointerClick, ShieldCheck, Sparkles } from '../../../components/icons';
-import { Button } from '../../../components/ui';
+import { dataSharingDetailsUrl } from '../../../components/data-sharing';
+import { LockKeyhole, MousePointerClick, ShieldCheck, Sparkles } from '../../../ui/icons';
+import { Button } from '../../../ui/ui';
 import { appPages } from '../../../../shared/app-links';
 import { desktopRuntimeAvailable } from '../../../lib/desktop';
 import { legalLinks } from '../../../../shared/onboarding';
 import type { StepProps } from '..';
+import './welcome.css';
 
 function differentiators(local: boolean) {
   return [
@@ -34,8 +35,6 @@ function differentiators(local: boolean) {
 
 export function Welcome({
   onNext,
-  usageShared,
-  traces,
   actionLabel = 'Get started',
   local = desktopRuntimeAvailable() ||
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname),
@@ -77,32 +76,29 @@ export function Welcome({
             </li>
           ))}
         </ul>
-        {usageShared && (
-          <p className="ob-welcome-usage">
-            Please keep usage data on so the Nod team can see where I get stuck.
-            <br />
-            <DataSharing className="ob-link" usage traces={traces?.enabled} />
-          </p>
-        )}
         <Button onClick={onNext}>{actionLabel}</Button>
       </div>
-      {note && <WelcomeNote />}
+      {note && <WelcomeNote actionLabel={actionLabel} />}
     </section>
   );
 }
 
-export function WelcomeNote() {
+export function WelcomeNote({ actionLabel = 'Get started' }: { actionLabel?: string }) {
   return (
     <p className="ob-welcome-note">
-      This is a preview version of Nod, developed by n8n
-      <br />
+      By clicking {actionLabel}, you agree to the{' '}
       <a className="ob-link" href={legalLinks.terms} target="_blank" rel="noreferrer">
-        Terms of Use
+        Nod Terms of Use
       </a>
-      {' · '}
+      . Our{' '}
       <a className="ob-link" href={legalLinks.privacy} target="_blank" rel="noreferrer">
-        Privacy policy
+        Privacy Policy
+      </a>{' '}
+      explains{' '}
+      <a className="ob-link" href={dataSharingDetailsUrl} target="_blank" rel="noreferrer">
+        how Nod uses your data
       </a>
+      .
     </p>
   );
 }

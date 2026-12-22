@@ -1,6 +1,6 @@
-import { Tooltip } from './tooltip';
+import { Tooltip } from '../ui/tooltip';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ExternalLink } from './icons';
+import { ExternalLink } from '../ui/icons';
 import { ServiceLogo } from './service-logo';
 import { AppConnectionDialog, type AppSignIn } from './app-connection-dialog';
 import { api, ApiError, errorMessage } from '../lib/api';
@@ -17,7 +17,8 @@ import {
   Input,
   Loading,
   Notice,
-} from './ui';
+} from '../ui/ui';
+import './app-discovery-dialog.css';
 
 type Discovery = {
   name: string;

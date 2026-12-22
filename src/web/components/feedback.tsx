@@ -8,7 +8,7 @@ import {
   type FormEvent,
 } from 'react';
 import { Toast } from '@base-ui/react/toast';
-import { Bug, Check, Copy, Lightbulb, MessageCircle, Paperclip, Send, X } from './icons';
+import { Bug, Check, Copy, Lightbulb, MessageCircle, Paperclip, Send, X } from '../ui/icons';
 import {
   feedbackAttachmentAccept,
   feedbackAttachmentMimeType,
@@ -38,7 +38,9 @@ import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import { FeedbackAttachments } from './feedback-attachments';
 import { FeedbackDiagnostics, feedbackReportData } from './feedback-diagnostics';
 import { FeedbackEditor, type FeedbackEditorHandle } from './feedback-editor';
-import { Button, Dialog, DialogContent, DialogTitle } from './ui';
+import { Button, Dialog, DialogContent, DialogTitle } from '../ui/ui';
+import './feedback.css';
+import './editor-formatting.css';
 
 const categories = [
   { id: 'bug', title: 'Bug', icon: Bug },

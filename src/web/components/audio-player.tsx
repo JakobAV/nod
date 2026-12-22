@@ -1,10 +1,11 @@
-import { Tooltip } from './tooltip';
+import { Tooltip } from '../ui/tooltip';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Slider } from '@base-ui/react/slider';
-import { Download, LoaderCircle, Pause, Play, RotateCcw } from './icons';
+import { Download, LoaderCircle, Pause, Play, RotateCcw } from '../ui/icons';
 import { loadAudioWaveform } from '../lib/audio-waveform';
 import type { ImagePreview } from './attachment-images';
-import { Button } from './ui';
+import { Button } from '../ui/ui';
+import './audio-player.css';
 
 function audioTime(seconds: number) {
   const value = Math.max(0, Math.floor(seconds));

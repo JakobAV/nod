@@ -1,9 +1,9 @@
-import './presentation-places.css';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { mapLocationUrl, type Presentation } from '../../shared/presentation';
-import { ExternalLink, MapPin } from './icons';
-import { Button, Toggle, ToggleGroup } from './ui';
-import { Tooltip } from './tooltip';
+import { ExternalLink, MapPin } from '../ui/icons';
+import { Button, Toggle, ToggleGroup } from '../ui/ui';
+import { Tooltip } from '../ui/tooltip';
+import './presentation-places.css';
 
 type PlacesVisual = Extract<Presentation, { type: 'map' }>;
 

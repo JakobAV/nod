@@ -63,7 +63,7 @@ import {
   type DevtoolsModel,
 } from './browser-fixture.ts';
 import { ownerBrowserCommand, stagedLoginBrowser } from './login-fixture.ts';
-import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
+import { componentProcess, fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
 import { accessCookie, accessKey } from '../src/server/access.ts';
 import { withFailureLog } from '../src/ports/failure-log.ts';
 
@@ -78,7 +78,6 @@ function deferred<T = void>() {
 }
 
 const interfaceLanes = Math.max(1, Math.min(3, Math.floor(availableParallelism() / 2)));
-
 // Core browser API: ownership and private-capture locks
 
 test(
@@ -6210,7 +6209,7 @@ test('a checked browser step is described from its snapshot and runs only on tha
 
 describe('interface components', { concurrency: interfaceLanes }, () => {
   test('browser handoff preserves platform editing chords, text input and paste', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -6677,7 +6676,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('voice previews sample unsaved voices and cancel stale playback on selection and close', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -7111,7 +7110,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('UI analytics keep answer choices, the survey card and survey flag requests within their consent and account', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -7573,7 +7572,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('composer preserves keyboard shortcuts, upload retries, previews and failed-send recovery', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -9141,7 +9140,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('chat retires reply targets without losing drafts or duplicating ambiguous sends', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -9309,7 +9308,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('chat reloads older history after hidden confirmations exceed the ID window', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -9507,7 +9506,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('chat removes a cached older reply quote when its target becomes hidden', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -9598,7 +9597,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('chat resumes history after a failed focus check and cancels pending focus on Return', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -9769,7 +9768,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('chat state reads make progress during refresh events and reject late replies after reset', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -9996,7 +9995,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('chat shows pending sends and active work before a model step', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -10184,7 +10183,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('analytics follow visible Settings sections, Apps tabs and the Scheduled page', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -10324,7 +10323,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('a verified app connection opens chat only on request and keeps private details out of analytics', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -10448,7 +10447,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('the first idea cards offer only unconnected catalog apps that email the owner and finish their sign-in', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -10548,7 +10547,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('Quiet hours follow the clock preference and preserve canonical values', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -10685,7 +10684,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('Settings keeps failed draft edits and restores the view after leaving', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -10847,7 +10846,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('SearchPicker selects empty-string options with keyboard navigation and filtering', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -10867,7 +10866,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { SearchPicker } = await import('./src/web/components/search-picker.tsx');
+      const { SearchPicker } = await import('./src/web/ui/search-picker.tsx');
       const selected = [];
       const root = createRoot(document.getElementById('root'));
       const tick = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
@@ -10942,7 +10941,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('shared controls retain disabled explanations', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -10973,7 +10972,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       globalThis.fetch = async path => { throw new Error('Unexpected request: ' + path); };
       const { createElement: h, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Button } = await import('./src/web/components/ui.tsx');
+      const { Button } = await import('./src/web/ui/ui.tsx');
       const root = createRoot(document.querySelector('#root'));
       const render = content => act(async () => root.render(content));
       const key = (node, key) => act(async () => node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
@@ -11004,7 +11003,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('navigation guards restore raw app history entries before leaving unsaved settings', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -11057,7 +11056,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
 
   test('mention parser, serializer and renderer preserve invariants across fuzzed documents', async () => {
     const fuzzSeed = Number(process.env.MENTION_FUZZ_SEED ?? 0x5eed2365) >>> 0;
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 120_000,
       env: { ...process.env, MENTION_FUZZ_SEED: String(fuzzSeed) },
       input: String.raw`
@@ -11310,7 +11309,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('composer and MentionPicker handle lazy mount, Unicode queries, IME, URL paste and draft recovery', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -11617,7 +11616,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('Chat delegated TaskChip lifecycle, optimistic mention sends and lazy Suspense boundaries stay consistent', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';
@@ -11938,7 +11937,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
   });
 
   test('TaskNeedsYou answers delegated questions, approvals and choices inline with explicit botId', async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
       import assert from 'node:assert/strict';

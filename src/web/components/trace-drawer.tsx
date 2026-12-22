@@ -1,12 +1,13 @@
-import './trace-drawer.css';
 import { trackResize } from '../lib/track-resize';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, errorMessage } from '../lib/api';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
-import { Tabs } from './tabs';
-import { Button, Loading, SearchField } from './ui';
-import Select from './select';
-import { Check, Copy, Maximize2, Minimize2, RefreshCw, X } from './icons';
+import { Tabs } from '../ui/tabs';
+import { Button, Loading, SearchField } from '../ui/ui';
+import Select from '../ui/select';
+import { Check, Copy, Maximize2, Minimize2, RefreshCw, X } from '../ui/icons';
+import './trace-drawer.css';
+import './artifact-drawer.css';
 
 type Block = {
   type: string;

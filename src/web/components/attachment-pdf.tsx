@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { FileText, Minus, Plus } from './icons';
+import { FileText, Minus, Plus } from '../ui/icons';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
-import { Button, Toggle, ToggleGroup } from './ui';
+import { Button, Toggle, ToggleGroup } from '../ui/ui';
 import { PreviewLoading } from './attachment-status';
+import './artifact-drawer.css';
 
 export type PreviewPdfDocument = Pick<PDFDocumentProxy, 'numPages' | 'getPage'>;
 export type PreviewPdfLoading = {

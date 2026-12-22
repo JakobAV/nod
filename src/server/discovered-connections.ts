@@ -1373,19 +1373,65 @@ export async function createDiscoveredConnections(
     }
   }
   async function disconnect(connectionId: string, service: string) {
-    const removed = await transaction(async (client) => {
+    const { removed, grant, grantReadError } = await transaction(async (client) => {
       const result = await client.query<AccountRow>(
         'DELETE FROM discovered_connections WHERE id=$1 AND owner_id=$2 AND service=$3 RETURNING *',
         [z.uuid().parse(connectionId), owner, service],
       );
       if (!result.rowCount) throw error('This connected account is unavailable.', 404);
+      let savedGrant: { value: string } | undefined;
+      let readError: string | undefined;
+      try {
+        savedGrant = await options.grantVault.read(connectionId, client);
+      } catch (cause) {
+        readError = cause instanceof Error ? cause.message : String(cause);
+      }
       await options.grantVault.remove(connectionId, client);
-      return result.rows[0]!;
+      return { removed: result.rows[0]!, grant: savedGrant, grantReadError: readError };
     }, pool);
+    const oauthPath = removed.paths.find(
+      (path): path is Exclude<AccessPath, { kind: 'cli' }> =>
+        path.kind !== 'cli' && path.auth === 'oauth',
+    );
+    let revocation: 'revoked' | 'unsupported' | 'failed' | undefined;
+    let revocationReason: string | undefined;
+    if (oauthPath) {
+      if (grantReadError) {
+        revocation = 'failed';
+        revocationReason = `could not read saved token (${grantReadError.slice(0, 200)})`;
+      } else if (grant?.value) {
+        try {
+          const saved = JSON.parse(grant.value) as DiscoveredOAuthState;
+          const revoke = via(oauthPath).oauth.revoke;
+          if (revoke) {
+            const outcome = await revoke(oauthPath.endpoint, saved, AbortSignal.timeout(8_000));
+            revocation = outcome.status;
+            if (outcome.status === 'failed') revocationReason = outcome.reason;
+          } else {
+            revocation = 'unsupported';
+          }
+        } catch (cause) {
+          revocation = 'failed';
+          revocationReason = (cause instanceof Error ? cause.message : String(cause)).slice(0, 200);
+        }
+      } else {
+        revocation = 'unsupported';
+      }
+    }
+    const warning =
+      revocation === 'failed'
+        ? `Disconnected from Nod, but revoking the token with the service failed${revocationReason ? ` (${revocationReason})` : ''}. Revoke access in the service settings if needed.`
+        : revocation === 'unsupported'
+          ? 'Disconnected from Nod. This connection does not support automatic token revocation; revoke access in the service settings if needed.'
+          : undefined;
     for (const path of removed.paths)
       captureConnection(options.analytics, connection(path), 'disconnected');
     options.refresh?.();
-    return { ok: true };
+    return {
+      ok: true,
+      ...(revocation ? { revocation } : {}),
+      ...(warning ? { warning } : {}),
+    };
   }
   async function reconnect(
     service: string,

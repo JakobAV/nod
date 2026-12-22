@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Activity } from '../../shared/contracts';
-import { Check, ChevronDown } from './common-icons';
+import { Check, ChevronDown } from '../ui/common-icons';
+import './live-line.css';
 
 const htmlEntities = new Map<string, string>([
   ['amp', '&'],

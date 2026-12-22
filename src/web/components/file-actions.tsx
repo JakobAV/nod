@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
-import { Copy, Download, List, Plus } from './icons';
+import { Copy, Download, List, Plus } from '../ui/icons';
 import type { Artifact } from '../../shared/contracts';
 import type { Bot } from '../lib/bots';
 import type { ImagePreview } from './attachment-images';
@@ -9,10 +9,10 @@ import { ownedArtifactUrl } from '../lib/attachment-url';
 import { copyImage, selectedText } from '../lib/clipboard';
 import { desktopFileAction, desktopFilesAvailable, nativeFileMenu } from '../lib/desktop';
 import { errorMessage } from '../lib/api';
-import { Button, PopoverPositioner, PopoverRoot } from './ui';
+import { Button, PopoverPositioner, PopoverRoot } from '../ui/ui';
 import { analyticsForCurrentSession } from '../lib/analytics';
 import { attachmentKind, textPreviewBytes } from '../lib/attachment-kind';
-import { ActionMenu, ActionMenuItem, actionMenuTabTarget } from './action-menu';
+import { ActionMenu, ActionMenuItem, actionMenuTabTarget } from '../ui/action-menu';
 import { exportFile, exportFormats, tabSeparated } from '../lib/convert';
 
 export const AttachTargets = createContext<{

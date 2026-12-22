@@ -290,6 +290,10 @@ export const Lightbulb = n8nIcon({
     'M12.5 15.5h-9V13h9zm-2-15a4.75 4.75 0 0 1 4.75 4.75V6a4.74 4.74 0 0 1-2.75 4.303v1.447H8.75v-4.5h2.5v-1.5h-6.5v1.5h2.5v4.5H3.5v-1.447A4.74 4.74 0 0 1 .75 6v-.75A4.75 4.75 0 0 1 5.5.5z',
 });
 export const ListFilter = n8nIcon(drawFilter);
+export const ListSort = n8nIcon({
+  outline16: 'M15.25 4H.75V2.5h14.5zm-2.5 4.75h-9.5v-1.5h9.5zM10.25 13.5h-4.5V12h4.5z',
+  solid16: 'M15.25 4.25H.75v-2h14.5zm-2.5 4.75h-9.5V7h9.5zm-2.5 4.75h-4.5v-2h4.5z',
+});
 export const LockKeyhole = n8nIcon({
   outline16:
     'M8.25.5A3.75 3.75 0 0 1 12 4.25V7h3v8H1V7h3V4.25A3.75 3.75 0 0 1 7.75.5zm-5.75 13h11v-5h-11zM7.75 2A2.25 2.25 0 0 0 5.5 4.25V7h5V4.25A2.25 2.25 0 0 0 8.25 2z',

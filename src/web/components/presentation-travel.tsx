@@ -1,9 +1,9 @@
-import './presentation-travel.css';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Presentation } from '../../shared/presentation';
-import { AlertCircle, ArrowRight, Check, ChevronDown, ExternalLink, Plane } from './icons';
-import { Tooltip } from './tooltip';
-import { Toggle, ToggleGroup } from './ui';
+import { AlertCircle, ArrowRight, Check, ChevronDown, ExternalLink, Plane } from '../ui/icons';
+import { Tooltip } from '../ui/tooltip';
+import { Toggle, ToggleGroup } from '../ui/ui';
+import './presentation-travel.css';
 
 type FlightsVisual = Extract<Presentation, { type: 'flights' }>;
 type SeatsVisual = Extract<Presentation, { type: 'seats' }>;

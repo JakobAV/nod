@@ -7,8 +7,8 @@ import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { api, apiResponse, errorMessage, responseError } from '../lib/api';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { savePreferences } from '../lib/preferences';
-import { SearchPicker } from './search-picker';
-import { SettingRow } from './setting-row';
+import { SearchPicker } from '../ui/search-picker';
+import { SettingRow } from '../ui/setting-row';
 import { useSettingsDraft } from './settings-drafts';
 import { VoiceConnections } from './voice-connections';
 import {
@@ -28,7 +28,8 @@ import {
   Notice,
   Toggle,
   ToggleGroup,
-} from './ui';
+} from '../ui/ui';
+import './voice-settings.css';
 
 interface SpeechSettings {
   transcription: boolean;

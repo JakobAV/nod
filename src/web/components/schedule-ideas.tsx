@@ -3,6 +3,7 @@ import type { Connection } from '../../shared/contracts';
 import { integrationServices } from '../../shared/integrations';
 import { usePageData } from '../hooks/use-page-data';
 import { ServiceLogo } from './service-logo';
+import './schedule-ideas.css';
 
 type Idea = { title: string; when: string; app?: string };
 
