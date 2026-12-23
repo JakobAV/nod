@@ -32,6 +32,7 @@ test('Usage uses the computer time zone for activity and opened logs', async (t)
     Node: dom.window.Node,
     Event: dom.window.Event,
     MouseEvent: dom.window.MouseEvent,
+    PopStateEvent: dom.window.PopStateEvent,
     IS_REACT_ACT_ENVIRONMENT: true,
     requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(callback, 0),
     cancelAnimationFrame: (handle: number) => clearTimeout(handle),
@@ -91,8 +92,7 @@ test('Usage uses the computer time zone for activity and opened logs', async (t)
       daily: Array(30).fill(0),
       unpriced: false,
       planUsage: false,
-      backgroundUsd: 0,
-      outside: [],
+      proactiveUsd: 0,
     },
     limit: null,
     taskUsd: null,
@@ -148,6 +148,10 @@ test('Usage uses the computer time zone for activity and opened logs', async (t)
   assert.ok(
     dom.window.document.querySelector('.usage-overview')?.textContent?.includes('November'),
   );
+  assert.equal(dom.window.document.querySelector('.vault-day'), null);
+  await act(async () =>
+    dom.window.document.querySelector<HTMLButtonElement>('.usage-history-open')!.click(),
+  );
   const day = dom.window.document.querySelector('.vault-day h4');
   assert.equal(day?.textContent, formatDayLabel(at, local));
   assert.notEqual(day?.textContent, formatDayLabel(at, saved));
@@ -166,6 +170,7 @@ test('Usage uses the computer time zone for activity and opened logs', async (t)
 
   const unknown = { ...view, month: { ...view.month, timeZone: 'Synthetic/Unknown' } };
   data.set('/api/trust', unknown);
+  dom.window.history.replaceState(null, '', '/usage');
   await act(async () => {
     pageDataCache.update('/api/trust', () => unknown);
     root.render(createElement(Usage, { key: 'unknown' }));

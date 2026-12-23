@@ -9,6 +9,7 @@ export function SettingRow({
   descriptionId,
   descriptionRole,
   className,
+  compact = false,
   children,
 }: {
   label: ReactNode;
@@ -17,10 +18,11 @@ export function SettingRow({
   descriptionId?: string;
   descriptionRole?: 'status' | 'alert';
   className?: string;
+  compact?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div className={cn('setting-row', className)}>
+    <div className={cn('setting-row', compact && 'setting-row-compact', className)}>
       <div className="setting-row-text">
         <span className="setting-row-label" id={labelId}>
           {label}

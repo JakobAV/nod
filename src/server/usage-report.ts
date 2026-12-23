@@ -38,8 +38,9 @@ function month({ view, timeZone, locale }: UsageReport) {
   const notes = [
     month.planUsd > 0 &&
       ` Your ChatGPT plan covered about ${dollars(month.planUsd)}${month.spentUsd > 0 ? ' more' : ''} at API prices.`,
-    month.unpriced && ' Some usage has no price in Nod, such as a local or free model.',
-    month.backgroundUsd > 0 && ` Background work cost ${dollars(month.backgroundUsd)}.`,
+    month.unpriced &&
+      ' Doesn’t include usage Nod can’t price. Your provider may still charge for it.',
+    month.proactiveUsd > 0 && ` Proactive work cost ${dollars(month.proactiveUsd)}.`,
   ]
     .filter(Boolean)
     .join('');

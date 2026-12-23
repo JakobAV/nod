@@ -18,6 +18,7 @@ import {
   type DiscoveredTransport,
 } from '../ports/discovered.ts';
 import type { ConnectedCli, ConnectedCliResult } from '../ports/computer.ts';
+import { integrationResultSucceeded } from '../ports/integrations.ts';
 import type { ConnectedMcpServer } from '../ports/agent.ts';
 import type { Connection } from '../shared/contracts.ts';
 import { transaction } from './transaction.ts';
@@ -1739,13 +1740,7 @@ export async function createDiscoveredConnections(
     const secrets: string[] = [];
     const hide = (value: unknown) =>
       secrets.reduce((result, secret) => redact(result, secret), value);
-    const succeeded = (value: unknown) => {
-      if (!value || typeof value !== 'object') return true;
-      if (action === 'CONNECTED_HTTP' && 'status' in value)
-        return typeof value.status === 'number' && value.status >= 200 && value.status < 300;
-      if (action === 'CONNECTED_CLI' && 'exitCode' in value) return value.exitCode === 0;
-      return !('isError' in value && value.isError === true);
-    };
+    const succeeded = (value: unknown) => integrationResultSucceeded(action, value);
     try {
       return await withServiceAnalytics(
         options.analytics,

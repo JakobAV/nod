@@ -352,19 +352,19 @@ export function Artifacts({
         <div className="content-page secondary-page artifacts-page">
           <div className="artifacts-toolbar">
             <ToggleGroup
-              className="artifacts-types"
+              className="filter-chips artifacts-types"
               aria-label="Show one type"
               value={[type ?? 'all']}
               onValueChange={([value]) => {
                 if (value) setType(value === 'all' ? null : (value as ArtifactType));
               }}
             >
-              <Toggle value="all" className="artifacts-type">
+              <Toggle value="all" className="filter-chip">
                 All
               </Toggle>
-              <span className="artifacts-types-divider" aria-hidden="true" />
+              <span className="filter-chips-divider" aria-hidden="true" />
               {artifactTypes.map((item) => (
-                <Toggle key={item} value={item} className="artifacts-type">
+                <Toggle key={item} value={item} className="filter-chip">
                   {typeLabels[item]}
                 </Toggle>
               ))}

@@ -20,31 +20,8 @@
   margin-bottom: 24px;
 }
 .artifacts-types {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
   margin-right: auto;
 }
-.artifacts-type {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 999px;
-  color: var(--color-text-tertiary);
-  font-size: var(--text-control);
-  font-weight: 500;
-  transition:
-    background-color 120ms var(--ease-enter),
-    color 120ms var(--ease-enter);
-}
-.artifacts-type:hover {
-  color: var(--color-text);
-}
-.artifacts-type[data-pressed] {
-  background: var(--color-bg-strong);
-  color: var(--color-text);
-}
-.artifacts-types-divider,
 .artifacts-toolbar-divider {
   width: 1px;
   height: 18px;

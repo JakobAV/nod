@@ -1,6 +1,6 @@
 import type { Presentation } from './presentation';
 import type { TaskSuggestions } from './onboarding';
-import type { TrustBecause } from './trust';
+import type { AskReason, TrustBecause, TrustCheck } from './trust';
 import type { AnswerChoices } from './answer-choices';
 import type { ModelIssue, ModelSelection, WorkKind } from './models';
 import type { Bot } from './bots';
@@ -82,6 +82,8 @@ export interface MessageApproval {
   body?: string;
   bodyCut?: true;
   cardQuestion?: string;
+  reason?: AskReason;
+  trustCheck?: TrustCheck;
 }
 export interface SubmitMessageResponse {
   threadId: string;
@@ -177,6 +179,8 @@ export type VaultActivityReason =
   | 'injection'
   | 'unrequested'
   | 'rule'
+  | 'check_failed'
+  | 'answer_rejected'
   | 'payment'
   | 'code_typed'
   | 'said_yes'
@@ -409,6 +413,7 @@ export interface ScheduleRun {
   createdAt: string;
   status: TurnStatus;
   error: string | null;
+  modelFailed?: boolean;
   observation: ScheduleObservation | null;
   messageId: string | null;
   messagePreview: string | null;
@@ -416,6 +421,20 @@ export interface ScheduleRun {
   attachmentMessageId: string | null;
   quiet?: boolean;
   costUsd?: number | null;
+  delivery?: ScheduleRunDelivery | null;
+}
+export type ChannelBlockReason =
+  | 'message_owner_changed'
+  | 'question_closed'
+  | 'channel_access_changed'
+  | 'reply_window_closed'
+  | 'message_changed'
+  | 'presentation_unavailable'
+  | 'thread_changed';
+export interface ScheduleRunDelivery {
+  target: 'web' | ChannelProvider;
+  result: 'sent' | 'blocked' | 'not_routed' | 'waiting' | 'not_confirmed' | 'nothing_sent';
+  reason: ChannelBlockReason | null;
 }
 export interface ScheduleHistory {
   runs: ScheduleRun[];

@@ -16,8 +16,8 @@ import {
   VaultFields,
   type VaultSecretName,
 } from './vault-item-form';
-import { VaultBackButton, VaultEntryIcon, VaultSurface, VaultTitle } from './vault-surface';
 import { useSettingsDraft } from './settings-drafts';
+import { VaultBackButton, VaultEntryIcon, VaultSurface, VaultTitle } from './vault-surface';
 import {
   AlertDialog,
   Button,
@@ -85,7 +85,6 @@ export function VaultDetails({
   const formId = useId();
   const bar = useRef<HTMLDivElement>(null);
   const editForm = useRef<HTMLFormElement>(null);
-  const editField = useRef('label');
   const footer = useRef<HTMLDivElement>(null);
   const previousDeleting = useRef(deleting);
   const active = useRef(false);
@@ -182,10 +181,7 @@ export function VaultDetails({
   }, [deleting]);
 
   useEffect(() => {
-    if (editing)
-      editForm.current
-        ?.querySelector<HTMLInputElement>(`input[name="${editField.current}"]`)
-        ?.focus();
+    if (editing) editForm.current?.querySelector<HTMLInputElement>('input[name="label"]')?.focus();
   }, [editing]);
 
   useEffect(() => {
@@ -205,6 +201,7 @@ export function VaultDetails({
         ? [{ label: 'Vault', before: details.label, after: 'Unsaved edits' }]
         : [],
     busy: saving,
+    inline: true,
     save: persist,
     discard: discardChanges,
   });
@@ -412,12 +409,9 @@ export function VaultDetails({
     return (
       <>
         {value === undefined ? (
-          editableValue(
-            name,
-            <span className="vault-password-mask" aria-label={`${label} hidden`}>
-              {mask}
-            </span>,
-          )
+          <span className="vault-password-mask" aria-label={`${label} hidden`}>
+            {mask}
+          </span>
         ) : (
           <span className="vault-detail-value vault-password-visible">{value}</span>
         )}
@@ -460,26 +454,9 @@ export function VaultDetails({
     return onClose();
   }
 
-  function startEditing(field = 'label') {
+  function startEditing() {
     hideRevealed();
-    editField.current = field;
     setEditing(true);
-  }
-
-  function editableValue(field: string, value: React.ReactNode) {
-    const label = `Edit ${field === 'label' ? 'name' : field === 'username' ? identityName.toLowerCase() : field === 'authenticatorKey' ? 'authenticator key' : field}`;
-    return (
-      <button
-        type="button"
-        className="vault-detail-value vault-field-edit"
-        title={label}
-        data-vault-field={field}
-        onClick={() => startEditing(field)}
-      >
-        <span className="sr-only">{label}: </span>
-        {value}
-      </button>
-    );
   }
 
   const host = entry.kind === 'login' ? originLabel(entry.origin) : '';
@@ -528,16 +505,34 @@ export function VaultDetails({
               </Button>
             </>
           ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              data-vault-edit
-              disabled={!details || saving}
-              onClick={() => startEditing()}
-            >
-              Edit
-            </Button>
+            <>
+              {(details || detailsError) && (
+                <Button
+                  ref={deleteTrigger}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="vault-delete"
+                  disabled={saving}
+                  onClick={() => {
+                    hideSecrets();
+                    setDeleting(true);
+                  }}
+                >
+                  Delete
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-vault-edit
+                disabled={!details || saving}
+                onClick={startEditing}
+              >
+                Edit
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -589,10 +584,9 @@ export function VaultDetails({
         <div className="vault-inset">
           {field(
             identityName,
-            editableValue(
-              details.kind === 'card' ? 'cardholder' : 'username',
-              details.kind === 'card' ? details.cardholder : details.username || '—',
-            ),
+            <span className="vault-detail-value">
+              {details.kind === 'card' ? details.cardholder : details.username || '—'}
+            </span>,
             copyButton(identityName, () => void performAction('identity')),
           )}
           {details.kind === 'card' ? (
@@ -603,26 +597,27 @@ export function VaultDetails({
               )}
               {field(
                 'Expiry date',
-                editableValue('expiry', formatCardExpiry(details.expiryMonth, details.expiryYear)),
+                <span className="vault-detail-value">
+                  {formatCardExpiry(details.expiryMonth, details.expiryYear)}
+                </span>,
               )}
             </>
           ) : (
             <>
               {field(
                 'Password',
-                details.hasPassword === false
-                  ? editableValue('password', <span className="vault-secret-empty">Not saved</span>)
-                  : secretControls('password', 'Password', '••••••••'),
+                details.hasPassword === false ? (
+                  <span className="vault-secret-empty">Not saved</span>
+                ) : (
+                  secretControls('password', 'Password', '••••••••')
+                ),
               )}
               {field(
                 'Authenticator',
-                editableValue(
-                  'authenticatorKey',
-                  details.hasAuthenticator ? (
-                    'Saved'
-                  ) : (
-                    <span className="vault-secret-empty">Not saved</span>
-                  ),
+                details.hasAuthenticator ? (
+                  <span className="vault-detail-value">Saved</span>
+                ) : (
+                  <span className="vault-secret-empty">Not saved</span>
                 ),
               )}
             </>
@@ -634,20 +629,6 @@ export function VaultDetails({
         {notice}
       </p>
       {details && !editing && (typeof children === 'function' ? children(details) : children)}
-      {(details || detailsError) && (
-        <button
-          ref={deleteTrigger}
-          type="button"
-          className="vault-delete"
-          disabled={saving}
-          onClick={() => {
-            hideSecrets();
-            setDeleting(true);
-          }}
-        >
-          Delete {item}
-        </button>
-      )}
       <AlertDialog
         open={deleting}
         onOpenChange={(open) => {

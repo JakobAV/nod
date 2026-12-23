@@ -6639,6 +6639,7 @@ test(
     let cacheCleared = false;
     let relaunched = false;
     let exited = false;
+    const copiedIds = [];
     const removeAllData = runInNewContext(
       `${source
         .slice(
@@ -6649,7 +6650,17 @@ test(
       {
         quitting: false,
         remoteConnection: undefined,
-        dialog: { showMessageBox: async () => ({ response }) },
+        analyticsConfiguration: async () => ({
+          distinctId: 'local:00000000-0000-4000-8000-000000000001',
+        }),
+        clipboard: { writeText: (value) => copiedIds.push(value) },
+        dialog: {
+          showMessageBox: async () => {
+            const current = response;
+            if (current === 2) response = 1;
+            return { response: current };
+          },
+        },
         quit: async (complete) => complete(),
         runtime: { removeProfile },
         profileRoot: profiles[0],
@@ -6680,7 +6691,9 @@ test(
         },
       },
     );
+    response = 2;
     await removeAllData();
+    assert.deepEqual(copiedIds, ['local:00000000-0000-4000-8000-000000000001']);
     assert.equal(exited, false);
     assert.equal(existsSync(profiles[0]), true);
     assert.equal(

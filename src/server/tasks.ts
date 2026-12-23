@@ -684,7 +684,7 @@ export function createTasks(options: {
         if (!request.key)
           throw failure('Use a stable source record and change as the key for this work.');
         const prefs = await preferences.get(client);
-        if (prefs.proactivePaused) throw failure('Private preparation is paused.');
+        if (prefs.proactivePaused) throw failure('Proactive work is paused.');
         if (isQuietTime(prefs)) startAfter = deliveryTime(prefs, Date.now()) ?? undefined;
         const existing = (
           await client.query<{ id: string }>(

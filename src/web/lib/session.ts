@@ -104,6 +104,7 @@ function createSessionStore(
       ? {
           ...snapshot.session,
           user: null,
+          analyticsId: undefined,
           settings: null,
           capabilities: { developer: false, turnTraces: false, traces: false, updatesEmail: false },
         }

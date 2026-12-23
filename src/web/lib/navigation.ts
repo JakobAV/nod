@@ -147,6 +147,12 @@ export function navigate(path: string, arrived?: () => void) {
   if (!navigationGuard || navigationGuard(path, proceed)) proceed();
 }
 
+export const arrivedByLink = () => committedNavigation;
+
+export function confirmNavigation(proceed: () => void) {
+  if (!navigationGuard || navigationGuard('', proceed)) proceed();
+}
+
 export { isEditingTarget } from './focus';
 
 export function isPrimaryModifier(

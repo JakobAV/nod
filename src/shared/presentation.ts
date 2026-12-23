@@ -169,6 +169,7 @@ const scheduleRunPresentation = z.strictObject({
   reason: text(2400).optional(),
   code: text(40).optional(),
   link: z.enum(['server', 'models', 'usage']).optional(),
+  acted: z.literal(true).optional(),
   nextRunAt: instant.optional(),
   timeZone: text(80),
 });

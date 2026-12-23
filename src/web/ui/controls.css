@@ -187,3 +187,33 @@
 .ob-link:disabled {
   opacity: 0.45;
 }
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.filter-chip {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-control);
+  font-weight: 500;
+  transition:
+    background-color 120ms var(--ease-enter),
+    color 120ms var(--ease-enter);
+}
+.filter-chip:hover {
+  color: var(--color-text);
+}
+.filter-chip[data-pressed] {
+  background: var(--color-bg-strong);
+  color: var(--color-text);
+}
+.filter-chips-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--color-border-secondary);
+}

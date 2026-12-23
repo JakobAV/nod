@@ -18,7 +18,7 @@ function differentiators(local: boolean) {
     {
       icon: Sparkles,
       title: 'Works proactively',
-      text: `Turn on automatic preparation in ${appPages['/settings/notifications']} to get useful work from app changes, within a monthly allowance.`,
+      text: `Turn on proactive work in ${appPages['/settings/notifications']} and Nod prepares useful work when your apps change, within its own monthly limit.`,
     },
     {
       icon: LockKeyhole,

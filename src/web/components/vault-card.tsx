@@ -23,15 +23,13 @@ export function VaultCardPayments({ cardId }: { cardId: string }) {
   return (
     <>
       {error && <Notice>{error}</Notice>}
-      <section className="vault-site-activity" aria-label="Payments">
-        {!activity ? null : activity.entries.length ? (
+      {activity?.entries.length ? (
+        <section className="vault-site-activity" aria-label="Payments">
           <div className="statement">
             <VaultActivityPages activity={activity} item={cardId} />
           </div>
-        ) : (
-          <p className="statement-empty">Nod hasn’t used this card yet.</p>
-        )}
-      </section>
+        </section>
+      ) : null}
     </>
   );
 }

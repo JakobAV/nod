@@ -88,7 +88,7 @@ Traces carry the same analytics ID as usage analytics, even when usage sharing i
 
 Nod replaces turn and run IDs in traces with keyed hashes. Repeated hashes can link traces within the same runtime and UTC day. Other content can also identify you. See [trace privacy limits](/trust/conversation-traces/#how-traces-are-pseudonymised).
 
-Both switches are in **Settings → Privacy & data**. Turning one off stops subsequent sends, though a send already in flight may finish. It does not delete data already sent, including About you answers and a consented email. To request deletion, write to privacy@n8n.io. A server operator can turn either switch off for everyone.
+Both switches are in **Settings → Privacy & data**. Turning one off stops subsequent sends, though a send already in flight may finish. It does not delete data already sent, including About you answers and a consented email. To request deletion, copy your **Analytics ID** from **Settings → Privacy & data** and include it when you write to privacy@n8n.io (and your email, if used). If the desktop app is connected to a remote server, also include your Desktop Analytics ID from **Nod → Copy Desktop Analytics ID** in the menu bar. Copy your local Analytics ID before running **Remove all data**, which erases it (the confirmation dialog also lets you copy it). A server operator can turn either switch off for everyone.
 
 On a fresh packaged desktop profile, the default-on usage setting can send the first native setup-window open before you reach this switch. Turning sharing off later stops new sends but cannot recall that opening event.
 
@@ -182,7 +182,7 @@ Submitting the form sends no email immediately. Updates require a later email co
 
 Memory notes come only from your own messages, your answers in setup's About you step, and the notes you add. Nod never learns them from its replies, websites, or app data. When you connect Gmail, Nod also reads your recent sent email to learn your writing style, without facts or names. See [Memory](/use/memory/).
 
-The personal ideas on **Scheduled** read the same messages, at most once a day, only while **Save new notes** is on and only after new messages. They are saved as up to three short ideas, never as memory notes. Turning off **Save new notes** hides them, and **Remove all data** deletes them. See [Ideas from your messages](/use/schedules/#ideas-from-your-messages).
+The personal ideas on **Scheduled** read the same messages, at most once a day, only while **Save memories from chats** is on and only after new messages. They are saved as up to three short ideas, never as memory notes. Turning off **Save memories from chats** hides them, and **Remove all data** deletes them. See [Ideas from your messages](/use/schedules/#ideas-from-your-messages).
 
 ## Delete your data
 
@@ -190,7 +190,7 @@ The personal ideas on **Scheduled** read the same messages, at most once a day, 
 - **A Vault item:** open it in **Vault** and delete it.
 - **A website sign-in:** Nod's browser stays signed in to websites you sign in to. Ask Nod to sign out of the website. **Remove all data** clears every sign-in.
 - **An app:** disconnect it in **Apps**.
-- **Everything in the desktop app:** select **Remove all data** in **Settings → Privacy & data**. Nod deletes your profile, its private computer, and unsent drafts, then opens setup again. The app stays installed, and no server data is deleted.
+- **Everything in the desktop app:** select **Remove all data** in **Settings → Privacy & data**. Nod deletes your profile (including your **Analytics ID**), its private computer, and unsent drafts, then opens setup again. The app stays installed, and no server data is deleted. If you also want n8n to delete your usage data or conversation traces, copy your **Analytics ID** first.
 - **A source install or server:** stop it, then remove its data folder and Docker volumes. See [Server operations](/deploy/server-operations/).
 
 Uninstalling the desktop app keeps its data. A connected service may still list Nod until you remove it there. To remove n8n's connection service records, write to privacy@n8n.io.

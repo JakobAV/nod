@@ -13,6 +13,7 @@ import {
   IntegrationInboxCursorExpired,
   IntegrationInboxTransientError,
   IntegrationPermissionError,
+  ScheduledAppReadError,
   connectionCode,
   type ConnectedApp,
   type IntegrationProvider,
@@ -197,10 +198,14 @@ const notRunMarker = z.object({ notRun: z.literal(true) });
 function requestFailure(prefix: string, error: unknown) {
   const status = z.object({ status: z.number().int().min(100).max(599) }).safeParse(error);
   const code = connectionCode((error as { code?: unknown } | null)?.code);
+  const reason = z
+    .object({ reason: z.enum(['rate_limit', 'timeout', 'unavailable']) })
+    .safeParse(error);
   return Object.assign(
     new IntegrationError(failure(prefix, error), 502),
     status.success ? { upstreamStatus: status.data.status } : {},
     code ? { code } : {},
+    reason.success ? { reason: reason.data.reason } : {},
     notRunMarker.safeParse(error).success ? { notRun: true } : {},
   );
 }
@@ -1772,7 +1777,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
       );
     } catch (error) {
       const failed =
-        error instanceof IntegrationError
+        error instanceof IntegrationError || error instanceof ScheduledAppReadError
           ? error
           : error instanceof IntegrationPermissionError && known
             ? new IntegrationError(
@@ -1815,6 +1820,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
             'SEARCH_TOOLS requires a query of 1 to 1000 characters and accepts an optional UUID connectionId. No app request was sent. Correct the arguments before continuing.',
         };
       const { query, connectionId } = input.data;
+      let abortedBeforeDispatch = false;
       try {
         let ownerRows = await connectionRows(ownerId);
         let inventory = await connectedApps(ownerId);
@@ -1879,6 +1885,14 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
         let failed: unknown;
         const searchManagedRows = async (targetRows: ConnectionRow[]) => {
           const found = await withAccountSession(ownerId, targetRows, signal, async (session) => {
+            if (beforeDispatch) {
+              try {
+                await beforeDispatch();
+              } catch (error) {
+                abortedBeforeDispatch = true;
+                throw error;
+              }
+            }
             signal?.throwIfAborted();
             return session.search(query, signal, schemaLimit);
           });
@@ -1910,6 +1924,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
             suggestions = found.suggestions;
             searched = true;
           } catch (error) {
+            if (abortedBeforeDispatch) throw error;
             signal?.throwIfAborted();
             const bySlug = new Map<string, ConnectionRow[]>();
             for (const row of rows)
@@ -1932,6 +1947,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
                   failed = outcome.reason;
                 }
               }
+              if (abortedBeforeDispatch && failed) throw failed;
             } else {
               failed = error;
             }
@@ -2045,6 +2061,13 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
             : {}),
         };
       } catch (error) {
+        if (abortedBeforeDispatch) {
+          const failed =
+            error instanceof IntegrationError || error instanceof ScheduledAppReadError
+              ? error
+              : requestFailure('App tool search failed', error);
+          throw Object.assign(failed, { notRun: true });
+        }
         throw requestFailure('App tool search failed', error);
       }
     }

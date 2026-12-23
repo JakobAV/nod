@@ -11,8 +11,10 @@ import type {
   Schedule,
   ScheduleObservation,
   ScheduleRun,
+  ScheduleRunDelivery,
   TurnStatus,
 } from '../shared/contracts.ts';
+import { channelBlockReasons } from './channels.ts';
 import { abortTurns, cancelTurns, lockThread, type enqueueTurn } from './thread.ts';
 import { modelSelectionInput } from './models.ts';
 import {
@@ -57,7 +59,7 @@ const runTurn = `JOIN LATERAL (
 ) u ON true`;
 const runColumns = `r.id,r.schedule_id AS "scheduleId",r.title,r.turn_id AS "turnId",
   r.scheduled_for AS "scheduledFor",r.time_zone AS "timeZone",r.created_at AS "createdAt",
-  u.status,u.error,r.observation,r.observed_at AS "observedAt",
+  u.status,u.error,r.model_failed AS "modelFailed",r.observation,r.observed_at AS "observedAt",
   m.id AS "messageId",m.text AS "messageText",files.id AS "attachmentMessageId",
   (u.status='succeeded' AND u.error IS NULL AND r.observation IS NULL AND NOT EXISTS (
     SELECT 1 FROM turns st JOIN messages sm ON sm.turn_id=st.id AND sm.owner_id=st.owner_id
@@ -144,6 +146,7 @@ export interface ScheduleDependencies {
   stopConsumer?: (id: string) => Promise<void>;
   enqueueTurn: typeof enqueueTurn;
   ownerChannel?(client: PoolClient): Promise<string>;
+  channelPaired?(): boolean;
   refresh(): void;
   clearBrowser?(id: string): Promise<void>;
   retireScheduleConfirmations?(client: PoolClient, id: string, waitForSend: boolean): Promise<void>;
@@ -229,6 +232,7 @@ interface RunRow {
   createdAt: Date;
   status: TurnStatus;
   error: string | null;
+  modelFailed: boolean;
   messageId: string | null;
   messageText: string | null;
   attachmentMessageId: string | null;
@@ -282,7 +286,39 @@ function scheduleAnalytics(row: ScheduleRow) {
   };
 }
 
-function runValue(row: RunRow): ScheduleRun {
+interface DeliveryRow {
+  id: string;
+  channel: string;
+  hasMessage: boolean;
+  state: string | null;
+  reason: string | null;
+}
+
+function deliveryValue(row: DeliveryRow | undefined): ScheduleRunDelivery | null {
+  if (!row) return null;
+  const provider = row.channel.split(':')[0];
+  const result: ScheduleRunDelivery['result'] = !row.hasMessage
+    ? 'nothing_sent'
+    : row.state === 'blocked'
+      ? 'blocked'
+      : row.state === 'uncertain'
+        ? 'not_confirmed'
+        : row.state === 'pending' || row.state === 'preparing' || row.state === 'sending'
+          ? 'waiting'
+          : row.state === 'sent'
+            ? 'sent'
+            : 'not_routed';
+  return {
+    target: provider === 'telegram' || provider === 'whatsapp' ? provider : 'web',
+    result,
+    reason:
+      result === 'blocked'
+        ? (channelBlockReasons.find((reason) => reason === row.reason) ?? null)
+        : null,
+  };
+}
+
+function runValue(row: RunRow, delivery?: DeliveryRow): ScheduleRun {
   return {
     id: row.id,
     scheduleId: row.scheduleId,
@@ -293,6 +329,7 @@ function runValue(row: RunRow): ScheduleRun {
     createdAt: row.createdAt.toISOString(),
     status: row.status,
     error: row.error,
+    ...(row.modelFailed ? { modelFailed: true } : {}),
     observation: row.observation
       ? { ...row.observation, checkedAt: row.observedAt!.toISOString() }
       : null,
@@ -301,6 +338,7 @@ function runValue(row: RunRow): ScheduleRun {
     messageText: row.messageText,
     attachmentMessageId: row.attachmentMessageId,
     quiet: row.quiet,
+    delivery: row.status === 'queued' || row.status === 'running' ? null : deliveryValue(delivery),
   };
 }
 
@@ -493,12 +531,16 @@ export function createSchedules(dependencies: ScheduleDependencies) {
     note = '',
     missed: Date[] = [],
   ) {
+    const channel = row.botId ? 'web' : ((await dependencies.ownerChannel?.(client)) ?? 'web');
+    const paired =
+      channel === 'web' && !row.botId ? (dependencies.channelPaired?.() ?? false) : false;
+    const noticed = channel === 'web' && !paired;
     const turnId = await enqueueTurn(
       `Scheduled task: ${row.title}\n${row.prompt}\nDo this run now; the schedule already decided its timing. Deliver what this schedule asks for in this run with send_message (or ask_user when blocked on a necessary question), even when an earlier message covered the same ground. The owner sees only what you send with it, never your final text. When it asks for nothing to be sent, message the owner only about a useful result, a problem or a necessary question, and otherwise reply with NO_REPLY.${note}`,
       {
         sourceId: `schedule:${row.id}:${jobId}`,
         source: 'schedule',
-        channel: row.botId ? 'web' : ((await dependencies.ownerChannel?.(client)) ?? 'web'),
+        channel,
         background: true,
         botId: row.botId,
         client,
@@ -517,8 +559,8 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       ...missed.map((at) => ({ at: at.toISOString(), reason: 'stopped' as const })),
     ].slice(-skippedCountLimit);
     await client.query(
-      `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority,baseline_observation,skipped)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority,baseline_observation,skipped,delivery_noticed)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
       [
         randomUUID(),
         ownerId,
@@ -532,6 +574,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
         row.authority ? JSON.stringify(row.authority) : null,
         row.baselineObservation ? JSON.stringify(row.baselineObservation) : null,
         JSON.stringify(skipped),
+        noticed,
       ],
     );
     return { turnId };
@@ -810,6 +853,8 @@ export function createSchedules(dependencies: ScheduleDependencies) {
         ADD COLUMN IF NOT EXISTS notice_shown boolean NOT NULL DEFAULT true,
         ADD COLUMN IF NOT EXISTS model_failed boolean NOT NULL DEFAULT false;
       ALTER TABLE schedule_runs ALTER COLUMN notice_shown SET DEFAULT false;
+      ALTER TABLE schedule_runs ADD COLUMN IF NOT EXISTS delivery_noticed boolean NOT NULL DEFAULT true;
+      ALTER TABLE schedule_runs ALTER COLUMN delivery_noticed SET DEFAULT false;
       ALTER TABLE schedule_runs ADD COLUMN IF NOT EXISTS baseline_observation jsonb,
         ADD COLUMN IF NOT EXISTS observation jsonb, ADD COLUMN IF NOT EXISTS observed_at timestamptz;
       CREATE INDEX IF NOT EXISTS schedule_runs_owner_time ON schedule_runs(owner_id,created_at DESC,id DESC);
@@ -846,17 +891,46 @@ export function createSchedules(dependencies: ScheduleDependencies) {
         await enqueue(client, row, row.enabled ? (row.nextRun ?? nextOccurrence(row)) : null);
       });
     }
-    if (options.workers !== false && !workerStarted) {
-      const start = () =>
-        scheduler.work<ScheduleJob>(queue, async (jobs) => {
-          for (const job of jobs) await dispatch(job);
-        });
-      if (dependencies.consumers) {
-        if (!dependencies.stopConsumer) throw invalid('Schedule consumer control is unavailable.');
-        await dependencies.consumers.register({ start, stop: dependencies.stopConsumer });
-      } else await start();
-      workerStarted = true;
-    }
+    if (options.workers !== false) await startWorkers();
+  }
+
+  async function startWorkers() {
+    if (workerStarted) return;
+    const start = () =>
+      scheduler.work<ScheduleJob>(queue, async (jobs) => {
+        for (const job of jobs) await dispatch(job);
+      });
+    if (dependencies.consumers) {
+      if (!dependencies.stopConsumer) throw invalid('Schedule consumer control is unavailable.');
+      await dependencies.consumers.register({ start, stop: dependencies.stopConsumer });
+    } else await start();
+    workerStarted = true;
+  }
+
+  async function deliveries(connection: Pick<Pool, 'query'>, runIds: string[]) {
+    if (!runIds.length) return new Map<string, DeliveryRow>();
+    const outbox = Boolean(
+      (await connection.query("SELECT to_regclass('channel_outbox') AS name")).rows[0]?.name,
+    );
+    const { rows } = await connection.query<DeliveryRow>(
+      `SELECT r.id,COALESCE(last_msg.channel,root.channel) AS channel,
+         last_msg.id IS NOT NULL AS "hasMessage",
+         ${outbox ? 'o.state AS state,o.reason AS reason' : 'NULL::text AS state,NULL::text AS reason'}
+       FROM schedule_runs r
+       JOIN turns root ON root.id=r.turn_id AND root.owner_id=r.owner_id
+       LEFT JOIN LATERAL (
+         SELECT m.id,st.channel
+         FROM turns st
+         JOIN messages m ON m.turn_id=st.id AND m.owner_id=st.owner_id AND m.role='assistant' AND m.hidden_at IS NULL
+         WHERE st.owner_id=r.owner_id AND (st.id=r.turn_id OR st.session_id=r.turn_id)
+         ORDER BY m.created_at DESC,m.id DESC
+         LIMIT 1
+       ) last_msg ON true
+       ${outbox ? 'LEFT JOIN channel_outbox o ON o.message_id=last_msg.id' : ''}
+       WHERE r.owner_id=$1 AND r.id=ANY($2::uuid[])`,
+      [ownerId, runIds],
+    );
+    return new Map(rows.map((row) => [row.id, row]));
   }
 
   async function history(raw: unknown = {}, includeCosts = true, shared?: Pick<Pool, 'query'>) {
@@ -890,6 +964,10 @@ export function createSchedules(dependencies: ScheduleDependencies) {
     ).rows;
     const page = rows.slice(0, input.limit);
     const last = page.at(-1);
+    const delivered = await deliveries(
+      connection,
+      page.map((run) => run.id),
+    );
     const costs = includeCosts
       ? await dependencies
           .sessionCosts?.(
@@ -903,7 +981,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       : undefined;
     return {
       runs: page.map((row) => ({
-        ...runValue(row),
+        ...runValue(row, delivered.get(row.id)),
         ...(costs ? { costUsd: costs[row.turnId] ?? null } : {}),
       })),
       nextCursor:
@@ -1125,7 +1203,11 @@ export function createSchedules(dependencies: ScheduleDependencies) {
         [ownerId, scheduleIds],
       )
     ).rows;
-    for (const row of rows) map.set(row.scheduleId, runValue(row));
+    const delivered = await deliveries(
+      pool,
+      rows.map((row) => row.id),
+    );
+    for (const row of rows) map.set(row.scheduleId, runValue(row, delivered.get(row.id)));
     return map;
   }
 
@@ -1750,6 +1832,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
 
   return {
     initialize,
+    startWorkers,
     scheduleCache,
     list,
     get: async (id: string, shared?: PoolClient) =>

@@ -347,11 +347,15 @@ button.choice-card-row[data-readonly] {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.action-card-cut {
+.action-card-cut,
+.approval-reason {
   margin: 8px 0 0;
   color: var(--color-text-tertiary);
   font-size: 13px;
   line-height: 20px;
+}
+.choice-card-heading .approval-reason {
+  margin: 0;
 }
 .action-card-settled :is(.action-card-fields, .action-card-content) {
   color: color-mix(in srgb, var(--color-text-tertiary) 82%, var(--color-bg-raised));

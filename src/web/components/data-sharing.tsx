@@ -121,8 +121,9 @@ export function DataSharing({
         </p>
         <p>
           Turning a switch off stops new sends for that setting. A send already in progress can
-          finish. Ask n8n to delete data sent to its services. For a custom trace service, contact
-          its operator.
+          finish. To ask n8n to delete usage data or conversation traces, include your Analytics ID
+          from Settings → Privacy &amp; data (and your email, if used) when you write to
+          privacy@n8n.io. For a custom trace service, contact its operator.
         </p>
         <div className="data-sharing-actions">
           <a href={dataSharingDetailsUrl} target="_blank" rel="noreferrer">

@@ -408,7 +408,7 @@ export function createProactivity(options: {
     const prefs = await preferences.get();
     if (expectedPolicy && fingerprint([prefs.notificationRule, prefs.rules]) !== expectedPolicy)
       throw new Error('The monitoring rules changed. Start a new assessment.');
-    if (prefs.proactivePaused) throw new Error('Private preparation is paused.');
+    if (prefs.proactivePaused) throw new Error('Proactive work is paused.');
     const descriptor = (await sourceCatalog(signal)).find(
       (item) => item.id === input.sourceId && item.readable && item.mode !== 'classic',
     );
@@ -818,7 +818,7 @@ export function createProactivity(options: {
       ).rows[0];
       if (current?.notification_rule !== prefs.notificationRule || current?.rules !== prefs.rules)
         throw new Error('The monitoring rules changed. Start a new assessment.');
-      if (current?.proactive_paused) throw new Error('Private preparation is paused.');
+      if (current?.proactive_paused) throw new Error('Proactive work is paused.');
       const active = await sourceCatalog(signal, client);
       const sources = await evidence(client, input.sources, turn, input);
       if (

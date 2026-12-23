@@ -316,12 +316,14 @@ function AuthenticatedApp({
   }, [settingsOpen]);
   const account: AccountControls = {
     user: session.user!,
+    analyticsId: session.analyticsId,
     theme: session.settings!.theme,
     usageData: session.settings!.usageData,
     traces: session.capabilities.traces ? session.settings!.traces : undefined,
     teamBotsNotified: session.settings!.teamBotsNotified,
     teamBotsDismissed: session.settings!.teamBotsDismissed,
     botsIntroSeen: session.settings!.botsIntroSeen,
+    toolOutputRetentionDays: session.settings!.toolOutputRetentionDays ?? 0,
     saving,
     onSettings: openSettings,
     onTheme: (theme) => onAccountUpdate({ theme }),
@@ -330,6 +332,8 @@ function AuthenticatedApp({
     onTeamBotsNotify: () => onAccountUpdate({ teamBotsNotified: true }),
     onTeamBotsDismiss: () => onAccountUpdate({ teamBotsDismissed: true }),
     onBotsIntroSeen: () => onAccountUpdate({ botsIntroSeen: true }),
+    onToolOutputRetention: (toolOutputRetentionDays) =>
+      onAccountUpdate({ toolOutputRetentionDays }),
   };
   const allowed = path !== '/browser' || session.capabilities.developer;
   const payment = /^\/payments\/([^/]+)\/?$/.exec(path);

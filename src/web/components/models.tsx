@@ -558,8 +558,8 @@ function ModelPricingForm({
       ) : mode === 'free' ? (
         <Notice kind="info">
           Only choose this if requests cost you nothing extra. Nod records $0, so requests won’t
-          count toward spending limits or the automatic preparation allowance. Automatic preparation
-          still stops while it is paused or after its allowance is reached.
+          count toward your monthly or proactive work limit. Proactive work still stops while it is
+          paused or after its limit is reached.
         </Notice>
       ) : (
         <>

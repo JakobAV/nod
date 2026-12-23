@@ -27,15 +27,13 @@ export function VaultSiteAccess({ origin }: { origin: string }) {
   return (
     <>
       {error && <Notice>{error}</Notice>}
-      <section className="vault-site-activity" aria-label="Activity">
-        {!activity ? null : activity.entries.length ? (
+      {activity?.entries.length ? (
+        <section className="vault-site-activity" aria-label="Activity">
           <div className="statement">
             <VaultActivityPages activity={activity} origin={origin} />
           </div>
-        ) : (
-          <p className="statement-empty">Nod hasn’t used this yet.</p>
-        )}
-      </section>
+        </section>
+      ) : null}
     </>
   );
 }

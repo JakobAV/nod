@@ -2918,6 +2918,7 @@ test(
             await waitFor(settled(check.id));
             const context = ran(check.id)!;
             assert.equal(context.sessionId, id);
+            assert.equal(context.promptFrom, undefined);
             assert.equal(context.prompt.includes(prompt), !withdrawn && !copied);
             assert.equal(
               context.history.some(({ text }) => text === prompt),
@@ -3137,6 +3138,7 @@ test(
         assert.equal(ran(second.turnId)?.threadId, first.threadId);
         assert.equal(ran(first.turnId)?.workspacePath, ran(second.turnId)?.workspacePath);
         assert.equal(ran(first.turnId)?.currentMessageId, first.messageId);
+        assert.equal(ran(first.turnId)?.promptFrom, 'owner');
         assert.equal(ran(second.turnId)?.currentMessageId, second.messageId);
         firstThreadId = first.threadId;
         assert.deepEqual(ran(first.turnId)?.connectedApps, [connected]);
@@ -14674,8 +14676,8 @@ test(
                   for (let request = 0; request < 10; request++) await exact.reserve(0.1);
                   assert.equal((await exact.preparationLimit()).reservedUsd, 1);
                   assert.equal((await exact.preparationLimit()).reached, true);
-                  await assert.rejects(exact.reserve(0), /preparation allowance/);
-                  await assert.rejects(exact.reserve(1e-17), /preparation allowance/);
+                  await assert.rejects(exact.reserve(0), /limit for proactive work/);
+                  await assert.rejects(exact.reserve(1e-17), /limit for proactive work/);
                 });
                 await db.pool.query('DELETE FROM preparation_reservations WHERE owner_id=$1', [
                   decimalOwner,
@@ -14831,7 +14833,7 @@ test(
                     'INSERT INTO model_usage(id,owner_id,cost_usd,details) VALUES($1,$2,0.3,$3::jsonb)',
                     [usageId, ownerId, JSON.stringify({ preparation: true, preparationId: scope })],
                   );
-                  await assert.rejects(ledger.reserve(0.8), /preparation allowance/);
+                  await assert.rejects(ledger.reserve(0.8), /limit for proactive work/);
                   await settle(0.3);
                 });
               } finally {
@@ -14905,7 +14907,7 @@ test(
                   );
                   await ledger.withPreparation(scope, async () => {
                     await assert.rejects(ledger.reserve(null), /no cost estimate/);
-                    await assert.rejects(ledger.reserve(0.95), /preparation allowance/);
+                    await assert.rejects(ledger.reserve(0.95), /limit for proactive work/);
                   });
                   assert.equal((await ledger.preparationLimit()).reached, true);
                   await ledger.reserve(() =>
@@ -14940,7 +14942,7 @@ test(
                   });
                   assert.equal((await ledger.preparationLimit()).reservedUsd, 0.8);
                   await ledger.withPreparation(randomUUID(), async () => {
-                    await assert.rejects(ledger.reserve(0.2), /preparation allowance/);
+                    await assert.rejects(ledger.reserve(0.2), /limit for proactive work/);
                   });
                   releaseLate();
                   await pending;
@@ -14951,8 +14953,8 @@ test(
                   assert.equal(final.reached, true);
                   await preferences.update({ proactivePaused: true });
                   await ledger.withPreparation(randomUUID(), async () => {
-                    await assert.rejects(ledger.reserve(0), /preparation is paused/);
-                    await assert.rejects(ledger.reserve(0.01), /preparation is paused/);
+                    await assert.rejects(ledger.reserve(0), /Proactive work is paused/);
+                    await assert.rejects(ledger.reserve(0.01), /Proactive work is paused/);
                   });
                   await ledger.withTurn(
                     first.turnId,

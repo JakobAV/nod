@@ -8,7 +8,13 @@ import {
   Sparkles,
   Square,
 } from '../ui/icons';
-import type { Activity, Schedule, ScheduleHistory, ScheduleRun } from '../../shared/contracts';
+import type {
+  Activity,
+  ChannelBlockReason,
+  Schedule,
+  ScheduleHistory,
+  ScheduleRun,
+} from '../../shared/contracts';
 import { StatusIcon, statusLabels } from '../components/turn-status';
 import { usePageData } from '../hooks/use-page-data';
 import { api, errorMessage, requestAccountVersion } from '../lib/api';
@@ -556,6 +562,29 @@ function quietScheduleRun(run: ScheduleRun) {
   );
 }
 
+const channelNames = { telegram: 'Telegram', whatsapp: 'WhatsApp' } as const;
+
+const blockReasons: Record<ChannelBlockReason, string> = {
+  message_owner_changed: 'the message belongs to another account',
+  question_closed: 'the question was already answered',
+  channel_access_changed: 'channel access changed',
+  reply_window_closed: "the chat app's reply window closed",
+  message_changed: 'the message changed',
+  presentation_unavailable: "Nod couldn't prepare the message",
+  thread_changed: 'the conversation changed',
+};
+
+function deliveryText(delivery: ScheduleRun['delivery']) {
+  if (!delivery || delivery.result === 'nothing_sent') return null;
+  const channel = delivery.target === 'web' ? 'your chat app' : channelNames[delivery.target];
+  if (delivery.result === 'sent') return `Sent to ${channel}`;
+  if (delivery.result === 'waiting') return `Waiting to send to ${channel}`;
+  if (delivery.result === 'not_confirmed') return `${channel} didn't confirm delivery`;
+  if (delivery.result === 'blocked')
+    return `Didn't reach ${channel}${delivery.reason ? `: ${blockReasons[delivery.reason]}` : ''}`;
+  return delivery.target === 'web' ? 'Shown in Nod only' : `Not sent to ${channel}`;
+}
+
 function ScheduleRunLine({
   run,
   selected,
@@ -586,7 +615,8 @@ function ScheduleRunLine({
         </span>
         <span className="schedule-run-preview">
           {(() => {
-            const failure = run.error ? describeModelFailure(run.error) : undefined;
+            const failure =
+              run.modelFailed && run.error ? describeModelFailure(run.error) : undefined;
             return failure
               ? `${failure.title} — ${failure.guidance}`
               : run.error ||
@@ -620,6 +650,7 @@ function ScheduleRunDetail({
       ? `${money(run.costUsd)}${['queued', 'running', 'waiting'].includes(run.status) ? ' so far' : ' recorded cost'}`
       : null,
     run.timeZone !== dateFormat.timeZone ? run.timeZone : null,
+    deliveryText(run.delivery),
   ].filter(Boolean);
   return (
     <section
@@ -650,7 +681,7 @@ function ScheduleRunDetail({
       {facts.length > 0 && <p className="saved-plan-note">{facts.join(' · ')}</p>}
       {run.error &&
         (() => {
-          const failure = describeModelFailure(run.error);
+          const failure = run.modelFailed ? describeModelFailure(run.error) : undefined;
           return failure ? (
             <div className="schedule-run-error">
               <ModelFailureInline failure={failure} />

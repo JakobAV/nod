@@ -62,6 +62,13 @@ import { accessKey, registerLocalAccess } from './access.ts';
 import { registerAuditLog, type AuditLogSink } from './audit-log.ts';
 import { logFailure, withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { fileBytes } from '../shared/files.ts';
+import {
+  askReasons,
+  trustErrorClasses,
+  trustFailureCodes,
+  trustRejections,
+} from '../shared/trust.ts';
+import { askReasonVersion } from './trust.ts';
 import { BrowserActionError, type BrowserViewFrame, type Computer } from '../ports/computer.ts';
 import { browserErrorMessage } from '../shared/browser-errors.ts';
 import { browserHandoffInputs } from '../shared/browser-handoff.ts';
@@ -103,7 +110,7 @@ const messageFields = `m.id,m.mentions,m.speaker_bot_id AS "speakerBotId",(SELEC
      AND NOT EXISTS (SELECT 1 FROM approvals a JOIN chain c ON c.id IN (a.turn_id,a.execution_turn_id)
        WHERE a.owner_id=u.owner_id AND a.status IN ('confirmed','executing','uncertain','completed'))
  )) AS "retryable",
- CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',a.id,'status',a.status,'action',a.action,'title',a.title,'decline',a.decline,'cardQuestion',a.card_question,'args',a.args,'failure',CASE WHEN a.status IN ('expired','uncertain') AND jsonb_typeof(a.result->'error')='string' THEN a.result->>'error' END,'active',u.status IN ('running','waiting'),'executionActive',e.status IN ('queued','running','waiting')) FROM approvals a
+ CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',a.id,'status',a.status,'action',a.action,'title',a.title,'decline',a.decline,'cardQuestion',a.card_question,'reason',a.details->'reason','reasonVersion',a.details->'reasonVersion','trustCheck',a.details->'trustCheck','args',a.args,'failure',CASE WHEN a.status IN ('expired','uncertain') AND jsonb_typeof(a.result->'error')='string' THEN a.result->>'error' END,'active',u.status IN ('running','waiting'),'executionActive',e.status IN ('queued','running','waiting')) FROM approvals a
    JOIN turns u ON u.id=a.turn_id AND u.owner_id=a.owner_id LEFT JOIN turns e ON e.id=a.execution_turn_id AND e.owner_id=a.owner_id
    WHERE a.confirmation_message_id=m.id AND a.owner_id=m.owner_id LIMIT 1) END AS "approval",
  CASE WHEN m.role='assistant' AND (m.answer_choices IS NOT NULL OR EXISTS (SELECT 1 FROM approvals a WHERE a.confirmation_message_id=m.id AND a.owner_id=m.owner_id))
@@ -154,11 +161,42 @@ type ApprovalRow = {
   title?: string | null;
   decline?: string | null;
   cardQuestion?: string | null;
+  reason?: unknown;
+  reasonVersion?: unknown;
+  trustCheck?: unknown;
   active: boolean;
   executionActive: boolean | null;
   failure?: string | null;
 };
 type ChoiceAnswerRow = { answer: unknown; text: string };
+
+const askedSchema = z.object({
+  reason: z.enum(askReasons),
+  reasonVersion: z.number().int().optional().catch(undefined),
+  trustCheck: z
+    .union([
+      z.strictObject({
+        errorClass: z.enum(trustErrorClasses),
+        status: z.number().int().min(400).max(599).optional(),
+        code: z.enum(trustFailureCodes).optional(),
+      }),
+      z.strictObject({ rejection: z.enum(trustRejections) }),
+    ])
+    .optional()
+    .catch(undefined),
+});
+
+function askedView(row: ApprovalRow) {
+  const asked = askedSchema.safeParse({
+    reason: row.reason,
+    reasonVersion: row.reasonVersion ?? undefined,
+    trustCheck: row.trustCheck ?? undefined,
+  });
+  if (!asked.success) return {};
+  const { reason, reasonVersion, trustCheck } = asked.data;
+  if (reason === 'unrequested' && (reasonVersion ?? 0) < askReasonVersion) return {};
+  return { reason, ...(trustCheck ? { trustCheck } : {}) };
+}
 
 function approvalState(row: ApprovalRow): ApprovalState {
   if (row.status === 'pending') return row.active ? 'pending' : 'expired';
@@ -273,6 +311,7 @@ function messageView(row: MessageRow): Message {
             ...(approval.decline ? { decline: approval.decline } : {}),
             ...approvalContent(approval.action, approval.args),
             ...(approval.cardQuestion ? { cardQuestion: approval.cardQuestion } : {}),
+            ...askedView(approval),
           },
         }
       : {}),

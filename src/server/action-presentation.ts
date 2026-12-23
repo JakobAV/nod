@@ -490,7 +490,7 @@ const settingNames: Record<string, string> = {
   quietHoursEnabled: 'quiet hours',
   quietStart: 'quiet hours',
   quietEnd: 'quiet hours',
-  proactivePaused: 'preparation',
+  proactivePaused: 'proactive work',
 };
 
 const host = (origin: unknown) => {

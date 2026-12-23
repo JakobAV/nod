@@ -163,7 +163,7 @@ Use `Select` from `ui/select.tsx` for a short list where one option is picked, a
 | Scheduled work            | Shared title, row spacing and action height; each schedule contains its details and run history                    |
 | Apps and channels         | Neutral cards, visible connection state, consistent controls                                                       |
 | Vault                     | Clear selection, fields and error states; secure forms preserved; one summary line and the ways to add while empty |
-| Usage                     | One summary line, one cost card, a quiet statement list                                                            |
+| Usage                     | Standard setting rows and one split bar; activity in a subpage                                                     |
 | Sign-in                   | Plain capability text, pink sign-in action, one inset story panel                                                  |
 | Onboarding                | Clear connection steps, no decorative grid behind fields                                                           |
 | Credentials and approvals | Clear action hierarchy; origin and expiry preserved                                                                |
