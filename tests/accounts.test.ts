@@ -19,7 +19,7 @@ import pg from 'pg';
 import { createKeychainKeyStore } from '../src/providers/keychain/key-store.ts';
 import { createFilesystemKeyStore } from '../src/providers/filesystem/key-store.ts';
 import { openCredential, sealCredential } from '../src/server/vault.ts';
-import { chmod, lstat, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises';
+import { chmod, lstat, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ProductAnalytics } from '../src/ports/analytics.ts';
@@ -38,6 +38,8 @@ import { createModelTraces } from '../src/server/traces.ts';
 import type { ModelTrace } from '../src/ports/traces.ts';
 import type { ProviderUsageEvent } from '../src/ports/provider-usage.ts';
 import { setRequestAccount } from '../src/web/lib/api.ts';
+import { ModelAuthError } from '../src/ports/models.ts';
+import type { ModelEffort, ModelProvider } from '../src/shared/models.ts';
 import { createOtlpTelemetry } from '../src/providers/otlp/telemetry.ts';
 import {
   evaluateTrustBasis,
@@ -5323,7 +5325,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
             modelId,
             'fixture/required',
             'deepseek/deepseek-v4-pro',
-            'google/gemini-2.5-pro',
+            'google/gemini-3.1-pro-preview',
           ].map((id) => ({
             id,
             name: id,
@@ -6151,6 +6153,431 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     assert.equal(row?.status, 'connected');
   });
 
+  test(
+    'a Claude plan keeps its models after Claude Code drops them, but not for another account',
+    { skip: process.platform === 'win32' ? 'fake CLI uses a POSIX shebang' : false },
+    async (t) => {
+      const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
+      const f = await fixture(t);
+      const directory = await mkdtemp(join(tmpdir(), 'nod-claude-models-'));
+      const command = join(directory, 'claude');
+      const list = async (...ids: string[]) =>
+        writeFile(
+          command,
+          `#!/usr/bin/env node
+process.stdin.once('data', () => console.log(${JSON.stringify(
+            JSON.stringify({
+              type: 'control_response',
+              response: { response: { models: ids.map((value) => ({ value })) } },
+            }),
+          )}));
+`,
+          { mode: 0o755 },
+        );
+      const previousPath = process.env.NOD_CLAUDE_PATH;
+      process.env.NOD_CLAUDE_PATH = command;
+      t.after(async () => {
+        if (previousPath === undefined) delete process.env.NOD_CLAUDE_PATH;
+        else process.env.NOD_CLAUDE_PATH = previousPath;
+        await rm(directory, { recursive: true, force: true });
+      });
+      let accountId = 'fixture-first-account';
+      const owner = await f.create(
+        'fixture-claude-models',
+        {
+          ...createPiModelBackend({
+            fetch: async () => {
+              throw new Error('Synthetic pi.dev outage.');
+            },
+          }),
+          signIn: async () => ({
+            state: randomUUID(),
+            result: Promise.resolve({ type: 'claude_cli', accountId, checkedAt: Date.now() }),
+          }),
+        },
+        undefined,
+        undefined,
+        true,
+      );
+      const signIn = async (connectionId?: string) => {
+        const { attempt } = await owner.start('anthropic', connectionId);
+        for (let wait = 0; wait < 200 && owner.signInStatus(attempt).status === 'waiting'; wait++)
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.equal(owner.signInStatus(attempt).status, 'connected');
+      };
+      const models = () => owner.view().connections[0]?.models.map(({ id }) => id);
+      await list('claude-opus-5-5');
+      await signIn();
+      const selected = owner.view().selection!;
+      assert.equal(selected.modelId, 'claude-opus-5-5');
+      await list('claude-fable-5-2');
+      await owner.refreshCatalog(selected.connectionId);
+      assert.deepEqual(models(), ['claude-fable-5-2', 'claude-opus-5-5']);
+      await list();
+      await owner.refreshCatalogs();
+      await owner.refreshCatalog(selected.connectionId);
+      assert.deepEqual(models(), ['claude-fable-5-2', 'claude-opus-5-5']);
+      await list('claude-fable-5-2');
+      const access = await owner.resolve();
+      assert.equal(access.definition.choice.id, 'claude-opus-5-5');
+      await access.needsReconnect!();
+      assert.equal(owner.configured, false);
+      await signIn(selected.connectionId);
+      assert.equal(owner.configured, true);
+      assert.deepEqual(owner.view().selection, selected);
+      assert.deepEqual(models(), ['claude-fable-5-2', 'claude-opus-5-5']);
+      accountId = 'fixture-second-account';
+      await signIn(selected.connectionId);
+      assert.deepEqual(models(), ['claude-fable-5-2']);
+    },
+  );
+
+  test('a model loaded from pi.dev stays usable when a later lookup fails', async (t) => {
+    const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
+    const f = await fixture(t);
+    const key = 'fixture-catalog-outage-key';
+    let available = true;
+    let offered = ['gpt-6.1-sol', 'gpt-fixture-astra'];
+    let thinkingLevelMap: Record<string, string | null> = {};
+    const backend = createPiModelBackend({
+      fetch: async (input) => {
+        if (!String(input).startsWith('https://pi.dev/'))
+          return Response.json({ data: offered.map((id) => ({ id })) });
+        if (!available) throw new Error('Synthetic pi.dev outage.');
+        return Response.json([
+          {
+            id: 'gpt-fixture-astra',
+            name: 'Fixture Astra',
+            api: 'openai-responses',
+            reasoning: true,
+            input: ['text'],
+            cost: { input: 1, output: 1, cacheRead: 1, cacheWrite: 1 },
+            contextWindow: 100_000,
+            maxTokens: 10_000,
+            thinkingLevelMap,
+          },
+        ]);
+      },
+    });
+    const bootstrap = {
+      provider: 'openai' as const,
+      model: 'gpt-fixture-astra',
+      credentials: { openai: { type: 'api_key' as const, key } },
+    };
+    const owner = await f.create('fixture-catalog-outage', backend);
+    const connectionId = await owner.addKey('openai', key);
+    await owner.select({ connectionId, modelId: 'gpt-fixture-astra', effort: 'high' });
+    const server = await f.create('fixture-catalog-server', backend, bootstrap);
+    assert.equal(server.configured, true);
+    available = false;
+    await owner.refreshCatalog(connectionId);
+    assert.equal(owner.configured, true);
+    assert.equal(await owner.addKey('openai', key), connectionId);
+    assert.equal((await owner.resolve()).definition.choice.id, 'gpt-fixture-astra');
+    const restarted = await f.create('fixture-catalog-server', backend, bootstrap);
+    assert.equal((await restarted.resolve()).definition.choice.id, 'gpt-fixture-astra');
+    available = true;
+    thinkingLevelMap = { off: null, minimal: null, high: null };
+    await owner.refreshCatalog(connectionId);
+    assert.deepEqual(owner.view().selection, {
+      connectionId,
+      modelId: 'gpt-fixture-astra',
+      effort: 'low',
+    });
+    assert.equal((await owner.resolve()).effort, 'low');
+    offered = ['gpt-6.1-sol'];
+    await owner.refreshCatalog(connectionId);
+    assert.equal(owner.configured, false);
+  });
+
+  test('an automatic model refresh adds models without removing one or changing the choice', async (t) => {
+    const f = await fixture(t);
+    const catalog = await f.backend.catalog('openai', 'api_key');
+    const model = (id: string, efforts?: ModelEffort[]) => {
+      const found = structuredClone(catalog.find(({ choice }) => choice.id === id)!);
+      if (efforts) found.choice.efforts = efforts;
+      return found;
+    };
+    let offered = [model('gpt-6.1-sol')];
+    let failing: string | undefined;
+    let changes = 0;
+    const listed: string[] = [];
+    const backend = {
+      ...f.backend,
+      connectKey: undefined,
+      catalog: async (provider: ModelProvider) => {
+        listed.push(provider);
+        if (provider === failing) throw new ModelAuthError('Synthetic rejected sign-in.', true);
+        return structuredClone(offered);
+      },
+    };
+    const owner = await f.create('fixture-automatic-refresh', backend, undefined, () => {
+      changes += 1;
+    });
+    const connectionId = await owner.addKey('openai', 'fixture-automatic-openai');
+    await owner.addKey('mistral', 'fixture-automatic-mistral');
+    await owner.addEndpoint('http://127.0.0.1:1234/v1');
+    const selection = { connectionId, modelId: 'gpt-6.1-sol', effort: 'high' as const };
+    await owner.select(selection);
+    const models = (provider: ModelProvider) =>
+      owner
+        .view()
+        .connections.find((row) => row.provider === provider)!
+        .models.map(({ id }) => id);
+
+    listed.length = 0;
+    changes = 0;
+    await owner.refreshCatalogs();
+    assert.deepEqual(listed.sort(), ['mistral', 'openai']);
+    assert.equal(changes, 0);
+
+    offered = [model('gpt-6-luna')];
+    await owner.refreshCatalogs();
+    assert.deepEqual(models('openai'), ['gpt-6-luna', 'gpt-6.1-sol']);
+    assert.deepEqual(models('compatible'), ['gpt-6.1-sol']);
+    assert.deepEqual(owner.view().selection, selection);
+
+    offered = [model('gpt-6.1-sol', ['low', 'medium']), model('gpt-6.2-sol')];
+    failing = 'mistral';
+    await owner.refreshCatalogs();
+    assert.deepEqual(models('openai'), ['gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6-luna']);
+    assert.deepEqual(models('mistral'), ['gpt-6-luna', 'gpt-6.1-sol']);
+    assert.ok(owner.view().connections.every((row) => row.status === 'connected'));
+    assert.deepEqual(owner.view().selection, { ...selection, effort: 'low' });
+
+    await f.database.query(
+      `UPDATE model_connections SET status = 'reconnect' WHERE provider = 'openai'`,
+    );
+    failing = undefined;
+    const restarted = await f.create('fixture-automatic-refresh', backend);
+    await restarted.refreshCatalogs();
+    assert.equal(restarted.view().selection?.connectionId, connectionId);
+
+    offered = [model('gpt-6-luna')];
+    await owner.refreshCatalog(
+      owner.view().connections.find((row) => row.provider === 'mistral')!.id,
+    );
+    assert.deepEqual(models('mistral'), ['gpt-6-luna']);
+  });
+
+  test('a server added by address that refuses a saved effort off reloads its effort words once', async (t) => {
+    const f = await fixture(t);
+    const [base] = await f.backend.catalog('openai', 'api_key');
+    const modelId = base!.choice.id;
+    const refused = 'HTTP 400: Synthetic invalid reasoning_effort.';
+    const settle = async (done: () => Promise<boolean>) => {
+      for (let wait = 0; wait < 200 && !(await done()); wait++)
+        await new Promise((resolve) => setTimeout(resolve, 10));
+    };
+    const server = async (name: string, address: string) => {
+      const state = { off: 'none', loads: 0, gate: Promise.resolve() };
+      const owner = await f.create(name, {
+        ...f.backend,
+        connectKey: undefined,
+        catalog: async () => {
+          state.loads += 1;
+          await state.gate;
+          const model = structuredClone(base!);
+          model.spec.thinkingLevelMap = { off: state.off, low: 'low', high: 'high' };
+          return [model];
+        },
+      });
+      const connectionId = await owner.addEndpoint(address);
+      await owner.select({ connectionId, modelId, effort: 'off' });
+      state.loads = 0;
+      const saved = async () =>
+        ((await owner.resolve()).definition.spec.thinkingLevelMap as Record<string, unknown>).off;
+      const request = async () => (await owner.resolve()).prepareRequest!(modelId, true);
+      const paused = async () =>
+        request().then(
+          () => false,
+          () => true,
+        );
+      assert.equal(await saved(), 'none');
+      return { state, saved, request, paused };
+    };
+
+    const unchanged = await server('fixture-stale-effort-none', 'http://127.0.0.1:1234/v1');
+    const first = await unchanged.request();
+    const second = await unchanged.request();
+    await first(refused, 400);
+    await settle(async () => unchanged.state.loads === 1);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(await unchanged.paused(), true);
+    await second(refused, 400);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(unchanged.state.loads, 1);
+    assert.equal(await unchanged.saved(), 'none');
+    assert.equal(await unchanged.paused(), true);
+
+    const stale = await server('fixture-stale-effort-off', 'http://127.0.0.1:1235/v1');
+    stale.state.off = 'off';
+    const unavailable = await stale.request();
+    const batch = [await stale.request(), await stale.request()];
+    await unavailable('HTTP 503: Synthetic unavailable.', 503);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(stale.state.loads, 0);
+    let release!: () => void;
+    stale.state.gate = new Promise((resolve) => (release = resolve));
+    await batch[0]!(refused, 400);
+    await settle(async () => stale.state.loads === 1);
+    await batch[1]!(refused, 400);
+    release();
+    await settle(async () => !(await stale.paused()));
+    assert.equal(await stale.paused(), false);
+    assert.equal(await stale.saved(), 'off');
+  });
+
+  async function effortServer(t: import('node:test').TestContext, name: string, ids: string[]) {
+    const f = await fixture(t);
+    const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
+    type Listed = { id: string; reasoning?: { supported_efforts: string[] } };
+    const server = {
+      loads: 0,
+      gate: Promise.resolve(),
+      listed: ids.map((id): Listed => ({
+        id,
+        reasoning: { supported_efforts: ['none', 'low', 'high'] },
+      })),
+      studio: undefined as string[] | undefined,
+      down: false,
+    };
+    const backend = createPiModelBackend({
+      fetch: async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/v1/models') {
+          server.loads += 1;
+          await server.gate;
+          if (server.down) return new Response(null, { status: 503 });
+          return Response.json({ data: server.listed });
+        }
+        if (path === '/api/v1/models' && server.studio)
+          return Response.json({
+            models: ids.map((key) => ({
+              key,
+              type: 'llm',
+              capabilities: { reasoning: { allowed_options: server.studio } },
+            })),
+          });
+        if (path === '/api/v1/models') throw new Error('Synthetic metadata timeout.');
+        return new Response(null, { status: 404 });
+      },
+    });
+    const owner = await f.create(name, backend);
+    const load = async () => {
+      const connectionId = await owner.addEndpoint('http://127.0.0.1:1236/v1');
+      server.loads = 0;
+      return connectionId;
+    };
+    const saved = async () =>
+      (await f.database.query('SELECT models FROM model_connections')).rows[0].models as Array<{
+        choice: { id: string };
+        spec: { thinkingLevelMap?: Record<string, string | null> };
+      }>;
+    const request = async (modelId: string) =>
+      (await owner.resolve()).prepareRequest!(modelId, false);
+    const fail = async (modelId: string, status: number) =>
+      (await request(modelId))(`HTTP ${status}: Synthetic failure.`, status);
+    const paused = async (modelId: string) =>
+      (await owner.resolve()).prepareRequest!(modelId, true).then(
+        () => false,
+        () => true,
+      );
+    const settle = async (done: () => boolean | Promise<boolean>) => {
+      for (let wait = 0; wait < 200 && !(await done()); wait++)
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    };
+    const hold = () => {
+      let release!: () => void;
+      server.gate = new Promise((resolve) => (release = resolve));
+      return release;
+    };
+    return { server, owner, load, saved, fail, paused, settle, hold };
+  }
+
+  test('effort recovery changes only the refused model and keeps saved efforts when the server leaves some out', async (t) => {
+    const f = await effortServer(t, 'fixture-effort-metadata', ['studio-a', 'studio-b']);
+    const { server, owner } = f;
+    server.listed = ['studio-a', 'studio-b'].map((id) => ({ id }));
+    server.studio = ['off', 'low', 'high'];
+    const connectionId = await f.load();
+    const selection = { connectionId, modelId: 'studio-a', effort: 'off' as const };
+    const schedule = { connectionId, modelId: 'studio-b', effort: 'high' as const };
+    await owner.select(selection);
+    await owner.setRoute('schedule', schedule);
+    const before = await f.saved();
+    assert.deepEqual(
+      before.map((model) => model.spec.thinkingLevelMap?.off),
+      ['none', 'none'],
+    );
+
+    server.studio = undefined;
+    await f.fail('studio-a', 400);
+    await f.settle(() => server.loads === 1);
+    assert.deepEqual(await f.saved(), before);
+    assert.equal(await f.paused('studio-a'), true);
+
+    server.down = true;
+    await f.fail('studio-a', 400);
+    await f.settle(() => server.loads === 2);
+    assert.deepEqual(await f.saved(), before);
+
+    server.down = false;
+    server.listed = [
+      { id: 'studio-a', reasoning: { supported_efforts: ['off', 'low'] } },
+      { id: 'studio-b' },
+    ];
+    await f.fail('studio-a', 400);
+    await f.settle(async () => !(await f.paused('studio-a')));
+    assert.equal(server.loads, 3);
+    assert.equal(await f.paused('studio-a'), false);
+    const expected = structuredClone(before);
+    expected.find((model) => model.choice.id === 'studio-a')!.spec.thinkingLevelMap!.off = 'off';
+    assert.deepEqual(await f.saved(), expected);
+    assert.deepEqual(owner.view().selection, selection);
+    assert.deepEqual(owner.view().routes.schedule, schedule);
+  });
+
+  test('effort recovery resumes only the models whose refused request it still has on record', async (t) => {
+    const ids = ['refused', 'joined', 'replaced', 'unrelated'];
+    const f = await effortServer(t, 'fixture-effort-pauses', ids);
+    const { server, owner } = f;
+    const connectionId = await f.load();
+    await owner.select({ connectionId, modelId: 'refused', effort: 'off' });
+    const off = async () =>
+      Object.fromEntries(
+        (await f.saved()).map((model) => [model.choice.id, model.spec.thinkingLevelMap!.off]),
+      );
+    server.listed = ids.map((id) => ({ id, reasoning: { supported_efforts: ['off', 'low'] } }));
+
+    await f.fail('unrelated', 503);
+    const release = f.hold();
+    await f.fail('refused', 400);
+    await f.settle(() => server.loads === 1);
+    await f.fail('joined', 400);
+    await f.fail('refused', 400);
+    await f.fail('replaced', 400);
+    await f.fail('replaced', 503);
+    release();
+    await f.settle(async () => !(await f.paused('refused')));
+    assert.deepEqual(await Promise.all(ids.map(f.paused)), [false, false, true, true]);
+    assert.deepEqual(await off(), {
+      refused: 'off',
+      joined: 'off',
+      replaced: 'off',
+      unrelated: 'none',
+    });
+    assert.equal(server.loads, 1);
+
+    await f.fail('unrelated', 400);
+    await f.settle(async () => !(await f.paused('unrelated')));
+    assert.equal(server.loads, 2);
+    assert.equal((await off()).unrelated, 'off');
+    assert.equal(await f.paused('unrelated'), false);
+    assert.equal(await f.paused('replaced'), true);
+  });
+
   test('Claude sign-in is refused outside the desktop app', async (t) => {
     const f = await fixture(t);
     const owner = await f.create('fixture-claude-desktop-gate');
@@ -6356,6 +6783,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
             return Response.json({ inferenceProfileSummaries: [] });
           if (url === 'http://127.0.0.1:11434/v1/models')
             return Response.json({ data: [{ id: 'fixture-local' }] });
+          if (url.startsWith('https://pi.dev/')) return Response.json([]);
           assert.ok(
             ['http://127.0.0.1:11434/api/version', 'http://127.0.0.1:11434/api/v1/models'].includes(
               url,
@@ -6430,6 +6858,7 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
         url: 'https://api.anthropic.com/v1/models?limit=1000',
         key: 'sk-synthetic-shared-prefix',
       },
+      { url: 'https://pi.dev/api/models/providers/baseten?types=chat', key: null },
       ...bedrockKeys.flatMap((key) =>
         [
           '/foundation-models?byInferenceType=ON_DEMAND&byOutputModality=TEXT',

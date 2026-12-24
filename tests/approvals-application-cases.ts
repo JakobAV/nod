@@ -8044,7 +8044,7 @@ export const approvalCases = inParts(
               const { turn: unknown } = await submit('unconnectedservice_list_events', {
                 connectionId,
               });
-              assert.match(await failure(unknown), /exact name SEARCH_TOOLS returned/);
+              assert.match(await failure(unknown), /matches no connected app/);
               assert.equal(calls.length, 0);
             },
           );

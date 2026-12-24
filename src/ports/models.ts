@@ -97,6 +97,7 @@ export interface ModelBackend {
   connectKey?(
     provider: ModelProvider,
     credential: ModelCredential,
+    saved?: ModelDefinition[],
   ): Promise<{ credential: ModelCredential; models: ModelDefinition[] }>;
   signIn(input: {
     provider?: 'openai' | 'anthropic';
@@ -113,6 +114,7 @@ export interface ModelBackend {
     provider: ModelProvider,
     method: ModelMethod,
     credential?: ModelCredential,
+    saved?: ModelDefinition[],
   ): Promise<ModelDefinition[]>;
   authorize(input: { provider: 'openrouter'; redirectUri: string }): {
     url: string;

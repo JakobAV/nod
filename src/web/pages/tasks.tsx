@@ -22,7 +22,7 @@ import type {
   TaskDetail,
   WorkspaceCommand,
 } from '../../shared/contracts';
-import { taskHeadline, taskLabels } from '../../shared/task-status';
+import { taskCancelReasons, taskHeadline, taskLabels } from '../../shared/task-status';
 import { InlineName } from '../components/inline-name';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
 import { pageDataCache } from '../lib/page-data-cache';
@@ -278,7 +278,7 @@ export function TaskCard({
               <Clock size={16} aria-hidden="true" />
               <span>
                 {task.closedAt
-                  ? `${task.status === 'cancelled' ? 'Stopped' : 'Finished'} ${formatDateTime(task.closedAt, format)}`
+                  ? `${task.status === 'cancelled' ? 'Stopped' : 'Finished'} ${formatDateTime(task.closedAt, format)}${task.result && task.cancelReason ? ` · ${taskCancelReasons[task.cancelReason]}` : ''}`
                   : `Started ${formatDateTime(task.createdAt, format)}`}
               </span>
             </p>

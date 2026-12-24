@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { Activity, AppState } from '../../shared/contracts';
 import { api, errorMessage, post } from '../lib/api';
-import { initialStreamState, streamReducer, type StreamDelta } from '../lib/streams';
+import {
+  initialStreamState,
+  persistedStreams,
+  streamReducer,
+  type StreamDelta,
+} from '../lib/streams';
 import { sessionStore } from '../lib/session';
 import { pageDataCache } from '../lib/page-data-cache';
 import { subscribeAppEvents } from '../lib/app-events';
@@ -95,17 +100,7 @@ export function useAppState(accountId?: string) {
         revision.current = next.eventRevision;
         advanceThread(next.threadId);
         flushDeltas();
-        dispatchStream({
-          type: 'persisted',
-          threadId: next.threadId,
-          streamIds: next.messages.flatMap((message) =>
-            message.streamId ? [message.streamId] : [],
-          ),
-          discardedTurnIds: next.turns
-            .filter((turn) => turn.status === 'failed' || turn.status === 'cancelled')
-            .map((turn) => turn.id),
-          activeBotIds: (next.bots ?? []).map((bot) => bot.id),
-        });
+        dispatchStream(persistedStreams(next));
         setState((current) =>
           current && activitySeen.current !== seen ? { ...next, activity: current.activity } : next,
         );

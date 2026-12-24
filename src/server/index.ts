@@ -59,6 +59,7 @@ starting('loaded');
 if (!managedAddress(new URL(publicOrigin))) console.warn(managedAddressError);
 const { app } = await createApplication(createDefaultAdapters(process.env, computer), {
   starting,
+  modelRefresh: true,
 });
 closeApplication = () => app.close();
 if (!desktopMode && process.env.NODE_ENV !== 'production') {

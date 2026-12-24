@@ -7,6 +7,7 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import Fastify from 'fastify';
+import makeWASocket, { BufferJSON, initAuthCreds } from '@whiskeysockets/baileys';
 import pg from 'pg';
 import { markdownToPlainText } from 'chat';
 import { channelReply, channelReplyBot, createChannels } from '../src/server/channels.ts';
@@ -1763,6 +1764,78 @@ test('WhatsApp rotates the pairing secret when the server retires it before the 
   assert.equal(handleCompanionRegRefresh(notification, context), 'ignored_registered');
   assert.equal(creds.advSecretKey, rotated);
   assert.equal(updates.length, 1);
+});
+
+test('WhatsApp acknowledges the statuses and group messages it ignores without reporting an error', async (t) => {
+  const server = createServer();
+  server.on('upgrade', (request, connection) => {
+    t.after(() => connection.destroy());
+    const accept = createHash('sha1')
+      .update(`${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest('base64');
+    connection.on('error', () => {});
+    connection.write(
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    );
+    connection.resume();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const saved = JSON.stringify(
+    { ...initAuthCreds(), me: { id: '12025550102:1@s.whatsapp.net', lid: '77777777:1@lid' } },
+    BufferJSON.replacer,
+  );
+  const acknowledged: Record<string, string | undefined>[] = [];
+  let socket!: ReturnType<typeof makeWASocket>;
+  const transport = createWhatsAppLinkedTransport({
+    store: {
+      open: async () => ({
+        get: async (slot) => (slot === 'creds' ? saved : undefined),
+        set: async () => {},
+        clear: async () => {},
+        close: async () => {},
+      }),
+    },
+    createSocket: (configuration) => {
+      const logger = {
+        ...configuration.logger!,
+        child: () => logger,
+        debug(entry: unknown, message?: string) {
+          if (message === 'sent ack')
+            acknowledged.push((entry as { sent: Record<string, string | undefined> }).sent);
+        },
+      };
+      socket = makeWASocket({
+        ...configuration,
+        logger,
+        connectTimeoutMs: 1000,
+        waWebSocketUrl: `ws://127.0.0.1:${address.port}`,
+      });
+      return socket;
+    },
+  });
+  t.after(() => transport.close());
+  await transport.pairing!();
+  await socket.waitForSocketOpen();
+  const ignored = [
+    ['status', 'status@broadcast'],
+    ['message', 'status@broadcast'],
+    ['message', '120363000000000001@g.us'],
+    ['message', '120363000000000002@newsletter'],
+  ];
+  for (const [tag, from] of ignored)
+    socket.ws.emit(`CB:${tag}`, {
+      tag,
+      attrs: { id: 'AC01', from, type: 'text', participant: '88888888@lid', t: '1' },
+      content: [],
+    });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.deepEqual(
+    acknowledged.map((sent) => [sent.class, sent.to, sent.error]),
+    ignored.map(([tag, from]) => [tag, from, undefined]),
+  );
 });
 
 test('WhatsApp accepts the linked phone by a confirmed private ID when mapping lookups miss', async (t) => {

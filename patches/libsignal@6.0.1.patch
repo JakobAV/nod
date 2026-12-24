@@ -1,5 +1,5 @@
 diff --git a/src/curve.js b/src/curve.js
-index 55b4b8090e0380599b90bf7808599acab7ff1479..37dadb81127f6f5eed75376d83bd95b74c36cd5d 100644
+index 55b4b80..37dadb8 100644
 --- a/src/curve.js
 +++ b/src/curve.js
 @@ -40,7 +40,7 @@ function scrubPubKeyFormat(pubKey) {
@@ -12,7 +12,7 @@ index 55b4b8090e0380599b90bf7808599acab7ff1479..37dadb81127f6f5eed75376d83bd95b7
      }
  }
 diff --git a/src/queue_job.js b/src/queue_job.js
-index baab89c48e66d4c3fb704abd35c1cfff979bb518..c38898d772d7aa11a0cfbc71782ee996e377492a 100644
+index baab89c..c38898d 100644
 --- a/src/queue_job.js
 +++ b/src/queue_job.js
 @@ -47,7 +47,7 @@ module.exports = function(bucket, awaitable) {
@@ -25,7 +25,7 @@ index baab89c48e66d4c3fb704abd35c1cfff979bb518..c38898d772d7aa11a0cfbc71782ee996
      }
      let inactive;
 diff --git a/src/session_builder.js b/src/session_builder.js
-index 30c731328ebbb645db5de52d1254e557f6bb4786..ab1c650bd2e452e0a75f5682da3cb18230bbce7b 100644
+index 30c7313..ab1c650 100644
 --- a/src/session_builder.js
 +++ b/src/session_builder.js
 @@ -71,7 +71,7 @@ class SessionBuilder {
@@ -38,7 +38,7 @@ index 30c731328ebbb645db5de52d1254e557f6bb4786..ab1c650bd2e452e0a75f5682da3cb182
          }
          record.setSession(await this.initSession(false, preKeyPair, signedPreKeyPair,
 diff --git a/src/session_cipher.js b/src/session_cipher.js
-index 0e6df11ee52cf6de3403a0c6f38254c674690312..af8956d7de8b6553171c8a435254066c409a325f 100644
+index 0e6df11..af8956d 100644
 --- a/src/session_cipher.js
 +++ b/src/session_cipher.js
 @@ -154,9 +154,9 @@ class SessionCipher {
@@ -63,10 +63,10 @@ index 0e6df11ee52cf6de3403a0c6f38254c674690312..af8956d7de8b6553171c8a435254066c
              await this.storeRecord(record);
              return result.plaintext;
 diff --git a/src/session_record.js b/src/session_record.js
-index 7626a3927fadcdf7f66b3d0c9cf8c63d33da579b..873f657b43505c534b125ed239ac0e7ae03abde4 100644
+index f64d5d3..7ed4ebf 100644
 --- a/src/session_record.js
 +++ b/src/session_record.js
-@@ -170,9 +170,7 @@ const migrations = [{
+@@ -176,9 +176,7 @@ const migrations = [{
          } else {
              for (const key in sessions) {
                  if (sessions[key].indexInfo.closed === -1) {
@@ -77,7 +77,7 @@ index 7626a3927fadcdf7f66b3d0c9cf8c63d33da579b..873f657b43505c534b125ed239ac0e7a
                  }
              }
          }
-@@ -190,7 +188,7 @@ class SessionRecord {
+@@ -196,7 +194,7 @@ class SessionRecord {
          let run = (data.version === undefined);
          for (let i = 0; i < migrations.length; ++i) {
              if (run) {
@@ -86,15 +86,15 @@ index 7626a3927fadcdf7f66b3d0c9cf8c63d33da579b..873f657b43505c534b125ed239ac0e7a
                  migrations[i].migrate(data);
              } else if (migrations[i].version === data.version) {
                  run = true;
-@@ -267,18 +265,18 @@ class SessionRecord {
+@@ -273,18 +271,18 @@ class SessionRecord {
  
      closeSession(session) {
          if (this.isClosed(session)) {
--            console.warn("Session already closed", session);
+-            console.warn("Session already closed");
 +            
              return;
          }
--        console.info("Closing session:", session);
+-        console.info("Closing session");
 +        
          session.indexInfo.closed = Date.now();
      }
@@ -104,16 +104,16 @@ index 7626a3927fadcdf7f66b3d0c9cf8c63d33da579b..873f657b43505c534b125ed239ac0e7a
 -            console.warn("Session already open");
 +            
          }
--        console.info("Opening session:", session);
+-        console.info("Opening session");
 +        
          session.indexInfo.closed = -1;
      }
  
-@@ -298,7 +296,7 @@ class SessionRecord {
+@@ -304,7 +302,7 @@ class SessionRecord {
                  }
              }
              if (oldestKey) {
--                console.info("Removing old closed session:", oldestSession);
+-                console.info("Removing old closed session");
 +                
                  delete this.sessions[oldestKey];
              } else {

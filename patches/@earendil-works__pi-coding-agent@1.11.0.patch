@@ -1,7 +1,9 @@
 diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
+index 71fa089c7be44a49308a6c1174fb0f601d43ef5d..2fb41629e83b0adaaa8bf44371464638b000b78c 100644
 --- a/dist/core/agent-session.js
 +++ b/dist/core/agent-session.js
-@@ -2512,6 +2512,11 @@
+@@ -2596,8 +2596,13 @@ export class AgentSession {
+         // Skip compaction checks if this assistant message is older than the latest
          // compaction boundary. This prevents a stale pre-compaction usage/error
          // from retriggering compaction on the first prompt after compaction.
 -        const compactionEntry = getLatestCompactionEntry(this.sessionManager.getBranch());
@@ -15,7 +17,9 @@ diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
 +            : assistantMessage.timestamp <= new Date(compactionEntry.timestamp).getTime());
          if (assistantIsFromBeforeCompaction) {
              return false;
-@@ -2521,10 +2526,7 @@
+         }
+@@ -2605,12 +2610,9 @@ export class AgentSession {
+         // A length stop is recoverable when output ended below the model's original desired limit,
          // independent of the configured context size or any context-clamped provider request limit.
          const currentProjection = this.sessionManager.buildSessionProjection();
 -        const assistantEntryId = this._findPersistedMessageEntryId(assistantMessage);
@@ -26,11 +30,12 @@ diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
 -        const assistantIndex = assistantEntryId ? branch.findIndex((entry) => entry.id === assistantEntryId) : -1;
          const entriesAfterAssistant = assistantIndex >= 0 ? branch.slice(assistantIndex + 1) : [];
          const hasPostAssistantContextEdit = entriesAfterAssistant.some((entry) => entry.type === "context_edit");
+         const latestAssistantEdit = entriesAfterAssistant
 diff --git a/dist/extensions/codemode/execute.js b/dist/extensions/codemode/execute.js
-index f8df8bd49d5017240fffdfcce17ebb3064db9d6c..7d74d844fe6dc86bb71a88589824defcf612a15b 100644
+index 35dea8787070f2f5970da3a6c102a4718ba02861..fa75c6e0054f0ea034fce105c30b99da23613477 100644
 --- a/dist/extensions/codemode/execute.js
 +++ b/dist/extensions/codemode/execute.js
-@@ -345,7 +345,7 @@ function joinAdjacentText(items) {
+@@ -346,7 +346,7 @@ function joinAdjacentText(items) {
  function formatCallSummary(calls) {
      if (calls.length === 0)
          return "No tool calls were made.";
@@ -39,7 +44,7 @@ index f8df8bd49d5017240fffdfcce17ebb3064db9d6c..7d74d844fe6dc86bb71a88589824defc
  }
  function formatError(result, calls) {
      const { error } = result;
-@@ -459,6 +459,14 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
+@@ -460,6 +460,14 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
      const startedAt = performance.now();
      const { code, options: sourceOptions } = parseCodemodeSource(input.code);
      const calls = [];
@@ -54,34 +59,34 @@ index f8df8bd49d5017240fffdfcce17ebb3064db9d6c..7d74d844fe6dc86bb71a88589824defc
      // Usage of the script's `models.*` calls. Nested tool calls report theirs through the session.
      let modelUsage;
      // Images returned by `models.generateImages()`, to notice a script that never shows them.
-@@ -480,7 +488,7 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
-     const sandboxTools = callable.map((tool) => ({
-         name: tool.name,
-         description: samples.get(tool.name),
--        execute: async (args, { signal: callSignal }) => {
-+        execute: (args, { signal: callSignal }) => track(async () => {
-             const record = {
-                 id: `${toolCallId}/?`,
-                 name: tool.name,
-@@ -497,7 +505,7 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
+@@ -485,7 +493,7 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
+             publish();
+             return { record, startedAt: performance.now() };
+         },
+-        run: async ({ record, startedAt: rowStartedAt }, tool, args, callSignal) => {
++        run: ({ record, startedAt: rowStartedAt }, tool, args, callSignal) => track(async () => {
+             // Only tools from ctx.tools are callable, so ctx is set here.
+             if (!ctx)
+                 throw new Error("Tool calls need a session");
+@@ -494,7 +502,7 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
              record.id = outcome.toolCall.id;
-             record.durationMs = performance.now() - callStartedAt;
+             record.durationMs = performance.now() - rowStartedAt;
              if (outcome.isError) {
 -                record.status = callSignal.aborted ? "cancelled" : "error";
 +                record.status = signal?.aborted ? "cancelled" : "error";
                  record.error = truncateText(textOf(outcome.result) || `Tool "${tool.name}" failed`, ERROR_PREVIEW_CHARS);
              }
              else {
-@@ -505,7 +513,7 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
+@@ -502,7 +510,7 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
              }
              publish();
              return toScriptValue(tool, outcome);
 -        },
 +        }),
-     }));
-     // The wait for a worker counts toward the script's deadline.
-     const deadline = sourceOptions.timeoutMs ?? Number.POSITIVE_INFINITY;
-@@ -565,12 +573,23 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
+         fail: ({ record, startedAt: rowStartedAt }, error, callSignal) => {
+             record.durationMs = performance.now() - rowStartedAt;
+             record.status = callSignal.aborted ? "cancelled" : "error";
+@@ -579,12 +587,23 @@ export async function executeCodemode(toolCallId, input, signal, onUpdate, ctx,
              releaseCodemodeWorker();
          }
      }

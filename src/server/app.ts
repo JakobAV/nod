@@ -886,7 +886,12 @@ export async function createApp(dependencies: AppDependencies = {}) {
     return cancelTurns(
       client,
       threadId,
-      { sessionId, withdrawRequest: true, withdrawWholeRequest: false },
+      {
+        sessionId,
+        withdrawRequest: true,
+        withdrawWholeRequest: false,
+        reason: 'question_dismissed',
+      },
       capture,
       'owner',
     );

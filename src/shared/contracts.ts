@@ -313,6 +313,17 @@ export interface CurrentBrowser {
 }
 export type TaskStatus =
   'queued' | 'working' | 'needs_you' | 'waiting' | 'scheduled' | 'failed' | 'done' | 'cancelled';
+export type TaskCancelReason =
+  | 'owner_stopped'
+  | 'owner_stopped_all'
+  | 'owner_stopped_bot'
+  | 'question_dismissed'
+  | 'nod_stopped'
+  | 'nod_stopped_all'
+  | 'nod_closed'
+  | 'chat_cleared'
+  | 'bot_removed'
+  | 'schedule_changed';
 export interface TaskWait {
   who: string;
   via: string;
@@ -340,6 +351,7 @@ export interface Task {
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
+  cancelReason?: TaskCancelReason | null;
   messageId?: string | null;
   steps?: string[];
   stepIndex?: number;

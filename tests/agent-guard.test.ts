@@ -4794,6 +4794,11 @@ test('repeated input, sign-in and action review failures stop while source text 
     ['read_source', 'Invalid read_source arguments at /ids: Expected array.'],
     ['sign_in', 'This connected account changed.'],
     ['apps', 'The selected account changed.'],
+    ['apps', 'This action matches no connected app. To find the exact action name, search first.'],
+    [
+      'apps',
+      'SYNTHETIC_READ is not an action the connection service offers, so no app request was sent.',
+    ],
     [
       'sign_in',
       'Nod could not confirm it was still on the page and control it checked, so nothing was done.',

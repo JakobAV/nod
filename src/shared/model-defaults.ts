@@ -58,10 +58,14 @@ export const memoryModels: Partial<Record<ModelProvider, string>> = {
 
 export function defaultModel(provider: ModelProvider, models: ModelChoice[], method?: ModelMethod) {
   if (provider === 'amazon-bedrock' && models.length > 1) return undefined;
+  const newestOpus = models
+    .filter((model) => provider === 'anthropic' && model.id.startsWith('claude-opus-'))
+    .sort((a, b) => b.id.localeCompare(a.id, 'en', { numeric: true }))[0];
   const preferred =
     (provider === 'openai' && models.find((model) => model.id === 'gpt-6.2-sol')) ||
     (method === 'subscription' && models.find((model) => model.id === 'gpt-6-sol')) ||
-    models.find((model) => model.id === agentModels[provider]);
+    models.find((model) => model.id === agentModels[provider]) ||
+    newestOpus;
   if (preferred || provider === 'google') return preferred;
   return models[0];
 }

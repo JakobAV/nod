@@ -28,6 +28,7 @@ import type { MemoryCurator } from '../src/ports/memory-curator.ts';
 import { IntegrationConnectionError } from '../src/ports/integrations.ts';
 import { ModelServiceError } from '../src/providers/model-error.ts';
 import { telegramText, whatsappText } from '../src/providers/chat-sdk/format.ts';
+import type { Task } from '../src/shared/contracts.ts';
 import { createAnalytics, snapshotAnalytics } from '../src/server/analytics.ts';
 import { accessCookie, accessKey, registerLocalAccess } from '../src/server/access.ts';
 import { appConfirmation } from '../src/ports/agent.ts';
@@ -2440,6 +2441,35 @@ test(
         assert.equal(legacyRuleShown.trustCheck, undefined);
       });
 
+      await t.test('a connected-app call is offered read and a read runs unmarked', async () => {
+        let sources: unknown;
+        const readTrust = createTrust({
+          pool: db.pool,
+          ownerId,
+          review: async (_instructions, _input, _signal, _question, schema) => {
+            sources = (schema as any)?.properties?.source?.anyOf?.[0]?.enum;
+            return { run: true, source: 'read', rule: false };
+          },
+        });
+        const turn = await begin('Review my knowledge base and tell me what is outdated.');
+        const verdict = await readTrust.check(turn, 'CONNECTED_MCP_CALL', {
+          connectionId: randomUUID(),
+          pathId: randomUUID(),
+          tool: 'knowledge_catalog',
+          input: { section: 'materials' },
+          account: { name: 'Synthetic knowledge base', identity: 'owner@example.test' },
+          mcpTool: {
+            name: 'knowledge_catalog',
+            description: 'Synthetic catalog.',
+            inputSchema: {},
+          },
+        });
+        assert.ok((sources as string[]).includes('read'));
+        compareVerdict(verdict, { confirm: false, basis: { kind: 'read' } });
+        assert.equal((await row(turn.turnId)).outside_action_at instanceof Date, false);
+        await finish(turn.turnId, 'cancelled');
+      });
+
       await t.test(
         'a scheduled refusal names the blocked action and its cause and runs nothing',
         async () => {
@@ -4620,10 +4650,35 @@ test(
           }
           const stopper = await begin('Stop the fixture dentist task.');
           t.after(() => finish(stopper.turnId, 'cancelled'));
-          await tasks.execute(
+          const stoppedDentist = (await tasks.execute(
             stopper,
             { action: 'stop', id: dentist.id },
             (await row(stopper.turnId)).message_id,
+          )) as { task: Task };
+          assert.equal(stoppedDentist.task.cancelReason, 'nod_stopped');
+          const lamp = await start('Check the fixture lamp.', 'Fixture lamp');
+          const lampWorker = await running(
+            (
+              await db.pool.query("SELECT id FROM turns WHERE task_id=$1 AND source='task'", [
+                lamp.id,
+              ])
+            ).rows[0].id,
+          );
+          await tasks.inherit(lampWorker);
+          await tasks.execute(
+            lampWorker,
+            {
+              action: 'finish',
+              id: lamp.id,
+              status: 'cancelled',
+              result: 'The fixture lamp needs no check.',
+            },
+            null,
+          );
+          await finish(lampWorker.turnId, 'succeeded');
+          assert.equal(
+            (await tasks.read()).find((task) => task.id === lamp.id)?.cancelReason,
+            'nod_closed',
           );
           const reopen = await begin('Yes.');
           t.after(() => finish(reopen.turnId, 'cancelled'));
@@ -4635,14 +4690,18 @@ test(
             ),
           );
           const states = (
-            await db.pool.query('SELECT id,state FROM tasks WHERE id=ANY($1::uuid[])', [
-              [dentist.id, parcel.id],
-            ])
+            await db.pool.query(
+              'SELECT id,state,cancel_reason FROM tasks WHERE id=ANY($1::uuid[])',
+              [[dentist.id, parcel.id]],
+            )
           ).rows;
-          assert.deepEqual(Object.fromEntries(states.map((task) => [task.id, task.state])), {
-            [dentist.id]: 'cancelled',
-            [parcel.id]: 'open',
-          });
+          assert.deepEqual(
+            Object.fromEntries(states.map((task) => [task.id, [task.state, task.cancel_reason]])),
+            {
+              [dentist.id]: ['cancelled', 'nod_stopped'],
+              [parcel.id]: ['open', null],
+            },
+          );
           assert.equal(
             (
               await db.pool.query('SELECT id FROM turns WHERE task_id=$1 AND parent_turn_id=$2', [
@@ -4666,9 +4725,10 @@ test(
           for (const turnId of backgrounds) assert.equal(await turnStatus(turnId), 'cancelled');
           for (const turnId of [everything.turnId, reopen.turnId])
             assert.equal(await turnStatus(turnId), 'running');
-          assert.equal(
-            (await db.pool.query('SELECT state FROM tasks WHERE id=$1', [parcel.id])).rows[0].state,
-            'cancelled',
+          assert.deepEqual(
+            (await db.pool.query('SELECT state,cancel_reason FROM tasks WHERE id=$1', [parcel.id]))
+              .rows[0],
+            { state: 'cancelled', cancel_reason: 'nod_stopped_all' },
           );
         },
       );

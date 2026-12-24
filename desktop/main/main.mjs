@@ -183,9 +183,10 @@ function ensureChromeBridge() {
     chromeBridge = createChromeExtensionBridge({
       stateDir: join(app.getPath('userData'), 'chrome-bridge'),
       extensionId: process.env.NOD_CHROME_EXTENSION_ID || undefined,
-      storeUrl: process.env.NOD_CHROME_STORE_URL || undefined,
+      extensionSource: join(engineRoot, 'extension/chrome'),
+      extensionDir: join(app.getPath('userData'), 'chrome-extension', 'Nod for Chrome'),
       manifestDir: process.env.NOD_CHROME_NATIVE_HOST_DIR || undefined,
-      openExternal: (url) => shell.openExternal(url),
+      showExtension: (path) => shell.showItemInFolder(path),
       onStop: () => {
         void engineRequest('/api/thread/stop', {
           method: 'POST',

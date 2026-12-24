@@ -23,6 +23,7 @@ import { createInterface } from 'node:readline';
 import { z } from 'zod';
 import { ModelAuthError, type ModelCredential } from '../../ports/models.ts';
 import { appPages } from '../../shared/app-links.ts';
+import { redactSecretText } from '../../shared/secret-text.ts';
 
 const reconnectClaude = `Reconnect your Claude plan in ${appPages['/settings/models']}.`;
 const installHint =
@@ -98,32 +99,144 @@ const authStatusSchema = z.object({
 
 type AuthStatus = z.infer<typeof authStatusSchema>;
 
-const versionCache = new Map<string, number[] | undefined>();
+type VersionCheck = { version?: number[]; problem?: string };
+type ClaudeCliCopy = VersionCheck & { path: string };
 
-function cliVersion(command: string): number[] | undefined {
-  let key: string;
+const versionTimeout = 8000;
+const versionOutputLimit = 1024 * 1024;
+const versionCache = new Map<string, VersionCheck>();
+
+function fileKey(path: string) {
+  const stat = statSync(path);
+  return `${path}:${stat.mtimeMs}:${stat.size}`;
+}
+
+function versionProblem(error: unknown, timeout: number) {
+  const failure = error as NodeJS.ErrnoException & {
+    status?: number | null;
+    signal?: string | null;
+    stderr?: string;
+  };
+  if (failure.code === 'ETIMEDOUT') return `it did not answer within ${timeout / 1000} seconds`;
+  if (typeof failure.code === 'string') return `it could not start (${failure.code})`;
+  const ending = failure.signal
+    ? `it was stopped by ${failure.signal}`
+    : `it exited with code ${failure.status}`;
+  const detail = redactSecretText(failure.stderr ?? '')
+    .trim()
+    .split('\n')
+    .at(-1)
+    ?.trim()
+    .slice(0, 200);
+  return detail ? `${ending} (${detail})` : ending;
+}
+
+function versionTarget(command: string) {
   try {
-    const stat = statSync(command);
-    key = `${command}:${stat.mtimeMs}:${stat.size}`;
-  } catch {
-    return undefined;
+    const invocation = claudeInvocation(command);
+    const files = new Set([command, invocation.args[0] ?? invocation.file]);
+    return { invocation, key: [...files].map(fileKey).join('|') };
+  } catch (error) {
+    return { problem: `it could not be read (${(error as NodeJS.ErrnoException).code})` };
   }
-  if (!versionCache.has(key)) {
-    let version: number[] | undefined;
+}
+
+function printedVersion(out: string): VersionCheck {
+  const match = /(\d+)\.(\d+)\.(\d+)/.exec(out);
+  return match
+    ? { version: match.slice(1, 4).map(Number) }
+    : { problem: 'it printed no version number' };
+}
+
+function cliVersion(command: string, timeout: number): VersionCheck {
+  const target = versionTarget(command);
+  if (target.key === undefined) return target;
+  let check = versionCache.get(target.key);
+  if (!check) {
+    const { invocation } = target;
     try {
-      const invocation = claudeInvocation(command);
-      const out = execFileSync(invocation.file, [...invocation.args, '--version'], {
-        env: launchEnv(invocation, claudeChildEnv()),
-        timeout: 8000,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }) as string;
-      const match = /(\d+)\.(\d+)\.(\d+)/.exec(out);
-      version = match ? match.slice(1, 4).map(Number) : undefined;
-    } catch {}
-    versionCache.set(key, version);
+      check = printedVersion(
+        execFileSync(invocation.file, [...invocation.args, '--version'], {
+          env: launchEnv(invocation, claudeChildEnv()),
+          timeout,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }),
+      );
+    } catch (error) {
+      check = { problem: versionProblem(error, timeout) };
+    }
+    versionCache.set(target.key, check);
   }
-  return versionCache.get(key);
+  return check;
+}
+
+function readVersion(command: string, stop: AbortSignal) {
+  return new Promise<string>((resolve, reject) => {
+    const child = claudeSpawn(command, ['--version'], {
+      env: claudeChildEnv(),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
+      windowsHide: true,
+    });
+    child.on('error', reject);
+    const output = { stdout: '', stderr: '' };
+    const halt = (code: string) => {
+      killTree(child);
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      reject(Object.assign(new Error('The version check was stopped.'), { code }));
+    };
+    const expire = () => halt('ETIMEDOUT');
+    stop.addEventListener('abort', expire, { once: true });
+    for (const name of ['stdout', 'stderr'] as const)
+      child[name]?.setEncoding('utf8').on('data', (chunk: string) => {
+        output[name] += chunk;
+        if (output[name].length > versionOutputLimit) halt('ENOBUFS');
+      });
+    child.on('close', (status, signal) => {
+      stop.removeEventListener('abort', expire);
+      if (status === 0) resolve(output.stdout);
+      else
+        reject(
+          Object.assign(new Error('The version check failed.'), {
+            status,
+            signal,
+            stderr: output.stderr,
+          }),
+        );
+    });
+  });
+}
+
+function knownUnusable(command: string) {
+  const { key } = versionTarget(command);
+  const check = key === undefined ? undefined : versionCache.get(key);
+  return check !== undefined && !current(check);
+}
+
+async function freshVersion(
+  command: string,
+  timeout: number,
+  signal: AbortSignal,
+): Promise<VersionCheck> {
+  const target = versionTarget(command);
+  if (target.key === undefined) return target;
+  const { key } = target;
+  const known = () => {
+    const check = versionCache.get(key);
+    return check && current(check) ? check : undefined;
+  };
+  const cached = known();
+  if (cached) return cached;
+  const stop = AbortSignal.any([signal, AbortSignal.timeout(timeout)]);
+  const check = await readVersion(command, stop).then(printedVersion, (error) => ({
+    problem: versionProblem(error, timeout),
+  }));
+  signal.throwIfAborted();
+  const latest = known() ?? check;
+  versionCache.set(key, latest);
+  return latest;
 }
 
 function atLeast(version: number[], floor: readonly number[]) {
@@ -132,6 +245,10 @@ function atLeast(version: number[], floor: readonly number[]) {
     if (current !== floor[index]) return current > floor[index]!;
   }
   return true;
+}
+
+function current(check: VersionCheck) {
+  return check.version !== undefined && atLeast(check.version, minimumVersion);
 }
 
 function executable(candidate: string) {
@@ -237,12 +354,7 @@ function envManagedPrefixes(env: NodeJS.ProcessEnv, platform: NodeJS.Platform) {
   return folders;
 }
 
-export function resolveClaudeCli(
-  env: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform,
-): string | undefined {
-  const override = env.NOD_CLAUDE_PATH?.trim();
-  if (override) return executable(override) ? override : undefined;
+function* claudeCliPaths(env: NodeJS.ProcessEnv, platform: NodeJS.Platform) {
   const home = env.HOME ?? env.USERPROFILE;
   const homeList = platform === 'win32' ? windowsHomePrefixes : posixHomePrefixes;
   const prefixes = [
@@ -254,16 +366,47 @@ export function resolveClaudeCli(
     ]),
   ];
   const names = platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude'];
-  let fallback: string | undefined;
   for (const prefix of prefixes)
     for (const name of names) {
-      const candidate = join(prefix, name);
-      if (!executable(candidate)) continue;
-      const version = cliVersion(candidate);
-      if (version && atLeast(version, minimumVersion)) return candidate;
-      fallback ??= candidate;
+      const path = join(prefix, name);
+      if (executable(path)) yield path;
     }
-  return fallback;
+}
+
+function preferredCopy(copies: ClaudeCliCopy[]) {
+  return copies.find(current) ?? copies[0];
+}
+
+async function freshCopies(paths: string[], timeout: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const failed = paths.filter(knownUnusable);
+  const untried = paths.filter((path) => !failed.includes(path));
+  const checks = new Map<string, VersionCheck>();
+  for (const path of [...untried, ...failed]) {
+    const check = await freshVersion(path, timeout, signal);
+    checks.set(path, check);
+    if (current(check)) break;
+  }
+  return paths.flatMap((path) => {
+    const check = checks.get(path);
+    return check ? [{ path, ...check }] : [];
+  });
+}
+
+export function resolveClaudeCli(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  timeout = versionTimeout,
+): string | undefined {
+  const override = env.NOD_CLAUDE_PATH?.trim();
+  if (override) return executable(override) ? override : undefined;
+  const copies: ClaudeCliCopy[] = [];
+  for (const path of claudeCliPaths(env, platform)) {
+    const copy = { path, ...cliVersion(path, timeout) };
+    copies.push(copy);
+    if (current(copy)) break;
+  }
+  return preferredCopy(copies)?.path;
 }
 
 export function claudeChildEnv(configDir?: string): NodeJS.ProcessEnv {
@@ -382,24 +525,52 @@ function planCredential(status: AuthStatus, configDir?: string): ClaudeCliCreden
   };
 }
 
+export async function checkClaudeCli(
+  signal: AbortSignal,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  timeout = versionTimeout,
+): Promise<string> {
+  const override = env.NOD_CLAUDE_PATH?.trim();
+  const paths = override ? [override].filter(executable) : [...claudeCliPaths(env, platform)];
+  const copies = await freshCopies(paths, timeout, signal);
+  const preferred = preferredCopy(copies);
+  if (!preferred)
+    throw new ModelAuthError(installHint, false, { cause: { reason: 'claude_cli_missing' } });
+  if (!preferred.version || current(preferred)) return preferred.path;
+  const outdated = copies.filter((copy) => copy.version);
+  const unreadable = copies.filter((copy) => !copy.version);
+  const home = (env.HOME ?? env.USERPROFILE)?.replace(/[\\/]+$/, '');
+  const separator = platform === 'win32' ? '\\' : '/';
+  const short = (text: string) =>
+    home && !/^[A-Za-z]:$/.test(home)
+      ? text.replaceAll(`${home}${separator}`, `~${separator}`)
+      : text;
+  const old = outdated.map((copy) => `${copy.version!.join('.')} at ${short(copy.path)}`);
+  const message = [
+    `Claude Code ${old.join(', ')} ${old.length > 1 ? 'are' : 'is'} too old; Nod needs ${minimumVersion.join('.')} or newer.`,
+    ...(unreadable.length
+      ? [
+          `Nod could not read the version of ${unreadable.map((copy) => `${short(copy.path)}, because ${short(copy.problem ?? 'it gave no version')}`).join('; ')}.`,
+        ]
+      : []),
+    `${unreadable.length ? `Check ${unreadable.length > 1 ? 'those copies' : 'that copy'} in a terminal` : 'Run `claude update`'}, or remove the old ${old.length > 1 ? 'copies' : 'copy'}, then connect again.`,
+  ].join(' ');
+  throw new ModelAuthError(message, false, {
+    cause: { reason: unreadable.length ? 'claude_cli_unreadable' : 'claude_cli_outdated' },
+  });
+}
+
 export async function claudeSignIn(input: {
   signal: AbortSignal;
   previous?: ModelCredential;
 }): Promise<{ state: string; result: Promise<ModelCredential> }> {
-  const command = resolveClaudeCli();
-  if (!command)
-    throw new ModelAuthError(installHint, false, { cause: { reason: 'claude_cli_missing' } });
-  const version = cliVersion(command);
-  if (version && !atLeast(version, minimumVersion))
-    throw new ModelAuthError(
-      `Claude Code ${version.join('.')} is too old. Run \`claude update\`, then connect again.`,
-      false,
-      { cause: { reason: 'claude_cli_outdated' } },
-    );
+  const command = await checkClaudeCli(input.signal);
   const state = randomBytes(32).toString('base64url');
   const previous = input.previous?.type === 'claude_cli' ? input.previous : undefined;
   const configDir = previous?.configDir;
   const status = previous ? undefined : await readAuthStatus(command, configDir);
+  input.signal.throwIfAborted();
   if (
     status?.loggedIn &&
     !meteredAuth.has(status.authMethod ?? '') &&
@@ -441,7 +612,7 @@ export async function claudeSignIn(input: {
           if (!next)
             return reject(
               new ModelAuthError(
-                `Claude sign-in did not finish. ${output.trim().slice(-400) || loginHint}`,
+                `Claude sign-in did not finish. ${redactSecretText(output).trim().slice(-400) || loginHint}`,
                 false,
                 { cause: { reason: 'claude_login_incomplete' } },
               ),

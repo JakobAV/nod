@@ -1,5 +1,6 @@
 import type { Api, Model } from '@earendil-works/pi-ai';
 import { z } from 'zod';
+import { logFailure } from '../../ports/failure-log.ts';
 import { ModelAuthError, type ModelCredential } from '../../ports/models.ts';
 import { ModelServiceError, modelErrorText, modelServiceError } from '../model-error.ts';
 import {
@@ -10,6 +11,7 @@ import {
   type OpenAIRegion,
   type ModelProvider,
 } from '../../shared/models.ts';
+import { agentModels } from '../../shared/model-defaults.ts';
 import { openAIBaseUrl } from '../openai/api.ts';
 
 const modelId = z
@@ -48,16 +50,17 @@ export function listedEfforts(entry: z.infer<typeof gatewayModel>) {
 }
 
 export function effortMap(values: (string | boolean)[] = [], mandatory = false) {
-  const offered = values.map((value) => (value === false || value === 'off' ? 'none' : value));
+  const offered = values.map((value) => (value === false ? 'none' : value));
   if (!levels.some((level) => offered.includes(level))) {
     if (!offered.includes(true) && !offered.includes('on')) return;
     offered.push('high');
   }
+  const off = mandatory ? undefined : ['none', 'off'].find((value) => offered.includes(value));
   return Object.fromEntries(
-    ['off', ...levels].map((level) => {
-      const value = level === 'off' ? 'none' : level;
-      return [level, offered.includes(value) && !(mandatory && level === 'off') ? value : null];
-    }),
+    ['off', ...levels].map((level) => [
+      level,
+      (level === 'off' ? off : offered.includes(level) ? level : undefined) ?? null,
+    ]),
   );
 }
 
@@ -74,8 +77,178 @@ const catalogEndpoints = {
   nvidia: 'https://integrate.api.nvidia.com/v1/models',
 } as const;
 
+const rate = z.number().nonnegative().finite();
+const rates = { input: rate, output: rate, cacheRead: rate, cacheWrite: rate };
+const catalogModel = z.object({
+  id: modelId,
+  name: z.string().min(1).max(200),
+  reasoning: z.boolean(),
+  input: z
+    .array(z.enum(['text', 'image']))
+    .min(1)
+    .max(2),
+  cost: z.object(rates),
+  contextWindow: z.number().int().positive().max(100000000),
+  maxTokens: z.number().int().positive().max(100000000),
+  thinkingLevelMap: z
+    .partialRecord(z.enum(['off', ...levels]), z.string().max(50).nullable())
+    .optional(),
+});
+const flag = z.boolean().optional();
+const newModel = catalogModel.extend({
+  cost: z.object({
+    ...rates,
+    tiers: z
+      .array(z.object({ ...rates, inputTokensAbove: z.number().int().positive() }))
+      .max(10)
+      .optional(),
+  }),
+  compat: z
+    .object({
+      allowEmptySignature: flag,
+      forceAdaptiveThinking: flag,
+      maxTokensField: z.enum(['max_completion_tokens', 'max_tokens']).optional(),
+      requiresAssistantAfterToolResult: flag,
+      requiresNonNullAssistantContent: flag,
+      requiresReasoningContentOnAssistantMessages: flag,
+      requiresThinkingAsText: flag,
+      requiresToolCallId: flag,
+      requiresToolResultName: flag,
+      requiresToolsWithToolHistory: flag,
+      sendSessionAffinityHeaders: flag,
+      sessionAffinityFormat: z.enum(['openai', 'openai-nosession', 'openrouter']).optional(),
+      supportsAdditionalTools: flag,
+      supportsCacheControlOnTools: flag,
+      supportsDeveloperRole: flag,
+      supportsEagerToolInputStreaming: flag,
+      supportsExplicitPromptCacheMode: flag,
+      supportsFinishReason: flag,
+      supportsLongCacheRetention: flag,
+      supportsMaxOutputTokens: flag,
+      supportsMidConvoEffort: flag,
+      supportsMidConvoSystemMessages: flag,
+      supportsMidConvoToolAdditions: flag,
+      supportsMidConvoToolChanges: flag,
+      supportsOpenAIGrammarTools: flag,
+      supportsReasoningEffort: flag,
+      supportsReasoningReplay: flag,
+      supportsStore: flag,
+      supportsStrictMode: flag,
+      supportsTemperature: flag,
+      supportsThinkingTokenBudget: flag,
+      supportsToolSearch: flag,
+      supportsUsageInStreaming: flag,
+      thinkingConfig: z.enum(['budget', 'level']).optional(),
+      thinkingFormat: z
+        .enum([
+          'ant-ling',
+          'baseten',
+          'chat-template',
+          'deepseek',
+          'openai',
+          'openrouter',
+          'qwen',
+          'qwen-chat-template',
+          'string-thinking',
+          'together',
+          'zai',
+        ])
+        .optional(),
+      thinkingTokenBudgetField: z
+        .enum(['thinking_budget', 'thinking_budget_tokens', 'thinking_token_budget'])
+        .optional(),
+      zaiToolStream: flag,
+    })
+    .optional(),
+});
+
+function regionalCost(cost: Model<Api>['cost'], region: OpenAIRegion = 'global') {
+  if (region === 'global') return cost;
+  const scale = <T extends Omit<Model<Api>['cost'], 'tiers'>>(value: T): T => ({
+    ...value,
+    input: value.input * 1.1,
+    output: value.output * 1.1,
+    cacheRead: value.cacheRead * 1.1,
+    cacheWrite: value.cacheWrite * 1.1,
+  });
+  return { ...scale(cost), ...(cost.tiers ? { tiers: cost.tiers.map(scale) } : {}) };
+}
+
+export type SelectModels = (ids?: Iterable<string | undefined>) => Promise<Model<Api>[]>;
+
+export async function selectModels(
+  provider: ModelProvider,
+  local: Model<Api>[],
+  saved: Model<Api>[],
+  request: typeof fetch,
+  region?: OpenAIRegion,
+  offered?: Iterable<string | undefined>,
+): Promise<Model<Api>[]> {
+  const wanted = offered && new Set(offered);
+  const matched = wanted ? local.filter((model) => wanted.has(model.id)) : local;
+  const known = new Set(local.map((model) => model.id));
+  if (
+    provider === 'ant-ling' ||
+    (wanted && ![...wanted].some((id) => id && !known.has(id) && assistantModelId(id)))
+  )
+    return matched;
+  const added: Model<Api>[] = [];
+  let current = new Set<unknown>();
+  try {
+    const response = await request(`https://pi.dev/api/models/providers/${provider}?types=chat`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw await modelServiceError(response, 'pi.dev model catalog');
+    const listed = z
+      .array(z.unknown())
+      .max(10000)
+      .parse(await response.json());
+    current = new Set(listed.map((entry) => Object(entry).id).filter(Boolean));
+    for (const entry of listed) {
+      const { id, api, baseUrl } = Object(entry);
+      if (known.has(id) || (wanted && !wanted.has(id))) continue;
+      const peers = local.filter((model) => model.api === api);
+      const exact = peers.filter((model) => model.baseUrl === baseUrl);
+      const hosts = exact.length ? exact : peers;
+      if (!hosts.length || hosts.some((model) => model.baseUrl !== hosts[0].baseUrl)) continue;
+      const parsed = newModel.safeParse(entry);
+      if (!parsed.success) {
+        logFailure('model_catalog_entry_refused', parsed.error, { provider });
+        continue;
+      }
+      const images = parsed.data.input.includes('image');
+      const similar = hosts.filter((model) => model.input.includes('image') === images);
+      const base =
+        similar.find((model) => model.id === agentModels[provider]) ?? similar[0] ?? hosts[0];
+      known.add(parsed.data.id);
+      added.push({
+        ...parsed.data,
+        cost: regionalCost(parsed.data.cost, region),
+        provider,
+        api: base.api,
+        baseUrl: base.baseUrl,
+        headers: base.headers,
+        inputLimits: base.inputLimits,
+        promptCache: base.promptCache,
+      });
+    }
+  } catch (error) {
+    logFailure('model_catalog_failed', error, { provider });
+  }
+  for (const model of saved)
+    if (
+      !known.has(model.id) &&
+      (wanted ? wanted.has(model.id) : !current.size || current.has(model.id)) &&
+      local.some(({ api, baseUrl }) => api === model.api && baseUrl === model.baseUrl)
+    ) {
+      known.add(model.id);
+      added.push(model);
+    }
+  return [...matched, ...assistantModels(added)];
+}
+
 export function openAIModels(region: OpenAIRegion = 'global'): Model<'openai-responses'>[] {
-  const rate = region === 'global' ? 1 : 1.1;
   return [
     {
       id: 'gpt-6.2-sol',
@@ -87,6 +260,11 @@ export function openAIModels(region: OpenAIRegion = 'global'): Model<'openai-res
       name: 'GPT-6.2 Astra',
       cost: { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
     },
+    {
+      id: 'gpt-6.3-astra',
+      name: 'GPT-6.3 Astra',
+      cost: { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
+    },
   ].map((model) => ({
     ...model,
     provider: 'openai',
@@ -96,21 +274,21 @@ export function openAIModels(region: OpenAIRegion = 'global'): Model<'openai-res
     input: ['text', 'image'],
     contextWindow: 1_050_000,
     maxTokens: 128_000,
-    cost: {
-      input: model.cost.input * rate,
-      output: model.cost.output * rate,
-      cacheRead: model.cost.cacheRead * rate,
-      cacheWrite: model.cost.cacheWrite * rate,
-      tiers: [
-        {
-          inputTokensAbove: 272_000,
-          input: model.cost.input * 2 * rate,
-          output: model.cost.output * 1.5 * rate,
-          cacheRead: model.cost.cacheRead * 2 * rate,
-          cacheWrite: model.cost.cacheWrite * 2 * rate,
-        },
-      ],
-    },
+    cost: regionalCost(
+      {
+        ...model.cost,
+        tiers: [
+          {
+            inputTokensAbove: 272_000,
+            input: model.cost.input * 2,
+            output: model.cost.output * 1.5,
+            cacheRead: model.cost.cacheRead * 2,
+            cacheWrite: model.cost.cacheWrite * 2,
+          },
+        ],
+      },
+      region,
+    ),
     thinkingLevelMap: {
       off: null,
       minimal: null,
@@ -231,6 +409,7 @@ export async function nativeCatalog(
   local: Model<Api>[],
   credential: ModelCredential,
   request: typeof fetch,
+  select: SelectModels,
 ): Promise<Model<Api>[]> {
   const failed = (cause = 'it returned an invalid model list') =>
     new Error(`${modelProviderNames[provider]} couldn’t load its models: ${cause}. Try again.`);
@@ -275,10 +454,6 @@ export async function nativeCatalog(
       const result = schema.safeParse(entry);
       return result.success ? [result.data] : [];
     });
-  const select = (ids: Iterable<string>) => {
-    const accepted = new Set(ids);
-    return local.filter((model) => accepted.has(model.id));
-  };
 
   if (provider === 'cloudflare-workers-ai' || provider === 'cloudflare-ai-gateway') {
     const value = cloudflareCredential(provider, credential);
@@ -290,7 +465,7 @@ export async function nativeCatalog(
         await read(`${base}/ai-gateway/gateways/${value.gatewayId}`, headers),
       );
       if (gateway.result.id !== value.gatewayId) throw failed();
-      return local;
+      return select();
     }
     const ids = new Set<string>();
     for (let page = 1; page <= 100; page++) {
@@ -318,7 +493,7 @@ export async function nativeCatalog(
   if (credential.type !== 'api_key' || !credential.key)
     throw new Error('The selected model connection is unavailable.');
   const headers = { Authorization: `Bearer ${credential.key}` };
-  if (modelProviderInfo[provider].catalog === 'bundled') return local;
+  if (modelProviderInfo[provider].catalog === 'bundled') return select();
 
   if (provider === 'google') {
     const tokens = new Set<string>();
@@ -376,7 +551,7 @@ export async function nativeCatalog(
         model.capabilities.function_calling,
     );
     const vision = new Map(models.map((model) => [model.id, model.capabilities.vision]));
-    return select(models.map((model) => model.id)).map((model) => {
+    return (await select(models.map((model) => model.id))).map((model) => {
       const supportsImages = vision.get(model.id);
       if (supportsImages === undefined) return model;
       return {
@@ -396,32 +571,7 @@ export async function nativeCatalog(
       }),
       await read('https://radius.pi.dev/v1/config', headers),
     );
-    const models = list(
-      data.models,
-      z.object({
-        id: modelId,
-        name: z.string().min(1).max(200),
-        reasoning: z.boolean(),
-        input: z
-          .array(z.enum(['text', 'image']))
-          .min(1)
-          .max(2),
-        cost: z.object({
-          input: z.number().nonnegative().finite(),
-          output: z.number().nonnegative().finite(),
-          cacheRead: z.number().nonnegative().finite(),
-          cacheWrite: z.number().nonnegative().finite(),
-        }),
-        contextWindow: z.number().int().positive().max(100000000),
-        maxTokens: z.number().int().positive().max(100000000),
-        thinkingLevelMap: z
-          .partialRecord(
-            z.enum(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']),
-            z.string().max(50).nullable(),
-          )
-          .optional(),
-      }),
-    ).map((model) => ({
+    const models = list(data.models, catalogModel).map((model) => ({
       ...local.find((known) => known.id === model.id),
       ...model,
       api: 'pi-messages' as const,
@@ -442,9 +592,8 @@ export async function nativeCatalog(
     const available = new Map(
       listed.filter((model) => model.active !== false).map((model) => [model.id, model]),
     );
-    return local.flatMap((model) => {
-      const entry = available.get(model.id);
-      if (!entry) return [];
+    return (await select(available.keys())).map((model) => {
+      const entry = available.get(model.id)!;
       if (model.api !== 'openai-completions') return model;
       const offered = listedEfforts(entry);
       if (

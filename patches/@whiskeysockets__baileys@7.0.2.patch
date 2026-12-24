@@ -1,5 +1,5 @@
 diff --git a/lib/Socket/messages-recv.js b/lib/Socket/messages-recv.js
-index f2003ac00ef223468c432a1bbe0a0eb02c1453b2..338734063a73d9b04fed8ac9ed8a7f99465c4cb8 100644
+index 45c4b07..5cb6b34 100644
 --- a/lib/Socket/messages-recv.js
 +++ b/lib/Socket/messages-recv.js
 @@ -359,7 +359,11 @@ export const makeMessagesRecvSocket = (config) => {
@@ -15,8 +15,17 @@ index f2003ac00ef223468c432a1bbe0a0eb02c1453b2..338734063a73d9b04fed8ac9ed8a7f99
          logger.debug({ recv: { tag: node.tag, attrs: node.attrs }, sent: stanza.attrs }, 'sent ack');
          await sendNode(stanza);
      };
+@@ -1598,7 +1602,7 @@ export const makeMessagesRecvSocket = (config) => {
+             ignoreJid = !isNodeFromMe || isJidGroup(attrs.from) ? attrs.from : attrs.recipient;
+         }
+         if (ignoreJid && ignoreJid !== S_WHATSAPP_NET && shouldIgnoreJid(ignoreJid)) {
+-            await sendMessageAck(node, type === 'message' ? NACK_REASONS.UnhandledError : undefined);
++            await sendMessageAck(node);
+             return;
+         }
+         const isOffline = !!node.attrs.offline;
 diff --git a/lib/Socket/socket.js b/lib/Socket/socket.js
-index ae34a8f315a0b9fd101472cc69e59624c6c63861..aef6d6aa0ca20763c314770da40b4bdd540a12c7 100644
+index 8a7e81e..38cca20 100644
 --- a/lib/Socket/socket.js
 +++ b/lib/Socket/socket.js
 @@ -6,7 +6,7 @@ import { proto } from '../../WAProto/index.js';
@@ -28,7 +37,7 @@ index ae34a8f315a0b9fd101472cc69e59624c6c63861..aef6d6aa0ca20763c314770da40b4bdd
  import { assertNodeErrorFree, binaryNodeToString, encodeBinaryNode, getAllBinaryNodeChildren, getBinaryNodeChild, getBinaryNodeChildren, isLidUser, jidDecode, jidEncode, S_WHATSAPP_NET } from '../WABinary/index.js';
  import { BinaryInfo } from '../WAM/BinaryInfo.js';
  import { USyncQuery, USyncUser } from '../WAUSync/index.js';
-@@ -691,6 +691,7 @@ export const makeSocket = (config) => {
+@@ -727,6 +727,7 @@ export const makeSocket = (config) => {
      // the server terminated the connection
      ws.on('CB:xmlstreamend', () => void end(new Boom('Connection Terminated by Server', { statusCode: DisconnectReason.connectionClosed })));
      // QR gen
@@ -36,7 +45,7 @@ index ae34a8f315a0b9fd101472cc69e59624c6c63861..aef6d6aa0ca20763c314770da40b4bdd
      ws.on('CB:iq,type:set,pair-device', async (stanza) => {
          const iq = {
              tag: 'iq',
-@@ -705,25 +706,32 @@ export const makeSocket = (config) => {
+@@ -741,25 +742,32 @@ export const makeSocket = (config) => {
          const refNodes = getBinaryNodeChildren(pairDeviceNode, 'ref');
          const noiseKeyB64 = Buffer.from(creds.noiseKey.public).toString('base64');
          const identityKeyB64 = Buffer.from(creds.signedIdentityKey.public).toString('base64');
@@ -76,7 +85,7 @@ index ae34a8f315a0b9fd101472cc69e59624c6c63861..aef6d6aa0ca20763c314770da40b4bdd
      // if device pairs successfully, the server asks to restart the connection
      ws.on('CB:iq,,pair-success', async (stanza) => {
 diff --git a/lib/Utils/companion-reg-client-utils.js b/lib/Utils/companion-reg-client-utils.js
-index f5edebd725cec9a7b62aa5b768826e53bacc810a..9efdd5ef26293fa732dd33926442187f37a0234f 100644
+index f5edebd..9efdd5e 100644
 --- a/lib/Utils/companion-reg-client-utils.js
 +++ b/lib/Utils/companion-reg-client-utils.js
 @@ -1,3 +1,5 @@
@@ -130,16 +139,3 @@ index f5edebd725cec9a7b62aa5b768826e53bacc810a..9efdd5ef26293fa732dd33926442187f
 +};
  //# sourceMappingURL=companion-reg-client-utils.js.map
 \ No newline at end of file
-diff --git a/lib/Utils/messages-media.js b/lib/Utils/messages-media.js
-index c4b59e9b25be6e2bb1251a21c273da462cd960c7..47dad254d2ade97aafc44fb61dc009353e0fb623 100644
---- a/lib/Utils/messages-media.js
-+++ b/lib/Utils/messages-media.js
-@@ -297,6 +297,8 @@ export async function generateThumbnail(file, mediaType, options) {
- export const getHttpStream = async (url, options = {}) => {
-     const response = await fetch(url.toString(), {
-         dispatcher: options.dispatcher,
-+        signal: options.signal,
-+        redirect: options.redirect,
-         method: 'GET',
-         headers: options.headers
-     });

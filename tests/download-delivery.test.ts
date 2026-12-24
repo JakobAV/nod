@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { chmod, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
@@ -16,6 +17,8 @@ import type { Agent, RuntimeContext, RuntimeResult } from '../src/ports/agent.ts
 import type { Artifact, AppState, MessageHistoryPage } from '../src/shared/contracts.ts';
 import { createAgentBrowserComputer } from '../src/providers/agent-browser/index.ts';
 import { createChatSdkTransport } from '../src/providers/chat-sdk/index.ts';
+import { runWorkspaceCommand } from '../src/providers/docker/command.ts';
+import { createCommandWorkspace } from '../src/providers/docker/index.ts';
 import { createAgentRuntime } from '../src/runtime/index.ts';
 import { createChannels } from '../src/server/channels.ts';
 import { browserDownloadPdf, createBrowserDownloadFixture } from './browser-download-fixture.ts';
@@ -224,6 +227,8 @@ test(
     const publicationOperations: Promise<unknown>[] = [];
     let completedTurns = 0;
     let stagingCompletion: Promise<unknown> | undefined;
+    let workspaceWriter: ReturnType<typeof createCommandWorkspace> | undefined;
+    let nextTask: RuntimeContext['taskContext'];
     let publicationRead: { started(): void; resume: Promise<void> } | undefined;
     cleanup.push(async () => {
       const results = await Promise.allSettled(
@@ -509,7 +514,9 @@ test(
           await publicationRead?.resume;
           return readFile(join(dataRoot, 'workspaces', threadId, path));
         },
+        taskContext: async () => nextTask,
         writeArtifact: async (threadId, path, bytes, signal) => {
+          if (workspaceWriter) return workspaceWriter.writeArtifact(threadId, path, bytes, signal);
           await stagingCompletion;
           signal?.throwIfAborted();
           await writeFile(join(dataRoot, 'workspaces', threadId, path), bytes);
@@ -1236,6 +1243,106 @@ test(
             context.readWorkspaceFile!('/home/node/outside.md', 1024),
             new RegExp(`Files must stay within the task workspace \\(${base}\\)`),
           );
+          release.get(submitted.turnId)!();
+          await succeeded(submitted.turnId);
+        },
+      );
+      await t.test(
+        'a browser download and a chat attachment staged in a bot task are readable by its workspace user',
+        async (test) => {
+          workspaceWriter = createCommandWorkspace({
+            workspaceRoot: join(dataRoot, 'workspaces'),
+            instructions: '',
+            runCommand: (id, args, input) => {
+              const request = JSON.parse(input.input!);
+              request.base = join(dataRoot, 'workspaces', id);
+              return runWorkspaceCommand({
+                container: 'nod-workspace-fixture',
+                threadId: id,
+                args,
+                ...input,
+                input: JSON.stringify(request),
+                spawn: (_command, programArgs, options) => {
+                  assert.equal(
+                    programArgs[programArgs.indexOf('--workdir') + 1],
+                    `/workspace/${id}`,
+                    'Workspace recovery must not run on the test host.',
+                  );
+                  return spawn('python3', ['-u', '-c', programArgs.at(-1)!], {
+                    ...options,
+                    stdio: 'pipe',
+                  });
+                },
+              });
+            },
+          });
+          test.after(() => {
+            workspaceWriter = undefined;
+            nextTask = undefined;
+          });
+          const botId = randomUUID();
+          await db.pool.query(
+            `INSERT INTO bots (id, owner_id, name, job, instructions, model, uid)
+             VALUES ($1, $2, 'Bookkeeper', 'Reconcile budgets', '', 'null'::jsonb, 100002)`,
+            [botId, ownerId],
+          );
+          const thread = (await threads.activeThread()).id;
+          const upload = await localArtifacts.storeArtifact(
+            Buffer.from('synthetic budget sheet'),
+            'budget.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            thread,
+          );
+          const stale = join(
+            dataRoot,
+            'workspaces',
+            thread,
+            threads.stagedUploadName(upload.id, upload.name),
+          );
+          await mkdir(dirname(stale), { recursive: true });
+          await writeFile(stale, 'staged privately by an older version', { mode: 0o600 });
+          await chmod(stale, 0o600);
+          nextTask = {
+            id: randomUUID(),
+            title: 'Reconcile the budget',
+            brief: 'Compare the statement with the budget.',
+            doneWhen: 'Totals match.',
+            revision: 1,
+          };
+          const submitted = await threads.submitUserMessage('Held bot task staging', [upload], {
+            botId,
+          });
+          await waitFor(() => held.has(submitted.turnId));
+          const context = held.get(submitted.turnId)!;
+          test.after(() => release.get(submitted.turnId)!());
+          const download = await context.publishBrowserFile!({
+            bytes: Buffer.from('synthetic statement'),
+            name: 'statement.pdf',
+            mimeType: 'application/pdf',
+          });
+          const attachment = context.attachments.find((file) => file.id === upload.id);
+          const staged = [
+            { workspaceFile: download.workspaceFile, text: 'synthetic statement' },
+            { workspaceFile: attachment?.workspaceFile, text: 'synthetic budget sheet' },
+          ];
+          const base = `/workspace/${context.threadId}/`;
+          for (const file of staged) {
+            assert.ok(file.workspaceFile?.startsWith(base), String(file.workspaceFile));
+            const path = join(
+              dataRoot,
+              'workspaces',
+              context.threadId,
+              file.workspaceFile!.slice(base.length),
+            );
+            assert.equal(await readFile(path, 'utf8'), file.text);
+            assert.equal((await lstat(path)).mode & 0o777, 0o644);
+            for (
+              let folder = dirname(path);
+              folder !== join(dataRoot, 'workspaces');
+              folder = dirname(folder)
+            )
+              assert.equal((await lstat(folder)).mode & 0o005, 0o005, folder);
+          }
           release.get(submitted.turnId)!();
           await succeeded(submitted.turnId);
         },

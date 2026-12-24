@@ -15,6 +15,7 @@ import { ModelRequestError, type ModelFailure } from '../../ports/agent.ts';
 import type { ModelAccess } from '../../ports/models.ts';
 import type { createPiModelRuntime } from './models.ts';
 import { hasNativeAudio, readsNativeAudio } from './audio.ts';
+import { modelFailure } from './traces.ts';
 
 type Connection = Awaited<ReturnType<typeof createPiModelRuntime>>;
 type Stream = Connection['runtime']['streamSimple'];
@@ -62,7 +63,10 @@ function failedRequest(
 
 export function failedBeforeAnswer(message: AssistantMessage, phase: string | undefined) {
   return (
-    message.stopReason === 'error' && (isRetryableAssistantError(message) || phase !== 'stream')
+    message.stopReason === 'error' &&
+    (isRetryableAssistantError(message) ||
+      phase !== 'stream' ||
+      ['quota_exhausted', 'rate_limited'].includes(modelFailure(message.errorMessage ?? '').kind))
   );
 }
 

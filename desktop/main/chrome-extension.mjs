@@ -1,14 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cp, mkdir, rename, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 
 export const CHROME_NATIVE_HOST_NAME = 'com.nod.chrome';
 export const DEFAULT_EXTENSION_ID = 'ejkfgniaigdhakpgbfaldodabcokjnma';
-const DEFAULT_STORE_URL = 'https://chromewebstore.google.com/search/Nod%20for%20Chrome';
 
 function detectChromeInstalled(platform = process.platform) {
   if (platform === 'darwin') {
@@ -76,8 +76,7 @@ function windowsCmdQuote(value) {
 export function createChromeExtensionBridge(options = {}) {
   const stateDir = resolve(options.stateDir || join(homedir(), '.nod', 'chrome-bridge'));
   const extensionId = options.extensionId || DEFAULT_EXTENSION_ID;
-  const storeUrl = options.storeUrl || DEFAULT_STORE_URL;
-  const openExternal = options.openExternal;
+  const { extensionSource, extensionDir, showExtension } = options;
   const onStop = options.onStop;
   const hostScript = resolve(
     options.hostScript || join(import.meta.dirname, 'chrome-native-host.mjs'),
@@ -285,7 +284,55 @@ export function createChromeExtensionBridge(options = {}) {
     socket.on('error', cleanup);
   });
 
-  const ready = new Promise((resolveReady, rejectReady) => {
+  const nextExtension = join(stateDir, 'extension-next');
+  const previousExtension = join(stateDir, 'extension-previous');
+  const discard = (path) => rm(path, { recursive: true, force: true });
+  let extensionError = null;
+  let installing;
+
+  async function replaceExtension() {
+    try {
+      await discard(nextExtension);
+      await cp(extensionSource, nextExtension, { recursive: true });
+      await mkdir(dirname(extensionDir), { recursive: true });
+      const replacing = existsSync(extensionDir);
+      if (replacing) {
+        await discard(previousExtension);
+        await rename(extensionDir, previousExtension);
+      }
+      try {
+        await rename(nextExtension, extensionDir);
+      } catch (error) {
+        if (replacing) await rename(previousExtension, extensionDir);
+        throw error;
+      }
+      extensionError = null;
+      await discard(previousExtension).catch(() => {});
+    } finally {
+      await discard(nextExtension).catch(() => {});
+    }
+  }
+
+  function installExtension() {
+    installing ??= replaceExtension().finally(() => {
+      installing = undefined;
+    });
+    return installing;
+  }
+
+  async function refreshExtension() {
+    try {
+      if (!existsSync(extensionDir)) {
+        if (!existsSync(previousExtension)) return;
+        await rename(previousExtension, extensionDir);
+      }
+      await installExtension();
+    } catch (error) {
+      extensionError = `Could not update the Nod Chrome extension. Restart Nod to try again. ${error.message}`;
+    }
+  }
+
+  const listening = new Promise((resolveReady, rejectReady) => {
     server.once('error', rejectReady);
     server.listen(socketPath, () => {
       server.removeListener('error', rejectReady);
@@ -297,6 +344,7 @@ export function createChromeExtensionBridge(options = {}) {
       resolveReady();
     });
   });
+  const ready = Promise.all([listening, refreshExtension()]);
 
   function status() {
     return {
@@ -306,7 +354,7 @@ export function createChromeExtensionBridge(options = {}) {
       extensionVersion: extensionInfo.extensionVersion,
       profileName: extensionInfo.profileName,
       activeTab: extensionInfo.activeTab,
-      installUrl: storeUrl,
+      extensionError,
     };
   }
 
@@ -317,7 +365,7 @@ export function createChromeExtensionBridge(options = {}) {
     if (!activeSocket || activeSocket.destroyed || !extensionInfo.connected) {
       return Promise.reject(
         new Error(
-          'EXTENSION_NOT_CONNECTED: Connect the Nod Chrome extension before using your Chrome browser.',
+          'EXTENSION_NOT_CONNECTED: Connect the Nod Chrome extension in Settings > Computer use before using your Chrome browser.',
         ),
       );
     }
@@ -349,8 +397,13 @@ export function createChromeExtensionBridge(options = {}) {
       try {
         rmSync(disconnectedFile, { force: true });
       } catch {}
-      if (!wasDisconnected && typeof openExternal === 'function') {
-        await openExternal(storeUrl);
+      if (!wasDisconnected) {
+        try {
+          if (extensionError || !existsSync(extensionDir)) await installExtension();
+        } catch (error) {
+          throw new Error(`Could not prepare the Nod Chrome extension folder. ${error.message}`);
+        }
+        showExtension(extensionDir);
       }
       return { ...status(), opened: !wasDisconnected };
     }

@@ -116,6 +116,7 @@ export const modelSignInReasons = [
   'callback_server_failed',
   'claude_cli_missing',
   'claude_cli_outdated',
+  'claude_cli_unreadable',
   'claude_logged_out',
   'claude_login_incomplete',
   'claude_metered_login',

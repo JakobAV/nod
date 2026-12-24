@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { Task, TaskDetail, TaskStatus } from '../shared/contracts.ts';
+import type { Task, TaskCancelReason, TaskDetail, TaskStatus } from '../shared/contracts.ts';
 import type { ModelSelection, WorkKind } from '../shared/models.ts';
 import { modelSelectionInput } from './models.ts';
 import { recordedAction, toolTitle } from './action-presentation.ts';
@@ -11,6 +11,7 @@ import type { ChannelPresentation } from './channels.ts';
 import { classifyVerificationReply } from '../shared/verification-code.ts';
 import { previewableUrl } from '../shared/link-preview.ts';
 import { logFailure } from './failure-log.ts';
+import { taskCancelReasons } from '../shared/task-status.ts';
 import {
   abortTurns,
   activeHandoffSql,
@@ -132,6 +133,7 @@ type Row = {
   created_at: Date;
   updated_at: Date;
   closed_at: Date | null;
+  cancel_reason: TaskCancelReason | null;
   turn_status: string | null;
   answered: boolean;
   question: string | null;
@@ -178,6 +180,7 @@ function taskFacts(task: Task, detail: boolean) {
     ...(task.question ? { question: task.question } : {}),
     ...(task.browserHandoff ? { browserHandoff: true } : {}),
     ...(task.result ? { result: task.result } : {}),
+    ...(task.cancelReason ? { cancelReason: task.cancelReason } : {}),
     ...(detail
       ? {
           doneWhen: task.doneWhen,
@@ -227,7 +230,7 @@ export function createTasks(options: {
          )
          SELECT t.id,t.title,t.done_when,t.now_text,t.result,t.state,t.waiting_for,t.next_check,
            t.message_id,t.steps,t.step_index,t.revision,t.applied_revision,
-           t.created_at,t.updated_at,t.closed_at,COALESCE((SELECT r.status FROM turns r WHERE r.owner_id=t.owner_id AND r.session_id=t.session_id AND r.status='running'),u.status) AS turn_status,
+           t.created_at,t.updated_at,t.closed_at,t.cancel_reason,COALESCE((SELECT r.status FROM turns r WHERE r.owner_id=t.owner_id AND r.session_id=t.session_id AND r.status='running'),u.status) AS turn_status,
            EXISTS(SELECT 1 FROM turns n WHERE n.owner_id=u.owner_id AND n.thread_id=u.thread_id
              AND n.session_id=u.session_id AND n.parent_turn_id=u.id) AS answered,
            COALESCE(${activeHandoffSql},false) AS handoff,
@@ -296,6 +299,7 @@ export function createTasks(options: {
         createdAt: row.created_at.toISOString(),
         updatedAt: row.updated_at.toISOString(),
         closedAt: row.closed_at?.toISOString() ?? null,
+        cancelReason: row.state === 'cancelled' ? row.cancel_reason : null,
         botId: row.bot_id ?? null,
         ...(row.work
           ? {
@@ -413,7 +417,7 @@ export function createTasks(options: {
   async function recordInput(client: PoolClient, id: string, turnId: string, fromMain = false) {
     const task = (
       await client.query(
-        `UPDATE tasks SET revision=revision+1,state='open',closed_at=NULL,finish_message_id=NULL,turn_id=$3,updated_at=now(),
+        `UPDATE tasks SET revision=revision+1,state='open',closed_at=NULL,cancel_reason=NULL,finish_message_id=NULL,turn_id=$3,updated_at=now(),
           report_main=CASE WHEN main_message_id IS NOT NULL AND (state<>'open' OR (coordinator_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM tasks p WHERE p.id=tasks.coordinator_id AND p.owner_id=tasks.owner_id AND p.state='open'))) THEN $4 ELSE report_main END,
           coordinator_id=CASE WHEN state='open' AND EXISTS(SELECT 1 FROM tasks p WHERE p.id=tasks.coordinator_id AND p.owner_id=tasks.owner_id AND p.state='open') THEN coordinator_id END,main_result_id=NULL
           WHERE id=$1 AND owner_id=$2 RETURNING revision,session_id`,
@@ -543,6 +547,7 @@ export function createTasks(options: {
     threadId: string,
     capture: CaptureAnalytics | undefined,
     actor: 'owner' | 'agent',
+    reason: TaskCancelReason,
   ) {
     const task = (
       await client.query(
@@ -555,13 +560,13 @@ export function createTasks(options: {
     const cancelled = await cancelTurns(
       client,
       threadId,
-      { sessionId: task.session_id },
+      { sessionId: task.session_id, reason },
       capture,
       actor,
     );
     const updated = await client.query(
-      "UPDATE tasks SET state='cancelled',closed_at=now(),updated_at=now() WHERE id=$1 AND owner_id=$2 AND state='open'",
-      [id, ownerId],
+      "UPDATE tasks SET state='cancelled',cancel_reason=$3,closed_at=now(),updated_at=now() WHERE id=$1 AND owner_id=$2 AND state='open'",
+      [id, ownerId, reason],
     );
     await client.query(
       "UPDATE card_interactions SET status='cancelled',updated_at=now() WHERE owner_id=$1 AND session_id=ANY($2::uuid[]) AND status='open'",
@@ -647,7 +652,11 @@ export function createTasks(options: {
         const cancelled = await cancelTurns(
           client,
           turn.threadId,
-          { background: !request.botId, botId: request.botId ?? current.bot_id ?? null },
+          {
+            background: !request.botId,
+            botId: request.botId ?? current.bot_id ?? null,
+            reason: 'nod_stopped_all',
+          },
           capture,
           'agent',
         );
@@ -657,7 +666,14 @@ export function createTasks(options: {
         return { stopped: { tasks, otherRuns }, cancelled };
       }
       await own([request.id]);
-      const cancelled = await stop(client, request.id, turn.threadId, capture, 'agent');
+      const cancelled = await stop(
+        client,
+        request.id,
+        turn.threadId,
+        capture,
+        'agent',
+        'nod_stopped',
+      );
       return { task: (await read(client, { id: request.id, closed: true }))[0], cancelled };
     }
     let id: string;
@@ -864,6 +880,7 @@ export function createTasks(options: {
             )
           : await client.query(
               `UPDATE tasks SET state=$3,result=$4,verified_note=COALESCE($5,verified_note),
+           cancel_reason=CASE WHEN $3='cancelled' THEN 'nod_closed' END,
            finish_message_id=CASE WHEN $3 IN ('done','cancelled') AND $6::uuid IS DISTINCT FROM message_id THEN $6 ELSE finish_message_id END,
            wake_check=NULL,closed_at=now(),updated_at=now()
            WHERE id=$1 AND owner_id=$2 AND state='open' AND applied_revision=revision`,
@@ -1184,6 +1201,7 @@ export function createTasks(options: {
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS applied_revision integer NOT NULL DEFAULT 0;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS wake_check jsonb;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS verified_note text;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS cancel_reason text;
       ALTER TABLE turns ADD COLUMN IF NOT EXISTS task_revision integer NOT NULL DEFAULT 1;
       CREATE INDEX IF NOT EXISTS tasks_session ON tasks(owner_id,session_id);
       CREATE INDEX IF NOT EXISTS tasks_owner ON tasks(owner_id,state,updated_at DESC);
@@ -1285,6 +1303,16 @@ export function createTasks(options: {
           ? event
           : { ...event, summary: toolTitle(event.summary) };
       });
+      if (task.cancelReason && task.closedAt)
+        events.push({
+          id: `${task.id}:stopped`,
+          type: 'step',
+          summary: taskCancelReasons[task.cancelReason],
+          site: null,
+          runId: null,
+          parentRunId: null,
+          createdAt: task.closedAt,
+        });
       return { task, events };
     });
     app.get<{ Params: { id: string } }>('/api/tasks/:id/commands', async (request) => {
@@ -1308,7 +1336,8 @@ export function createTasks(options: {
       const capture = snapshotAnalytics(options.analytics);
       const id = z.uuid().parse(request.params.id);
       const cancelled = await cancellationTransaction(
-        async (client) => stop(client, id, (await lockThread(client)).id, capture, 'owner'),
+        async (client) =>
+          stop(client, id, (await lockThread(client)).id, capture, 'owner', 'owner_stopped'),
         pool,
       );
       await afterStop(cancelled);
@@ -1365,8 +1394,13 @@ export function createTasks(options: {
     const cancelled =
       command === 'stop'
         ? target
-          ? await stop(client, target.task_id, thread.id, capture, 'owner')
-          : await cancelTurns(client, thread.id, { all: true }, capture)
+          ? await stop(client, target.task_id, thread.id, capture, 'owner', 'owner_stopped')
+          : await cancelTurns(
+              client,
+              thread.id,
+              { all: true, reason: 'owner_stopped_all' },
+              capture,
+            )
         : undefined;
     const tasks = (await read(client, target ? { id: target.task_id, closed: true } : {})).filter(
       (task) => !task.botId || task.delegation,

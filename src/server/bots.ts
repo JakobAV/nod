@@ -327,13 +327,13 @@ export function createBots(options: {
       )
     ).rows[0];
     if (!current) throw failure('This bot was already removed.', 404);
-    const { browsers } = await cancelTurns(client, threadId, { botId: id });
+    const { browsers } = await cancelTurns(client, threadId, { botId: id, reason: 'bot_removed' });
     await client.query(
       'UPDATE bots SET archived_at=now(),updated_at=now() WHERE id=$1 AND owner_id=$2',
       [id, ownerId],
     );
     await client.query(
-      "UPDATE tasks SET state='cancelled',closed_at=now(),updated_at=now() WHERE bot_id=$1 AND owner_id=$2 AND state='open'",
+      "UPDATE tasks SET state='cancelled',cancel_reason='bot_removed',closed_at=now(),updated_at=now() WHERE bot_id=$1 AND owner_id=$2 AND state='open'",
       [id, ownerId],
     );
     await client.query(

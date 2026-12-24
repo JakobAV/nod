@@ -58,11 +58,14 @@ import { piUsageMetrics } from './usage.ts';
 import { audioUsage, nativeAudioRequest, readsNativeAudio } from './audio.ts';
 import { completeAssistantMessage } from './checkpoint.ts';
 import { appResult, modelContext } from './context.ts';
+import { chatFormat, nativeFormats, resendRerouted } from './bifrost.ts';
 import { anthropicCache, cachePrefixes, openAiCache } from './prompt-cache.ts';
 import { ModelServiceError, modelServiceError } from '../model-error.ts';
 import {
   antLingModel,
   nativeAudioModel,
+  selectModels,
+  type SelectModels,
   openAIModels,
   assistantModelId,
   assistantModels,
@@ -400,7 +403,9 @@ function lmStudioModel(model: z.infer<typeof lmStudioModelSchema>) {
       ['llm', 'vlm'].includes(model.type) && model.capabilities.trained_for_tool_use !== false,
     images: model.capabilities.vision || model.type === 'vlm',
     contextWindow: model.loaded_instances[0]?.config.context_length ?? model.max_context_length,
-    efforts: model.capabilities.reasoning?.allowed_options,
+    efforts: model.capabilities.reasoning?.allowed_options.map((option) =>
+      option === 'off' ? false : option,
+    ),
   };
 }
 
@@ -535,10 +540,12 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       })
         .then((response) => (response.ok ? response.json() : undefined))
         .catch(() => undefined);
-    const [version, studio] =
-      provider === 'compatible'
-        ? await Promise.all([serverJson('/api/version'), serverJson('/api/v1/models')])
-        : [];
+    const [version, studio] = await Promise.all([
+      serverJson('/api/version'),
+      provider === 'compatible' ? serverJson('/api/v1/models') : undefined,
+    ]);
+    const native =
+      provider === 'bifrost' ? nativeFormats(version, root, await runtime()) : undefined;
     const ollama = z.object({ version: z.string() }).safeParse(version).success;
     const running = ollama ? await serverJson('/api/ps') : undefined;
     const loadedModels = entries(
@@ -598,14 +605,8 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
             definition({
               id: entry.id,
               name: entry.id,
-              api: 'openai-completions',
               provider,
-              baseUrl: found.url,
-              compat: {
-                supportsStore: false,
-                supportsDeveloperRole: false,
-                maxTokensField: 'max_tokens',
-              },
+              ...(native?.(entry.id) ?? chatFormat(found.url)),
               reasoning: !!thinkingLevelMap,
               thinkingLevelMap,
               input: known?.images || price?.supports_vision ? ['text', 'image'] : ['text'],
@@ -632,7 +633,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
     }
     return response;
   }
-  async function bedrockCatalog(local: readonly Model<Api>[], credential: ModelCredential) {
+  async function bedrockCatalog(select: SelectModels, credential: ModelCredential) {
     if (credential.type !== 'bedrock' || !bedrockRegionPattern.test(credential.region))
       throw new Error('This model connection is unavailable.');
     const root = `https://bedrock.${credential.region}.amazonaws.com`;
@@ -667,9 +668,13 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
           ? profiles.nextToken
           : undefined;
     } while (page);
-    return local.filter((model) => available.has(model.id)).map(definition);
+    return (await select(available)).map(definition);
   }
-  async function vertexCatalog(local: readonly Model<Api>[], credential: ModelCredential) {
+  async function vertexCatalog(
+    local: readonly Model<Api>[],
+    select: SelectModels,
+    credential: ModelCredential,
+  ) {
     if (credential.type !== 'api_key' || !local.length)
       throw new Error('This model connection is unavailable.');
     const response = await request(
@@ -691,11 +696,11 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
     if (!response.ok && response.status !== 404)
       throw await modelServiceError(response, 'Google Vertex AI model discovery', [credential.key]);
     await response.body?.cancel();
-    return local.map(definition);
+    return (await select()).map(definition);
   }
-  async function azureCatalog(local: readonly Model<Api>[], credential: ModelCredential) {
+  async function azureCatalog(select: SelectModels, credential: ModelCredential) {
     if (credential.type !== 'azure') throw new Error('This model connection is unavailable.');
-    const model = local.find((item) => item.id === credential.model);
+    const [model] = await select([credential.model]);
     if (!model) throw new Error('This model connection is unavailable.');
     await jsonResponse(
       await cloudResponse(
@@ -906,7 +911,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
       result.catch(() => {});
       return { url: url.toString(), state, result, complete };
     },
-    async connectKey(provider, credential) {
+    async connectKey(provider, credential, saved) {
       if (
         provider === 'anthropic' &&
         credential.type === 'api_key' &&
@@ -916,7 +921,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
           'Nod does not use Claude setup tokens. Connect your Claude plan through Claude Code, or paste an Anthropic API key.',
         );
       try {
-        return { credential, models: await this.catalog(provider, 'api_key', credential) };
+        return { credential, models: await this.catalog(provider, 'api_key', credential, saved) };
       } catch (error) {
         if (
           provider !== 'anthropic' ||
@@ -982,9 +987,17 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
           workspaces.data.map(({ id, name }) => ({ id, name })),
         );
       const resolved = { ...credential, workspaceId: workspaces.data[0].id };
-      return { credential: resolved, models: await this.catalog(provider, 'api_key', resolved) };
+      return {
+        credential: resolved,
+        models: await this.catalog(provider, 'api_key', resolved, saved),
+      };
     },
-    async catalog(provider: ModelProvider, method: ModelMethod, credential?: ModelCredential) {
+    async catalog(
+      provider: ModelProvider,
+      method: ModelMethod,
+      credential?: ModelCredential,
+      saved: ModelDefinition[] = [],
+    ) {
       if (provider === 'elevenlabs') {
         if (credential?.type !== 'api_key' || method !== 'api_key')
           throw new ModelAuthError('Connect ElevenLabs with an API key.');
@@ -1016,22 +1029,40 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
         );
         local = [...local, nativeAudioModel].map((model) => ({ ...model, baseUrl }));
       }
-      if (!credential) return local.map(definition);
+      const previous = saved.map(({ spec }) => ({
+        ...(spec as unknown as Model<Api>),
+        ...(provider === 'azure' && { baseUrl: '' }),
+      }));
+      const select = (ids?: Iterable<string | undefined>) =>
+        selectModels(
+          provider,
+          local,
+          previous,
+          request,
+          credential?.type === 'api_key' ? credential.region : undefined,
+          ids,
+        );
+      if (!credential) return (provider === 'azure' ? await select() : local).map(definition);
       if (provider === 'anthropic' && method === 'subscription') {
         const current = claudeCliCredential(credential);
-        const offered = await claudePickerModels(current.configDir);
-        if (!offered?.length) return local.map(definition);
-        const ids = new Set(offered.flatMap((model) => [model.value, model.resolvedModel ?? '']));
-        const matched = local.filter((model) => ids.has(model.id));
-        return (matched.length ? matched : local).map(definition);
+        const offered = (await claudePickerModels(current.configDir)) ?? [];
+        const matched = await select([
+          ...offered
+            .flatMap((model) => [model.value, model.resolvedModel])
+            .filter((id) => id?.startsWith('claude-')),
+          ...previous.map((model) => model.id),
+        ]);
+        return (matched.length && (offered.length || previous.length) ? matched : local).map(
+          definition,
+        );
       }
-      if (provider === 'amazon-bedrock') return bedrockCatalog(local, credential);
-      if (provider === 'google-vertex') return vertexCatalog(local, credential);
-      if (provider === 'azure') return azureCatalog(local, credential);
+      if (provider === 'amazon-bedrock') return bedrockCatalog(select, credential);
+      if (provider === 'google-vertex') return vertexCatalog(local, select, credential);
+      if (provider === 'azure') return azureCatalog(select, credential);
       const router =
         provider === 'openrouter' || provider === 'hostinger' ? routers[provider] : undefined;
       if (provider !== 'openai' && provider !== 'anthropic' && !router)
-        return (await nativeCatalog(provider, local, credential, request)).map(definition);
+        return (await nativeCatalog(provider, local, credential, request, select)).map(definition);
       if (credential.type !== 'api_key' && credential.type !== 'oauth')
         throw new Error('This model connection is unavailable.');
       if (method === 'subscription') chatgptCredential(credential);
@@ -1123,7 +1154,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
         const ids = new Set(
           list.filter((m) => !m.visibility || m.visibility === 'list').map((m) => m.slug ?? m.id),
         );
-        return local.filter((m) => ids.has(m.id)).map(definition);
+        return (await select(ids)).map(definition);
       }
       const lookup = await lookupEfforts();
       const list = entries(
@@ -1583,6 +1614,7 @@ export async function createPiModelRuntime(
               const headers = new Headers(init?.headers);
               if (headers.get('authorization') === `Bearer ${keyless}`)
                 headers.delete('authorization');
+              if (headers.get('x-api-key') === keyless) headers.delete('x-api-key');
               phase = 'request';
               const response = await (claudeTransport ?? options?.fetch ?? nodFetch)(input, {
                 ...init,
@@ -1777,6 +1809,7 @@ export async function createPiModelRuntime(
     }
     return events;
   };
+  if (provider === 'bifrost') runtime.streamSimple = resendRerouted(runtime.streamSimple);
   const model = runtime.getModel(provider, access.definition.choice.id);
   if (!model) throw new Error('The selected model is unavailable. Refresh the model list.');
   return {

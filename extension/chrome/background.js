@@ -649,8 +649,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => {
-  pausedByHost = false;
-  void writeDisconnected(false).then(() => connectNative());
+  void connectNative();
 });
 
 chrome.runtime.onStartup.addListener(() => {

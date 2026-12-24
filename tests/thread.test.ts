@@ -1204,6 +1204,15 @@ test(
             assert.equal(outcomes().length, 3);
           }, db.pool);
           assert.equal(outcomes().length, 5);
+          assert.deepEqual(
+            (
+              await db.pool.query(
+                'SELECT DISTINCT state,cancel_reason FROM tasks WHERE id=ANY($1::uuid[])',
+                [[first.id, second.id]],
+              )
+            ).rows,
+            [{ state: 'cancelled', cancel_reason: 'owner_stopped_all' }],
+          );
           await transaction((client) => tasks.chatCommand(client, 'stop'), db.pool);
           assert.equal(outcomes().length, 5);
           assert.equal(
@@ -2614,7 +2623,13 @@ test(
         const removeTask = (id: string) =>
           transaction(async (client) => {
             await thread.lockThread(client);
-            await thread.cancelTurns(client, threadId, { sessionId: id }, undefined, 'agent');
+            await thread.cancelTurns(
+              client,
+              threadId,
+              { sessionId: id, reason: 'nod_stopped' },
+              undefined,
+              'agent',
+            );
             await client.query("UPDATE tasks SET state='cancelled',next_check=NULL WHERE id=$1", [
               id,
             ]);
@@ -2781,7 +2796,11 @@ test(
                 "UPDATE tasks SET next_check=date_trunc('milliseconds',now())-interval '1 minute' WHERE id=$1",
                 [id],
               );
-              if (change === 'stop') await thread.cancelTurns(blocker, threadId, { sessionId: id });
+              if (change === 'stop')
+                await thread.cancelTurns(blocker, threadId, {
+                  sessionId: id,
+                  reason: 'owner_stopped',
+                });
               else if (change === 'pause')
                 await blocker.query(
                   'UPDATE preferences SET proactive_paused=true WHERE owner_id=$1',
@@ -2833,7 +2852,13 @@ test(
               await checking?.catch(() => {});
               await transaction(async (client) => {
                 await thread.lockThread(client);
-                await thread.cancelTurns(client, threadId, { sessionId: id }, undefined, 'agent');
+                await thread.cancelTurns(
+                  client,
+                  threadId,
+                  { sessionId: id, reason: 'nod_stopped' },
+                  undefined,
+                  'agent',
+                );
                 await client.query(
                   "UPDATE tasks SET state='cancelled',next_check=NULL WHERE id=$1",
                   [id],
@@ -6899,6 +6924,10 @@ test(
               (client) => tasks.chatCommand(client, 'stop', stoppedChild.questionMessageId!),
               db.pool,
             );
+            assert.equal(
+              (await tasks.read()).find((task) => task.id === stoppedChild.id)?.cancelReason,
+              'owner_stopped',
+            );
             const resumed = () =>
               contexts.find((c) => c.sessionId === stoppedChild.delegation?.parentId);
             await waitFor(async () => Boolean(resumed()) && (await settledThread()));
@@ -7520,7 +7549,11 @@ test(
               await transaction((client) => thread.lockThread(client), db.pool)
             ).id;
             const globalCancelled = await transaction(
-              (client) => thread.cancelTurns(client, activeThreadId, { all: true }),
+              (client) =>
+                thread.cancelTurns(client, activeThreadId, {
+                  all: true,
+                  reason: 'owner_stopped_all',
+                }),
               db.pool,
             );
             thread.abortTurns(globalCancelled.ids);
@@ -9290,12 +9323,35 @@ test(
             const stopped = await addQuestion();
             await transaction(async (client) => {
               await thread.lockThread(client);
-              await thread.cancelTurns(client, threadId, { sessionId: stopped.sessionId });
+              await thread.cancelTurns(client, threadId, {
+                sessionId: stopped.sessionId,
+                reason: 'owner_stopped',
+              });
             }, db.pool);
             assert.equal((await shown(stopped.id)).answerChoicesPending, false);
             assert.ok(!(await pendingIds()).includes(stopped.id));
             assert.ok(!(await pendingIds()).includes(superseded.id));
             assert.equal((await sendJson(payload(stopped))).statusCode, 409);
+            const dismissedTask = randomUUID();
+            const dismissed = await addQuestion(dismissedTask);
+            await db.pool.query(
+              "INSERT INTO tasks(id,owner_id,turn_id,session_id,title,done_when,now_text) VALUES($1,$2,$3,$1,'Synthetic dismissed task','Synthetic result','Working')",
+              [dismissedTask, ownerId, dismissed.turnId],
+            );
+            await db.pool.query('UPDATE turns SET task_id=$1 WHERE id=$2', [
+              dismissedTask,
+              dismissed.turnId,
+            ]);
+            const dismissal = await request('POST', `/api/messages/${dismissed.id}/dismiss`);
+            assert.equal(dismissal.statusCode, 200, dismissal.body);
+            assert.deepEqual(
+              (
+                await db.pool.query('SELECT state,cancel_reason FROM tasks WHERE id=$1', [
+                  dismissedTask,
+                ])
+              ).rows[0],
+              { state: 'cancelled', cancel_reason: 'question_dismissed' },
+            );
             const foreignId = randomUUID();
             await db.pool.query(
               "INSERT INTO messages(id,owner_id,role,text,thread_id,answer_choices) VALUES($1,'foreign-choice-owner','assistant','Foreign question',$2,$3)",
@@ -11793,6 +11849,12 @@ test(
             "INSERT INTO tasks(id,owner_id,turn_id,title,done_when,now_text,state,result) VALUES($1,$2,$3,'Saved task','Fixture done','Fixture step','done','Archived task result')",
             [randomUUID(), ownerId, old.turnId],
           );
+          const openAtReset = randomUUID();
+          await db.pool.query(
+            "INSERT INTO tasks(id,owner_id,turn_id,session_id,title,done_when,now_text) SELECT $1,$2,id,session_id,'Open task at reset','Fixture done','Fixture step' FROM turns WHERE id=$3",
+            [openAtReset, ownerId, old.turnId],
+          );
+          await db.pool.query('UPDATE turns SET task_id=$1 WHERE id=$2', [openAtReset, old.turnId]);
           assert.equal(
             (
               await request('POST', '/api/schedules', {
@@ -11882,6 +11944,14 @@ test(
           );
 
           assert.equal(reset.statusCode, 200, reset.body);
+          assert.deepEqual(
+            (
+              await db.pool.query('SELECT state,cancel_reason FROM tasks WHERE id=$1', [
+                openAtReset,
+              ])
+            ).rows[0],
+            { state: 'cancelled', cancel_reason: 'chat_cleared' },
+          );
           freshThread = reset.json<{ ok: boolean; threadId: string }>().threadId;
           assert.notEqual(freshThread, firstThreadId);
           const repeated = await request('POST', '/api/conversation/reset', {

@@ -92,6 +92,7 @@ test('chrome browser enforces site allowlist, owner-only turns, resume-turn bind
   let currentUrl = 'https://vercel.com/billing';
   let openRedirectUrl: string | null = null;
   let failStatus = false;
+  let failConnect = false;
   let failClickWith: string | null = null;
 
   const chrome = createChromeBrowser(pool as never, 'owner-1', {
@@ -116,10 +117,13 @@ test('chrome browser enforces site allowlist, owner-only turns, resume-turn bind
             activeTab: connected
               ? { tabId: 7, url: currentUrl, host: 'vercel.com', title: 'Billing' }
               : null,
-            installUrl: 'https://chromewebstore.google.com/detail/nod',
+            extensionError: 'copy failed at /Users/owner/private',
           };
         }
-        if (req.op === 'connect') return { opened: true };
+        if (req.op === 'connect') {
+          if (failConnect) throw new Error('No space left on device');
+          return { opened: true };
+        }
         if (req.op === 'disconnect') {
           connected = false;
           return { disconnected: true };
@@ -174,6 +178,17 @@ test('chrome browser enforces site allowlist, owner-only turns, resume-turn bind
   assert.equal(failedStatus.bridgeError, 'Bridge timed out');
   failStatus = false;
 
+  failConnect = true;
+  const failedConnect = await app.inject({ method: 'POST', url: '/api/chrome-browser/connect' });
+  assert.equal(failedConnect.statusCode, 502);
+  assert.equal(failedConnect.json().error, 'No space left on device');
+  failConnect = false;
+  const connectRes = (
+    await app.inject({ method: 'POST', url: '/api/chrome-browser/connect' })
+  ).json();
+  assert.equal(connectRes.opened, true);
+  assert.equal(connectRes.enabled, true);
+
   const enabledRes = (
     await app.inject({ method: 'PATCH', url: '/api/chrome-browser', payload: { enabled: true } })
   ).json();
@@ -182,6 +197,12 @@ test('chrome browser enforces site allowlist, owner-only turns, resume-turn bind
 
   const turn = { threadId: 'thread-1', turnId: 'turn-1' };
   const resumeTurn = { threadId: 'thread-1', turnId: 'turn-resume' };
+
+  assert.equal(enabledRes.extensionError, 'copy failed at /Users/owner/private');
+  assert.doesNotMatch(
+    JSON.stringify(await chrome.execute(turn, 'CHROME_STATUS', {})),
+    /owner\/private/,
+  );
 
   await assert.rejects(
     chrome.prepare(turn, 'CHROME_OPEN', { url: 'http://127.0.0.1:9222' }),

@@ -1,5 +1,5 @@
 import { resolveMentions } from '../shared/bot-mentions.ts';
-import type { BotMention } from '../shared/contracts.ts';
+import type { BotMention, TaskCancelReason } from '../shared/contracts.ts';
 
 import {
   mapFrame,
@@ -1325,13 +1325,14 @@ export async function cancelTurns(
   client: PoolClient,
   threadId: string,
   scope: {
+    reason: TaskCancelReason;
     sessionId?: string;
     background?: boolean;
     botId?: string | null;
     all?: boolean;
     withdrawRequest?: boolean;
     withdrawWholeRequest?: boolean;
-  } = {},
+  },
   analytics?: CaptureAnalytics,
   actor: 'owner' | 'agent' = 'owner',
 ) {
@@ -1394,8 +1395,8 @@ export async function cancelTurns(
   const cancelledTasks = taskIds.length
     ? (
         await client.query<{ title: string; session_id: string; bot_id: string | null }>(
-          "UPDATE tasks SET state='cancelled',closed_at=now(),updated_at=now() WHERE id=ANY($1::uuid[]) AND owner_id=$2 AND state='open' RETURNING title,session_id,bot_id",
-          [taskIds, ownerId],
+          "UPDATE tasks SET state='cancelled',cancel_reason=$3,closed_at=now(),updated_at=now() WHERE id=ANY($1::uuid[]) AND owner_id=$2 AND state='open' RETURNING title,session_id,bot_id",
+          [taskIds, ownerId, scope.reason],
         )
       ).rows
     : [];
@@ -1434,7 +1435,13 @@ export async function stopThread(
 ) {
   const capture = snapshotAnalytics(analytics);
   const cancelled = await cancellationTransaction(
-    async (client) => cancelTurns(client, (await lockThread(client)).id, scope, capture),
+    async (client) =>
+      cancelTurns(
+        client,
+        (await lockThread(client)).id,
+        { ...scope, reason: scope.botId ? 'owner_stopped_bot' : 'owner_stopped_all' },
+        capture,
+      ),
     pool,
   );
   abortTurns(cancelled.ids);
@@ -1448,7 +1455,12 @@ export async function resetThread(expectedThreadId: string, analytics?: CaptureA
     const thread = await lockThread(client);
     if (thread.id !== expectedThreadId)
       throw httpError('This conversation has changed. Reload it before clearing messages.');
-    const cancelled = await cancelTurns(client, thread.id, { all: true }, capture);
+    const cancelled = await cancelTurns(
+      client,
+      thread.id,
+      { all: true, reason: 'chat_cleared' },
+      capture,
+    );
     await client.query('UPDATE threads SET archived_at=now(),updated_at=now() WHERE id=$1', [
       thread.id,
     ]);
@@ -1533,7 +1545,11 @@ export async function clearChatContext(
       chatStop = new AbortController();
       previous.abort(clearedIntakeError());
     });
-    await cancelTurns(client, thread.id, { sessionId: thread.id, withdrawRequest: false });
+    await cancelTurns(client, thread.id, {
+      sessionId: thread.id,
+      withdrawRequest: false,
+      reason: 'chat_cleared',
+    });
     const turnId = randomUUID();
     await client.query(
       `INSERT INTO turns(id,owner_id,thread_id,session_id,source,source_id,message_id,prompt,channel,status,finished_at)

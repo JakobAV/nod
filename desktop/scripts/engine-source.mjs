@@ -8,6 +8,7 @@ export async function copyEngineSource({ root, target, platform = 'darwin' }) {
     'src',
     'docs/src/content/docs',
     'dist/web',
+    'extension/chrome',
     'LICENSE',
     'NOTICE',
     'desktop/main/engine.mjs',

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -369,6 +370,10 @@ const credentialTag = (value: ModelCredential | undefined) =>
     .digest('hex');
 const failureWindow = (failures: number) =>
   Math.min(120_000 * 3 ** Math.max(0, failures - 1), 6 * 3_600_000);
+function effortWords(models: ModelDefinition[], modelId: string) {
+  const spec = models.find((model) => model.choice.id === modelId)?.spec;
+  return spec?.thinkingLevelMap as Record<string, string | null> | undefined;
+}
 function failures(row: Pick<ModelRecord, 'requestFailures'> | undefined, tag: string | undefined) {
   return Object.entries(row?.requestFailures ?? {}).filter(
     ([, failure]) => tag && failure.credentialTag === tag,
@@ -453,6 +458,10 @@ export function createModelService(options: {
   let backups: ModelSelection[] = [];
   let starting: Promise<unknown> = Promise.resolve();
   const pendingControllers = new Set<AbortController>();
+  let refreshTimer: ReturnType<typeof setInterval> | undefined;
+  const effortReloads = new Set<string>();
+  const effortReloading = new Set<string>();
+  const effortFailures = new Map<string, NonNullable<ModelRecord['requestFailures']>>();
   let closed = false;
   const secrets = new Set<string>();
   const observers = new Set<(values: string[]) => void>();
@@ -705,7 +714,7 @@ export function createModelService(options: {
                   ? previous.failures
                   : (previous?.failures ?? 0) + 1;
               saved.requestFailures = Object.fromEntries(current);
-              saved.requestFailures[modelId] = {
+              const failure = {
                 credentialTag: tag,
                 failures: count,
                 retryAt: Date.now() + failureWindow(count),
@@ -715,10 +724,22 @@ export function createModelService(options: {
                   .trim()
                   .slice(0, 300),
               };
+              saved.requestFailures[modelId] = failure;
+              if (
+                status === 400 &&
+                (saved.provider === 'compatible' || saved.provider === 'bifrost') &&
+                effortWords(saved.models, modelId)?.off === 'none' &&
+                !effortReloads.has(`${row.id}:${modelId}`)
+              )
+                effortFailures.set(row.id, {
+                  ...effortFailures.get(row.id),
+                  [modelId]: failure,
+                });
               if (status === 401 && !saved.managed && saved.status === 'connected')
                 saved.status = 'reconnect';
             });
             await reload();
+            if (status === 400 && effortFailures.has(row.id)) void recoverEfforts(row.id);
           } catch (error) {
             logFailure('model_failure_save_failed', error);
           }
@@ -982,11 +1003,12 @@ export function createModelService(options: {
     provider: ModelProvider,
     method: ModelMethod,
     value?: ModelCredential,
+    saved?: ModelDefinition[],
     rejected?: () => Promise<void>,
   ) {
     if (value) remember(value);
     try {
-      return await backend.catalog(provider, method, value);
+      return await backend.catalog(provider, method, value, saved);
     } catch (error) {
       if (error instanceof ModelAuthError && error.requiresReconnect) await rejected?.();
       let keyPattern: RegExp | undefined;
@@ -1074,13 +1096,17 @@ export function createModelService(options: {
           );
       if (!previous && state.connections.length - duplicates.length >= 80)
         throw new ConnectionError('Remove an unused model connection before adding another.');
-      const working = status === 'loading' && previous?.status === 'connected';
+      const loading =
+        status === 'loading' &&
+        previous &&
+        (value.type !== 'claude_cli' || sameAccount(previous, provider, method, value));
+      const working = loading && previous.status === 'connected';
       const row: ModelRecord = {
         id: previous?.id ?? id ?? randomUUID(),
         provider,
         method,
         label: connectionLabel(provider, method, value),
-        models: working ? previous.models : keepPricing(previous, definitions),
+        models: loading ? previous.models : keepPricing(previous, definitions),
         managed,
         status: working ? 'connected' : status,
         requestFailures: previous?.requestFailures,
@@ -1092,15 +1118,19 @@ export function createModelService(options: {
       if (!previous) state.connections.push(row);
       if (state.selection && duplicates.some((item) => item.id === state.selection!.connectionId))
         state.selection = { ...state.selection, connectionId: row.id };
-      selectDefault(state, row, previous?.models);
+      fitEfforts(state, row, previous?.models);
+      selectDefault(state, row);
       return row.id;
     }, signal);
     await reload();
     return saved;
   }
-  function selectDefault(state: ModelState, row: ModelRecord, previous?: ModelDefinition[]) {
-    const { provider, method, models: definitions, id, managed, status } = row;
-    const choices = definitions.map((model) => model.choice);
+  function fitEfforts(
+    state: ModelState,
+    { id, models }: ModelRecord,
+    previous?: ModelDefinition[],
+  ) {
+    const choices = models.map((model) => model.choice);
     for (const route of [state.selection, ...Object.values(state.routes), ...state.backups]) {
       if (!route || route === 'light' || route.connectionId !== id) continue;
       const choice = choices.find((model) => model.id === route.modelId);
@@ -1112,6 +1142,10 @@ export function createModelService(options: {
       if (!state.backups.includes(route) && !choice.efforts.includes(route.effort))
         route.effort = lightestEffort(choice.efforts);
     }
+  }
+  function selectDefault(state: ModelState, row: ModelRecord) {
+    const { provider, method, models: definitions, id, managed, status } = row;
+    const choices = definitions.map((model) => model.choice);
     const configuredModel =
       managed && options.bootstrap?.provider === provider ? options.bootstrap.model : undefined;
     const preferred = configuredModel
@@ -1131,7 +1165,7 @@ export function createModelService(options: {
       state.selectionSet = true;
     }
   }
-  async function updateCatalog(id: string, signal?: AbortSignal) {
+  async function updateCatalog(id: string, signal?: AbortSignal, automatic = false) {
     signal?.throwIfAborted();
     const snapshot = (await store.read()).connections.find((item) => item.id === id);
     if (!snapshot) throw new ConnectionError('This model connection is unavailable.');
@@ -1141,8 +1175,12 @@ export function createModelService(options: {
     const previous = JSON.stringify(snapshot);
     let definitions: ModelDefinition[];
     try {
-      definitions = await catalog(snapshot.provider, snapshot.method, value, () =>
-        needsReconnect(id, snapshot),
+      definitions = await catalog(
+        snapshot.provider,
+        snapshot.method,
+        value,
+        snapshot.models,
+        automatic ? undefined : () => needsReconnect(id, snapshot),
       );
       if (!definitions.length && !modelProviderInfo[snapshot.provider].speechOnly)
         throw new ConnectionError('This connection has no supported models.');
@@ -1153,6 +1191,11 @@ export function createModelService(options: {
       }
       throw error;
     }
+    if (automatic) {
+      const listed = new Set(definitions.map((model) => model.choice.id));
+      definitions.push(...snapshot.models.filter((model) => !listed.has(model.choice.id)));
+      if (isDeepStrictEqual(definitions, snapshot.models)) return;
+    }
     await store.change((state) => {
       const row = state.connections.find((item) => item.id === id);
       if (!row || JSON.stringify(row) !== previous)
@@ -1161,7 +1204,8 @@ export function createModelService(options: {
       row.models = keepPricing(row, definitions);
       row.status = 'connected';
       row.label = connectionLabel(row.provider, row.method, value);
-      selectDefault(state, row, snapshot.models);
+      fitEfforts(state, row, snapshot.models);
+      if (!automatic) selectDefault(state, row);
     }, signal);
     if (snapshot.managed) managedIssues.delete(snapshot.provider);
     await reload();
@@ -1171,6 +1215,63 @@ export function createModelService(options: {
     if (!row) throw new ConnectionError('This model connection is unavailable.');
     if (!row.managed) await read(id);
     return updateCatalog(id);
+  }
+  async function recoverEfforts(id: string) {
+    const row = rows.find((item) => item.id === id);
+    if (!row || effortReloading.has(id)) return;
+    effortReloading.add(id);
+    const controller = new AbortController();
+    pendingControllers.add(controller);
+    try {
+      while (effortFailures.has(id) && !closed) {
+        const value = await read(id);
+        const definitions = await catalog(row.provider, row.method, value);
+        const refused = await store.change((state) => {
+          const failed = effortFailures.get(id) ?? {};
+          effortFailures.delete(id);
+          const saved = state.connections.find((item) => item.id === id);
+          if (!saved || credentialTag(credential(saved)) !== credentialTag(value)) return [];
+          for (const [modelId, failure] of Object.entries(failed)) {
+            const off = effortWords(definitions, modelId)?.off;
+            const words = effortWords(saved.models, modelId);
+            if (!off || off === 'none' || words?.off !== 'none') continue;
+            words.off = off;
+            if (isDeepStrictEqual(saved.requestFailures?.[modelId], failure))
+              delete saved.requestFailures?.[modelId];
+          }
+          return Object.keys(failed);
+        }, controller.signal);
+        for (const modelId of refused)
+          if (effortWords(definitions, modelId)) effortReloads.add(`${id}:${modelId}`);
+        await reload();
+      }
+    } catch (error) {
+      if (!closed) logFailure('model_catalog_refresh_failed', error, { provider: row.provider });
+    } finally {
+      effortReloading.delete(id);
+      pendingControllers.delete(controller);
+    }
+  }
+  async function refreshCatalogs(targets = rows) {
+    const controller = new AbortController();
+    pendingControllers.add(controller);
+    for (const { id, provider, managed, status } of targets) {
+      if (closed) break;
+      if (
+        status !== 'connected' ||
+        provider === 'compatible' ||
+        provider === 'bifrost' ||
+        modelProviderInfo[provider].speechOnly
+      )
+        continue;
+      try {
+        if (!managed) await read(id);
+        await updateCatalog(id, controller.signal, true);
+      } catch (error) {
+        if (!closed) logFailure('model_catalog_refresh_failed', error, { provider });
+      }
+    }
+    pendingControllers.delete(controller);
   }
   function signInStatus(state: string) {
     const attempt = attempts.get(state);
@@ -1653,7 +1754,12 @@ export function createModelService(options: {
         let definitions: ModelDefinition[] | undefined;
         let reason: string | undefined;
         try {
-          definitions = await catalog(provider as ModelProvider, 'api_key', value);
+          definitions = await catalog(
+            provider as ModelProvider,
+            'api_key',
+            value,
+            existing?.models,
+          );
         } catch (error) {
           reason = error instanceof Error ? error.message : String(error);
         }
@@ -1696,8 +1802,9 @@ export function createModelService(options: {
       remember(value);
       return tracked(provider, 'api_key', async () => {
         await checkStorage();
+        const known = rows.flatMap((row) => (row.provider === provider ? row.models : []));
         if (backend.connectKey) {
-          const connected = await backend.connectKey(provider, value).catch((error) => {
+          const connected = await backend.connectKey(provider, value, known).catch((error) => {
             if (error instanceof ModelWorkspaceSelectionError) throw error;
             throw new ConnectionError(
               createTextRedactor([...secrets])(
@@ -1707,7 +1814,7 @@ export function createModelService(options: {
           });
           return save(provider, 'api_key', connected.credential, connected.models);
         }
-        return save(provider, 'api_key', value, await catalog(provider, 'api_key', value));
+        return save(provider, 'api_key', value, await catalog(provider, 'api_key', value, known));
       });
     },
     async addEndpoint(
@@ -1822,6 +1929,13 @@ export function createModelService(options: {
       });
     },
     refreshCatalog,
+    refreshCatalogs,
+    startCatalogRefresh() {
+      if (closed || refreshTimer) return;
+      void refreshCatalogs(rows.filter((row) => !row.managed));
+      refreshTimer = setInterval(() => void refreshCatalogs(), 24 * 60 * 60 * 1000);
+      refreshTimer.unref();
+    },
     async setModelPricing(
       id: string,
       modelId: string,
@@ -2069,6 +2183,7 @@ export function createModelService(options: {
     },
     async close() {
       closed = true;
+      clearInterval(refreshTimer);
       for (const controller of pendingControllers) controller.abort();
       await starting;
       await Promise.all([...attempts.keys()].map((state) => cancel(state, 'shutdown')));

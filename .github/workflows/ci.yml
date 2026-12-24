@@ -260,7 +260,7 @@ jobs:
         if: needs.checks.outputs.images == 'true'
         env:
           NOD_TEST_WORKSPACE_IMAGE: nod-ci-workspace
-        run: pnpm exec tsx --test --test-name-pattern='workspace egress|fully detached' tests/sandbox.test.ts
+        run: pnpm exec tsx --test --test-name-pattern='workspace egress|fully detached|files Nod stages' tests/sandbox.test.ts
       - name: Verify the single-user server deployment and token rotation
         env:
           NOD_IMAGE_TAG: ci

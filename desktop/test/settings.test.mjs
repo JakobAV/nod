@@ -914,7 +914,6 @@ async function runningDesktop(
         extensionVersion: null,
         profileName: null,
         activeTab: null,
-        installUrl: null,
       }),
       request: async () => ({}),
       close: async () => {},

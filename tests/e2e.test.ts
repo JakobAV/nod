@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import type { ScheduleRun } from '../src/shared/contracts.ts';
+import type { ScheduleRun, TaskDetail } from '../src/shared/contracts.ts';
+import { taskCancelReasons } from '../src/shared/task-status.ts';
 import { startNod } from './e2e-harness.ts';
 
 test(
@@ -242,6 +243,64 @@ test(
         { title: 'hold: watch the parcel', state: 'cancelled' },
         { title: 'hold: check the train', state: 'done' },
       ]);
+      const stopped = await nod.api<TaskDetail>('GET', `/api/tasks/${parcel!.id}`);
+      assert.equal(stopped.task.cancelReason, 'owner_stopped');
+      assert.deepEqual(
+        [
+          stopped.events.at(-1)?.id,
+          stopped.events.at(-1)?.summary,
+          stopped.events.at(-1)?.createdAt,
+        ],
+        [`${parcel!.id}:stopped`, taskCancelReasons.owner_stopped, stopped.task.closedAt],
+      );
+
+      await nod.send('task: hold: book the ferry');
+      await nod.until(
+        async () =>
+          (
+            await nod.query(
+              "SELECT 1 FROM tasks t JOIN turns u ON u.task_id=t.id WHERE t.title='hold: book the ferry' AND u.status='running'",
+            )
+          ).length > 0,
+      );
+      await nod.stopAll();
+      await nod.settle();
+      const [ferry] = await nod.query<{ id: string }>(
+        "SELECT id FROM tasks WHERE title='hold: book the ferry'",
+      );
+      assert.equal(
+        (await nod.api<TaskDetail>('GET', `/api/tasks/${ferry!.id}`)).task.cancelReason,
+        'owner_stopped_all',
+      );
+
+      const start = (await nod.state()).messages.find(
+        (message) => message.text === 'Starting hold: watch the parcel.',
+      );
+      assert.ok(start);
+      await nod.send('hold: look again', { replyTo: start.id });
+      await nod.until(
+        async () =>
+          (
+            await nod.query("SELECT 1 FROM turns WHERE task_id=$1 AND status='running'", [
+              parcel!.id,
+            ])
+          ).length > 0,
+      );
+      assert.deepEqual(
+        await nod.query('SELECT state,cancel_reason FROM tasks WHERE id=$1', [parcel!.id]),
+        [{ state: 'open', cancel_reason: null }],
+      );
+      assert.equal(
+        (await nod.api<TaskDetail>('GET', `/api/tasks/${parcel!.id}`)).task.cancelReason,
+        null,
+      );
+      await nod.release('hold: look again');
+      await nod.release('task: hold: watch the parcel');
+      await nod.settle();
+      assert.deepEqual(
+        await nod.query('SELECT state,cancel_reason FROM tasks WHERE id=$1', [parcel!.id]),
+        [{ state: 'done', cancel_reason: null }],
+      );
     });
 
     await t.test(
@@ -846,6 +905,13 @@ test(
     await t.test("Nod's Stop leaves a working bot alone and the bot's Stop ends it", async () => {
       const held = await nod.send('hold: compare bills', { botId: penny.id });
       await nod.running('hold: compare bills');
+      const task = randomUUID();
+      await nod.query(
+        `INSERT INTO tasks(id,owner_id,turn_id,session_id,bot_id,title,done_when,now_text)
+         SELECT $1,owner_id,id,$1,bot_id,'Synthetic bot task','Synthetic result','Working' FROM turns WHERE id=$2`,
+        [task, held.turnId],
+      );
+      await nod.query('UPDATE turns SET task_id=$1 WHERE id=$2', [task, held.turnId]);
       await nod.stopAll();
       assert.deepEqual(await nod.query('SELECT status FROM turns WHERE id=$1', [held.turnId]), [
         { status: 'running' },
@@ -855,6 +921,10 @@ test(
       assert.deepEqual(await nod.query('SELECT status FROM turns WHERE id=$1', [held.turnId]), [
         { status: 'cancelled' },
       ]);
+      assert.deepEqual(
+        await nod.query('SELECT state,cancel_reason FROM tasks WHERE id=$1', [task]),
+        [{ state: 'cancelled', cancel_reason: 'owner_stopped_bot' }],
+      );
       const again = await nod.send('hold: compare bills again', { botId: penny.id });
       await nod.running('hold: compare bills again');
       await nod.api('POST', '/api/thread/stop', { all: true });
@@ -1279,11 +1349,29 @@ test(
       const scout = (await nod.state()).bots.find(({ name }) => name === 'Scout')!;
       const held = await nod.send('hold: pack the bags', { botId: scout.id });
       await nod.running('hold: pack the bags');
+      const [running, waiting] = [randomUUID(), randomUUID()];
+      for (const id of [running, waiting])
+        await nod.query(
+          `INSERT INTO tasks(id,owner_id,turn_id,session_id,bot_id,title,done_when,now_text)
+           SELECT $1,owner_id,id,$1,bot_id,'Synthetic bot task','Synthetic result','Working' FROM turns WHERE id=$2`,
+          [id, held.turnId],
+        );
+      await nod.query('UPDATE turns SET task_id=$1 WHERE id=$2', [running, held.turnId]);
       await nod.api('DELETE', `/api/bots/${scout.id}`);
       await nod.settle();
       assert.deepEqual(await nod.query('SELECT status FROM turns WHERE id=$1', [held.turnId]), [
         { status: 'cancelled' },
       ]);
+      assert.deepEqual(
+        await nod.query(
+          'SELECT state,cancel_reason FROM tasks WHERE id=ANY($1::uuid[]) ORDER BY id=$2 DESC',
+          [[running, waiting], running],
+        ),
+        [
+          { state: 'cancelled', cancel_reason: 'bot_removed' },
+          { state: 'cancelled', cancel_reason: 'bot_removed' },
+        ],
+      );
       assert.deepEqual(
         (await nod.state()).bots.map(({ name }) => name),
         ['Quill', 'Pip'],

@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { CHROME_NATIVE_HOST_NAME, createChromeExtensionBridge } from '../main/chrome-extension.mjs';
+import {
+  CHROME_NATIVE_HOST_NAME,
+  DEFAULT_EXTENSION_ID,
+  createChromeExtensionBridge,
+} from '../main/chrome-extension.mjs';
 import { createNativeFrameReader, encodeNativeMessage } from '../main/chrome-native-host.mjs';
 import { checkPublicHttpUrl } from '../../extension/chrome/url-guard.js';
 
@@ -32,17 +46,18 @@ test('desktop chrome bridge pairs with real native messaging host process end to
   const root = mkdtempSync(join(tmpdir(), 'nod-chrome-test-'));
   const stateDir = join(root, 'state');
   const manifestDir = join(root, 'manifests');
-  const openedUrls = [];
+  const extensionSource = resolve(import.meta.dirname, '../../extension/chrome');
+  const extensionDir = join(root, 'chrome-extension', 'Nod for Chrome');
+  const shownFolders = [];
   const extensionId = 'abcdefghijklmnopabcdefghijklmnop';
   const bridge = createChromeExtensionBridge({
     stateDir,
     manifestDir,
     extensionId,
     writeWindowsRegistry: false,
-    storeUrl: 'https://chromewebstore.google.com/detail/nod',
-    openExternal: async (url) => {
-      openedUrls.push(url);
-    },
+    extensionSource,
+    extensionDir,
+    showExtension: (path) => shownFolders.push(path),
   });
 
   try {
@@ -59,7 +74,14 @@ test('desktop chrome bridge pairs with real native messaging host process end to
 
     const connectStatus = await bridge.request({ op: 'connect' });
     assert.equal(connectStatus.opened, true);
-    assert.deepEqual(openedUrls, ['https://chromewebstore.google.com/detail/nod']);
+    assert.deepEqual(shownFolders, [extensionDir]);
+    const installed = JSON.parse(readFileSync(join(extensionDir, 'manifest.json'), 'utf8'));
+    const installedId = createHash('sha256')
+      .update(Buffer.from(installed.key, 'base64'))
+      .digest('hex')
+      .slice(0, 32)
+      .replace(/./g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
+    assert.equal(installedId, DEFAULT_EXTENSION_ID);
 
     await new Promise((resolveRejectTest) => {
       const badClient = createConnection(bridge.socketPath);
@@ -127,7 +149,7 @@ test('desktop chrome bridge pairs with real native messaging host process end to
     );
 
     const deadline = Date.now() + 3000;
-    while (!bridge.status().connected && Date.now() < deadline) {
+    while (bridge.status().profileName === null && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 20));
     }
     assert.equal(bridge.status().connected, true);
@@ -173,19 +195,23 @@ test('desktop chrome bridge pairs with real native messaging host process end to
     assert.deepEqual(blockedMessages, [{ type: 'disconnected' }]);
 
     await bridge.close();
+    writeFileSync(join(extensionDir, 'background.js'), 'outdated');
 
     const restartedBridge = createChromeExtensionBridge({
       stateDir,
       manifestDir,
       extensionId,
       writeWindowsRegistry: false,
-      storeUrl: 'https://chromewebstore.google.com/detail/nod',
-      openExternal: async (url) => {
-        openedUrls.push(url);
-      },
+      extensionSource,
+      extensionDir,
+      showExtension: (path) => shownFolders.push(path),
     });
     try {
       await restartedBridge.ready;
+      assert.equal(
+        readFileSync(join(extensionDir, 'background.js'), 'utf8'),
+        readFileSync(join(extensionSource, 'background.js'), 'utf8'),
+      );
       const stillBlockedHost = spawn(process.execPath, [hostScript], {
         env: {
           ...process.env,
@@ -211,7 +237,7 @@ test('desktop chrome bridge pairs with real native messaging host process end to
 
       const reconnectResult = await restartedBridge.request({ op: 'connect' });
       assert.equal(reconnectResult.opened, false);
-      assert.equal(openedUrls.length, 1);
+      assert.equal(shownFolders.length, 1);
 
       const reconnectedHost = spawn(process.execPath, [hostScript], {
         env: {
@@ -244,3 +270,108 @@ test('desktop chrome bridge pairs with real native messaging host process end to
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('an extension update keeps the owner disconnected until they reconnect', async () => {
+  const stored = { nod_chrome_disconnected: true };
+  const listeners = {};
+  const event = (name) => ({ addListener: (listener) => (listeners[name] = listener) });
+  let connections = 0;
+  globalThis.chrome = {
+    runtime: {
+      id: DEFAULT_EXTENSION_ID,
+      getManifest: () => ({ version: '0.1.0' }),
+      connectNative: () => {
+        connections += 1;
+        return { postMessage() {}, onMessage: event('host'), onDisconnect: event('hostGone') };
+      },
+      onMessage: event('message'),
+      onInstalled: event('installed'),
+      onStartup: event('startup'),
+    },
+    storage: {
+      local: {
+        get: async (key) => ({ [key]: stored[key] }),
+        set: async (values) => void Object.assign(stored, values),
+      },
+    },
+    tabs: { onRemoved: event('tabRemoved') },
+  };
+  try {
+    await import('../../extension/chrome/background.js');
+    listeners.installed({ reason: 'update' });
+    await new Promise((settled) => setTimeout(settled, 20));
+    assert.equal(connections, 0);
+    assert.equal(stored.nod_chrome_disconnected, true);
+
+    await new Promise((replied) => listeners.message({ type: 'popup_reconnect' }, null, replied));
+    await new Promise((settled) => setTimeout(settled, 20));
+    assert.equal(connections, 1);
+  } finally {
+    delete globalThis.chrome;
+  }
+});
+
+test(
+  'a failed extension update keeps the installed version whole and says why',
+  { skip: process.platform === 'win32' || process.getuid?.() === 0 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nod-chrome-test-'));
+    const extensionSource = join(root, 'source');
+    const extensionDir = join(root, 'chrome-extension', 'Nod for Chrome');
+    const stateDir = join(root, 'state');
+    const files = ['background.js', 'manifest.json', 'popup.js'];
+    const release = (version) =>
+      files.forEach((file) => writeFileSync(join(extensionSource, file), version));
+    const installed = () => files.map((file) => readFileSync(join(extensionDir, file), 'utf8'));
+    const shownFolders = [];
+    let bridge;
+    const start = async () => {
+      await bridge?.close();
+      bridge = createChromeExtensionBridge({
+        stateDir,
+        registerManifest: false,
+        extensionSource,
+        extensionDir,
+        showExtension: (path) => shownFolders.push(path),
+      });
+      await bridge.ready;
+    };
+
+    try {
+      mkdirSync(extensionSource);
+      release('1');
+      await start();
+      await bridge.request({ op: 'connect' });
+      assert.deepEqual(installed(), ['1', '1', '1']);
+
+      release('2');
+      chmodSync(extensionSource, 0o555);
+      await start();
+      chmodSync(extensionSource, 0o755);
+      chmodSync(join(stateDir, 'extension-next'), 0o755);
+      assert.deepEqual(installed(), ['1', '1', '1']);
+      assert.match(bridge.status().extensionError, /Could not update .*EACCES.*rename/);
+
+      execFileSync('mkfifo', [join(extensionSource, 'uncopyable')]);
+      await start();
+      assert.deepEqual(installed(), ['1', '1', '1']);
+      assert.match(bridge.status().extensionError, /Could not update .*FIFO/);
+      await assert.rejects(bridge.request({ op: 'connect' }), /Could not prepare .*FIFO/);
+      assert.deepEqual(installed(), ['1', '1', '1']);
+      assert.equal(shownFolders.length, 1);
+
+      rmSync(join(extensionSource, 'uncopyable'));
+      await bridge.request({ op: 'connect' });
+      assert.deepEqual(installed(), ['2', '2', '2']);
+      assert.equal(bridge.status().extensionError, null);
+
+      renameSync(extensionDir, join(stateDir, 'extension-previous'));
+      release('3');
+      await start();
+      assert.deepEqual(installed(), ['3', '3', '3']);
+    } finally {
+      await bridge?.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
