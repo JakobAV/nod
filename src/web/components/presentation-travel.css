@@ -8,7 +8,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .flight-option.is-recommended {
   border-color: var(--accent-border);
@@ -401,7 +401,7 @@
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text-secondary);
   font: inherit;
   font-size: 13px;
@@ -484,7 +484,7 @@
   align-self: stretch;
   place-items: center;
   color: var(--color-text-tertiary);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   font-size: 12px;
   text-align: center;
 }
@@ -498,7 +498,7 @@
   height: 44px;
   padding: 3px;
   color: var(--color-text);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   border: 1px solid var(--border);
   border-bottom-width: 3px;
   border-radius: 7px 7px 10px 10px;
@@ -577,7 +577,7 @@
   gap: 8px 16px;
   padding: 16px;
   border-top: 1px solid var(--border);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .seat-inspector-facts {
   display: grid;

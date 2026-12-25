@@ -13,7 +13,7 @@
   font-synthesis: none;
   font-feature-settings: 'liga' 1;
   color: var(--color-text);
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }
 * {
   box-sizing: border-box;
@@ -147,7 +147,7 @@ button:focus-visible {
   border-radius: 10px;
   padding: 12px;
   font: inherit;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   color: var(--color-text);
 }
 

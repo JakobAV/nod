@@ -96,7 +96,7 @@
 }
 
 .app-shell[data-tone='ink'] .message-user .message-bubble {
-  --color-bg-page: var(--black);
+  --surface-base: var(--black);
   --color-text-inverse: var(--black);
   --color-text-secondary: var(--gray-30);
   --color-text-tertiary: var(--gray-40);
@@ -104,7 +104,7 @@
 }
 
 :root[data-theme='dark'] .app-shell[data-tone='ink'] .message-user .message-bubble {
-  --color-bg-page: var(--white);
+  --surface-base: var(--white);
   --color-text-inverse: var(--white);
   --color-text-secondary: var(--gray-80);
   --color-text-tertiary: var(--gray-70);

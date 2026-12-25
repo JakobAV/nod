@@ -45,7 +45,10 @@ function PaletteRows({ tokens }: { tokens: Token[] }) {
 type Token = { name: string; declared: string; value: string };
 
 const semanticGroups = [
-  ['Backgrounds', /^--(color-bg-|hover|nav-hover|overlay|image-overlay|selection|dot-grid|glass)/],
+  [
+    'Backgrounds',
+    /^--(surface-|composer-background|color-bg-|hover|nav-hover|scrim|image-overlay|selection|dot-grid|glass)/,
+  ],
   ['Text', /^--(color-text|placeholder|select-chevron|link|on-solid|image-foreground)/],
   ['Borders and focus', /^--(base$|border|accent-border|ring|focus-)/],
   ['Accent and primary', /^--(accent|primary|chat-sent)/],
@@ -176,12 +179,6 @@ function ColourTokens() {
   );
 }
 
-const surfaces = [
-  ['Sidebar', '--color-bg-sidebar'],
-  ['Page', '--color-bg-page'],
-  ['Raised', '--color-bg-raised'],
-  ['Overlay', '--color-bg-overlay'],
-] as const;
 const borders = [
   ['Active', '--border-active'],
   ['Strong', '--border-strong'],
@@ -189,6 +186,26 @@ const borders = [
   ['Light', '--border-light'],
   ['Faint', '--border-faint'],
 ] as const;
+
+const surfaces = [
+  ['Sunken', '--surface-sunken', 'Sidebar'],
+  ['Base', '--surface-base', 'Page'],
+  ['Raised', '--surface-raised', 'Cards, panels'],
+  ['Overlay', '--surface-overlay', 'Menus, dialogs'],
+] as const;
+
+function Surfaces() {
+  return (
+    <div className="gallery-surface-steps">
+      {surfaces.map(([label, color, use]) => (
+        <div key={label} title={color} style={{ background: `var(${color})` }}>
+          {label}
+          <span>{use}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function Borders() {
   return (
@@ -216,6 +233,10 @@ export function FoundationsPage() {
     <>
       <Section id="tokens" source="theme.css">
         <ColourTokens />
+      </Section>
+
+      <Section id="surfaces" source="theme.css">
+        <Surfaces />
       </Section>
 
       <Section id="borders" source="theme.css">

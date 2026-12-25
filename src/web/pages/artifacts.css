@@ -116,7 +116,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .artifacts-card:hover,
 .artifacts-card:focus-within {

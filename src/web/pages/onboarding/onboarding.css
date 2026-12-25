@@ -4,7 +4,7 @@
   flex-direction: column;
   height: 100dvh;
   overflow: hidden;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   color: var(--color-text);
   font-size: var(--text-body);
   line-height: 1.5;
@@ -256,7 +256,7 @@
   min-height: var(--ob-navigation-height);
   padding: 24px 32px;
   transform: translateX(-50%);
-  background: linear-gradient(transparent, var(--color-bg-page) 24px);
+  background: linear-gradient(transparent, var(--surface-base) 24px);
 }
 .ob-footer-end {
   display: flex;

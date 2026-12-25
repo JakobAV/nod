@@ -318,7 +318,7 @@
   padding: 0 12px;
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -354,7 +354,7 @@
 }
 
 .artifact-sheet tbody tr:hover td {
-  background: color-mix(in srgb, var(--color-bg-raised), var(--color-text) 3%);
+  background: color-mix(in srgb, var(--surface-raised), var(--color-text) 3%);
 }
 
 .artifact-sheet-limit {
@@ -407,7 +407,7 @@
 }
 
 .artifact-sheet .is-modified {
-  background: color-mix(in srgb, var(--color-bg-raised), var(--color-accent, #ff6d5a) 10%);
+  background: color-mix(in srgb, var(--surface-raised), var(--color-accent, #ff6d5a) 10%);
 }
 
 .artifact-sheet .is-editing {
@@ -421,7 +421,7 @@
   height: 31px;
   padding: 0 11px;
   border: 2px solid var(--color-accent, #ff6d5a);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   font: inherit;
   font-variant-numeric: tabular-nums;
@@ -603,7 +603,7 @@
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   box-shadow: var(--shadow-menu);
   transform: translateX(-50%);
   white-space: nowrap;

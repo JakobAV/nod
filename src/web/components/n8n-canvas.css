@@ -89,7 +89,7 @@
 }
 
 .n8n-node-box {
-  fill: color-mix(in srgb, var(--tone) 8%, var(--color-bg-raised));
+  fill: color-mix(in srgb, var(--tone) 8%, var(--surface-raised));
   stroke: var(--border-strong);
   stroke-width: 2;
   transition: stroke 120ms ease;
@@ -166,12 +166,12 @@
 
 .n8n-canvas-controls .button {
   border-color: var(--border);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
 }
 
 .n8n-canvas-controls .button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-bg-raised), var(--color-text) 6%);
+  background: color-mix(in srgb, var(--surface-raised), var(--color-text) 6%);
 }
 
 .n8n-canvas-details {
@@ -185,7 +185,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-menu);
 }
 

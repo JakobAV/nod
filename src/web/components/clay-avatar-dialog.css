@@ -83,7 +83,7 @@
   padding: 0 40px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   transition: background-color 140ms ease;
   color: var(--color-text);
   font: inherit;
@@ -100,7 +100,7 @@
 .clay-dialog-name-input:focus {
   outline: none;
   border-color: var(--accent);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -183,7 +183,7 @@
 
 .clay-swatch input:checked + i {
   box-shadow:
-    0 0 0 3px var(--color-bg-raised),
+    0 0 0 3px var(--surface-raised),
     0 0 0 5px var(--border);
 }
 
@@ -229,7 +229,7 @@
 }
 
 .clay-segment input:checked + span {
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
@@ -273,7 +273,7 @@
 }
 
 .clay-tile:has(input:checked) {
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: inset 0 0 0 1.5px var(--border);
 }
 

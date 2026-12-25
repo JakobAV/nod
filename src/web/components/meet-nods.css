@@ -5,18 +5,18 @@
   overflow: auto;
   border-radius: 28px;
   background:
-    linear-gradient(180deg, var(--accent-soft) 0, var(--color-bg-page) 260px) no-repeat,
-    var(--color-bg-page);
+    linear-gradient(180deg, var(--accent-soft) 0, var(--surface-base) 260px) no-repeat,
+    var(--surface-base);
 }
 :root[data-theme='dark'] .dialog-content.meet-nods {
   background:
     linear-gradient(
         180deg,
-        color-mix(in srgb, var(--accent-soft) 25%, var(--color-bg-page)) 0,
-        var(--color-bg-page) 260px
+        color-mix(in srgb, var(--accent-soft) 25%, var(--surface-base)) 0,
+        var(--surface-base) 260px
       )
       no-repeat,
-    var(--color-bg-page);
+    var(--surface-base);
 }
 .meet-nods .dialog-close {
   top: 14px;

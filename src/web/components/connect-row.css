@@ -10,7 +10,7 @@
   padding: 18px 20px;
   border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .connect-row > .service-logo {
   flex-shrink: 0;

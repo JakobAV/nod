@@ -42,11 +42,11 @@
 
 .chat-emoji-popover .EmojiPickerReact,
 .avatar-catalog .EmojiPickerReact {
-  --epr-bg-color: var(--color-bg-overlay);
+  --epr-bg-color: var(--surface-overlay);
   --epr-text-color: var(--color-text);
   --epr-picker-border-color: transparent;
   --epr-picker-border-radius: var(--menu-radius);
-  --epr-category-label-bg-color: var(--color-bg-overlay);
+  --epr-category-label-bg-color: var(--surface-overlay);
   --epr-category-label-text-color: var(--color-text-tertiary);
   --epr-category-label-height: 28px;
   --epr-category-label-padding: 0 12px;

@@ -4,7 +4,7 @@
   grid-template-rows: minmax(28px, 2fr) auto minmax(28px, 3fr) auto;
   min-height: 100dvh;
   padding: 28px;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   color: var(--color-text);
   text-align: center;
   outline: none;

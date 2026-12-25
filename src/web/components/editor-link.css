@@ -7,7 +7,7 @@
   max-width: calc(100vw - 24px);
   padding: 7px 8px 7px 12px;
   border-radius: var(--menu-radius);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-menu);
 }

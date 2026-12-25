@@ -39,10 +39,11 @@ The palette lives in [`src/web/theme.css`](https://github.com/n8n-io/nod/blob/ma
 
 | Role                 | Variable                   | Light                    | Dark                  |
 | -------------------- | -------------------------- | ------------------------ | --------------------- |
-| Page                 | `--color-bg-page`          | #fdfdfd                  | `--black` (#191919)   |
-| Sidebar              | `--color-bg-sidebar`       | `--gray-10` (#f8f8f8)    | #1f1f1f               |
-| Cards, panels        | `--color-bg-raised`        | `--gray-0` (#fff)        | `--gray-90` (#242424) |
-| Menus, dialogs       | `--color-bg-overlay`       | `--gray-0` (#fff)        | `--gray-85` (#353535) |
+| Page                 | `--surface-base`           | #fdfdfd                  | `--black` (#191919)   |
+| Sidebar              | `--surface-sunken`         | #f5f5f5                  | #131313               |
+| Cards, panels        | `--surface-raised`         | `--gray-0` (#fff)        | #202020               |
+| Menus, dialogs       | `--surface-overlay`        | `--gray-0` (#fff)        | #262626               |
+| Behind a dialog      | `--scrim`                  | 30% black                | 50% #000              |
 | Quiet fill           | `--color-bg-subtle`        | `--gray-15` (#f1f1f1)    | `--gray-90` (#242424) |
 | Strong fill, inset   | `--color-bg-strong`        | `--gray-20` (#eaeaea)    | `--gray-85` (#353535) |
 | Inverse fill         | `--color-bg-inverse`       | `--color-text`           | `--color-text`        |
@@ -50,7 +51,7 @@ The palette lives in [`src/web/theme.css`](https://github.com/n8n-io/nod/blob/ma
 | Secondary text       | `--color-text-secondary`   | `--gray-80` (#464646)    | `--gray-30` (#d6d6d6) |
 | Tertiary text        | `--color-text-tertiary`    | `--gray-70` (#676767)    | `--gray-40` (#bfbfbf) |
 | Placeholder text     | `--color-text-placeholder` | `--gray-60` (#868686)    | `--gray-50` (#a4a4a4) |
-| Text on inverse fill | `--color-text-inverse`     | `--color-bg-page`        | `--color-bg-page`     |
+| Text on inverse fill | `--color-text-inverse`     | `--surface-base`         | `--surface-base`      |
 | Border base          | `--base`                   | `--black`                | `--white`             |
 | Checkbox, radio edge | `--border-active`          | 50% base                 | 50% base              |
 | Field, card on hover | `--border-strong`          | 20% base                 | 20% base              |
@@ -63,6 +64,8 @@ The palette lives in [`src/web/theme.css`](https://github.com/n8n-io/nod/blob/ma
 | Link and focus       | `--link`, `--ring`         | `--pink-70` (#87003c)    | `--brand-pink`        |
 | Sent message         | `--chat-sent`              | `--pink-20` (#ffd0d9)    | `--pink-80`           |
 | Text on sent message | `--chat-sent-foreground`   | `--black`                | `--white`             |
+
+Surfaces step up from the sidebar to menus and dialogs. In dark, each step is lighter than the one below it. In light, cards, menus and dialogs are all white, and a border or shadow sets them apart. In dark dialogs and menus, `--color-bg-subtle` is a step lighter so quiet fills still show. The main chat input keeps its own `--composer-background`.
 
 Borders mix `--base` with transparency, so the same border reads correctly on the page, raised panels and dialogs. Pick a border by strength and don't write a gray step for a line.
 
@@ -207,7 +210,7 @@ flowchart TD
 ```
 
 - Run `pnpm run check:ui` to verify that every component in `src/web` imports the CSS classes and `@keyframes` it uses along its lazy-load paths and has no conflicting selectors across independent stylesheets.
-- Run `pnpm style-guide`, or open `/style-guide.html` while `pnpm dev` runs, to see the colour tokens, each border on each surface, and every shared component with its variants and its hover, focus, pressed and disabled states, in light and dark. The style guide lives in `src/web/style-guide` and uses made-up data. Each of its pages has its own file, and `parts.tsx` lists the pages and their sections. Add a component or variant there when you add one to `src/web/ui`. Production builds only include `index.html`, `chat.html` and `access.html`, so the style guide never ships.
+- Run `pnpm style-guide`, or open `/style-guide.html` while `pnpm dev` runs, to see the colour tokens, the surfaces, each border on each surface, and every shared component with its variants and its hover, focus, pressed and disabled states, in light and dark. The style guide lives in `src/web/style-guide` and uses made-up data. Each of its pages has its own file, and `parts.tsx` lists the pages and their sections. Add a component or variant there when you add one to `src/web/ui`. Production builds only include `index.html`, `chat.html` and `access.html`, so the style guide never ships.
 - Check light and dark themes at desktop and phone sizes.
 - Open menus and dialogs. Check selected tabs, keyboard focus, disabled controls, long text, tables and errors.
 - Check empty and populated states.

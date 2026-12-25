@@ -16,7 +16,7 @@
   padding: 14px 16px 16px;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .ob-join-form {
   display: grid;

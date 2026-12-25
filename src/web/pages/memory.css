@@ -57,7 +57,7 @@
   font-variant-numeric: tabular-nums;
 }
 .memory-stage[data-pressed] .memory-stage-count {
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--accent);
 }
 .memory-hint {
@@ -336,7 +336,7 @@
   padding: 12px 16px;
   border: 1px solid var(--border);
   border-radius: var(--input-radius);
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }
 .memory-import-prompt pre {
   justify-self: stretch;
@@ -700,7 +700,7 @@ textarea.memory-skill-body {
   padding: 16px 18px;
   border: 1px solid var(--accent-border);
   border-radius: var(--dialog-radius);
-  background: color-mix(in srgb, var(--accent-soft) 55%, var(--color-bg-raised));
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface-raised));
 }
 .memory-review-header {
   display: flex;

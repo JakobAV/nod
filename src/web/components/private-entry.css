@@ -22,7 +22,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   border-left: 1px solid var(--border);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   scrollbar-gutter: stable;
 }
 .private-entry-panel:focus {
@@ -36,7 +36,7 @@
   flex: none;
   justify-content: flex-end;
   padding: 12px 12px 0;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .private-entry-panel .credential-embedded,
 .private-entry-card {

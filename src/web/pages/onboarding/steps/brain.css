@@ -107,7 +107,7 @@
   overflow: clip;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   transition: height 220ms var(--ease-enter);
 }
 .ob-brain-page {

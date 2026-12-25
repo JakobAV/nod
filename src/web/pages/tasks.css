@@ -62,7 +62,7 @@
 .schedule-row {
   border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   overflow: hidden;
 }
 .schedule-row-main {
@@ -395,7 +395,7 @@ button.task-status[data-status='needs_you']:hover,
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   overflow: hidden;
 }
 .task-preview[data-status='working'] {
@@ -638,7 +638,7 @@ button.task-status[data-status='needs_you']:hover,
   padding: 24px;
   border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .schedule-empty-icon {
   display: grid;

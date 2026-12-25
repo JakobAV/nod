@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
   min-height: 100vh;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   color: var(--color-text);
 }
 
@@ -16,7 +16,7 @@
   padding: 20px 16px;
   overflow-y: auto;
   border-right: 1px solid var(--border);
-  background: var(--color-bg-sidebar);
+  background: var(--surface-sunken);
 }
 
 .gallery-brand {
@@ -88,7 +88,7 @@
   align-items: center;
   gap: 12px 16px;
   padding: 24px 0 16px;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }
 
 .gallery-icons-header h1 {
@@ -391,6 +391,26 @@
   color: var(--color-text-tertiary);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.gallery-surface-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  border: 1px solid var(--border-light);
+  border-radius: var(--card-radius);
+  overflow: hidden;
+}
+
+.gallery-surface-steps > div {
+  display: grid;
+  align-content: end;
+  height: 120px;
+  padding: 16px;
+  font-size: var(--text-control);
+}
+
+.gallery-surface-steps span {
+  color: var(--color-text-tertiary);
 }
 
 .gallery-surfaces > figure {

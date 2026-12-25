@@ -7,7 +7,7 @@
   margin: 0;
   padding: 3px 6px;
   border-radius: 6px;
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   box-shadow: var(--shadow-sm);
   color: var(--color-text-tertiary);
   font-size: 10px;
@@ -46,7 +46,7 @@
   z-index: 3;
   right: 8px;
   bottom: 6px;
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   box-shadow: var(--shadow-sm);
   opacity: 0;
   pointer-events: none;
@@ -131,7 +131,7 @@
   padding: 2px 7px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
   font-size: 16px;
@@ -199,7 +199,7 @@
   padding: 6px 12px 7px 10px;
   border: 0;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--color-bg-page) 65%, transparent);
+  background: color-mix(in srgb, var(--surface-base) 65%, transparent);
   color: var(--color-text-tertiary);
   text-align: left;
   font-family: inherit;
@@ -216,7 +216,7 @@
 }
 .message-reply-quote:hover {
   color: var(--color-text-secondary);
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }
 .message-reply-quote:focus-visible {
   outline: 2px solid var(--ring);
@@ -315,7 +315,7 @@ button.message-work:is(:hover, :focus-visible) {
   gap: 6px;
   max-width: calc(100vw - 16px);
   color: var(--color-text);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   border-radius: var(--radius-full);
   box-shadow: var(--shadow-menu);
   white-space: nowrap;
@@ -363,7 +363,7 @@ button.message-work:is(:hover, :focus-visible) {
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--menu-radius);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   box-shadow: var(--shadow-menu);
   overflow: hidden;
 }

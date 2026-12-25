@@ -5,7 +5,7 @@
   width: auto;
   max-width: none;
   border-left: 0;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }
 
 .trace-drawer.is-expanded .artifact-drawer-resize {

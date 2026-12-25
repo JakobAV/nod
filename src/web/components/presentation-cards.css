@@ -220,7 +220,7 @@
   max-width: none;
   aspect-ratio: 4 / 3;
   object-fit: cover;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   border-bottom: 1px solid var(--border);
 }
 .card-thumb {
@@ -280,7 +280,7 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
   background: color-mix(in srgb, var(--primary) 7%, var(--color-bg-subtle));
 }
 .card-items[data-gutter='choice'] li[data-chosen] {
-  background: color-mix(in srgb, var(--primary) 6%, var(--color-bg-raised));
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface-raised));
 }
 :is(.card-tiles, .card-items)[data-settled] li:not([data-chosen]) {
   opacity: 0.5;
@@ -669,7 +669,7 @@ a.card-row {
   place-items: center;
   width: 26px;
   height: 26px;
-  border: 2px solid var(--color-bg-raised);
+  border: 2px solid var(--surface-raised);
   border-radius: var(--radius-full);
   background: var(--color-bg-inverse);
   color: var(--color-text-inverse);
@@ -693,7 +693,7 @@ a.card-row {
   bottom: 0;
   padding: 1px 6px;
   border-top-left-radius: 6px;
-  background: color-mix(in srgb, var(--color-bg-raised) 80%, transparent);
+  background: color-mix(in srgb, var(--surface-raised) 80%, transparent);
   color: var(--color-text-tertiary);
   font-size: 10px;
   text-decoration: none;
@@ -910,7 +910,7 @@ a.card-row {
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--color-text-secondary);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -1078,11 +1078,11 @@ button.card-contender {
 }
 .card-contender .card-pick {
   left: 14px;
-  background: color-mix(in srgb, var(--primary) 14%, var(--color-bg-raised));
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface-raised));
 }
 .card-contender .card-radio {
   right: 14px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .card-contender .card-radio[data-on] {
   background: var(--primary);
@@ -1126,7 +1126,7 @@ button.card-contender {
 .card-compare th[data-chosen] .card-contender {
   border-color: var(--primary);
   box-shadow: 0 0 0 1px var(--primary);
-  background: color-mix(in srgb, var(--primary) 6%, var(--color-bg-raised));
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface-raised));
 }
 .card-compare[data-settled] thead th:not([data-chosen]) {
   opacity: 0.5;

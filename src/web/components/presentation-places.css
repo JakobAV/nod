@@ -31,7 +31,7 @@
   font-size: 12px;
 }
 .places-view .button[data-pressed] {
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }
@@ -76,7 +76,7 @@
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 22px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
 }
 .place-marker-group:focus-within {
@@ -92,7 +92,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--color-text);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
   font-size: 12px;
@@ -177,7 +177,7 @@
 }
 .place-select[aria-pressed='true'] .place-index {
   color: var(--accent);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .place-actions {
   display: flex;

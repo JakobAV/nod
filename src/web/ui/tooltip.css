@@ -33,7 +33,7 @@
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-menu);
   font-size: 13px;
@@ -64,7 +64,7 @@
 }
 
 :root[data-theme='dark'] .tooltip-surface {
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
 }
 .tooltip-disabled-trigger {
   display: inline-flex;

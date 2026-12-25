@@ -271,7 +271,7 @@
   top: 0;
   margin: -8px -4px 0;
   padding: 8px 4px;
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
 }
 
 @media (max-width: 720px) {

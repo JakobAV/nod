@@ -21,11 +21,12 @@
   --brand-pink: #ff91ac;
   --pink-70: #87003c;
   --pink-80: #5a0026;
-  --color-bg-page: #fdfdfd;
-  --color-bg-sidebar: var(--gray-10);
+  --surface-sunken: #f5f5f5;
+  --surface-base: #fdfdfd;
+  --surface-raised: var(--gray-0);
+  --surface-overlay: var(--gray-0);
+  --composer-background: var(--gray-0);
   --color-bg-inverse: var(--color-text);
-  --color-bg-raised: var(--gray-0);
-  --color-bg-overlay: var(--gray-0);
   --color-bg-subtle: var(--gray-15);
   --color-bg-strong: var(--gray-20);
   --hover: var(--gray-20);
@@ -34,7 +35,7 @@
   --color-text-secondary: var(--gray-80);
   --color-text-tertiary: var(--gray-70);
   --color-text-placeholder: var(--gray-60);
-  --color-text-inverse: var(--color-bg-page);
+  --color-text-inverse: var(--surface-base);
   --base: var(--black);
   --border-active: color-mix(in srgb, var(--base) 50%, transparent);
   --border-strong: color-mix(in srgb, var(--base) 20%, transparent);
@@ -57,7 +58,7 @@
   --control-hover: var(--gray-10);
   --control-foreground: var(--color-text);
   --control-active: var(--gray-20);
-  --input-background: var(--color-bg-raised);
+  --input-background: var(--surface-raised);
   --switch-off: var(--gray-25);
   --switch-on-accent: 70%;
   --switch-thumb: var(--white);
@@ -92,7 +93,7 @@
   --chart-line-1: var(--pink-70);
   --chart-line-2: var(--gray-90);
   --chart-line-3: color-mix(in srgb, var(--pink-70) 30%, var(--brand-pink));
-  --overlay: color-mix(in srgb, var(--black) 44%, transparent);
+  --scrim: color-mix(in srgb, var(--black) 30%, transparent);
   --shadow-overlay: color-mix(in srgb, var(--black) 12%, transparent);
   --shadow-color: color-mix(in srgb, var(--black) 4%, transparent);
   --image-overlay: color-mix(in srgb, var(--black) 85%, transparent);
@@ -126,16 +127,17 @@
   --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
-  --glass: color-mix(in srgb, var(--color-bg-raised) 78%, transparent);
+  --glass: color-mix(in srgb, var(--surface-raised) 78%, transparent);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
   --link-hover: var(--pink-20);
-  --color-bg-page: var(--black);
-  --color-bg-sidebar: #1f1f1f;
-  --color-bg-raised: var(--gray-90);
-  --color-bg-overlay: var(--gray-85);
+  --surface-sunken: #131313;
+  --surface-base: var(--black);
+  --surface-raised: #202020;
+  --surface-overlay: #262626;
+  --composer-background: var(--gray-90);
   --color-bg-subtle: var(--gray-90);
   --color-bg-strong: var(--gray-85);
   --hover: var(--gray-85);
@@ -153,7 +155,7 @@
   --control: color-mix(in srgb, var(--white) 12%, transparent);
   --control-hover: color-mix(in srgb, var(--white) 20%, transparent);
   --control-active: color-mix(in srgb, var(--white) 16%, transparent);
-  --input-background: var(--black);
+  --input-background: var(--surface-base);
   --switch-off: var(--gray-60);
   --switch-on-accent: 100%;
   --switch-thumb: var(--black);
@@ -181,11 +183,15 @@
   --chart-line-1: var(--brand-pink);
   --chart-line-2: var(--gray-60);
   --chart-line-3: var(--pink-10);
-  --overlay: color-mix(in srgb, var(--black) 72%, transparent);
+  --scrim: #00000080;
   --shadow-overlay: #00000059;
   --shadow-color: #00000026;
   --shadow-composer: 0 4px 20px #00000033;
   --shadow-composer-focus: 0 4px 20px #00000059;
+}
+
+:root[data-theme='dark'] :is(.menu, .dialog-content) {
+  --color-bg-subtle: var(--gray-85);
 }
 
 :root[data-theme='dark'] .menu {
@@ -201,5 +207,5 @@
 
 body {
   color: var(--color-text);
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }

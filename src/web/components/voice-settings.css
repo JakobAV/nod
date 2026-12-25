@@ -13,7 +13,7 @@
   display: flex;
   justify-content: flex-end;
 }
-@container account-settings (max-width: 560px) {
+@container account-settings (max-width: 480px) {
   .voice-microphone-control {
     justify-content: flex-start;
   }
@@ -65,7 +65,7 @@
   margin: 0 -6px 6px;
   padding: 8px 10px;
   border-radius: 18px 18px 0 0;
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
 }
 .voice-choice-group + .voice-choice-group,
 .voice-download-panel {
@@ -230,7 +230,7 @@
 .voice-spoken-row .voice-reply-options {
   max-width: 100%;
 }
-@container account-settings (max-width: 560px) {
+@container account-settings (max-width: 480px) {
   .voice-settings .voice-reply-options {
     width: auto;
   }

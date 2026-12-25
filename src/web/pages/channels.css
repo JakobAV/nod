@@ -55,13 +55,13 @@
   margin: 0;
   border: 1px solid var(--border-active);
   border-radius: 50%;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 
 .channel-modes input:checked {
   border-color: var(--accent);
   background: var(--accent);
-  box-shadow: inset 0 0 0 4px var(--color-bg-raised);
+  box-shadow: inset 0 0 0 4px var(--surface-raised);
 }
 
 .channel-modes:disabled {

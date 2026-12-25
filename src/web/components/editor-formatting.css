@@ -22,7 +22,7 @@
   padding: 4px;
   gap: 1px;
   border-radius: var(--menu-radius);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-menu);
 }
@@ -60,7 +60,7 @@
   max-width: 100%;
   padding: 5px;
   border-radius: var(--menu-radius);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-menu);
 }

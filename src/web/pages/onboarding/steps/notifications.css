@@ -9,7 +9,7 @@
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
   font-size: 13px;
   line-height: 1.4;

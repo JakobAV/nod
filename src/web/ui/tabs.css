@@ -55,7 +55,7 @@
   font-variant-numeric: tabular-nums;
 }
 .tabs-tab[data-active] .tabs-count {
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--accent);
 }
 .tabs-underline {

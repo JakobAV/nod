@@ -15,7 +15,7 @@
 .screen-empty {
   border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .screen-preview {
   display: block;
@@ -63,7 +63,7 @@
   min-height: 100dvh;
   width: 100%;
   padding: 16px;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }
 .browser-window-heading {
   display: flex;

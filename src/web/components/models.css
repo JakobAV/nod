@@ -382,7 +382,7 @@
   line-height: 1.5;
 }
 .model-option[aria-selected='true'] .model-option-recommended {
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
 }
 .model-option-detail {
   display: block;

@@ -19,7 +19,7 @@
   padding: 16px 12px;
   padding-left: max(12px, env(safe-area-inset-left, 0px));
   border-right: 0.5px solid var(--border);
-  background: var(--color-bg-sidebar);
+  background: var(--surface-sunken);
   overflow-y: auto;
   transition:
     width var(--panel-duration) var(--ease-travel),
@@ -49,7 +49,7 @@
   width: 10px;
   height: 10px;
   background: var(--bot-dot, var(--accent));
-  box-shadow: 0 0 0 2px var(--color-bg-sidebar);
+  box-shadow: 0 0 0 2px var(--surface-sunken);
 }
 @media (hover: hover) and (pointer: fine) {
   .sidebar-rail :is(.bot-brand, .bot-item):hover > .bot-dot {
@@ -100,11 +100,11 @@
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  :is(.bot-brand, .bot-item):hover {
+  :is(.bot-brand, .bot-item, .bot-foot-item):hover {
     background: var(--color-bg-strong);
   }
 }
-:is(.bot-brand, .bot-item)[aria-current='page'] {
+:is(.bot-brand, .bot-item, .bot-foot-item)[aria-current='page'] {
   background: color-mix(in srgb, var(--color-bg-strong), var(--color-text) 4%);
 }
 :is(.bot-brand, .bot-item):focus-visible {
@@ -272,13 +272,7 @@
   text-align: left;
   cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) {
-  .bot-foot-item:hover {
-    background: var(--color-bg-strong);
-  }
-}
 .bot-foot-item[aria-current='page'] {
-  background: var(--accent-soft);
   color: var(--color-text);
 }
 .chat-route:not([hidden]),
@@ -338,7 +332,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .chat-pill:hover {
-    background: var(--color-bg-raised);
+    background: var(--surface-raised);
   }
 }
 .chat-pill-name {
@@ -389,8 +383,8 @@
   flex-direction: column;
   width: var(--bot-panel-width);
   min-height: 0;
-  border-left: 1px solid var(--border);
-  background: var(--color-bg-page);
+  border-left: 1px solid var(--border-faint);
+  background: var(--surface-base);
   transition:
     margin-right var(--bot-panel-duration) var(--ease-enter),
     opacity 150ms var(--ease-enter);
@@ -498,7 +492,7 @@
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-menu);
   animation: bot-menu-in 140ms var(--ease-enter);
 }
@@ -717,7 +711,7 @@
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .work-row,
 .work-more {
@@ -754,7 +748,7 @@
   padding: 0;
   overflow: hidden;
   border-radius: 24px;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }
 .work-dialog .dialog-close {
   top: 18px;
@@ -792,7 +786,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .schedule-detail-row {
   display: flex;

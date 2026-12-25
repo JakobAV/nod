@@ -11,7 +11,7 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
 .dialog-overlay {
   position: fixed;
   inset: 0;
-  background: var(--overlay);
+  background: var(--scrim);
   z-index: 50;
   backdrop-filter: blur(3px);
 }
@@ -25,7 +25,7 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
   width: min(490px, calc(100vw - 32px));
   max-height: min(90dvh, calc(var(--dialog-viewport-height) - 24px));
   overflow: auto;
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-dialog);
   border-radius: var(--dialog-radius);

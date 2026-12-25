@@ -8,7 +8,7 @@
   border: 1px solid var(--border-light);
   border-radius: var(--chat-radius);
   color: var(--color-text);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .choice-card {
   box-shadow: var(--shadow-sm);
@@ -111,7 +111,7 @@
   color: var(--color-text-tertiary);
 }
 .action-card-settled .action-card-body .message-text {
-  color: color-mix(in srgb, var(--color-text-tertiary) 82%, var(--color-bg-raised));
+  color: color-mix(in srgb, var(--color-text-tertiary) 82%, var(--surface-raised));
 }
 .choice-card-heading {
   display: flex;
@@ -358,10 +358,10 @@ button.choice-card-row[data-readonly] {
   margin: 0;
 }
 .action-card-settled :is(.action-card-fields, .action-card-content) {
-  color: color-mix(in srgb, var(--color-text-tertiary) 82%, var(--color-bg-raised));
+  color: color-mix(in srgb, var(--color-text-tertiary) 82%, var(--surface-raised));
 }
 .action-card-settled .action-card-fields dt {
-  color: color-mix(in srgb, var(--color-text-tertiary) 62%, var(--color-bg-raised));
+  color: color-mix(in srgb, var(--color-text-tertiary) 62%, var(--surface-raised));
 }
 .action-card button {
   transition: none;

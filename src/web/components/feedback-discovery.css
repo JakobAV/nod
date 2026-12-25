@@ -3,7 +3,7 @@
 }
 
 .feedback-discovery-hint {
-  --hint-background: var(--color-bg-raised);
+  --hint-background: var(--surface-raised);
   --hint-border: var(--border);
   position: relative;
   width: 280px;

@@ -191,7 +191,7 @@
   margin: 0;
   padding: 6px 12px;
   border-radius: var(--radius-full);
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   color: var(--color-text-tertiary);
   font-size: var(--text-control);
 }
@@ -240,7 +240,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   font-size: 13px;
   font-weight: 600;
 }

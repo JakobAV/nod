@@ -106,7 +106,7 @@
 }
 
 .np-stage[data-focus] .np {
-  box-shadow: 0 0 0 200px var(--color-bg-page);
+  box-shadow: 0 0 0 200px var(--surface-base);
 }
 
 .np-stage[data-focus] .chat-top-tools {
@@ -128,7 +128,7 @@
   width: 100%;
   height: 100%;
   color: var(--color-text);
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   font-family:
     Geist,
     system-ui,
@@ -169,7 +169,7 @@
   width: 260px;
   padding: 16px 12px;
   border-right: 1px solid var(--border);
-  background: var(--color-bg-sidebar);
+  background: var(--surface-sunken);
 }
 
 .np .bot-nav {
@@ -756,7 +756,7 @@
   right: 0;
   left: 0;
   height: 48px;
-  background: linear-gradient(transparent, var(--color-bg-page));
+  background: linear-gradient(transparent, var(--surface-base));
   pointer-events: none;
 }
 

@@ -15,7 +15,7 @@
   padding: 0 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   font: inherit;
   font-size: var(--text-control);
@@ -60,7 +60,7 @@
   padding: 0 4px 0 16px;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--focus-halo);
 }
 .ob-chip-input > input {

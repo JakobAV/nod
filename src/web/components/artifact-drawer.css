@@ -9,13 +9,13 @@
   height: 100%;
   overflow: hidden;
   border-left: 1px solid var(--border);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   outline: none;
   animation: artifact-drawer-open 260ms var(--ease-reveal);
 }
 
 :root[data-theme='dark'] .artifact-drawer {
-  --artifact-stage: var(--color-bg-page);
+  --artifact-stage: var(--surface-base);
 }
 
 .artifact-drawer.is-closing {
@@ -258,7 +258,7 @@
 }
 
 .artifact-segmented button[data-pressed] {
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }

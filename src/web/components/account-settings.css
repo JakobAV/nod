@@ -1,7 +1,7 @@
 .dialog-content.settings-dialog {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
-  width: min(1040px, calc(100vw - 48px));
+  width: min(950px, calc(100vw - 48px));
   height: min(820px, calc(var(--dialog-viewport-height) - 48px));
   max-height: none;
   padding: 0;
@@ -19,7 +19,6 @@
   padding: 20px 12px;
   overflow-y: auto;
   border-right: 1px solid var(--border-light);
-  background: var(--color-bg-sidebar);
 }
 .settings-nav ul {
   display: flex;
@@ -241,7 +240,7 @@
   font-weight: 400;
 }
 .settings-segmented .button[data-pressed] {
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }
@@ -280,7 +279,7 @@
   gap: 16px;
   padding: 12px clamp(24px, 4vw, 56px);
   border-top: 1px solid var(--border);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .settings-save-actions {
   display: flex;
@@ -388,7 +387,7 @@
     height: 55px;
     border-bottom: 1px solid var(--border);
     border-radius: 0;
-    background: var(--color-bg-sidebar);
+    background: var(--surface-overlay);
   }
 }
 @media (max-width: 900px) {
@@ -468,7 +467,7 @@
 }
 .voice-reply-options button[data-pressed] {
   color: var(--accent);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
 }
 .voice-library-link {
@@ -583,7 +582,7 @@
   margin: 0;
   padding: 12px 8px 8px;
   color: var(--color-text-tertiary);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   font-size: 12px;
   font-weight: 500;
 }

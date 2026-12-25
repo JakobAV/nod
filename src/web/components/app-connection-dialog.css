@@ -20,7 +20,7 @@
   height: 64px;
   border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .app-connect-route {
   display: flex;

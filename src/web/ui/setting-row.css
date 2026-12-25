@@ -52,7 +52,7 @@
 .setting-row-control svg {
   flex: none;
 }
-@container account-settings (max-width: 560px) {
+@container account-settings (max-width: 480px) {
   .setting-row {
     flex-wrap: wrap;
     gap: 10px 16px;

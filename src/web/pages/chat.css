@@ -170,7 +170,7 @@
   border: 0;
   border-radius: 999px;
   background: var(--color-bg-inverse);
-  box-shadow: 0 0 0 2px var(--color-bg-page);
+  box-shadow: 0 0 0 2px var(--surface-base);
   color: var(--color-text-inverse);
   font-size: 10px;
   font-weight: 600;
@@ -539,7 +539,7 @@
   padding: 3px 8px 3px 6px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   font: inherit;
   font-size: 0.85em;

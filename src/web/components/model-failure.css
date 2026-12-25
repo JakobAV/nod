@@ -60,7 +60,7 @@
   border: 1px solid var(--border-light);
   border-radius: var(--chat-radius);
   color: var(--color-text);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .chat-notice-header {
   display: flex;

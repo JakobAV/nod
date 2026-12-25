@@ -32,7 +32,7 @@ body:has(.composer) .desktop-toasts {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   color: var(--color-text);
   box-shadow: var(--shadow-menu);
   font-size: var(--text-control);
@@ -87,7 +87,7 @@ body:has(.composer) .desktop-toasts {
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   color: var(--color-text);
   box-shadow: var(--shadow-menu);
   font-size: 13px;

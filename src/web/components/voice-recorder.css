@@ -130,7 +130,7 @@
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--menu-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-menu);
 }
 .voice-setup {

@@ -115,7 +115,7 @@ select.input {
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: var(--menu-radius);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   color: var(--color-text);
   box-shadow: var(--shadow-menu);
 }
@@ -216,7 +216,7 @@ select.input {
   left: 10px;
   top: -80px;
   z-index: 99;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   padding: 12px;
 }
 .skip-link:focus {
@@ -328,14 +328,14 @@ select.input {
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }
 .browser-handoff-screen {
   position: relative;
   display: grid;
   place-items: center;
   min-height: 240px;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   outline: none;
 }
 .browser-handoff-screen:has(img:not([hidden])) {
@@ -404,7 +404,7 @@ select.input {
 .browser-handoff-recovery {
   width: 100%;
   padding: 32px 20px;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   color: var(--color-text);
   text-align: center;
 }
@@ -432,7 +432,7 @@ select.input {
 .browser-handoff-overlay {
   position: fixed;
   inset: 0;
-  background: var(--overlay);
+  background: var(--scrim);
   backdrop-filter: blur(3px);
   z-index: 50;
 }
@@ -608,7 +608,7 @@ select.input {
   border: 1px solid var(--border);
   border-radius: var(--control-radius);
   color: var(--accent);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   font-family: inherit;
   font-size: var(--text-control);
   font-weight: 500;
@@ -637,7 +637,7 @@ select.input {
   gap: 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   font-size: var(--text-control);
 }
@@ -849,7 +849,7 @@ select.input {
   z-index: 3;
   border: 1px solid var(--border);
   border-radius: 24px;
-  background: var(--color-bg-raised);
+  background: var(--composer-background);
   box-shadow: var(--shadow-composer);
   padding: 12px;
   transition:
@@ -946,10 +946,10 @@ select.input {
   animation: jump-latest-in 160ms ease-out;
 }
 .button.jump-latest:not(.has-unseen) {
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .button.jump-latest:not(.has-unseen):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-text) 6%, var(--color-bg-raised));
+  background: color-mix(in srgb, var(--color-text) 6%, var(--surface-raised));
 }
 .jump-latest.has-unseen {
   border-color: transparent;
@@ -968,18 +968,18 @@ select.input {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    color-mix(in srgb, var(--color-bg-page) 2%, transparent) 10%,
-    color-mix(in srgb, var(--color-bg-page) 7.4%, transparent) 19.1%,
-    color-mix(in srgb, var(--color-bg-page) 15.6%, transparent) 27.4%,
-    color-mix(in srgb, var(--color-bg-page) 25.9%, transparent) 35.3%,
-    color-mix(in srgb, var(--color-bg-page) 37.6%, transparent) 42.7%,
-    color-mix(in srgb, var(--color-bg-page) 50%, transparent) 50%,
-    color-mix(in srgb, var(--color-bg-page) 62.4%, transparent) 57.3%,
-    color-mix(in srgb, var(--color-bg-page) 74.1%, transparent) 64.7%,
-    color-mix(in srgb, var(--color-bg-page) 84.4%, transparent) 72.6%,
-    color-mix(in srgb, var(--color-bg-page) 92.6%, transparent) 80.9%,
-    color-mix(in srgb, var(--color-bg-page) 98%, transparent) 90%,
-    var(--color-bg-page) 100%
+    color-mix(in srgb, var(--surface-base) 2%, transparent) 10%,
+    color-mix(in srgb, var(--surface-base) 7.4%, transparent) 19.1%,
+    color-mix(in srgb, var(--surface-base) 15.6%, transparent) 27.4%,
+    color-mix(in srgb, var(--surface-base) 25.9%, transparent) 35.3%,
+    color-mix(in srgb, var(--surface-base) 37.6%, transparent) 42.7%,
+    color-mix(in srgb, var(--surface-base) 50%, transparent) 50%,
+    color-mix(in srgb, var(--surface-base) 62.4%, transparent) 57.3%,
+    color-mix(in srgb, var(--surface-base) 74.1%, transparent) 64.7%,
+    color-mix(in srgb, var(--surface-base) 84.4%, transparent) 72.6%,
+    color-mix(in srgb, var(--surface-base) 92.6%, transparent) 80.9%,
+    color-mix(in srgb, var(--surface-base) 98%, transparent) 90%,
+    var(--surface-base) 100%
   );
   pointer-events: none;
   z-index: 2;
@@ -1020,7 +1020,7 @@ select.input {
   height: 48px;
 }
 .welcome h2 {
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   padding: 8px 16px;
   border-radius: var(--control-radius);
   font-size: var(--text-title);
@@ -1122,7 +1122,7 @@ select.input {
 .credential-card {
   width: min(440px, 100%);
   border: 1px solid var(--border);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   border-radius: 16px;
   padding: 24px;
   box-shadow: var(--shadow-composer);
@@ -1260,7 +1260,7 @@ select.input {
     padding: 24px;
   }
   .welcome h2 {
-    background: var(--color-bg-page);
+    background: var(--surface-base);
     padding: 8px 16px;
     border-radius: var(--control-radius);
     font-size: 24px;
