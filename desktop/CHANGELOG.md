@@ -2,6 +2,50 @@
 
 Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](https://github.com/n8n-io/nod/releases).
 
+## 0.11.4 - 2026-12-24
+
+### Features
+
+- **models:** Offer GPT-6.3 Astra for OpenAI and ChatGPT. [#2221](https://github.com/n8n-io/nod/pull/2221) (f86bab1)
+- **models:** Load new models for more providers and check daily. [#2493](https://github.com/n8n-io/nod/pull/2493) (94162d0)
+
+### Fixes
+
+- **schedules:** Skip recurring runs while their model connection needs reconnecting. [#2507](https://github.com/n8n-io/nod/pull/2507) (e29fd9d)
+- **web:** Let the phone Nod list scroll to every Nod. [#2508](https://github.com/n8n-io/nod/pull/2508) (073bd6c)
+- **models:** Send the effort level a compatible server publishes when effort is off. [#2501](https://github.com/n8n-io/nod/pull/2501) (752503e)
+- **models:** Stop reporting an updated Claude Code as too old. [#2499](https://github.com/n8n-io/nod/pull/2499) (a070f87)
+- **channels:** Update Baileys to 7.0.2 for status acks and security fixes. [#2226](https://github.com/n8n-io/nod/pull/2226) (2785407)
+- **apps:** Stop a run after five calls to an unknown app action. [#2498](https://github.com/n8n-io/nod/pull/2498) (16db595)
+- **desktop:** Keep Chrome disconnected when the extension updates. [#2497](https://github.com/n8n-io/nod/pull/2497) (6ef1175)
+- **models:** Keep the prompt cache when Nod loads tools through Bifrost. [#2495](https://github.com/n8n-io/nod/pull/2495) (51fe6b5)
+- **workspace:** Let workspace tools read browser downloads and chat attachments. [#2488](https://github.com/n8n-io/nod/pull/2488) (1207301)
+- **chat:** Remove a deleted bot's messages from the chat after /clear. [#2484](https://github.com/n8n-io/nod/pull/2484) (196d090)
+- **models:** Fail over to the backup model when the main model's plan hits its usage limit. [#2485](https://github.com/n8n-io/nod/pull/2485) (4583d2f)
+- **deps:** Update fastify to 5.12.9. [#2486](https://github.com/n8n-io/nod/pull/2486) (3d4cf22)
+- **trust:** Let knowledge catalog reads run without an approval card. [#2487](https://github.com/n8n-io/nod/pull/2487) (80296bc)
+- **tasks:** Show why a task was cancelled. [#2489](https://github.com/n8n-io/nod/pull/2489) (d3a9534)
+- **desktop:** Ship the Chrome extension inside the app. [#2491](https://github.com/n8n-io/nod/pull/2491) (e83a6ad)
+- **models:** Load new Claude, Gemini and OpenAI models from pi.dev. [#2492](https://github.com/n8n-io/nod/pull/2492) (455c533)
+
+<details>
+<summary>Maintenance (2 changes)</summary>
+
+- **deps:** Update Pi to 1.11.0. [#2509](https://github.com/n8n-io/nod/pull/2509) (9c19f60)
+- **desktop:** Wait for the Chrome hello before checking the profile name. [#2510](https://github.com/n8n-io/nod/pull/2510) (d1947f4)
+
+</details>
+
+[Full changelog](https://github.com/n8n-io/nod/compare/nod-v0.11.3...e29fd9dbc0dfc6da39341431887ec3ba00422f09)
+
+<details>
+<summary>Build details</summary>
+
+Source: `e29fd9dbc0dfc6da39341431887ec3ba00422f09`
+Previous release: `nod-v0.11.3`
+
+</details>
+
 ## 0.11.3 - 2026-12-23
 
 ### Features

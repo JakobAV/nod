@@ -7355,17 +7355,27 @@ process.stdin.once('data', () => console.log(${JSON.stringify(
       .update(JSON.stringify(await selected!.read()))
       .digest('hex');
     const failure = { credentialTag, reason: 'Synthetic key rejected.', failures: 1 };
-    const pause = (status: string) =>
+    const pause = (status: string, retryAt = Date.now() + 60_000) =>
       f.database.query('UPDATE model_connections SET status=$2, request_failures=$3 WHERE id=$1', [
         local,
         status,
-        JSON.stringify({ 'fixture-local': { ...failure, retryAt: Date.now() + 60_000 } }),
+        JSON.stringify({ 'fixture-local': { ...failure, retryAt } }),
       ]);
     const schedule = { kind: 'schedule' as const };
     await pause('reconnect');
     const broken = await f.create(ownerId, backend);
     assert.equal(broken.paused(schedule), true);
     await assert.rejects(broken.candidates(), /OpenAI-compatible connection/);
+    await pause('reconnect', Date.now() - 1);
+    const expired = await f.create(ownerId, backend);
+    assert.equal(expired.paused(schedule), true);
+    assert.equal(
+      expired.paused({
+        kind: 'schedule',
+        schedule: { connectionId: local, modelId: 'fixture-local', effort: 'off' },
+      }),
+      true,
+    );
     await pause('connected');
     assert.equal((await f.create(ownerId, backend)).paused(schedule), false);
     await f.database.query("UPDATE model_connections SET request_failures='{}' WHERE id=$1", [
