@@ -37,33 +37,34 @@ The build can load a sheet in any order once several components import it. Put e
 
 The palette lives in [`src/web/theme.css`](https://github.com/n8n-io/nod/blob/main/src/web/theme.css). Page styles use its variables. Don't add page-specific colors.
 
-| Role                 | Variable                    | Light                    | Dark                  |
-| -------------------- | --------------------------- | ------------------------ | --------------------- |
-| Page                 | `--color-bg-page`           | #fdfdfd                  | `--black` (#191919)   |
-| Sidebar              | `--color-bg-sidebar`        | `--gray-10` (#f8f8f8)    | #1f1f1f               |
-| Cards, panels        | `--color-bg-raised`         | `--gray-0` (#fff)        | `--gray-90` (#242424) |
-| Menus, dialogs       | `--color-bg-overlay`        | `--gray-0` (#fff)        | `--gray-85` (#353535) |
-| Quiet fill           | `--color-bg-subtle`         | `--gray-15` (#f1f1f1)    | `--gray-90` (#242424) |
-| Strong fill, inset   | `--color-bg-strong`         | `--gray-20` (#eaeaea)    | `--gray-85` (#353535) |
-| Inverse fill         | `--color-bg-inverse`        | `--color-text`           | `--color-text`        |
-| Main text            | `--color-text`              | `--black`                | `--white`             |
-| Secondary text       | `--color-text-secondary`    | `--gray-80` (#464646)    | `--gray-30` (#d6d6d6) |
-| Tertiary text        | `--color-text-tertiary`     | `--gray-70` (#676767)    | `--gray-40` (#bfbfbf) |
-| Placeholder text     | `--color-text-placeholder`  | `--gray-60` (#868686)    | `--gray-50` (#a4a4a4) |
-| Text on inverse fill | `--color-text-inverse`      | `--color-bg-page`        | `--color-bg-page`     |
-| Border base          | `--color-base`              | `--black`                | `--white`             |
-| Control outline      | `--color-border`            | 24% base                 | 24% base              |
-| Divider, card edge   | `--color-border-secondary`  | 12% base                 | 12% base              |
-| Quiet card edge      | `--color-border-tertiary`   | 8% base                  | 8% base               |
-| Faintest line        | `--color-border-quaternary` | 6% base                  | 6% base               |
-| Primary action       | `--primary`                 | `--brand-pink` (#ff91ac) | `--brand-pink`        |
-| Text on primary      | `--primary-foreground`      | `--black`                | `--black`             |
-| Selected surface     | `--accent-soft`             | `--pink-10` (#ffe8ec)    | `--pink-80` (#5a0026) |
-| Link and focus       | `--link`, `--ring`          | `--pink-70` (#87003c)    | `--brand-pink`        |
-| Sent message         | `--chat-sent`               | `--pink-20` (#ffd0d9)    | `--pink-80`           |
-| Text on sent message | `--chat-sent-foreground`    | `--black`                | `--white`             |
+| Role                 | Variable                   | Light                    | Dark                  |
+| -------------------- | -------------------------- | ------------------------ | --------------------- |
+| Page                 | `--color-bg-page`          | #fdfdfd                  | `--black` (#191919)   |
+| Sidebar              | `--color-bg-sidebar`       | `--gray-10` (#f8f8f8)    | #1f1f1f               |
+| Cards, panels        | `--color-bg-raised`        | `--gray-0` (#fff)        | `--gray-90` (#242424) |
+| Menus, dialogs       | `--color-bg-overlay`       | `--gray-0` (#fff)        | `--gray-85` (#353535) |
+| Quiet fill           | `--color-bg-subtle`        | `--gray-15` (#f1f1f1)    | `--gray-90` (#242424) |
+| Strong fill, inset   | `--color-bg-strong`        | `--gray-20` (#eaeaea)    | `--gray-85` (#353535) |
+| Inverse fill         | `--color-bg-inverse`       | `--color-text`           | `--color-text`        |
+| Main text            | `--color-text`             | `--black`                | `--white`             |
+| Secondary text       | `--color-text-secondary`   | `--gray-80` (#464646)    | `--gray-30` (#d6d6d6) |
+| Tertiary text        | `--color-text-tertiary`    | `--gray-70` (#676767)    | `--gray-40` (#bfbfbf) |
+| Placeholder text     | `--color-text-placeholder` | `--gray-60` (#868686)    | `--gray-50` (#a4a4a4) |
+| Text on inverse fill | `--color-text-inverse`     | `--color-bg-page`        | `--color-bg-page`     |
+| Border base          | `--base`                   | `--black`                | `--white`             |
+| Checkbox, radio edge | `--border-active`          | 50% base                 | 50% base              |
+| Field, card on hover | `--border-strong`          | 20% base                 | 20% base              |
+| Field, card, divider | `--border`                 | 12% base                 | 12% base              |
+| Quiet card edge      | `--border-light`           | 8% base                  | 8% base               |
+| Faintest line        | `--border-faint`           | 5% base                  | 5% base               |
+| Primary action       | `--primary`                | `--brand-pink` (#ff91ac) | `--brand-pink`        |
+| Text on primary      | `--primary-foreground`     | `--black`                | `--black`             |
+| Selected surface     | `--accent-soft`            | `--pink-10` (#ffe8ec)    | `--pink-80` (#5a0026) |
+| Link and focus       | `--link`, `--ring`         | `--pink-70` (#87003c)    | `--brand-pink`        |
+| Sent message         | `--chat-sent`              | `--pink-20` (#ffd0d9)    | `--pink-80`           |
+| Text on sent message | `--chat-sent-foreground`   | `--black`                | `--white`             |
 
-Borders mix `--color-base` with transparency, so the same border reads correctly on the page, raised panels and dialogs. Pick a border by strength and don't write a gray step for a line.
+Borders mix `--base` with transparency, so the same border reads correctly on the page, raised panels and dialogs. Pick a border by strength and don't write a gray step for a line.
 
 In a bot's chat, `.app-shell` carries `data-tone` with its 3D avatar's color, and `src/web/tones.css` derives the accent, link, primary, sent-bubble, selection, focus and pink chart variables from it, while the page and background colors stay neutral. So a chat element follows the bot's color only if it uses these variables: never write `--brand-pink`, a `--pink-*` step or a pink hex in chat UI. Color text and icons with `--accent` or `--link`, not `--primary`, which is a fill and is too light for text in several avatar colors.
 
@@ -73,8 +74,8 @@ Use black text on brand pink. Brand pink text doesn't have enough contrast on a 
 | ----------------------------------------------- | ---------------- |
 | Body text                                       | 7:1              |
 | Small text, placeholders, links and status text | 4.5:1            |
-| Essential control boundaries and focus          | 3:1              |
-| Dividers                                        | Can be softer    |
+| Checkbox and radio edges, and focus             | 3:1              |
+| Field and card edges, and dividers              | Can be softer    |
 
 Success (`--success`), warning (`--warning`), error (`--error`) and information (`--info`) are product states, each with a `-soft` background. Always pair them with an icon or text.
 
@@ -124,15 +125,15 @@ Leave 8 px before a file preview that follows reply text or an action card in th
 
 An icon's `size` takes a name, not a number. The names live in `src/web/ui/icon-scale.ts`, and service and model logos use them too.
 
-| Size  | Pixels | Use for                                                                                                      |
-| ----- | ------ | ------------------------------------------------------------------------------------------------------------ |
-| `xs`  | 12     | Marks inside a small control or a line of small text                                                         |
-| `sm`  | 14     | Carets, inline details and compact rows                                                                      |
-| `nav` | 16     | Links in the app sidebar and the Settings sidebar, message buttons, and edit icons in Settings and schedules |
-| `md`  | 20     | Buttons, menus, rows and card headings. The default, so leave `size` out                                     |
-| `lg`  | 24     | Service logos and attachments                                                                                |
-| `xl`  | 32     | Empty states and file previews                                                                               |
-| `2xl` | 48     | One large mark, such as a finished setup                                                                     |
+| Size  | Pixels | Use for                                                                                                                      |
+| ----- | ------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `xs`  | 12     | Marks inside a small control or a line of small text                                                                         |
+| `sm`  | 14     | Carets, inline details and compact rows                                                                                      |
+| `nav` | 16     | Links in the app sidebar and the Settings sidebar, chat header and message buttons, and edit icons in Settings and schedules |
+| `md`  | 20     | Buttons, menus, rows and card headings. The default, so leave `size` out                                                     |
+| `lg`  | 24     | Service logos and attachments                                                                                                |
+| `xl`  | 32     | Empty states and file previews                                                                                               |
+| `2xl` | 48     | One large mark, such as a finished setup                                                                                     |
 
 Icons have one weight. A Nod icon is a line 1.25 wide in its 16 by 16 box, set by `nodIcon` in `src/web/ui/core-icons.tsx`. The Phosphor drawings are in `src/web/ui/phosphor-icons.ts`.
 
@@ -206,7 +207,7 @@ flowchart TD
 ```
 
 - Run `pnpm run check:ui` to verify that every component in `src/web` imports the CSS classes and `@keyframes` it uses along its lazy-load paths and has no conflicting selectors across independent stylesheets.
-- Run `pnpm style-guide`, or open `/style-guide.html` while `pnpm dev` runs, to see the colour tokens and every shared component with its variants and its hover, focus, pressed and disabled states, in light and dark. The style guide lives in `src/web/style-guide` and uses made-up data. Add a component or variant there when you add one to `src/web/ui`. Production builds only include `index.html`, `chat.html` and `access.html`, so the style guide never ships.
+- Run `pnpm style-guide`, or open `/style-guide.html` while `pnpm dev` runs, to see the colour tokens, each border on each surface, and every shared component with its variants and its hover, focus, pressed and disabled states, in light and dark. The style guide lives in `src/web/style-guide` and uses made-up data. Each of its pages has its own file, and `parts.tsx` lists the pages and their sections. Add a component or variant there when you add one to `src/web/ui`. Production builds only include `index.html`, `chat.html` and `access.html`, so the style guide never ships.
 - Check light and dark themes at desktop and phone sizes.
 - Open menus and dialogs. Check selected tabs, keyboard focus, disabled controls, long text, tables and errors.
 - Check empty and populated states.

@@ -45,7 +45,7 @@
   --primary-hover: oklch(0.9 calc(var(--tone-c) * 0.5) var(--tone-h));
   --primary-pressed: oklch(0.86 calc(var(--tone-c) * 0.6) var(--tone-h));
   --chat-sent: oklch(0.9 calc(var(--tone-c) * 0.45) var(--tone-h));
-  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--color-border-secondary));
+  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--border));
   --focus-halo: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
   --selection: var(--chat-sent);
   --chart-1: var(--primary);

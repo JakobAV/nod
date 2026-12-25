@@ -13,7 +13,7 @@
 }
 .screen-preview,
 .screen-empty {
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
   background: var(--color-bg-raised);
 }

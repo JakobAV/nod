@@ -22,7 +22,7 @@
   height: 42px;
   padding: 3px 4px 3px 8px;
   gap: 1px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: var(--input-radius);
   background: var(--input-background);
   transition:
@@ -30,7 +30,7 @@
     box-shadow 120ms ease;
 }
 .settings-time-control:hover:not([data-disabled]) {
-  border-color: var(--input-hover);
+  border-color: var(--border-strong);
 }
 .settings-time-control:focus-within:not([data-disabled]),
 .settings-time-control[data-open]:not([data-disabled]) {

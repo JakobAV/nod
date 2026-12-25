@@ -23,7 +23,7 @@
 .attachment-inline-video {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
   background: var(--color-bg-subtle);
 }
@@ -93,7 +93,7 @@
   height: 145px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
   background: var(--color-bg-subtle);
   cursor: zoom-in;

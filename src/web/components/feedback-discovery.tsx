@@ -38,7 +38,7 @@ export function FeedbackLauncher({
           onFeedback();
         }}
       >
-        <BugIcon aria-hidden="true" />
+        <BugIcon size="nav" aria-hidden="true" />
       </Button>
       <Popover.Root
         open={shown}

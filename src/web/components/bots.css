@@ -18,7 +18,7 @@
   min-height: 0;
   padding: 16px 12px;
   padding-left: max(12px, env(safe-area-inset-left, 0px));
-  border-right: 0.5px solid var(--color-border-secondary);
+  border-right: 0.5px solid var(--border);
   background: var(--color-bg-sidebar);
   overflow-y: auto;
   transition:
@@ -170,7 +170,7 @@
 .bot-divider {
   margin: 6px 10px;
   border: 0;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .bot-list {
   display: flex;
@@ -317,7 +317,7 @@
   max-width: min(420px, calc(100% - 180px));
   height: 44px;
   padding: 0 16px 0 10px;
-  border: 1px solid var(--color-border-tertiary);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius-full);
   background: var(--glass);
   box-shadow:
@@ -358,7 +358,7 @@
   gap: var(--chat-action-gap);
   height: 44px;
   padding: 0 5px;
-  border: 1px solid var(--color-border-tertiary);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius-full);
   background: var(--glass);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -389,7 +389,7 @@
   flex-direction: column;
   width: var(--bot-panel-width);
   min-height: 0;
-  border-left: 1px solid var(--color-border-secondary);
+  border-left: 1px solid var(--border);
   background: var(--color-bg-page);
   transition:
     margin-right var(--bot-panel-duration) var(--ease-enter),
@@ -496,7 +496,7 @@
   min-width: 180px;
   max-width: 280px;
   padding: 4px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--color-bg-raised);
   box-shadow: var(--shadow-menu);
@@ -589,7 +589,7 @@
       max(16px, env(safe-area-inset-left, 0px));
     overflow: visible;
     border-right: 0;
-    border-bottom: 1px solid var(--color-border-secondary);
+    border-bottom: 1px solid var(--border);
   }
   .bot-nav {
     flex-direction: row;
@@ -715,7 +715,7 @@
   flex-direction: column;
   gap: 2px;
   padding: 4px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--color-bg-raised);
 }
@@ -790,7 +790,7 @@
 }
 .schedule-detail-card {
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--color-bg-raised);
 }
@@ -801,7 +801,7 @@
   gap: 12px;
   min-height: 48px;
   padding: 6px 16px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 .schedule-detail-row > span:first-child {
   color: var(--color-text-tertiary);

@@ -65,7 +65,7 @@
 
 .trace-tabs {
   padding: 0 12px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 
 .trace-body {
@@ -212,7 +212,7 @@
 
 .trace-message {
   padding: 10px 0;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 
 .trace-message > summary {
@@ -240,7 +240,7 @@
 .trace-message.is-system,
 .trace-message.is-toolResult {
   padding-left: 12px;
-  border-left: 2px solid var(--color-border-secondary);
+  border-left: 2px solid var(--border);
 }
 
 .trace-text {
@@ -266,7 +266,7 @@
 .trace-json .trace-json {
   margin: 2px 0 4px 5px;
   padding-left: 12px;
-  border-left: 1px solid var(--color-border-secondary);
+  border-left: 1px solid var(--border);
 }
 
 .trace-json-row {
@@ -301,7 +301,7 @@
 
 .trace-tool {
   padding: 8px 0;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 
 .trace-tool summary {

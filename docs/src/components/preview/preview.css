@@ -168,7 +168,7 @@
   flex-direction: column;
   width: 260px;
   padding: 16px 12px;
-  border-right: 1px solid var(--color-border-secondary);
+  border-right: 1px solid var(--border);
   background: var(--color-bg-sidebar);
 }
 
@@ -183,7 +183,7 @@
 .np .bot-divider {
   margin: 6px 10px;
   border: 0;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 
 .np .bot-list {
@@ -362,7 +362,7 @@
   max-width: min(420px, 100% - 180px);
   height: 44px;
   padding: 0 16px 0 10px;
-  border: 1px solid color-mix(in srgb, var(--color-border-secondary) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   border-radius: var(--radius-full);
   background: rgb(255 255 255 / 0.94);
   box-shadow:
@@ -388,7 +388,7 @@
   gap: var(--chat-action-gap);
   height: 44px;
   padding: 0 5px;
-  border: 1px solid color-mix(in srgb, var(--color-border-secondary) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   border-radius: var(--radius-full);
   background: rgb(255 255 255 / 0.94);
 }
@@ -478,7 +478,7 @@
   content: '';
   flex: 1 1 0%;
   height: 1px;
-  background: var(--color-border-secondary);
+  background: var(--border);
 }
 
 .np .day-divider span {
@@ -579,7 +579,7 @@
   min-width: 0;
   margin-top: 12px;
   overflow: hidden;
-  border: 1px solid var(--color-border-tertiary);
+  border: 1px solid var(--border-light);
   border-radius: var(--chat-radius);
   color: var(--color-text);
   background: var(--surface);
@@ -622,7 +622,7 @@
   right: 16px;
   left: 16px;
   height: 1px;
-  background: var(--color-border-secondary);
+  background: var(--border);
 }
 
 .np .choice-card-row[data-chosen] {
@@ -638,7 +638,7 @@
   border-radius: 6px;
   color: var(--text-secondary);
   background: var(--color-bg-subtle);
-  box-shadow: inset 0 0 0 1px var(--color-border-secondary);
+  box-shadow: inset 0 0 0 1px var(--border);
   font-size: 12px;
   font-weight: 500;
   transition:
@@ -764,7 +764,7 @@
   position: relative;
   z-index: 3;
   padding: 12px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 24px;
   background: var(--surface);
   box-shadow: var(--shadow-composer);
@@ -927,7 +927,7 @@
   max-width: 100%;
   margin-top: 0;
   overflow: hidden;
-  border: 1px solid var(--color-border-tertiary);
+  border: 1px solid var(--border-light);
   border-radius: 12px;
   background: var(--surface);
   color: var(--color-text);
@@ -937,7 +937,7 @@
   position: relative;
   height: 76px;
   overflow: hidden;
-  border-right: 1px solid var(--color-border-tertiary);
+  border-right: 1px solid var(--border-light);
   background: var(--color-bg-strong);
 }
 

@@ -28,7 +28,7 @@
   gap: 12px;
   min-height: 48px;
   padding: 12px 16px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--input-radius);
   cursor: pointer;
 }
@@ -53,7 +53,7 @@
   width: 18px;
   height: 18px;
   margin: 0;
-  border: 1px solid var(--input-hover);
+  border: 1px solid var(--border-active);
   border-radius: 50%;
   background: var(--color-bg-raised);
 }

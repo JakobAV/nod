@@ -140,7 +140,7 @@
   display: grid;
 }
 .vault-inset:not(.vault-edit-form, .vault-add-form) > * + * {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .vault-add-heading .vault-hero-icon {
   grid-row: 1;

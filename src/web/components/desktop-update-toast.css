@@ -30,7 +30,7 @@ body:has(.composer) .desktop-toasts {
   gap: 12px;
   width: min(360px, calc(100vw - 32px));
   padding: 16px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--color-bg-overlay);
   color: var(--color-text);
@@ -85,7 +85,7 @@ body:has(.composer) .desktop-toasts {
 .desktop-update-card {
   width: min(320px, calc(100vw - 24px));
   padding: 14px 16px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--color-bg-overlay);
   color: var(--color-text);
@@ -117,7 +117,7 @@ body:has(.composer) .desktop-toasts {
 .desktop-update-card-foot {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid var(--color-border-tertiary);
+  border-top: 1px solid var(--border-light);
   font-size: 12px;
   color: var(--color-text-tertiary);
 }

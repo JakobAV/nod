@@ -35,7 +35,7 @@
   padding: 12px 0;
 }
 .app-manage-accounts > .compact-account + .compact-account {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .app-manage-accounts > .compact-account:first-child {
   padding-top: 0;

@@ -6,7 +6,7 @@
   width: 360px;
   max-width: calc(100vw - 32px);
   padding: 18px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 14px;
   color: var(--color-text);
   background: var(--color-bg-raised);

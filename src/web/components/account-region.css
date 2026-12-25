@@ -5,13 +5,13 @@
 .account-region:not(:has(> h3, > .settings-subheading))
   + .account-region:not(:has(> h3, > .settings-subheading)) {
   margin-top: 0;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .account-region > h3,
 .settings-subheading {
   margin: 0 0 4px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 .account-region > h3,
 .settings-subheading > h3 {

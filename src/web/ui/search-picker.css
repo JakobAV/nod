@@ -76,7 +76,7 @@
   background: var(--accent-soft);
 }
 .search-picker-option[data-highlighted] {
-  box-shadow: inset 0 0 0 1px var(--input-hover);
+  box-shadow: inset 0 0 0 1px var(--border-active);
 }
 .search-picker-checkbox {
   display: grid;
@@ -84,7 +84,7 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border-active);
   border-radius: 5px;
   background: var(--input-background);
 }
@@ -111,7 +111,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 4px 0;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 
 @media (max-width: 640px), (pointer: coarse) {

@@ -249,5 +249,5 @@
   pointer-events: none;
 }
 .record-button-progress-track {
-  stroke: var(--color-border-secondary);
+  stroke: var(--border);
 }

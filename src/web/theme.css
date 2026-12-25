@@ -35,11 +35,12 @@
   --color-text-tertiary: var(--gray-70);
   --color-text-placeholder: var(--gray-60);
   --color-text-inverse: var(--color-bg-page);
-  --color-base: var(--black);
-  --color-border: color-mix(in srgb, var(--color-base) 24%, transparent);
-  --color-border-secondary: color-mix(in srgb, var(--color-base) 12%, transparent);
-  --color-border-tertiary: color-mix(in srgb, var(--color-base) 8%, transparent);
-  --color-border-quaternary: color-mix(in srgb, var(--color-base) 6%, transparent);
+  --base: var(--black);
+  --border-active: color-mix(in srgb, var(--base) 50%, transparent);
+  --border-strong: color-mix(in srgb, var(--base) 20%, transparent);
+  --border: color-mix(in srgb, var(--base) 12%, transparent);
+  --border-light: color-mix(in srgb, var(--base) 8%, transparent);
+  --border-faint: color-mix(in srgb, var(--base) 5%, transparent);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23676767' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 5.8L8 10.2L12.4 5.8'/%3E%3C/svg%3E");
   --accent: var(--pink-70);
   --accent-soft: var(--pink-10);
@@ -57,12 +58,11 @@
   --control-foreground: var(--color-text);
   --control-active: var(--gray-20);
   --input-background: var(--color-bg-raised);
-  --input-hover: var(--gray-50);
   --switch-off: var(--gray-25);
   --switch-on-accent: 70%;
   --switch-thumb: var(--white);
   --ring: var(--pink-70);
-  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--color-border-secondary));
+  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--border));
   --focus-halo: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
   --selection: var(--pink-20);
   --dot-grid: var(--gray-30);
@@ -100,7 +100,7 @@
   --shadow-sm: 0 1px 3px var(--shadow-color);
   --shadow-composer: 0 4px 20px color-mix(in srgb, var(--black) 4%, transparent);
   --shadow-composer-focus: 0 4px 20px color-mix(in srgb, var(--black) 8%, transparent);
-  --border-composer-focus: color-mix(in srgb, var(--color-border-secondary), var(--color-text) 8%);
+  --border-composer-focus: color-mix(in srgb, var(--border), var(--color-text) 8%);
   --shadow-menu: 0 12px 32px var(--shadow-overlay), 0 2px 8px var(--shadow-color);
   --shadow-dialog: 0 24px 80px var(--shadow-overlay);
   --control-radius: 8px;
@@ -143,7 +143,7 @@
   --color-text-secondary: var(--gray-30);
   --color-text-tertiary: var(--gray-40);
   --color-text-placeholder: var(--gray-50);
-  --color-base: var(--white);
+  --base: var(--white);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23bfbfbf' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 5.8L8 10.2L12.4 5.8'/%3E%3C/svg%3E");
   --accent: var(--brand-pink);
   --accent-soft: var(--pink-80);
@@ -154,7 +154,6 @@
   --control-hover: color-mix(in srgb, var(--white) 20%, transparent);
   --control-active: color-mix(in srgb, var(--white) 16%, transparent);
   --input-background: var(--black);
-  --input-hover: var(--gray-70);
   --switch-off: var(--gray-60);
   --switch-on-accent: 100%;
   --switch-thumb: var(--black);

@@ -88,7 +88,7 @@
   width: max-content;
   max-width: min(260px, calc(100% - 24px));
   padding: 10px 12px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--color-bg-raised);
   box-shadow: var(--shadow-sm);
@@ -149,7 +149,7 @@
   font-size: 11px;
 }
 .chart-gridline {
-  stroke: var(--color-border-secondary);
+  stroke: var(--border);
   stroke-width: 1;
 }
 .chart-baseline {

@@ -23,7 +23,7 @@
   gap: 1px;
   border-radius: var(--menu-radius);
   background: var(--color-bg-overlay);
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-menu);
 }
 .editor-format-tool {
@@ -40,7 +40,7 @@
 .editor-format-separator {
   height: 17px;
   width: 1px;
-  background: var(--color-border);
+  background: var(--border-strong);
   margin: 0 5px;
 }
 .editor-style-trigger {
@@ -61,7 +61,7 @@
   padding: 5px;
   border-radius: var(--menu-radius);
   background: var(--color-bg-overlay);
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-menu);
 }
 .editor-style-menu button {

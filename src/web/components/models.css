@@ -42,7 +42,7 @@
   gap: 12px;
   min-height: 36px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 .model-service {
   display: flex;
@@ -53,7 +53,7 @@
   padding: 11px 0;
 }
 .model-service + .model-service {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .model-service-identity {
   display: grid;
@@ -123,7 +123,7 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
-  border-block: 1px solid var(--color-border-secondary);
+  border-block: 1px solid var(--border);
   padding-block: 4px;
   margin-top: 12px;
 }
@@ -300,7 +300,7 @@
   overflow-x: hidden;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
-  border-block: 1px solid var(--color-border-secondary);
+  border-block: 1px solid var(--border);
   padding: 4px 2px 8px;
 }
 .model-option-group + .model-option-group {

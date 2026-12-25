@@ -15,7 +15,7 @@
   height: 100vh;
   padding: 20px 16px;
   overflow-y: auto;
-  border-right: 1px solid var(--color-border-secondary);
+  border-right: 1px solid var(--border);
   background: var(--color-bg-sidebar);
 }
 
@@ -23,6 +23,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.gallery-theme {
+  align-self: flex-start;
 }
 
 .gallery-nav ol {
@@ -33,11 +37,15 @@
   list-style: none;
 }
 
+.gallery-nav > ol {
+  gap: 16px;
+}
+
 .gallery-nav a {
   display: block;
   padding: 5px 8px;
   border-radius: 6px;
-  color: var(--color-text-secondary);
+  color: var(--color-text);
   font-size: 13px;
   text-decoration: none;
 }
@@ -45,6 +53,10 @@
 .gallery-nav a:is(:hover, [aria-current]) {
   background: var(--nav-hover);
   color: var(--color-text);
+}
+
+.gallery-nav ol ol a:not(:hover) {
+  color: var(--color-text-tertiary);
 }
 
 .gallery-main {
@@ -138,7 +150,7 @@
 .gallery-icons-groups h2 {
   margin: 0 0 8px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
   font-size: 20px;
 }
 
@@ -190,7 +202,7 @@
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 
 .gallery-section-header h2 {
@@ -295,7 +307,7 @@
 
 .gallery-toggle > button {
   padding: 4px 10px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--control);
   color: var(--control-foreground);
@@ -327,7 +339,7 @@
 .gallery-frame {
   height: 560px;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 10px;
   transform: translateZ(0);
 }
@@ -381,6 +393,29 @@
   white-space: nowrap;
 }
 
+.gallery-surfaces > figure {
+  display: grid;
+  grid-template-columns: 72px repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+}
+
+.gallery-surfaces figcaption {
+  color: var(--color-text);
+}
+
+.gallery-surfaces span {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border: 1px solid;
+  border-radius: 8px;
+}
+
 .gallery-palette {
   display: grid;
   gap: 16px;
@@ -430,7 +465,7 @@
   grid-row: span 2;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 

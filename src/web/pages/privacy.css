@@ -85,7 +85,7 @@
 .privacy-content blockquote {
   margin: 16px 0;
   padding-left: 16px;
-  border-left: 2px solid var(--color-border-secondary);
+  border-left: 2px solid var(--border);
 }
 .privacy-unavailable {
   display: grid;

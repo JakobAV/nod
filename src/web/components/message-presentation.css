@@ -1,12 +1,12 @@
 .message-presentation {
   --presentation-actions-inset: 0px;
-  --color-border-secondary: var(--color-border-tertiary);
+  --border: var(--border-light);
   position: relative;
   container-type: inline-size;
   width: 100%;
   margin: 14px 0 6px;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--chat-radius);
   color: var(--color-text);
   background: var(--color-bg-raised);
@@ -33,7 +33,7 @@
   z-index: 2;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--color-bg-raised);
   box-shadow: var(--shadow-sm);
@@ -85,7 +85,7 @@
   flex: 0 0 auto;
 }
 .presentation-sources {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   padding: 4px 16px;
   color: var(--color-text-tertiary);
   font-size: 12px;
@@ -177,7 +177,7 @@
   min-width: 0;
   overflow: hidden;
   background: var(--color-bg-subtle);
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 .diagram-fit {
   position: relative;
@@ -214,7 +214,7 @@
   height: 84px;
   padding: 8px 10px;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
   color: var(--color-text);
   background: var(--color-bg-raised);
@@ -358,7 +358,7 @@
 .pass-body {
   margin: 0;
   padding: 10px 14px;
-  border: 1px solid var(--color-border-tertiary);
+  border: 1px solid var(--border-light);
   border-radius: var(--chat-radius);
   background: var(--color-bg-raised);
   white-space: pre-wrap;

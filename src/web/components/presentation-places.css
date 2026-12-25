@@ -38,7 +38,7 @@
 .places-layout {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-  border-block: 1px solid var(--color-border-secondary);
+  border-block: 1px solid var(--border);
 }
 .places-map {
   position: relative;
@@ -63,7 +63,7 @@
 .places-plot {
   position: absolute;
   inset: 12px 8px 28px;
-  background-image: radial-gradient(var(--color-border-secondary) 1px, transparent 1px);
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 .place-marker-group {
@@ -74,7 +74,7 @@
 }
 .place-marker-group.is-cluster {
   padding: 4px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 22px;
   background: var(--color-bg-raised);
   box-shadow: var(--shadow-sm);
@@ -89,7 +89,7 @@
   min-width: 36px;
   height: 36px;
   padding: 0 8px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--color-text);
   background: var(--color-bg-raised);
@@ -125,7 +125,7 @@
   max-height: 320px;
   overflow: auto;
   list-style: none;
-  border-inline-start: 1px solid var(--color-border-secondary);
+  border-inline-start: 1px solid var(--border);
   scrollbar-width: thin;
 }
 .places-list li {
@@ -214,7 +214,7 @@
   .places-list {
     max-height: 240px;
     border-inline-start: 0;
-    border-top: 1px solid var(--color-border-secondary);
+    border-top: 1px solid var(--border);
   }
   .place-actions > span {
     flex-basis: 100%;

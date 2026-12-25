@@ -6,7 +6,7 @@
 .flight-option {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--color-bg-raised);
 }
@@ -62,7 +62,7 @@
 }
 .flight-summary-journey + .flight-summary-journey {
   padding-top: 16px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .flight-journey-heading {
   display: flex;
@@ -155,7 +155,7 @@
 .flight-track i {
   height: 1px;
   flex: 1;
-  background: var(--color-border-secondary);
+  background: var(--border);
 }
 .flight-summary-stops {
   display: grid;
@@ -232,7 +232,7 @@
   display: grid;
   gap: 16px;
   padding: 16px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .flight-description {
   margin: 0;
@@ -266,7 +266,7 @@
 }
 .flight-itinerary {
   padding-top: 14px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .flight-endpoints {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -359,7 +359,7 @@
   display: grid;
   gap: 6px;
   padding-top: 12px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   color: var(--color-text-tertiary);
   font-size: 11px;
 }
@@ -399,7 +399,7 @@
   gap: 2px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--color-bg-raised);
   color: var(--color-text-secondary);
@@ -419,7 +419,7 @@
 .seat-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .seat-plan-scroll {
   max-height: 460px;
@@ -435,7 +435,7 @@
 .seat-section + .seat-section {
   margin-top: 28px;
   padding-top: 20px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .seat-section-header {
   position: sticky;
@@ -499,7 +499,7 @@
   padding: 3px;
   color: var(--color-text);
   background: var(--color-bg-raised);
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-bottom-width: 3px;
   border-radius: 7px 7px 10px 10px;
   cursor: pointer;
@@ -576,7 +576,7 @@
   align-items: center;
   gap: 8px 16px;
   padding: 16px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   background: var(--color-bg-raised);
 }
 .seat-inspector-facts {
@@ -630,7 +630,7 @@
 .seat-legend i {
   width: 12px;
   height: 14px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-bottom-width: 2px;
   border-radius: 3px;
 }

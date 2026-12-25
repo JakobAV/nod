@@ -341,7 +341,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--color-border-secondary);
+  background: var(--border);
 }
 .unread-divider > span {
   flex: none;
@@ -537,7 +537,7 @@
   gap: 5px;
   margin: -3px 0;
   padding: 3px 8px 3px 6px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--color-bg-raised);
   color: var(--color-text);
@@ -622,7 +622,7 @@
   width: 16px;
   height: 16px;
   margin-top: 1px;
-  border: 1.5px solid var(--color-border);
+  border: 1.5px solid var(--border-strong);
   border-radius: 50%;
   color: var(--color-text-inverse);
 }

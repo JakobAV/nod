@@ -7,7 +7,7 @@
   padding: 14px 0;
 }
 .setting-row + .setting-row {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .setting-row-text {
   flex: 1;

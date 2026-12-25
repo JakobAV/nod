@@ -39,7 +39,7 @@
 .feedback-diagnostics-preview {
   margin-top: 16px;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--color-bg-raised);
 }
@@ -63,7 +63,7 @@
 .feedback-diagnostics-message {
   min-width: 0;
   padding-left: 12px;
-  border-left: 2px solid var(--color-border-secondary);
+  border-left: 2px solid var(--border);
   font-size: var(--text-control);
   line-height: 1.6;
 }
@@ -88,7 +88,7 @@
   line-height: 1.5;
 }
 .feedback-diagnostics-entry + .feedback-diagnostics-entry {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .feedback-diagnostics summary {
   display: flex;
@@ -177,7 +177,7 @@
 .feedback-diagnostics-footer {
   position: relative;
   padding: 4px 12px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   background: var(--color-bg-subtle);
 }
 .feedback-diagnostics-full > summary {
@@ -286,7 +286,7 @@
   list-style: none;
 }
 .feedback-diagnostics-values > li + li {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   padding-top: 12px;
 }
 .feedback-diagnostics-value {
@@ -304,5 +304,5 @@
 .bug-report-card-summary + .feedback-diagnostics {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid var(--color-border-quaternary);
+  border-top: 1px solid var(--border-faint);
 }

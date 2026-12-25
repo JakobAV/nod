@@ -7,7 +7,7 @@
   position: relative;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--color-bg-raised);
 }
@@ -230,7 +230,7 @@
 }
 .booking-notes {
   padding-top: 12px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .booking-notes ul {
   display: grid;
@@ -263,7 +263,7 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--color-bg-raised);
   color: var(--color-text);
@@ -301,7 +301,7 @@
   display: grid;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .booking-details .booking-notes {
   padding-top: 0;

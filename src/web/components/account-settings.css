@@ -18,7 +18,7 @@
   min-height: 0;
   padding: 20px 12px;
   overflow-y: auto;
-  border-right: 1px solid var(--color-border-tertiary);
+  border-right: 1px solid var(--border-light);
   background: var(--color-bg-sidebar);
 }
 .settings-nav ul {
@@ -32,7 +32,7 @@
 .settings-nav-ruled {
   margin-top: 12px !important;
   padding-top: 12px !important;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .settings-nav-item {
   display: flex;
@@ -169,7 +169,7 @@
 }
 .settings-analytics-id code {
   padding: 6px 10px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--color-bg-subtle);
   color: var(--color-text-secondary);
@@ -279,7 +279,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px clamp(24px, 4vw, 56px);
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   background: var(--color-bg-raised);
 }
 .settings-save-actions {
@@ -319,7 +319,7 @@
   font-size: 13px;
 }
 .settings-change-list > div + div {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .settings-change-list dt {
   font-weight: 500;
@@ -367,7 +367,7 @@
     padding: 10px 12px;
     overflow-x: auto;
     border-right: 0;
-    border-bottom: 1px solid var(--color-border-secondary);
+    border-bottom: 1px solid var(--border);
   }
   .settings-nav ul {
     flex-direction: row;
@@ -376,7 +376,7 @@
     margin: 0 0 0 8px !important;
     padding: 0 0 0 8px !important;
     border-top: 0;
-    border-left: 1px solid var(--color-border-secondary);
+    border-left: 1px solid var(--border);
   }
   .settings-nav-item {
     white-space: nowrap;
@@ -386,7 +386,7 @@
     right: 0;
     width: 52px;
     height: 55px;
-    border-bottom: 1px solid var(--color-border-secondary);
+    border-bottom: 1px solid var(--border);
     border-radius: 0;
     background: var(--color-bg-sidebar);
   }
@@ -574,7 +574,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--color-border-secondary) transparent;
+  scrollbar-color: var(--border) transparent;
 }
 .voice-picker-group {
   position: sticky;
@@ -648,7 +648,7 @@
 }
 .voice-connect-option {
   padding: 20px 0;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 .voice-provider-connection .voice-connect-option {
   border-bottom: 0;

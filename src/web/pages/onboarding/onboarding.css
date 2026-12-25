@@ -46,7 +46,7 @@
   width: 8px;
   height: 8px;
   border-radius: var(--radius-full);
-  background: var(--color-border);
+  background: var(--border-strong);
   transition:
     width 220ms var(--ease-enter),
     background 220ms ease;

@@ -51,7 +51,7 @@
   padding: 12px 16px;
 }
 .card-band + .card-band {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .card-note {
   color: var(--color-text-secondary);
@@ -70,7 +70,7 @@
   gap: 12px;
   min-height: 48px;
   padding: 10px 0;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   background: transparent;
 }
 .card-pick-input .choice-card-badge {
@@ -197,7 +197,7 @@
   padding: 12px 14px 14px;
   background: var(--color-bg-subtle);
   font: inherit;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 12px;
   color: inherit;
   text-align: left;
@@ -221,7 +221,7 @@
   aspect-ratio: 4 / 3;
   object-fit: cover;
   background: var(--color-bg-raised);
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 .card-thumb {
   flex: none;
@@ -230,7 +230,7 @@
   border-radius: 12px;
   object-fit: cover;
   background: var(--color-bg-subtle);
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
 }
 .card-thumb[data-logo] {
   width: 36px;
@@ -289,7 +289,7 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
   margin-left: auto;
 }
 .message-presentation a.card-tile:hover {
-  border-color: var(--gray-50);
+  border-color: var(--border-strong);
   text-decoration: none;
 }
 .card-tile-top {
@@ -378,7 +378,7 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
   list-style: none;
 }
 .card-items > li + li {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .message-presentation .card-row {
   display: flex;
@@ -434,7 +434,7 @@ a.card-row {
   place-items: center;
   flex: 0 0 22px;
   height: 22px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--color-text-tertiary);
   font-size: 11px;
@@ -543,7 +543,7 @@ a.card-row {
   place-items: center;
   flex: 0 0 18px;
   height: 18px;
-  border: 1.5px solid var(--gray-50);
+  border: 1.5px solid var(--border-active);
   border-radius: 50%;
   color: var(--primary-foreground);
 }
@@ -578,7 +578,7 @@ a.card-row {
   border-top: 0;
 }
 .card-items[data-gutter='choice'] > li + li > .card-row-pick {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .card-items[data-gutter='choice'] .card-row {
   padding-inline: 0;
@@ -834,7 +834,7 @@ a.card-row {
 }
 .card-facts:has(> [data-stacked]) > div + div {
   padding-top: 10px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .card-facts > div[data-strong] :is(dt, dd) {
   color: var(--color-text);
@@ -907,7 +907,7 @@ a.card-row {
   flex: none;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--color-text-secondary);
   background: var(--color-bg-raised);
@@ -918,7 +918,7 @@ a.card-row {
 }
 .card-reference-copy:hover {
   color: var(--color-text);
-  border-color: var(--gray-50);
+  border-color: var(--border-strong);
 }
 .card-reference-copy:focus-visible {
   outline: 2px solid var(--ring);
@@ -1039,7 +1039,7 @@ a.card-row {
   width: 100%;
   height: 100%;
   padding: 8px 8px 10px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 14px;
   color: inherit;
   background: var(--color-bg-subtle);
@@ -1121,7 +1121,7 @@ button.card-contender {
   background: var(--color-bg-subtle);
 }
 .card-compare th[data-winner] .card-contender:has(.card-contender-image) {
-  border-color: color-mix(in srgb, var(--primary) 45%, var(--color-border-secondary));
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
 }
 .card-compare th[data-chosen] .card-contender {
   border-color: var(--primary);
@@ -1136,7 +1136,7 @@ button.card-contender {
   color: var(--color-text-tertiary);
 }
 .card-compare tbody tr > * {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .card-cell {
   display: inline;
@@ -1179,7 +1179,7 @@ button.card-contender {
   button.card-row:not([data-choice]):hover .card-title {
     text-decoration: underline;
     text-underline-offset: 3px;
-    text-decoration-color: var(--border-strong, var(--color-border-secondary));
+    text-decoration-color: var(--border);
   }
   :is(a, button).card-row:hover .card-chevron {
     color: var(--color-text);
@@ -1189,10 +1189,10 @@ button.card-contender {
     background: var(--color-bg-subtle);
   }
   .message-presentation button.card-tile:not([aria-disabled]):hover {
-    border-color: var(--gray-50);
+    border-color: var(--border-strong);
   }
   .message-presentation button.card-contender:not([aria-disabled]):hover {
-    border-color: var(--gray-50);
+    border-color: var(--border-strong);
   }
 }
 .card-draft-head strong {

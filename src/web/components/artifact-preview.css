@@ -243,14 +243,14 @@
 .artifact-prose hr {
   margin: 32px 0;
   border: 0;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 
 .artifact-prose .artifact-code {
   flex: none;
   margin: 16px 0;
   padding: 12px 0;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
   background: var(--color-bg-subtle);
 }
@@ -262,7 +262,7 @@
 .artifact-prose-table {
   margin: 16px 0;
   overflow-x: auto;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
 }
 
@@ -275,7 +275,7 @@
 
 .artifact-prose :is(th, td) {
   padding: 8px 12px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
 }
@@ -316,8 +316,8 @@
   height: 32px;
   overflow: hidden;
   padding: 0 12px;
-  border-right: 1px solid var(--color-border-secondary);
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   background: var(--color-bg-raised);
   text-align: left;
   text-overflow: ellipsis;
@@ -368,7 +368,7 @@
   flex: none;
   padding: 8px 12px;
   overflow-x: auto;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 
 .artifact-sheet-toolbar {
@@ -379,7 +379,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
   background: var(--color-bg-subtle);
 }
 
@@ -397,7 +397,7 @@
 .artifact-sheet-error {
   margin: 0;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
   color: var(--color-danger, #c4314b);
   font-size: var(--text-control);
 }
@@ -518,7 +518,7 @@
   border-radius: 6px;
   container-type: inline-size;
   box-shadow:
-    0 0 0 1px var(--color-border-secondary),
+    0 0 0 1px var(--border),
     0 8px 24px var(--shadow-color);
 }
 
@@ -601,7 +601,7 @@
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--color-bg-overlay);
   box-shadow: var(--shadow-menu);
@@ -635,7 +635,7 @@
   width: 1px;
   height: 20px;
   margin: 0 4px;
-  background: var(--color-border-secondary);
+  background: var(--border);
 }
 
 @media (max-width: 640px) {

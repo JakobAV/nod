@@ -49,7 +49,7 @@
 }
 .feedback-category-option {
   padding: 8px 12px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
   background: transparent;
   color: var(--color-text-secondary);
@@ -68,7 +68,7 @@
   opacity: 0.6;
 }
 .feedback-footer {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   padding: 16px 28px;
   display: flex;
   justify-content: space-between;
@@ -95,7 +95,7 @@
 }
 .feedback-composer {
   overflow: hidden;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--input-background);
 }
@@ -160,7 +160,7 @@
   gap: 8px;
   max-width: calc(100vw - 32px);
   padding: 16px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--color-bg-overlay);
   color: var(--color-text);

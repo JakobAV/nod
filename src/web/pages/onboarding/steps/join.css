@@ -14,7 +14,7 @@
   width: min(492px, calc(100% - 44px));
   margin-left: 44px;
   padding: 14px 16px 16px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--color-bg-raised);
 }

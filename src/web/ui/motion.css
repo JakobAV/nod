@@ -21,7 +21,7 @@
   transition: transform 300ms linear;
 }
 .ob-glyph-track {
-  stroke: var(--color-border-secondary);
+  stroke: var(--border);
   stroke-width: 1.5;
 }
 .ob-glyph-trail {

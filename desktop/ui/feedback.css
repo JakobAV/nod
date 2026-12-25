@@ -41,7 +41,7 @@
 }
 
 .startup-feedback textarea {
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
   padding: 10px 12px;
   color: var(--color-text);

@@ -41,7 +41,7 @@ export function ResetChat({ onReset }: { onReset(): Promise<unknown> }) {
             />
           }
         >
-          <ArrowCounterClockwiseIcon />
+          <ArrowCounterClockwiseIcon size="nav" />
         </AlertDialogTrigger>
       </Tooltip>
       <DialogContent className="delete-plan-dialog">
