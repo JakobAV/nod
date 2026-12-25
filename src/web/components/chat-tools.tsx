@@ -6,7 +6,7 @@ import { isEditingTarget, isPrimaryModifier, shortcutLabel } from '../lib/naviga
 import type { Bot } from '../lib/bots';
 import type { ImagePreview } from './attachment-images';
 import { Button, Dialog, DialogContent, DialogTitle, Notice, SearchField } from '../ui/ui';
-import { Search } from '../ui/common-icons';
+import { MagnifyingGlassIcon } from '../ui/common-icons';
 import './chat-tools.css';
 
 export interface SearchItems {
@@ -123,7 +123,7 @@ export function ChatTools({ enabled = true, ...items }: SearchItems & { enabled?
           aria-keyshortcuts={desktop ? `${mac ? 'Meta' : 'Control'}+F` : undefined}
           onClick={() => open('find')}
         >
-          <Search size={16} />
+          <MagnifyingGlassIcon />
         </Button>
       </span>
       <Dialog

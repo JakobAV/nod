@@ -69,9 +69,6 @@ code,
 pre {
   font-family: var(--font-mono);
 }
-svg.lucide {
-  stroke-width: 2;
-}
 button svg,
 a svg {
   flex-shrink: 0;

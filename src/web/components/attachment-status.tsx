@@ -1,4 +1,4 @@
-import { Download } from '../ui/common-icons';
+import { DownloadSimpleIcon } from '../ui/common-icons';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { FileGlyph } from './attachment-glyph';
@@ -15,7 +15,7 @@ export function PreviewUnavailable({
 }) {
   return (
     <div className="artifact-empty" role="status">
-      <FileGlyph name={item.name} mimeType={item.mimeType ?? ''} size={32} />
+      <FileGlyph name={item.name} mimeType={item.mimeType ?? ''} size="xl" />
       <span>{message}</span>
       {item.downloadUrl && ownedArtifactUrl(item.downloadUrl) && (
         <Button
@@ -23,7 +23,7 @@ export function PreviewUnavailable({
           size="sm"
           render={<a href={item.downloadUrl} download={item.name} />}
         >
-          <Download size={16} aria-hidden="true" />
+          <DownloadSimpleIcon aria-hidden="true" />
           Download
         </Button>
       )}

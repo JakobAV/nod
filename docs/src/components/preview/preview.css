@@ -997,6 +997,11 @@
   background: #e7f4ec;
 }
 
+.np .np-artifact-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
 .np .np-artifact-text {
   display: flex;
   flex-direction: column;

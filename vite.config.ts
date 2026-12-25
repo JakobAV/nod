@@ -194,7 +194,7 @@ export default defineConfig(({ mode }) => {
                   { name: 'editor', test: /[\\/]web[\\/]lib[\\/]composer-editor\.ts$/ },
                   {
                     name: 'controls',
-                    test: /[\\/]web[\\/]ui[\\/](?:ui\.tsx|icon-drawings\.ts)$/,
+                    test: /[\\/]web[\\/]ui[\\/]ui\.tsx$/,
                   },
                   {
                     name: 'file-controls',
@@ -222,7 +222,7 @@ export default defineConfig(({ mode }) => {
                 ],
               },
             },
-        treeshake: { manualPureFunctions: ['n8nIcon', 'lucideIcon'] },
+        treeshake: { manualPureFunctions: ['phosphorIcon', 'nodIcon'] },
       },
     },
   };

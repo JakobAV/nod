@@ -114,17 +114,37 @@ Leave 8 px before a file preview that follows reply text or an action card in th
 
 ## Icons and brand details
 
-| Item               | Rule                                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Icon set           | [n8n icons](https://n8n-icons.vercel.app/) from `src/web/ui/icons.tsx`; Lucide only where the set has no icon yet                     |
-| Icon sizes         | The 12 px drawing at 14 px and below, the 16 px drawing up to 18 px, scaled to 28 px for sidebar navigation; page titles have no icon |
-| Icon style         | Outline by default, Solid for the selected navigation item; neutral color, pink for selected navigation, state colors on status icons |
-| Connected services | Logos keep their official colors                                                                                                      |
-| Dot grid           | 24 px, only on the sign-in story and the empty conversation. Never in messages, tables, forms, app lists or Settings.                 |
+| Item               | Rule                                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Icon set           | Nod's own icons, and a few copied from [Phosphor](https://phosphoricons.com) for n8n workflows. All come from `src/web/ui/icons.tsx` with Phosphor's names, such as `TrashIcon` |
+| Icon sizes         | Only the named sizes below. Page titles have no icon                                                                                                                            |
+| Icon style         | Outline, with no fills; neutral color, pink for selected navigation, state colors on status icons                                                                               |
+| Connected services | Logos keep their official colors                                                                                                                                                |
+| Dot grid           | 24 px, only on the sign-in story and the empty conversation. Never in messages, tables, forms, app lists or Settings.                                                           |
+
+An icon's `size` takes a name, not a number. The names live in `src/web/ui/icon-scale.ts`, and service and model logos use them too.
+
+| Size  | Pixels | Use for                                                                                                      |
+| ----- | ------ | ------------------------------------------------------------------------------------------------------------ |
+| `xs`  | 12     | Marks inside a small control or a line of small text                                                         |
+| `sm`  | 14     | Carets, inline details and compact rows                                                                      |
+| `nav` | 16     | Links in the app sidebar and the Settings sidebar, message buttons, and edit icons in Settings and schedules |
+| `md`  | 20     | Buttons, menus, rows and card headings. The default, so leave `size` out                                     |
+| `lg`  | 24     | Service logos and attachments                                                                                |
+| `xl`  | 32     | Empty states and file previews                                                                               |
+| `2xl` | 48     | One large mark, such as a finished setup                                                                     |
+
+Icons have one weight. A Nod icon is a line 1.25 wide in its 16 by 16 box, set by `nodIcon` in `src/web/ui/core-icons.tsx`. The Phosphor drawings are in `src/web/ui/phosphor-icons.ts`.
+
+Leave an icon out when the words beside it say the same thing, such as **Run now**, **Connected** or **Sending…**. Keep one on a button without text, on a warning, on the steps of a task and while a page loads. Files share one icon, because their name or type is shown next to it; only n8n workflows have their own.
+
+Don't set an icon's width, height or stroke in CSS. To add a Nod icon, put its path, drawn in a 16 by 16 box, in `src/web/ui/nod-icons.ts` and wrap it with `nodIcon` in `src/web/ui/icons.tsx`. Don't install an icon package; `pnpm lint` fails when a file imports Phosphor or Lucide. The Icons page of the style guide, opened with `pnpm style-guide`, shows every icon, with a slider for the size and each name on hover. It lists the drawn icons under Nod. The n8n workflows group lists every icon the workflow preview and workflow files use, and an icon that is also used elsewhere appears under Nod too. The logo shown for a model provider without its own is `public/logos/server.svg`. Icons for workflow nodes are set in `src/web/components/n8n-node-icons.ts`.
+
+The landing page uses n8n icons instead, except in its scripted copies of the app. Those show Nod icons from their own files in `docs/src/assets/preview/icons`, so update the file there when you change the same icon in the app.
 
 Don't show a construction grid. Keep the existing reduced-motion behaviour. The brand guide doesn't define motion for product interfaces yet.
 
-The sidebar is 96 px wide when collapsed and 224 px when expanded. Keep its 44 px Nod mark and navigation icons the same size and position through the width transition. Chat message actions and composer controls share 32 px targets and 4 px gaps.
+The sidebar is 96 px wide when collapsed and 224 px when expanded. Keep its 44 px Nod mark and navigation icons the same size and position through the width transition. Composer and chat header controls have 32 px targets, and the buttons shown when you point at a message have 28 px targets. All use 4 px gaps.
 
 The sidebar toggle sits at the middle of its divider. Its rounded panel outline has a wider sidebar pane when open and a narrow inset when closed. Keep a 44 × 44 px target around the 32 × 32 px circular face. Reveal it near the edge after 120 ms, wait 300 ms before hiding it, and keep it visible through the sidebar transition. Keyboard focus and touch keep it available; reduced motion removes the animation and delays.
 

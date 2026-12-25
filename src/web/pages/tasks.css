@@ -67,7 +67,7 @@
 }
 .schedule-row-main {
   display: grid;
-  grid-template-columns: minmax(44px, auto) minmax(160px, 1fr) fit-content(220px) auto 16px;
+  grid-template-columns: minmax(44px, auto) minmax(160px, 1fr) fit-content(220px) auto 20px;
   align-items: center;
   gap: 12px;
   min-height: 72px;
@@ -122,7 +122,7 @@
   white-space: nowrap;
 }
 .schedule-row-when .task-status {
-  padding: 1px 10px 1px 6px;
+  padding-block: 1px;
   font-size: 12px;
 }
 .schedule-row-model {
@@ -283,7 +283,7 @@
 }
 .schedule-run-line > .task-status,
 .schedule-run-detail-heading > .task-status {
-  padding: 1px 10px 1px 6px;
+  padding-block: 1px;
   font-size: 12px;
 }
 .schedule-run-preview {
@@ -330,12 +330,15 @@
   flex-shrink: 0;
   align-items: center;
   gap: 4px;
-  padding: 4px 12px 4px 8px;
+  padding: 4px 12px;
   border-radius: var(--radius-full);
   background: var(--control);
   color: var(--color-text-secondary);
   font-size: var(--text-control);
   font-weight: 500;
+}
+.task-status:has(svg) {
+  padding-left: 8px;
 }
 button.task-status {
   border: 0;
@@ -544,9 +547,6 @@ button.task-status[data-status='needs_you']:hover,
   color: var(--task-tone);
 }
 .task-preview-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0;
   color: var(--color-text-tertiary);
   font-size: var(--text-control);
@@ -566,7 +566,6 @@ button.task-status[data-status='needs_you']:hover,
   padding: 20px 24px 24px;
 }
 
-.task-preview-meta > svg,
 .task-preview-steps svg {
   flex-shrink: 0;
 }

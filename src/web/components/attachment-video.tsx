@@ -3,12 +3,10 @@ import type { ImagePreview } from './attachment-images';
 
 export function AttachmentVideo({
   item,
-  preview = false,
   onMetadata,
   onError,
 }: {
   item: ImagePreview;
-  preview?: boolean;
   onMetadata?(video: HTMLVideoElement): void;
   onError?(): void;
 }) {
@@ -37,14 +35,12 @@ export function AttachmentVideo({
   return (
     <video
       ref={video}
-      controls={!preview}
+      controls
       playsInline
       preload="metadata"
-      muted={preview}
       src={item.url}
-      aria-label={preview ? undefined : item.name}
-      aria-hidden={preview || undefined}
-      tabIndex={preview ? -1 : 0}
+      aria-label={item.name}
+      tabIndex={0}
       onLoadedMetadata={(event) => {
         const element = event.currentTarget;
         if (!started.current && Number.isFinite(element.duration) && element.duration > 0) {

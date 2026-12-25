@@ -16,15 +16,14 @@ import { Progress } from '@base-ui/react/progress';
 import { openingEditor, takeOpening } from '../lib/opening';
 import type { Editor, JSONContent } from '@tiptap/core';
 import {
-  ArrowUp,
-  Paperclip,
-  X,
-  RotateCcw,
-  CornerUpLeft,
-  Square,
-  Mic,
-  LoaderCircle,
-  CircleAlert,
+  ArrowUpIcon,
+  PaperclipIcon,
+  XIcon,
+  ArrowBendUpLeftIcon,
+  StopIcon,
+  MicrophoneIcon,
+  CircleNotchIcon,
+  WarningCircleIcon,
 } from '../ui/common-icons';
 import type { Artifact, Message } from '../../shared/contracts';
 import { fileBytes } from '../../shared/files';
@@ -1052,7 +1051,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       )}
       {replyTo && (
         <div className="reply-context composer-reply">
-          <CornerUpLeft size={16} />
+          <ArrowBendUpLeftIcon />
           {replyPreviewPending ? (
             <span role="status">Checking reply availability…</span>
           ) : retryReplyPreview ? (
@@ -1079,7 +1078,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             aria-label="Cancel reply"
             title="Cancel reply"
           >
-            <X size={16} />
+            <XIcon />
           </Button>
         </div>
       )}
@@ -1198,7 +1197,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                         onClick={() => retryAttachment(item)}
                         aria-label={`Retry ${item.artifact ? 'checking' : 'uploading'} ${item.name}`}
                       >
-                        <RotateCcw size={12} />
                         Retry
                       </button>
                     </Tooltip>
@@ -1210,7 +1208,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                       onClick={() => removeAttachment(item)}
                       aria-label={`Remove ${item.name}`}
                     >
-                      <X size={14} />
+                      <XIcon size="sm" />
                     </button>
                   </Tooltip>
                   {uploading && (
@@ -1278,7 +1276,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 aria-keyshortcuts={mac ? 'Meta+U' : 'Control+U'}
                 onClick={() => fileInput.current?.click()}
               >
-                <Paperclip size={16} />
+                <PaperclipIcon />
               </Button>
             )}
             <MicrophonePicker
@@ -1338,13 +1336,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 }}
               >
                 {audioFailure ? (
-                  <CircleAlert size={18} />
+                  <WarningCircleIcon />
                 ) : recorder.phase === 'recording' ? (
-                  <Square size={14} solid />
+                  <StopIcon size="sm" />
                 ) : recordingPending || (preparingSpeech && audioProgress === undefined) ? (
-                  <LoaderCircle size={18} className="spin" />
+                  <CircleNotchIcon className="spin" />
                 ) : (
-                  <Mic size={18} />
+                  <MicrophoneIcon />
                 )}
                 {preparingSpeech && audioProgress !== undefined && (
                   <svg className="record-button-progress" viewBox="0 0 32 32" aria-hidden="true">
@@ -1377,7 +1375,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   disabled={stopping}
                   onClick={onStop}
                 >
-                  <Square size={16} solid />
+                  <StopIcon />
                 </Button>
               </span>
             )}
@@ -1390,7 +1388,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               aria-label={sendLabel}
               disabled={sendDisabled}
             >
-              {sendingAudio ? <LoaderCircle size={18} className="spin" /> : <ArrowUp size={18} />}
+              {sendingAudio ? <CircleNotchIcon className="spin" /> : <ArrowUpIcon />}
             </Button>
           </div>
         </div>

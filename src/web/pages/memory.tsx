@@ -12,19 +12,17 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  FileArchive,
-  Import,
-  MessageCircle,
-  PenLine,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Undo2,
-  X,
+  CheckIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CopyIcon,
+  TrayArrowDownIcon,
+  ChatCircleIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+  ArrowUUpLeftIcon,
+  XIcon,
 } from '../ui/icons';
 import {
   areaLabels,
@@ -198,7 +196,7 @@ function Sources({
             className="memory-source-link"
             onClick={() => onOpenSource(source.id, source.botId)}
           >
-            <MessageCircle size={14} aria-hidden="true" />
+            <ChatCircleIcon size="sm" aria-hidden="true" />
             View message
           </Button>
         ) : (
@@ -281,7 +279,7 @@ function Back({ onBack, disabled }: { onBack?: () => void; disabled?: boolean })
   const label = useContext(BackLabel);
   return onBack ? (
     <Button variant="ghost" size="sm" className="memory-back" disabled={disabled} onClick={onBack}>
-      <ChevronLeft size={16} aria-hidden="true" />
+      <CaretLeftIcon aria-hidden="true" />
       {label}
     </Button>
   ) : null;
@@ -842,7 +840,7 @@ function SkillDetail({
                 setMode('edit');
               }}
             >
-              <PenLine size={15} aria-hidden="true" />
+              <PencilSimpleIcon size="nav" aria-hidden="true" />
               Edit skill
             </Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => setMode('forget')}>
@@ -855,7 +853,7 @@ function SkillDetail({
                 disabled={busy}
                 onClick={() => void run(() => onRestore(skill.history!.at(-1)!.version))}
               >
-                <Undo2 size={15} aria-hidden="true" />
+                <ArrowUUpLeftIcon aria-hidden="true" />
                 Restore v{skill.history.at(-1)!.version}
               </Button>
             )}
@@ -983,7 +981,7 @@ function AddedSkillDetail({
         <div className="memory-actions">
           {!skill.inUse && (
             <Button size="sm" disabled={busy} onClick={() => void run(onConfirm)}>
-              <Check size={15} aria-hidden="true" />
+              <CheckIcon aria-hidden="true" />
               Use this skill
             </Button>
           )}
@@ -994,12 +992,11 @@ function AddedSkillDetail({
               disabled={busy}
               onClick={() => void run(async () => setUpdate(await check()))}
             >
-              <RefreshCw size={15} aria-hidden="true" />
               Check for update
             </Button>
           )}
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => setForgetting(true)}>
-            <Trash2 size={15} aria-hidden="true" />
+            <TrashIcon aria-hidden="true" />
             Forget skill
           </Button>
         </div>
@@ -1479,9 +1476,9 @@ function ImportNotes({
                                 onClick={() => toggle(note.index)}
                               >
                                 {gone ? (
-                                  <Undo2 size={14} aria-hidden="true" />
+                                  <ArrowUUpLeftIcon size="sm" aria-hidden="true" />
                                 ) : (
-                                  <X size={14} aria-hidden="true" />
+                                  <XIcon size="sm" aria-hidden="true" />
                                 )}
                               </Button>
                             </li>
@@ -1505,11 +1502,7 @@ function ImportNotes({
                     size="sm"
                     onClick={() => void copy()}
                   >
-                    {copied ? (
-                      <Check size={16} aria-hidden="true" />
-                    ) : (
-                      <Copy size={16} aria-hidden="true" />
-                    )}
+                    {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
                     {copied ? 'Copied' : 'Copy prompt'}
                   </Button>
                 </div>
@@ -1942,7 +1935,7 @@ export function Memory({
           formatCalendarDate(item.updated, format)
         )}
       </span>
-      <ChevronRight size={16} aria-hidden="true" className="memory-row-chevron" />
+      <CaretRightIcon aria-hidden="true" className="memory-row-chevron" />
     </button>
   );
 
@@ -1997,7 +1990,7 @@ export function Memory({
             >
               <span className="memory-row-text is-muted">{item.text}</span>
               <span className="memory-row-meta">{reasons[item.reason]}</span>
-              <ChevronRight size={16} aria-hidden="true" className="memory-row-chevron" />
+              <CaretRightIcon aria-hidden="true" className="memory-row-chevron" />
             </button>
           )),
           ...skillArchive.map((item) => (
@@ -2274,7 +2267,7 @@ export function Memory({
           }
         }}
       >
-        <ChevronLeft size={16} aria-hidden="true" />
+        <CaretLeftIcon aria-hidden="true" />
         {inArchive ? 'Nod’s memory' : 'Memory'}
       </Button>
       <div className="memory-title">
@@ -2333,10 +2326,9 @@ export function Memory({
           disabled={locked}
           onClick={() => filter('archive')}
         >
-          <FileArchive size={16} aria-hidden="true" className="memory-row-chevron" />
           <span>Archived</span>
           <span className="memory-row-meta">{formatNumber(counts.archive)}</span>
-          <ChevronRight size={16} aria-hidden="true" className="memory-row-chevron" />
+          <CaretRightIcon aria-hidden="true" className="memory-row-chevron" />
         </button>
       )}
     </>
@@ -2378,11 +2370,11 @@ export function Memory({
                 disabled={locked}
                 onClick={() => setImporting(true)}
               >
-                <Import size={16} aria-hidden="true" />
+                <TrayArrowDownIcon aria-hidden="true" />
                 <span className="memory-bar-label">Import</span>
               </Button>
               <Button size="sm" disabled={locked} onClick={() => setCreating(true)}>
-                <Plus size={16} aria-hidden="true" />
+                <PlusIcon aria-hidden="true" />
                 New skill
               </Button>
             </div>

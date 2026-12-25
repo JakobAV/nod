@@ -6,7 +6,7 @@ import {
   useState,
   type InputHTMLAttributes,
 } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { EyeIcon, EyeSlashIcon } from './core-icons';
 import { Input as InputPrimitive } from '@base-ui/react/input';
 import { clsx as cn } from 'clsx';
 import { Tooltip } from './tooltip';
@@ -57,7 +57,7 @@ export const PasswordInput = forwardRef<
             setVisible((current) => !current);
           }}
         >
-          {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+          {visible ? <EyeSlashIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
         </button>
       </Tooltip>
     </span>

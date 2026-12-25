@@ -49,7 +49,12 @@
   top: 2px;
   right: 12px;
 }
-.presentation-flights .flight-airline-symbol > .presentation-expand,
+.presentation-flights .flight-journey > .presentation-expand {
+  top: 1px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
 .presentation-booking .booking-symbol > .presentation-expand {
   top: 50%;
   left: 50%;

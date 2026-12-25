@@ -1,6 +1,6 @@
 import { Tooltip } from '../ui/tooltip';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ExternalLink } from '../ui/icons';
+import { ArrowSquareOutIcon } from '../ui/icons';
 import { ServiceLogo } from './service-logo';
 import { AppConnectionDialog, type AppSignIn } from './app-connection-dialog';
 import { api, ApiError, errorMessage } from '../lib/api';
@@ -554,7 +554,7 @@ export function AppDiscoveryDialog({
                 className="app-discovery-setup"
                 render={<a href={discovery.setupUrl} target="_blank" rel="noopener noreferrer" />}
               >
-                Open setup guide <ExternalLink size={16} aria-hidden="true" />
+                Open setup guide <ArrowSquareOutIcon aria-hidden="true" />
               </Button>
             )}
           </details>

@@ -3,7 +3,7 @@ import type { ApprovalState, MessageApproval } from '../../shared/contracts';
 import type { AskReason } from '../../shared/trust';
 import { errorMessage } from '../lib/api';
 import { ChoiceBadge, ChoiceCopy } from './choice';
-import { AlertCircle, ArrowDown, Check, LoaderCircle, X } from '../ui/common-icons';
+import { WarningCircleIcon, ArrowDownIcon, CheckIcon, XIcon } from '../ui/common-icons';
 import { ServiceLogo } from './service-logo';
 import { Button } from '../ui/ui';
 import './action-card.css';
@@ -162,9 +162,8 @@ function ApprovalStatus({
 }) {
   return (
     <span className="action-card-status" data-state={state} role="status">
-      {state === 'working' && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-      {state === 'done' && <Check size={16} aria-hidden="true" />}
-      {state === 'declined' && <X size={16} aria-hidden="true" />}
+      {state === 'done' && <CheckIcon aria-hidden="true" />}
+      {state === 'declined' && <XIcon aria-hidden="true" />}
       {state === 'working'
         ? sends
           ? 'Sending…'
@@ -186,7 +185,7 @@ function UncertainNote({ app }: { app: string }) {
   return (
     <div className="action-card-note" role="status">
       <p className="action-card-note-title">
-        <AlertCircle size={16} aria-hidden="true" />
+        <WarningCircleIcon aria-hidden="true" />
         May have run
       </p>
       <p>
@@ -330,7 +329,7 @@ export function ApprovalCard({ approval, disabled = false, onAnswer, children }:
     <ActionCard
       label={approval.app ? `${approval.app}: ${approval.title}` : approval.title}
       title={approval.title}
-      logo={approval.slug ? <ServiceLogo slug={approval.slug} size={20} /> : undefined}
+      logo={approval.slug ? <ServiceLogo slug={approval.slug} size="md" /> : undefined}
       settled={state !== 'pending'}
       footer={
         state === 'pending' ? (
@@ -390,7 +389,7 @@ export function CodeRequestCard() {
         ))}
       </div>
       <p className="code-card-hint">
-        <ArrowDown size={16} aria-hidden="true" />
+        <ArrowDownIcon aria-hidden="true" />
         Send the 3- or 4-digit code from your card by itself in the message box.
       </p>
     </ActionCard>

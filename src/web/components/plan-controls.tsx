@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Toast } from '@base-ui/react/toast';
-import { LoaderCircle, Pencil, Plus } from '../ui/icons';
+import { CircleNotchIcon, PencilSimpleIcon, PlusIcon } from '../ui/icons';
 import type { PhoneOffer, Schedule } from '../../shared/contracts';
 import { Checkbox, Switch } from '../ui/check-controls';
 import {
@@ -277,7 +277,7 @@ function SchedulePicker({
 export function PauseSwitch({ schedule, change }: { schedule: Schedule; change: ScheduleChange }) {
   return (
     <>
-      {change.busy && <LoaderCircle size={16} className="spin" aria-label="Saving" />}
+      {change.busy && <CircleNotchIcon className="spin" aria-label="Saving" />}
       {change.uncertain && (
         <>
           <Button
@@ -344,7 +344,7 @@ export function ScheduleEditor({
           />
         }
       >
-        <Pencil size={16} aria-hidden="true" />
+        <PencilSimpleIcon size="nav" aria-hidden="true" />
         Edit schedule
       </DialogTrigger>
       {editing && (
@@ -951,7 +951,7 @@ export function ScheduleTask({ taskId, onCreated }: { taskId: string; onCreated?
 export function NewPlan({ onAsk }: { onAsk(text: string): void }) {
   return (
     <Button size="sm" onClick={() => onAsk(newPlanPrompt)}>
-      <Plus size={16} aria-hidden="true" />
+      <PlusIcon aria-hidden="true" />
       New schedule
     </Button>
   );

@@ -8,15 +8,6 @@
   padding: 0;
   list-style: none;
 }
-.data-sharing li {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 12px;
-}
-.data-sharing li > .icon {
-  margin-top: 2px;
-  color: var(--color-text-tertiary);
-}
 .data-sharing li p {
   color: var(--color-text-tertiary);
   font-size: var(--text-control);
@@ -50,9 +41,6 @@
   gap: 12px;
 }
 .data-sharing-actions a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   color: var(--link);
   font-size: var(--text-control);
 }

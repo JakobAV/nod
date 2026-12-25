@@ -2,15 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import {
-  ArrowLeft,
-  ArrowRight,
-  Bot,
-  CircleCheck,
-  ExternalLink,
-  Settings,
-  Unlink,
-  UserRound,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowSquareOutIcon,
+  GearIcon,
+  LinkBreakIcon,
 } from '../ui/icons';
+import { NodAvatar } from '../components/bot-avatar';
 import { IntegrationCard } from '../components/integration-card';
 import { TelegramLink, TelegramSetup } from '../components/telegram-setup';
 import {
@@ -69,7 +67,7 @@ function ExternalLinkText({ href, children }: { href: string; children: React.Re
   return (
     <a className="channel-external-link" href={href} target="_blank" rel="noopener noreferrer">
       {children}
-      <ExternalLink size={16} />
+      <ArrowSquareOutIcon />
     </a>
   );
 }
@@ -82,7 +80,7 @@ function TelegramChat({ url }: { url: string }) {
       <div className="channel-chat-actions">
         <Button render={<a href={url} target="_blank" rel="noopener noreferrer" />}>
           Open on this computer
-          <ExternalLink size={16} aria-hidden="true" />
+          <ArrowSquareOutIcon aria-hidden="true" />
         </Button>
         <Collapsible.Trigger render={<Button variant="outline" />}>
           Scan on phone
@@ -326,13 +324,13 @@ function ChannelCard({
             {provider.id === 'telegram' && (needsDelivery || needsPairing) ? (
               <Button variant="outline" size="sm" disabled={busy} onClick={onPair}>
                 {needsDelivery ? 'Retry connection' : 'Finish setup'}
-                <ArrowRight size={16} />
+                <ArrowRightIcon />
               </Button>
             ) : needsDelivery ? (
               <Dialog>
                 <DialogTrigger render={<Button variant="outline" size="sm" disabled={busy} />}>
                   Finish setup
-                  <ArrowRight size={16} />
+                  <ArrowRightIcon />
                 </DialogTrigger>
                 <DialogContent>
                   <DialogTitle>Finish {provider.name} setup</DialogTitle>
@@ -362,7 +360,7 @@ function ChannelCard({
               disabled={busy}
               onClick={onConnect}
             >
-              <Settings size={16} aria-hidden="true" />
+              <GearIcon aria-hidden="true" />
             </Button>
           </div>
         ) : (
@@ -694,9 +692,11 @@ export function Channels() {
                   </DialogTitle>
                 </div>
                 <div className="compact-account" data-analytics-private>
-                  <span className="app-account-avatar" aria-hidden="true">
-                    {editing === 'telegram' ? <Bot size={18} /> : <UserRound size={18} />}
-                  </span>
+                  {editing === 'telegram' && (
+                    <span className="app-account-avatar" aria-hidden="true">
+                      <NodAvatar size="sm" paused />
+                    </span>
+                  )}
                   <div className="compact-account-details">
                     <span className="compact-account-name">
                       {selected?.setup?.accountName ||
@@ -706,10 +706,7 @@ export function Channels() {
                     {selected?.setup?.accountName && selected.setup.accountHandle && (
                       <span className="compact-account-email">{selected.setup.accountHandle}</span>
                     )}
-                    <span className="app-account-status">
-                      <CircleCheck size={12} aria-hidden="true" />
-                      Connected
-                    </span>
+                    <span className="app-account-status">Connected</span>
                   </div>
                   <div className="app-account-actions">
                     <Button
@@ -722,26 +719,21 @@ export function Channels() {
                       disabled={busy}
                       onClick={() => confirmDisconnect(editing!)}
                     >
-                      <Unlink size={16} aria-hidden="true" />
+                      <LinkBreakIcon aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
                 {editing === 'telegram' && (
                   <div className="channel-authorized-account" data-analytics-private>
-                    <span className="app-account-avatar" aria-hidden="true">
-                      <UserRound size={18} />
+                    <span className="channel-identity-label">Allowed account</span>
+                    <span className="compact-account-name">
+                      {telegramSetup?.pairedUser || 'Your Telegram account'}
                     </span>
-                    <div className="compact-account-details">
-                      <span className="channel-identity-label">Allowed account</span>
-                      <span className="compact-account-name">
-                        {telegramSetup?.pairedUser || 'Your Telegram account'}
+                    {telegramSetup?.pairedUsername && (
+                      <span className="compact-account-email">
+                        @{telegramSetup.pairedUsername.replace(/^@/, '')}
                       </span>
-                      {telegramSetup?.pairedUsername && (
-                        <span className="compact-account-email">
-                          @{telegramSetup.pairedUsername.replace(/^@/, '')}
-                        </span>
-                      )}
-                    </div>
+                    )}
                   </div>
                 )}
                 {editing === 'telegram' &&
@@ -890,7 +882,7 @@ export function Channels() {
                       disabled={busy}
                       onClick={() => (step ? setStep((value) => value - 1) : close())}
                     >
-                      {step ? <ArrowLeft size={16} /> : null}
+                      {step ? <ArrowLeftIcon /> : null}
                       {step ? 'Back' : 'Cancel'}
                     </Button>
                     <Button type="submit" disabled={busy}>
@@ -899,7 +891,7 @@ export function Channels() {
                         : step === whatsappSteps.length - 1
                           ? 'Verify and save'
                           : 'Continue'}
-                      {!busy && step < whatsappSteps.length - 1 && <ArrowRight size={16} />}
+                      {!busy && step < whatsappSteps.length - 1 && <ArrowRightIcon />}
                     </Button>
                   </div>
                 </form>

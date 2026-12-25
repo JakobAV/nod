@@ -1,4 +1,4 @@
-import { Monitor } from '../ui/icons';
+import { MonitorIcon } from '../ui/icons';
 import { BrowserScreen } from '../components/browser-screen';
 import { Loading, Notice } from '../ui/ui';
 import { useBrowserState } from '../hooks/use-browser-state';
@@ -10,7 +10,7 @@ export function BrowserWindow() {
     <main className="browser-window">
       <header className="browser-window-heading">
         <div>
-          <Monitor size={24} />
+          <MonitorIcon size="lg" />
           <h1>Workspace browser</h1>
         </div>
       </header>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUp, Mic, Paperclip } from '../ui/common-icons';
+import { ArrowUpIcon, MicrophoneIcon, PaperclipIcon } from '../ui/common-icons';
 import { BrandMark } from './brand';
 import { Skeleton } from '../ui/ui';
 import { readUiPreference } from '../lib/ui-preferences';
@@ -88,13 +88,13 @@ export function ChatSkeleton({
             <div className="composer-left" />
             <div className="composer-right">
               <span className="button button-ghost button-icon">
-                <Paperclip size={16} />
+                <PaperclipIcon />
               </span>
               <span className="button button-ghost button-icon">
-                <Mic size={16} />
+                <MicrophoneIcon />
               </span>
               <span className="button button-icon send-button ghost-send">
-                <ArrowUp size={18} />
+                <ArrowUpIcon />
               </span>
             </div>
           </div>

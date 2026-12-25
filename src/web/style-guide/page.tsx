@@ -40,7 +40,7 @@ import '../components/task-stack.css';
 import '../components/voice-recorder.css';
 import '../components/work-dialog.css';
 import '../pages/tasks.css';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import {
   AlertDialog,
@@ -83,8 +83,16 @@ import { ConnectRow } from '../components/connect-row';
 import { ServiceLogo } from '../components/service-logo';
 import { FileGlyph } from '../components/attachment-glyph';
 import { SetupProgress } from '../components/setup-progress';
-import { ArrowUp } from '../ui/core-icons';
-import { Ellipsis, PenLine, Plus, Search, Settings, Trash2 } from '../ui/common-icons';
+import { IconsPage } from './icons';
+import { ArrowUpIcon } from '../ui/core-icons';
+import {
+  DotsThreeIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  MagnifyingGlassIcon,
+  GearIcon,
+  TrashIcon,
+} from '../ui/common-icons';
 import { taskLabels } from '../../shared/task-status';
 import type { TaskStatus, TurnStatus } from '../../shared/contracts';
 
@@ -170,6 +178,7 @@ const interactiveStates: State[] = ['default', 'hover', 'focus', 'active', 'disa
 const sections = [
   ['tokens', 'Colour tokens'],
   ['brand', 'Brand and motion'],
+  ['icons', 'Icons'],
   ['buttons', 'Button'],
   ['inputs', 'Input and Field'],
   ['search', 'SearchField'],
@@ -196,6 +205,16 @@ const sections = [
   ['connect-row', 'ConnectRow'],
   ['setup-progress', 'SetupProgress'],
 ] as const;
+
+function useHash() {
+  return useSyncExternalStore(
+    (change) => {
+      window.addEventListener('hashchange', change);
+      return () => window.removeEventListener('hashchange', change);
+    },
+    () => window.location.hash.slice(1),
+  );
+}
 
 function Section({
   id,
@@ -437,17 +456,8 @@ const turnStatuses: TurnStatus[] = [
 ];
 const taskStatuses = Object.keys(taskLabels) as TaskStatus[];
 const files = [
-  ['notes.txt', 'text/plain'],
-  ['photo.jpg', 'image/jpeg'],
-  ['voice.mp3', 'audio/mpeg'],
-  ['clip.mp4', 'video/mp4'],
-  ['backup.zip', 'application/zip'],
-  ['budget.csv', 'text/csv'],
-  ['deck.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
-  ['script.ts', 'text/typescript'],
-  ['data.json', 'application/json'],
   ['report.pdf', 'application/pdf'],
-  ['unknown.bin', 'application/octet-stream'],
+  ['workflow.n8n.json', 'application/json'],
 ] as const;
 const pickerOptions = [
   { value: 'europe/helsinki', label: 'Helsinki', keywords: 'finland' },
@@ -468,6 +478,7 @@ const selectOptions = [
   { value: 'weekly', label: 'Every week' },
   { value: 'monthly', label: 'Every month' },
 ] as const;
+
 type Repeat = (typeof selectOptions)[number]['value'];
 
 function SetupProgressPreview() {
@@ -537,6 +548,7 @@ function SetupProgressPreview() {
 
 export function StyleGuide() {
   usePseudoStates();
+  const hash = useHash();
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
   const [text, setText] = useState('Weekly review');
   const [search, setSearch] = useState('invoice');
@@ -555,6 +567,9 @@ export function StyleGuide() {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
+  useLayoutEffect(() => {
+    if (hash) document.getElementById(hash)?.scrollIntoView();
+  }, [hash]);
   const tabItems = [
     { value: 'all', label: 'All', count: 12 },
     { value: 'running', label: 'Running', count: 2 },
@@ -580,1054 +595,1072 @@ export function StyleGuide() {
         <ol>
           {sections.map(([id, title]) => (
             <li key={id}>
-              <a href={`#${id}`}>{title}</a>
+              <a href={`#${id}`} aria-current={id === 'icons' && hash === id ? 'page' : undefined}>
+                {title}
+              </a>
             </li>
           ))}
         </ol>
       </nav>
-      <main className="gallery-main">
-        <header className="gallery-intro">
-          <h1>Style guide</h1>
-        </header>
+      {hash === 'icons' ? (
+        <IconsPage />
+      ) : (
+        <main className="gallery-main">
+          <header className="gallery-intro">
+            <h1>Style guide</h1>
+          </header>
 
-        <Section id="tokens" title="Colour tokens" source="theme.css">
-          <ColourTokens />
-        </Section>
+          <Section id="tokens" title="Colour tokens" source="theme.css">
+            <ColourTokens />
+          </Section>
 
-        <Section id="brand" title="Brand and motion" source="brand.tsx · motion.tsx">
-          <Grid>
-            <Cell label="BrandMark">
-              <BrandMark />
-            </Cell>
-            <Cell label="BrandMark small">
-              <BrandMark small />
-            </Cell>
-            {(['idle', 'thinking', 'still', 'bounce'] as const).map((mode) => (
-              <Cell key={mode} label={`NodGlyph ${mode}`}>
-                <NodGlyph size={48} mode={mode} />
+          <Section id="brand" title="Brand and motion" source="brand.tsx · motion.tsx">
+            <Grid>
+              <Cell label="BrandMark">
+                <BrandMark />
               </Cell>
-            ))}
-            <Cell label="NodGlyph progress 40%">
-              <NodGlyph size={48} mode="bounce" progress={0.4} />
-            </Cell>
-            <Cell label="NodGlyph waiting">
-              <NodGlyph size={48} mode="bounce" progress={0.4} waiting />
-            </Cell>
-          </Grid>
-        </Section>
+              <Cell label="BrandMark small">
+                <BrandMark small />
+              </Cell>
+              {(['idle', 'thinking', 'still', 'bounce'] as const).map((mode) => (
+                <Cell key={mode} label={`NodGlyph ${mode}`}>
+                  <NodGlyph size={48} mode={mode} />
+                </Cell>
+              ))}
+              <Cell label="NodGlyph progress 40%">
+                <NodGlyph size={48} mode="bounce" progress={0.4} />
+              </Cell>
+              <Cell label="NodGlyph waiting">
+                <NodGlyph size={48} mode="bounce" progress={0.4} waiting />
+              </Cell>
+            </Grid>
+          </Section>
 
-        <Section id="buttons" title="Button" source="controls.tsx">
-          <h3>Variants × sizes</h3>
-          <div className="gallery-matrix">
-            <span />
-            {buttonSizes.map((size) => (
-              <span key={size} className="gallery-row-label">
-                {size}
-              </span>
-            ))}
+          <Section id="buttons" title="Button" source="controls.tsx">
+            <h3>Variants × sizes</h3>
+            <div className="gallery-matrix">
+              <span />
+              {buttonSizes.map((size) => (
+                <span key={size} className="gallery-row-label">
+                  {size}
+                </span>
+              ))}
+              {buttonVariants.map((variant) => (
+                <div key={variant} className="gallery-matrix-row">
+                  <span className="gallery-row-label">{variant}</span>
+                  {buttonSizes.map((size) => (
+                    <div key={size} className="gallery-stage">
+                      <Button
+                        variant={variant}
+                        size={size}
+                        aria-label={size === 'icon' ? 'Add' : undefined}
+                      >
+                        {size === 'icon' ? <PlusIcon /> : 'Save changes'}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <h3>States</h3>
             {buttonVariants.map((variant) => (
-              <div key={variant} className="gallery-matrix-row">
-                <span className="gallery-row-label">{variant}</span>
-                {buttonSizes.map((size) => (
-                  <div key={size} className="gallery-stage">
-                    <Button
-                      variant={variant}
-                      size={size}
-                      aria-label={size === 'icon' ? 'Add' : undefined}
-                    >
-                      {size === 'icon' ? <Plus size={16} /> : 'Save changes'}
-                    </Button>
-                  </div>
-                ))}
-              </div>
+              <StateRow
+                key={variant}
+                label={variant}
+                render={(state) => (
+                  <Button
+                    variant={variant}
+                    className={stateClass[state]}
+                    disabled={state === 'disabled'}
+                  >
+                    Save changes
+                  </Button>
+                )}
+              />
             ))}
-          </div>
-          <h3>States</h3>
-          {buttonVariants.map((variant) => (
-            <StateRow
-              key={variant}
-              label={variant}
-              render={(state) => (
+            <h3>Content</h3>
+            <Grid>
+              <Cell label="Leading icon">
+                <Button>
+                  <PlusIcon /> New task
+                </Button>
+              </Cell>
+              <Cell label="Busy">
+                <Button disabled>Saving…</Button>
+              </Cell>
+              <Cell label="Rendered as link">
+                <Button variant="outline" render={<a href="#buttons" />}>
+                  Open docs
+                </Button>
+              </Cell>
+              <Cell label="With tooltip and shortcut">
                 <Button
-                  variant={variant}
+                  variant="ghost"
+                  size="icon"
+                  title="Search"
+                  shortcut="⌘K"
+                  aria-label="Search"
+                >
+                  <MagnifyingGlassIcon />
+                </Button>
+              </Cell>
+              <Cell label="Disabled with tooltip">
+                <Button disabled title="Connect an app first">
+                  Send
+                </Button>
+              </Cell>
+              <Cell label="Destructive icon">
+                <Button variant="destructive" size="icon" aria-label="Delete">
+                  <TrashIcon />
+                </Button>
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="inputs" title="Input and Field" source="controls.tsx · password-input.tsx">
+            <StateRow
+              label="Input"
+              render={(state) => (
+                <Input
+                  aria-label={`Input ${state}`}
                   className={stateClass[state]}
                   disabled={state === 'disabled'}
-                >
-                  Save changes
-                </Button>
+                  defaultValue="Weekly review"
+                />
               )}
             />
-          ))}
-          <h3>Content</h3>
-          <Grid>
-            <Cell label="Leading icon">
-              <Button>
-                <Plus size={16} /> New task
-              </Button>
-            </Cell>
-            <Cell label="Busy">
-              <Button disabled>Saving…</Button>
-            </Cell>
-            <Cell label="Rendered as link">
-              <Button variant="outline" render={<a href="#buttons" />}>
-                Open docs
-              </Button>
-            </Cell>
-            <Cell label="With tooltip and shortcut">
-              <Button variant="ghost" size="icon" title="Search" shortcut="⌘K" aria-label="Search">
-                <Search size={16} />
-              </Button>
-            </Cell>
-            <Cell label="Disabled with tooltip">
-              <Button disabled title="Connect an app first">
-                Send
-              </Button>
-            </Cell>
-            <Cell label="Destructive icon">
-              <Button variant="destructive" size="icon" aria-label="Delete">
-                <Trash2 size={16} />
-              </Button>
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="inputs" title="Input and Field" source="controls.tsx · password-input.tsx">
-          <StateRow
-            label="Input"
-            render={(state) => (
-              <Input
-                aria-label={`Input ${state}`}
-                className={stateClass[state]}
-                disabled={state === 'disabled'}
-                defaultValue="Weekly review"
-              />
-            )}
-          />
-          <StateRow
-            label="Placeholder"
-            states={['default', 'hover', 'focus', 'disabled']}
-            render={(state) => (
-              <Input
-                aria-label={`Placeholder ${state}`}
-                className={stateClass[state]}
-                disabled={state === 'disabled'}
-                placeholder="Name your task"
-              />
-            )}
-          />
-          <Grid>
-            <Cell label="Invalid">
-              <Input aria-label="Invalid input" aria-invalid="true" defaultValue="not-an-email" />
-            </Cell>
-            <Cell label="Read only">
-              <Input aria-label="Read only input" readOnly defaultValue="owner@example.com" />
-            </Cell>
-            <Cell label="Password (reveal toggle)">
-              <Input aria-label="Password" type="password" defaultValue="synthetic-secret" />
-            </Cell>
-            <Cell label="Password disabled">
-              <Input
-                aria-label="Password disabled"
-                type="password"
-                defaultValue="synthetic"
-                disabled
-              />
-            </Cell>
-            <Cell label="Field with label" wide>
-              <Field label="Task name">
-                <Input value={text} onChange={(event) => setText(event.target.value)} />
-              </Field>
-            </Cell>
-            <Cell label="Field with hint" wide>
-              <Field label="Email" hint="Nod only uses it to send you summaries.">
-                <Input type="email" placeholder="you@example.com" />
-              </Field>
-            </Cell>
-            <Cell label="Field with textarea" wide>
-              <Field label="Instructions">
-                <textarea
-                  className="input"
-                  rows={3}
-                  defaultValue="Summarise new invoices every Friday."
+            <StateRow
+              label="Placeholder"
+              states={['default', 'hover', 'focus', 'disabled']}
+              render={(state) => (
+                <Input
+                  aria-label={`Placeholder ${state}`}
+                  className={stateClass[state]}
+                  disabled={state === 'disabled'}
+                  placeholder="Name your task"
                 />
-              </Field>
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="search" title="SearchField" source="ui.tsx">
-          <Grid>
-            <Cell label="Empty" wide>
-              <SearchField
-                aria-label="Search empty"
-                placeholder="Search chats"
-                value=""
-                onChange={() => {}}
-                onClear={() => {}}
-              />
-            </Cell>
-            <Cell label="With value and clear" wide>
-              <SearchField
-                aria-label="Search"
-                placeholder="Search chats"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onClear={() => setSearch('')}
-              />
-            </Cell>
-            <Cell label="Disabled" wide>
-              <SearchField aria-label="Search disabled" placeholder="Search chats" disabled />
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="select" title="Select" source="select.tsx">
-          <Grid>
-            <Cell label="With value">
-              <Select
-                aria-label="Repeat"
-                options={selectOptions}
-                value={repeat}
-                onValueChange={setRepeat}
-              />
-            </Cell>
-            <Cell label="Placeholder">
-              <Select
-                aria-label="Repeat placeholder"
-                options={selectOptions}
-                value=""
-                placeholder="Choose…"
-                onValueChange={() => {}}
-              />
-            </Cell>
-            <Cell label="Disabled">
-              <Select
-                aria-label="Repeat disabled"
-                options={selectOptions}
-                value="daily"
-                disabled
-                onValueChange={() => {}}
-              />
-            </Cell>
-            <Cell label="With tooltip">
-              <Select
-                aria-label="Repeat tooltip"
-                title="How often it runs"
-                options={selectOptions}
-                value="monthly"
-                onValueChange={() => {}}
-              />
-            </Cell>
-            <Cell label="Inside Field" wide>
-              <Field label="Repeat">
-                <Select options={selectOptions} value={repeat} onValueChange={setRepeat} />
-              </Field>
-            </Cell>
-          </Grid>
-          <StateRow
-            label="Trigger"
-            states={['default', 'hover', 'focus']}
-            render={(state) => (
-              <Select
-                aria-label={`Select ${state}`}
-                className={stateClass[state]}
-                options={selectOptions}
-                value="daily"
-                onValueChange={() => {}}
-              />
-            )}
-          />
-        </Section>
-
-        <Section id="checks" title="Switch and Checkbox" source="check-controls.tsx">
-          <StateRow
-            label="Switch off"
-            render={(state) => (
-              <Switch
-                aria-label={`Switch off ${state}`}
-                className={stateClass[state]}
-                checked={false}
-                disabled={state === 'disabled'}
-                onCheckedChange={() => {}}
-              />
-            )}
-          />
-          <StateRow
-            label="Switch on"
-            render={(state) => (
-              <Switch
-                aria-label={`Switch on ${state}`}
-                className={stateClass[state]}
-                checked
-                disabled={state === 'disabled'}
-                onCheckedChange={() => {}}
-              />
-            )}
-          />
-          <StateRow
-            label="Checkbox"
-            render={(state) => (
-              <Checkbox
-                aria-label={`Checkbox ${state}`}
-                className={stateClass[state]}
-                disabled={state === 'disabled'}
-              />
-            )}
-          />
-          <StateRow
-            label="Checked"
-            render={(state) => (
-              <Checkbox
-                aria-label={`Checked ${state}`}
-                className={stateClass[state]}
-                checked
-                disabled={state === 'disabled'}
-              />
-            )}
-          />
-          <StateRow
-            label="Indeterminate"
-            states={['default', 'hover', 'disabled']}
-            render={(state) => (
-              <Checkbox
-                aria-label={`Indeterminate ${state}`}
-                className={stateClass[state]}
-                indeterminate
-                disabled={state === 'disabled'}
-              />
-            )}
-          />
-          <Grid>
-            <Cell label="Interactive switch">
-              <Switch
-                aria-label="Interactive switch"
-                checked={switchOn}
-                onCheckedChange={setSwitchOn}
-              />
-            </Cell>
-            <Cell label="Interactive checkbox">
-              <Checkbox
-                aria-label="Interactive checkbox"
-                checked={checked}
-                onCheckedChange={setChecked}
-              />
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="tabs" title="Tabs" source="tabs.tsx">
-          {(['pills', 'underline'] as const).flatMap((variant) =>
-            (['default', 'compact'] as const).map((size) => (
-              <Cell
-                key={`${variant}-${size}`}
-                label={`${variant} · ${size} · counts · disabled tab`}
-                wide
-              >
-                <Tabs
-                  id={`tabs-${variant}-${size}`}
-                  panelId="tabs-panel"
-                  label={`Tabs ${variant} ${size}`}
-                  items={tabItems}
-                  value={tab}
-                  onValueChange={setTab}
-                  variant={variant}
-                  size={size}
+              )}
+            />
+            <Grid>
+              <Cell label="Invalid">
+                <Input aria-label="Invalid input" aria-invalid="true" defaultValue="not-an-email" />
+              </Cell>
+              <Cell label="Read only">
+                <Input aria-label="Read only input" readOnly defaultValue="owner@example.com" />
+              </Cell>
+              <Cell label="Password (reveal toggle)">
+                <Input aria-label="Password" type="password" defaultValue="synthetic-secret" />
+              </Cell>
+              <Cell label="Password disabled">
+                <Input
+                  aria-label="Password disabled"
+                  type="password"
+                  defaultValue="synthetic"
+                  disabled
                 />
               </Cell>
-            )),
-          )}
-          <div id="tabs-panel" hidden />
-        </Section>
+              <Cell label="Field with label" wide>
+                <Field label="Task name">
+                  <Input value={text} onChange={(event) => setText(event.target.value)} />
+                </Field>
+              </Cell>
+              <Cell label="Field with hint" wide>
+                <Field label="Email" hint="Nod only uses it to send you summaries.">
+                  <Input type="email" placeholder="you@example.com" />
+                </Field>
+              </Cell>
+              <Cell label="Field with textarea" wide>
+                <Field label="Instructions">
+                  <textarea
+                    className="input"
+                    rows={3}
+                    defaultValue="Summarise new invoices every Friday."
+                  />
+                </Field>
+              </Cell>
+            </Grid>
+          </Section>
 
-        <Section id="toggles" title="ToggleGroup" source="ui.tsx">
-          <Grid>
-            <Cell label="Single choice" wide>
-              <ToggleGroup
-                aria-label="View"
-                className="gallery-toggle"
-                value={[tab]}
-                onValueChange={([next]) => next && setTab(next)}
-              >
-                <Toggle value="all">All</Toggle>
-                <Toggle value="running">Running</Toggle>
-                <Toggle value="done">Done</Toggle>
-              </ToggleGroup>
-            </Cell>
-            <Cell label="Multiple choice" wide>
-              <ToggleGroup
-                aria-label="Formatting"
-                className="gallery-toggle"
-                multiple
-                value={toggles}
-                onValueChange={setToggles}
-              >
-                <Toggle value="bold">Bold</Toggle>
-                <Toggle value="italic">Italic</Toggle>
-                <Toggle value="underline">Underline</Toggle>
-              </ToggleGroup>
-            </Cell>
-            <Cell label="Disabled" wide>
-              <ToggleGroup
-                aria-label="Disabled view"
-                className="gallery-toggle"
-                disabled
-                value={['all']}
-              >
-                <Toggle value="all">All</Toggle>
-                <Toggle value="done">Done</Toggle>
-              </ToggleGroup>
-            </Cell>
-          </Grid>
-        </Section>
+          <Section id="search" title="SearchField" source="ui.tsx">
+            <Grid>
+              <Cell label="Empty" wide>
+                <SearchField
+                  aria-label="Search empty"
+                  placeholder="Search chats"
+                  value=""
+                  onChange={() => {}}
+                  onClear={() => {}}
+                />
+              </Cell>
+              <Cell label="With value and clear" wide>
+                <SearchField
+                  aria-label="Search"
+                  placeholder="Search chats"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onClear={() => setSearch('')}
+                />
+              </Cell>
+              <Cell label="Disabled" wide>
+                <SearchField aria-label="Search disabled" placeholder="Search chats" disabled />
+              </Cell>
+            </Grid>
+          </Section>
 
-        <Section id="notices" title="Notice" source="controls.tsx">
-          <div className="gallery-stack">
-            <Notice kind="error">Gmail refused the request: 403 insufficient permissions.</Notice>
-            <Notice kind="info">Nod checks back every morning at 9:00.</Notice>
-            <Notice kind="success">Your Google Calendar is connected.</Notice>
-            {notices ? (
-              <Notice kind="info" onDismiss={() => setNotices(false)}>
-                Dismissible notice. Dismiss it to see it go.
-              </Notice>
-            ) : (
-              <Button variant="outline" size="sm" onClick={() => setNotices(true)}>
-                Show dismissible notice again
-              </Button>
+          <Section id="select" title="Select" source="select.tsx">
+            <Grid>
+              <Cell label="With value">
+                <Select
+                  aria-label="Repeat"
+                  options={selectOptions}
+                  value={repeat}
+                  onValueChange={setRepeat}
+                />
+              </Cell>
+              <Cell label="Placeholder">
+                <Select
+                  aria-label="Repeat placeholder"
+                  options={selectOptions}
+                  value=""
+                  placeholder="Choose…"
+                  onValueChange={() => {}}
+                />
+              </Cell>
+              <Cell label="Disabled">
+                <Select
+                  aria-label="Repeat disabled"
+                  options={selectOptions}
+                  value="daily"
+                  disabled
+                  onValueChange={() => {}}
+                />
+              </Cell>
+              <Cell label="With tooltip">
+                <Select
+                  aria-label="Repeat tooltip"
+                  title="How often it runs"
+                  options={selectOptions}
+                  value="monthly"
+                  onValueChange={() => {}}
+                />
+              </Cell>
+              <Cell label="Inside Field" wide>
+                <Field label="Repeat">
+                  <Select options={selectOptions} value={repeat} onValueChange={setRepeat} />
+                </Field>
+              </Cell>
+            </Grid>
+            <StateRow
+              label="Trigger"
+              states={['default', 'hover', 'focus']}
+              render={(state) => (
+                <Select
+                  aria-label={`Select ${state}`}
+                  className={stateClass[state]}
+                  options={selectOptions}
+                  value="daily"
+                  onValueChange={() => {}}
+                />
+              )}
+            />
+          </Section>
+
+          <Section id="checks" title="Switch and Checkbox" source="check-controls.tsx">
+            <StateRow
+              label="Switch off"
+              render={(state) => (
+                <Switch
+                  aria-label={`Switch off ${state}`}
+                  className={stateClass[state]}
+                  checked={false}
+                  disabled={state === 'disabled'}
+                  onCheckedChange={() => {}}
+                />
+              )}
+            />
+            <StateRow
+              label="Switch on"
+              render={(state) => (
+                <Switch
+                  aria-label={`Switch on ${state}`}
+                  className={stateClass[state]}
+                  checked
+                  disabled={state === 'disabled'}
+                  onCheckedChange={() => {}}
+                />
+              )}
+            />
+            <StateRow
+              label="Checkbox"
+              render={(state) => (
+                <Checkbox
+                  aria-label={`Checkbox ${state}`}
+                  className={stateClass[state]}
+                  disabled={state === 'disabled'}
+                />
+              )}
+            />
+            <StateRow
+              label="Checked"
+              render={(state) => (
+                <Checkbox
+                  aria-label={`Checked ${state}`}
+                  className={stateClass[state]}
+                  checked
+                  disabled={state === 'disabled'}
+                />
+              )}
+            />
+            <StateRow
+              label="Indeterminate"
+              states={['default', 'hover', 'disabled']}
+              render={(state) => (
+                <Checkbox
+                  aria-label={`Indeterminate ${state}`}
+                  className={stateClass[state]}
+                  indeterminate
+                  disabled={state === 'disabled'}
+                />
+              )}
+            />
+            <Grid>
+              <Cell label="Interactive switch">
+                <Switch
+                  aria-label="Interactive switch"
+                  checked={switchOn}
+                  onCheckedChange={setSwitchOn}
+                />
+              </Cell>
+              <Cell label="Interactive checkbox">
+                <Checkbox
+                  aria-label="Interactive checkbox"
+                  checked={checked}
+                  onCheckedChange={setChecked}
+                />
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="tabs" title="Tabs" source="tabs.tsx">
+            {(['pills', 'underline'] as const).flatMap((variant) =>
+              (['default', 'compact'] as const).map((size) => (
+                <Cell
+                  key={`${variant}-${size}`}
+                  label={`${variant} · ${size} · counts · disabled tab`}
+                  wide
+                >
+                  <Tabs
+                    id={`tabs-${variant}-${size}`}
+                    panelId="tabs-panel"
+                    label={`Tabs ${variant} ${size}`}
+                    items={tabItems}
+                    value={tab}
+                    onValueChange={setTab}
+                    variant={variant}
+                    size={size}
+                  />
+                </Cell>
+              )),
             )}
-            <Notice kind="error" onDismiss={() => {}}>
-              Dismissible error with a long message that wraps onto a second line to show how the
-              layout copes with more text than fits on a single row.
-            </Notice>
-          </div>
-        </Section>
+            <div id="tabs-panel" hidden />
+          </Section>
 
-        <Section
-          id="desktop-toast"
-          title="Desktop update & notices"
-          source="desktop-update-toast.css · desktop-update-toast.tsx"
-        >
-          <Grid columns={2}>
-            <Cell label="Sidebar update button">
-              <div style={{ width: 236 }}>
-                <button type="button" className="bot-foot-update">
-                  <ArrowUp size={15} aria-hidden="true" />
-                  <span>Restart to update</span>
-                </button>
-              </div>
-            </Cell>
-            <Cell label="Update hover summary">
-              <div className="desktop-update-card" role="region" aria-label="Nod 1.4.0 changes">
-                <strong>Nod 1.4.0 is ready</strong>
-                <ul className="desktop-update-card-list">
-                  <li>Message Nod from your phone via WhatsApp or Telegram</li>
-                  <li>Remove a Nod from its Settings tab</li>
-                  <li>Schedules with incomplete instructions now pause.</li>
-                </ul>
-                <p className="desktop-update-card-foot">
-                  Click to restart now · <a href="#desktop-toast">Release notes</a>
-                </p>
-              </div>
-            </Cell>
-            <Cell label="Update failure">
-              <aside className="desktop-update-toast" role="status" aria-label="Nod update failure">
-                <span className="desktop-update-toast-icon" aria-hidden="true">
-                  <ArrowUp size={14} />
-                </span>
-                <div className="desktop-update-toast-content">
-                  <strong>Nod could not download the update</strong>
-                  <p role="alert">The download server returned 503 Service Unavailable.</p>
-                  <p>You can keep using Nod.</p>
-                  <div className="desktop-update-toast-actions">
-                    <Button type="button" size="sm">
-                      Try again
-                    </Button>
-                    <Button variant="outline" size="sm" render={<a href="#desktop-toast" />}>
-                      Download Nod
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm">
-                      Dismiss
-                    </Button>
-                  </div>
-                </div>
-              </aside>
-            </Cell>
-            <Cell label="Status notice (without icon)">
-              <aside
-                className="desktop-update-toast"
-                role="status"
-                aria-label="Your Chrome activity"
-              >
-                <div className="desktop-update-toast-content">
-                  <strong>Using your Chrome</strong>
-                  <p>docs.n8n.io · Default</p>
-                  <div className="desktop-update-toast-actions">
-                    <Button type="button" size="sm" variant="secondary">
-                      Stop
-                    </Button>
-                  </div>
-                </div>
-              </aside>
-            </Cell>
-          </Grid>
-        </Section>
+          <Section id="toggles" title="ToggleGroup" source="ui.tsx">
+            <Grid>
+              <Cell label="Single choice" wide>
+                <ToggleGroup
+                  aria-label="View"
+                  className="gallery-toggle"
+                  value={[tab]}
+                  onValueChange={([next]) => next && setTab(next)}
+                >
+                  <Toggle value="all">All</Toggle>
+                  <Toggle value="running">Running</Toggle>
+                  <Toggle value="done">Done</Toggle>
+                </ToggleGroup>
+              </Cell>
+              <Cell label="Multiple choice" wide>
+                <ToggleGroup
+                  aria-label="Formatting"
+                  className="gallery-toggle"
+                  multiple
+                  value={toggles}
+                  onValueChange={setToggles}
+                >
+                  <Toggle value="bold">Bold</Toggle>
+                  <Toggle value="italic">Italic</Toggle>
+                  <Toggle value="underline">Underline</Toggle>
+                </ToggleGroup>
+              </Cell>
+              <Cell label="Disabled" wide>
+                <ToggleGroup
+                  aria-label="Disabled view"
+                  className="gallery-toggle"
+                  disabled
+                  value={['all']}
+                >
+                  <Toggle value="all">All</Toggle>
+                  <Toggle value="done">Done</Toggle>
+                </ToggleGroup>
+              </Cell>
+            </Grid>
+          </Section>
 
-        <Section id="tooltips" title="Tooltip" source="tooltip.tsx">
-          <p className="gallery-note">Hover or focus each trigger.</p>
-          <Grid>
-            {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
-              <Cell key={side} label={`side ${side}`}>
-                <Tooltip content="Tooltip text" side={side}>
-                  <Button variant="outline" size="sm">
-                    {side}
+          <Section id="notices" title="Notice" source="controls.tsx">
+            <div className="gallery-stack">
+              <Notice kind="error">Gmail refused the request: 403 insufficient permissions.</Notice>
+              <Notice kind="info">Nod checks back every morning at 9:00.</Notice>
+              <Notice kind="success">Your Google Calendar is connected.</Notice>
+              {notices ? (
+                <Notice kind="info" onDismiss={() => setNotices(false)}>
+                  Dismissible notice. Dismiss it to see it go.
+                </Notice>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => setNotices(true)}>
+                  Show dismissible notice again
+                </Button>
+              )}
+              <Notice kind="error" onDismiss={() => {}}>
+                Dismissible error with a long message that wraps onto a second line to show how the
+                layout copes with more text than fits on a single row.
+              </Notice>
+            </div>
+          </Section>
+
+          <Section
+            id="desktop-toast"
+            title="Desktop update & notices"
+            source="desktop-update-toast.css · desktop-update-toast.tsx"
+          >
+            <Grid columns={2}>
+              <Cell label="Sidebar update button">
+                <div style={{ width: 236 }}>
+                  <button type="button" className="bot-foot-update">
+                    <ArrowUpIcon aria-hidden="true" />
+                    <span>Restart to update</span>
+                  </button>
+                </div>
+              </Cell>
+              <Cell label="Update hover summary">
+                <div className="desktop-update-card" role="region" aria-label="Nod 1.4.0 changes">
+                  <strong>Nod 1.4.0 is ready</strong>
+                  <ul className="desktop-update-card-list">
+                    <li>Message Nod from your phone via WhatsApp or Telegram</li>
+                    <li>Remove a Nod from its Settings tab</li>
+                    <li>Schedules with incomplete instructions now pause.</li>
+                  </ul>
+                  <p className="desktop-update-card-foot">
+                    Click to restart now · <a href="#desktop-toast">Release notes</a>
+                  </p>
+                </div>
+              </Cell>
+              <Cell label="Update failure">
+                <aside
+                  className="desktop-update-toast"
+                  role="status"
+                  aria-label="Nod update failure"
+                >
+                  <span className="desktop-update-toast-icon" aria-hidden="true">
+                    <ArrowUpIcon size="sm" />
+                  </span>
+                  <div className="desktop-update-toast-content">
+                    <strong>Nod could not download the update</strong>
+                    <p role="alert">The download server returned 503 Service Unavailable.</p>
+                    <p>You can keep using Nod.</p>
+                    <div className="desktop-update-toast-actions">
+                      <Button type="button" size="sm">
+                        Try again
+                      </Button>
+                      <Button variant="outline" size="sm" render={<a href="#desktop-toast" />}>
+                        Download Nod
+                      </Button>
+                      <Button type="button" variant="ghost" size="sm">
+                        Dismiss
+                      </Button>
+                    </div>
+                  </div>
+                </aside>
+              </Cell>
+              <Cell label="Status notice (without icon)">
+                <aside
+                  className="desktop-update-toast"
+                  role="status"
+                  aria-label="Your Chrome activity"
+                >
+                  <div className="desktop-update-toast-content">
+                    <strong>Using your Chrome</strong>
+                    <p>docs.n8n.io · Default</p>
+                    <div className="desktop-update-toast-actions">
+                      <Button type="button" size="sm" variant="secondary">
+                        Stop
+                      </Button>
+                    </div>
+                  </div>
+                </aside>
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="tooltips" title="Tooltip" source="tooltip.tsx">
+            <p className="gallery-note">Hover or focus each trigger.</p>
+            <Grid>
+              {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
+                <Cell key={side} label={`side ${side}`}>
+                  <Tooltip content="Tooltip text" side={side}>
+                    <Button variant="outline" size="sm">
+                      {side}
+                    </Button>
+                  </Tooltip>
+                </Cell>
+              ))}
+              <Cell label="With detail">
+                <Tooltip content="Settings" detail="Models, voice and privacy">
+                  <Button variant="ghost" size="icon" aria-label="Settings">
+                    <GearIcon />
                   </Button>
                 </Tooltip>
               </Cell>
-            ))}
-            <Cell label="With detail">
-              <Tooltip content="Settings" detail="Models, voice and privacy">
-                <Button variant="ghost" size="icon" aria-label="Settings">
-                  <Settings size={16} />
-                </Button>
-              </Tooltip>
-            </Cell>
-            <Cell label="With shortcut">
-              <Tooltip content="New chat" shortcut="⌘⇧O">
-                <Button variant="ghost" size="icon" aria-label="New chat">
-                  <PenLine size={16} />
-                </Button>
-              </Tooltip>
-            </Cell>
-            <Cell label="No delay">
-              <Tooltip content="Shows at once" delay={0}>
-                <Button variant="outline" size="sm">
-                  Instant
-                </Button>
-              </Tooltip>
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="menus" title="ActionMenu" source="action-menu.tsx">
-          <Grid>
-            <Cell label="Actions, disabled and destructive items">
-              <ActionMenu
-                label="Task actions"
-                trigger={
-                  <Button variant="ghost" size="icon">
-                    <Ellipsis size={16} />
+              <Cell label="With shortcut">
+                <Tooltip content="New chat" shortcut="⌘⇧O">
+                  <Button variant="ghost" size="icon" aria-label="New chat">
+                    <PencilSimpleIcon />
                   </Button>
-                }
-              >
-                {(close) => (
-                  <>
-                    <ActionMenuItem onClick={close}>Rename</ActionMenuItem>
-                    <ActionMenuItem onClick={close}>Duplicate</ActionMenuItem>
-                    <ActionMenuItem disabled>Share (unavailable)</ActionMenuItem>
-                    <ActionMenuItem destructive onClick={close}>
-                      Delete
-                    </ActionMenuItem>
-                  </>
-                )}
-              </ActionMenu>
-            </Cell>
-            <Cell label="Checked items">
-              <ActionMenu
-                label="Sort"
-                align="start"
-                trigger={
+                </Tooltip>
+              </Cell>
+              <Cell label="No delay">
+                <Tooltip content="Shows at once" delay={0}>
                   <Button variant="outline" size="sm">
-                    Sort: {menuChoice}
+                    Instant
                   </Button>
-                }
-              >
-                {(close) =>
-                  ['newest', 'oldest', 'name'].map((choice) => (
-                    <ActionMenuItem
-                      key={choice}
-                      checked={menuChoice === choice}
-                      onClick={() => {
-                        setMenuChoice(choice);
-                        close();
-                      }}
-                    >
-                      {choice}
-                    </ActionMenuItem>
-                  ))
-                }
-              </ActionMenu>
-            </Cell>
-            <Cell label="Disabled trigger">
-              <ActionMenu
-                label="Disabled menu"
-                disabled
-                trigger={
-                  <Button variant="outline" size="sm" disabled>
-                    Menu
-                  </Button>
-                }
-              >
-                <ActionMenuItem>Never shown</ActionMenuItem>
-              </ActionMenu>
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="dialogs" title="Dialog and AlertDialog" source="ui.tsx · dialog.css">
-          <Grid>
-            <Cell label="Dialog with form">
-              <Dialog>
-                <DialogTrigger render={<Button variant="outline" />}>Open dialog</DialogTrigger>
-                <DialogContent>
-                  <DialogTitle>Rename task</DialogTitle>
-                  <DialogDescription>
-                    Give the task a name you’ll recognise later.
-                  </DialogDescription>
-                  <Field label="Name">
-                    <Input defaultValue="Weekly review" />
-                  </Field>
-                  <div className="dialog-actions">
-                    <Button variant="ghost">Cancel</Button>
-                    <Button>Save</Button>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </Cell>
-            <Cell label="Destructive confirmation">
-              <AlertDialog>
-                <AlertDialogTrigger render={<Button variant="destructive" />}>
-                  Delete plan
-                </AlertDialogTrigger>
-                <DialogContent className="delete-plan-dialog">
-                  <DialogTitle>Delete this plan?</DialogTitle>
-                  <DialogDescription>It stops running and can’t be restored.</DialogDescription>
-                  <div className="delete-plan-actions">
-                    <Button variant="ghost">Cancel</Button>
-                    <Button variant="destructive">Delete</Button>
-                  </div>
-                </DialogContent>
-              </AlertDialog>
-            </Cell>
-            <Cell label="Dialog with error">
-              <Dialog>
-                <DialogTrigger render={<Button variant="outline" />}>Open with error</DialogTrigger>
-                <DialogContent>
-                  <DialogTitle>Connect Gmail</DialogTitle>
-                  <Notice kind="error">Google refused the sign-in: access_denied.</Notice>
-                  <div className="dialog-actions">
-                    <Button>Try again</Button>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="popovers" title="Popover" source="ui.tsx">
-          <Grid>
-            <Cell label="PopoverRoot + PopoverPositioner">
-              <PopoverRoot>
-                <Popover.Trigger render={<Button variant="outline" size="sm" />}>
-                  Open popover
-                </Popover.Trigger>
-                <Popover.Portal>
-                  <PopoverPositioner sideOffset={8}>
-                    <Popover.Popup className="statement-pop">
-                      <p>Popover content uses the statement popover surface.</p>
-                    </Popover.Popup>
-                  </PopoverPositioner>
-                </Popover.Portal>
-              </PopoverRoot>
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="pickers" title="SearchPicker" source="search-picker.tsx">
-          <Grid>
-            <Cell label="Single" wide>
-              <SearchPicker
-                options={pickerOptions}
-                labels={pickerLabels}
-                value={city}
-                onChange={setCity}
-              />
-            </Cell>
-            <Cell label="Multiple" wide>
-              <SearchPicker
-                multiple
-                options={pickerOptions}
-                labels={pickerLabels}
-                value={cities}
-                triggerLabel={`${cities.length} cities`}
-                onChange={setCities}
-              />
-            </Cell>
-            <Cell label="With icon" wide>
-              <SearchPicker
-                options={pickerOptions}
-                labels={pickerLabels}
-                value={city}
-                onChange={setCity}
-                icon={<Search size={16} />}
-              />
-            </Cell>
-            <Cell label="Disabled" wide>
-              <SearchPicker
-                options={pickerOptions}
-                labels={pickerLabels}
-                value={city}
-                onChange={() => {}}
-                disabled
-              />
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="time" title="TimePicker" source="time-picker.tsx">
-          <Grid>
-            <Cell label="24-hour" wide>
-              <TimePicker
-                id="time-24"
-                label="Time"
-                format={{ locale: 'en-GB', hourCycle: 'h23', timeZone: 'UTC' }}
-                value={time}
-                onChange={setTime}
-              />
-            </Cell>
-            <Cell label="12-hour" wide>
-              <TimePicker
-                id="time-12"
-                label="Time"
-                format={{ locale: 'en-US', hourCycle: 'h12', timeZone: 'UTC' }}
-                value={time}
-                onChange={setTime}
-              />
-            </Cell>
-            <Cell label="Invalid" wide>
-              <TimePicker
-                id="time-invalid"
-                label="Time"
-                format={{ locale: 'en-GB', hourCycle: 'h23', timeZone: 'UTC' }}
-                value="07:15"
-                invalid
-                onChange={() => {}}
-              />
-            </Cell>
-            <Cell label="Disabled" wide>
-              <TimePicker
-                id="time-disabled"
-                label="Time"
-                format={{ locale: 'en-GB', hourCycle: 'h23', timeZone: 'UTC' }}
-                value="18:00"
-                disabled
-                onChange={() => {}}
-              />
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="inline-name" title="InlineName" source="inline-name.tsx">
-          <Grid>
-            <Cell label="Saves (click to edit)" wide>
-              <InlineName value={name} label="name" save={async (next) => setName(next)} />
-            </Cell>
-            <Cell label="Save fails (shows error)" wide>
-              <InlineName
-                value="Inbox helper"
-                label="name"
-                save={() =>
-                  Promise.reject(new Error('The server refused the name: 409 already taken.'))
-                }
-              />
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section id="setting-row" title="SettingRow" source="setting-row.tsx">
-          <div className="gallery-stack">
-            <SettingRow label="Label only" />
-            <SettingRow
-              compact
-              label="Compact"
-              description="Keeps a small control beside the text."
-            >
-              <Button variant="ghost" size="sm">
-                View
-              </Button>
-            </SettingRow>
-            <SettingRow label="Sounds" description="Play a sound when Nod finishes work.">
-              <Switch aria-label="Sounds" checked={switchOn} onCheckedChange={setSwitchOn} />
-            </SettingRow>
-            <SettingRow label="Repeat" description="How often the plan runs.">
-              <Select
-                aria-label="Repeat setting"
-                options={selectOptions}
-                value={repeat}
-                onValueChange={setRepeat}
-              />
-            </SettingRow>
-            <SettingRow
-              label="Quiet hours"
-              description="Couldn’t save: 500 database unavailable."
-              descriptionRole="alert"
-            >
-              <Button variant="outline" size="sm">
-                Retry
-              </Button>
-            </SettingRow>
-          </div>
-        </Section>
-
-        <Section id="loading" title="Loading and Skeleton" source="ui.tsx">
-          <Grid>
-            <Cell label="Loading" wide>
-              <Loading />
-            </Cell>
-            <Cell label="Loading with label" wide>
-              <Loading label="Checking your apps…" />
-            </Cell>
-            <Cell label="Skeleton lines" wide>
-              <span className="skeleton-lines gallery-skeleton">
-                <Skeleton style={{ width: '70%' }} />
-                <Skeleton style={{ width: '45%' }} />
-              </span>
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section
-          id="status"
-          title="Status marks"
-          source="task-mark.tsx · turn-status.tsx · bot-work.tsx · choice.tsx"
-        >
-          <h3>TaskMark</h3>
-          <Grid>
-            {(['working', 'needs_you', 'done'] as const).map((status) => (
-              <Cell key={status} label={status}>
-                <TaskMark status={status} size={24} />
+                </Tooltip>
               </Cell>
-            ))}
-          </Grid>
-          <h3>Turn StatusIcon</h3>
-          <Grid>
-            {turnStatuses.map((status) => (
-              <Cell key={status} label={status}>
-                <span className="gallery-inline">
-                  <StatusIcon status={status} /> {statusLabels[status]}
-                </span>
-              </Cell>
-            ))}
-          </Grid>
-          <h3>Work pill</h3>
-          <Grid>
-            {taskStatuses.map((status) => (
-              <Cell key={status} label={status}>
-                <span className="work-pill" data-status={status}>
-                  {taskLabels[status]}
-                </span>
-              </Cell>
-            ))}
-          </Grid>
-          <h3>ChoiceBadge</h3>
-          <Grid>
-            <Cell label="Off">
-              <ChoiceBadge index={0} />
-            </Cell>
-            <Cell label="On">
-              <ChoiceBadge index={1} on />
-            </Cell>
-            <Cell label="Custom content on">
-              <ChoiceBadge on>
-                <PenLine size={14} />
-              </ChoiceBadge>
-            </Cell>
-          </Grid>
-        </Section>
+            </Grid>
+          </Section>
 
-        <Section id="avatars" title="Avatars" source="bot-avatar.tsx">
-          <h3>NodAvatar</h3>
-          <Grid>
-            {(['sm', 'md', 'lg'] as const).map((size) => (
-              <Cell key={size} label={size}>
-                <NodAvatar size={size} />
-              </Cell>
-            ))}
-          </Grid>
-          <h3>BotAvatar</h3>
-          <Grid>
-            {(['sm', 'md', 'lg', 'hero'] as const).map((size) => (
-              <Cell key={size} label={`letter · ${size}`}>
-                <BotAvatar name="Research" avatar="" size={size} />
-              </Cell>
-            ))}
-            <Cell label="emoji mark">
-              <BotAvatar name="Travel" avatar="✈️" size="lg" />
-            </Cell>
-            <Cell label="empty name">
-              <BotAvatar name="" avatar="" size="lg" />
-            </Cell>
-          </Grid>
-        </Section>
-
-        <Section
-          id="logos"
-          title="ServiceLogo and FileGlyph"
-          source="service-logo.tsx · attachment-glyph.tsx"
-        >
-          <h3>ServiceLogo</h3>
-          <Grid>
-            {['gmail', 'googlecalendar', 'googledrive', 'discord'].map((slug) => (
-              <Cell key={slug} label={slug}>
-                <ServiceLogo slug={slug} size={32} />
-              </Cell>
-            ))}
-            <Cell label="Unknown (fallback)">
-              <ServiceLogo slug="not-a-service" size={32} />
-            </Cell>
-          </Grid>
-          <h3>FileGlyph</h3>
-          <Grid>
-            {files.map(([fileName, mimeType]) => (
-              <Cell key={fileName} label={fileName}>
-                <FileGlyph name={fileName} mimeType={mimeType} size={28} />
-              </Cell>
-            ))}
-          </Grid>
-        </Section>
-
-        <Section id="cards" title="ActionCard" source="action-card.tsx">
-          <Grid columns={2}>
-            <Cell label="Open, with title, logo and footer" wide>
-              <ActionCard
-                label="Send email"
-                title="Send this email?"
-                logo={<ServiceLogo slug="gmail" size={20} />}
-                footer={
-                  <div className="action-card-actions">
-                    <Button variant="ghost" size="sm">
-                      Don’t send
+          <Section id="menus" title="ActionMenu" source="action-menu.tsx">
+            <Grid>
+              <Cell label="Actions, disabled and destructive items">
+                <ActionMenu
+                  label="Task actions"
+                  trigger={
+                    <Button variant="ghost" size="icon">
+                      <DotsThreeIcon />
                     </Button>
-                    <Button size="sm">Send</Button>
-                  </div>
-                }
-              >
-                <p>To: alex@example.com · Subject: Friday plans</p>
-              </ActionCard>
-            </Cell>
-            <Cell label="Settled" wide>
-              <ActionCard
-                label="Sent email"
-                title="Email sent"
-                logo={<ServiceLogo slug="gmail" size={20} />}
-                settled
-              >
-                <p>To: alex@example.com · Subject: Friday plans</p>
-              </ActionCard>
-            </Cell>
-            <Cell label="Body only" wide>
-              <ActionCard label="Note">
-                <p>An action card without a header.</p>
-              </ActionCard>
-            </Cell>
-          </Grid>
-        </Section>
+                  }
+                >
+                  {(close) => (
+                    <>
+                      <ActionMenuItem onClick={close}>Rename</ActionMenuItem>
+                      <ActionMenuItem onClick={close}>Duplicate</ActionMenuItem>
+                      <ActionMenuItem disabled>Share (unavailable)</ActionMenuItem>
+                      <ActionMenuItem destructive onClick={close}>
+                        Delete
+                      </ActionMenuItem>
+                    </>
+                  )}
+                </ActionMenu>
+              </Cell>
+              <Cell label="Checked items">
+                <ActionMenu
+                  label="Sort"
+                  align="start"
+                  trigger={
+                    <Button variant="outline" size="sm">
+                      Sort: {menuChoice}
+                    </Button>
+                  }
+                >
+                  {(close) =>
+                    ['newest', 'oldest', 'name'].map((choice) => (
+                      <ActionMenuItem
+                        key={choice}
+                        checked={menuChoice === choice}
+                        onClick={() => {
+                          setMenuChoice(choice);
+                          close();
+                        }}
+                      >
+                        {choice}
+                      </ActionMenuItem>
+                    ))
+                  }
+                </ActionMenu>
+              </Cell>
+              <Cell label="Disabled trigger">
+                <ActionMenu
+                  label="Disabled menu"
+                  disabled
+                  trigger={
+                    <Button variant="outline" size="sm" disabled>
+                      Menu
+                    </Button>
+                  }
+                >
+                  <ActionMenuItem>Never shown</ActionMenuItem>
+                </ActionMenu>
+              </Cell>
+            </Grid>
+          </Section>
 
-        <Section id="integration" title="IntegrationCard" source="integration-card.tsx">
-          <Grid columns={2}>
-            <Cell label="Not connected" wide>
-              <IntegrationCard
-                id="card-calendar"
-                name="Google Calendar"
-                logo={<ServiceLogo slug="googlecalendar" size={32} />}
-                description="See and plan events on your calendar."
+          <Section id="dialogs" title="Dialog and AlertDialog" source="ui.tsx · dialog.css">
+            <Grid>
+              <Cell label="Dialog with form">
+                <Dialog>
+                  <DialogTrigger render={<Button variant="outline" />}>Open dialog</DialogTrigger>
+                  <DialogContent>
+                    <DialogTitle>Rename task</DialogTitle>
+                    <DialogDescription>
+                      Give the task a name you’ll recognise later.
+                    </DialogDescription>
+                    <Field label="Name">
+                      <Input defaultValue="Weekly review" />
+                    </Field>
+                    <div className="dialog-actions">
+                      <Button variant="ghost">Cancel</Button>
+                      <Button>Save</Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </Cell>
+              <Cell label="Destructive confirmation">
+                <AlertDialog>
+                  <AlertDialogTrigger render={<Button variant="destructive" />}>
+                    Delete plan
+                  </AlertDialogTrigger>
+                  <DialogContent className="delete-plan-dialog">
+                    <DialogTitle>Delete this plan?</DialogTitle>
+                    <DialogDescription>It stops running and can’t be restored.</DialogDescription>
+                    <div className="delete-plan-actions">
+                      <Button variant="ghost">Cancel</Button>
+                      <Button variant="destructive">Delete</Button>
+                    </div>
+                  </DialogContent>
+                </AlertDialog>
+              </Cell>
+              <Cell label="Dialog with error">
+                <Dialog>
+                  <DialogTrigger render={<Button variant="outline" />}>
+                    Open with error
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogTitle>Connect Gmail</DialogTitle>
+                    <Notice kind="error">Google refused the sign-in: access_denied.</Notice>
+                    <div className="dialog-actions">
+                      <Button>Try again</Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="popovers" title="Popover" source="ui.tsx">
+            <Grid>
+              <Cell label="PopoverRoot + PopoverPositioner">
+                <PopoverRoot>
+                  <Popover.Trigger render={<Button variant="outline" size="sm" />}>
+                    Open popover
+                  </Popover.Trigger>
+                  <Popover.Portal>
+                    <PopoverPositioner sideOffset={8}>
+                      <Popover.Popup className="statement-pop">
+                        <p>Popover content uses the statement popover surface.</p>
+                      </Popover.Popup>
+                    </PopoverPositioner>
+                  </Popover.Portal>
+                </PopoverRoot>
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="pickers" title="SearchPicker" source="search-picker.tsx">
+            <Grid>
+              <Cell label="Single" wide>
+                <SearchPicker
+                  options={pickerOptions}
+                  labels={pickerLabels}
+                  value={city}
+                  onChange={setCity}
+                />
+              </Cell>
+              <Cell label="Multiple" wide>
+                <SearchPicker
+                  multiple
+                  options={pickerOptions}
+                  labels={pickerLabels}
+                  value={cities}
+                  triggerLabel={`${cities.length} cities`}
+                  onChange={setCities}
+                />
+              </Cell>
+              <Cell label="With icon" wide>
+                <SearchPicker
+                  options={pickerOptions}
+                  labels={pickerLabels}
+                  value={city}
+                  onChange={setCity}
+                  icon={<MagnifyingGlassIcon />}
+                />
+              </Cell>
+              <Cell label="Disabled" wide>
+                <SearchPicker
+                  options={pickerOptions}
+                  labels={pickerLabels}
+                  value={city}
+                  onChange={() => {}}
+                  disabled
+                />
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="time" title="TimePicker" source="time-picker.tsx">
+            <Grid>
+              <Cell label="24-hour" wide>
+                <TimePicker
+                  id="time-24"
+                  label="Time"
+                  format={{ locale: 'en-GB', hourCycle: 'h23', timeZone: 'UTC' }}
+                  value={time}
+                  onChange={setTime}
+                />
+              </Cell>
+              <Cell label="12-hour" wide>
+                <TimePicker
+                  id="time-12"
+                  label="Time"
+                  format={{ locale: 'en-US', hourCycle: 'h12', timeZone: 'UTC' }}
+                  value={time}
+                  onChange={setTime}
+                />
+              </Cell>
+              <Cell label="Invalid" wide>
+                <TimePicker
+                  id="time-invalid"
+                  label="Time"
+                  format={{ locale: 'en-GB', hourCycle: 'h23', timeZone: 'UTC' }}
+                  value="07:15"
+                  invalid
+                  onChange={() => {}}
+                />
+              </Cell>
+              <Cell label="Disabled" wide>
+                <TimePicker
+                  id="time-disabled"
+                  label="Time"
+                  format={{ locale: 'en-GB', hourCycle: 'h23', timeZone: 'UTC' }}
+                  value="18:00"
+                  disabled
+                  onChange={() => {}}
+                />
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="inline-name" title="InlineName" source="inline-name.tsx">
+            <Grid>
+              <Cell label="Saves (click to edit)" wide>
+                <InlineName value={name} label="name" save={async (next) => setName(next)} />
+              </Cell>
+              <Cell label="Save fails (shows error)" wide>
+                <InlineName
+                  value="Inbox helper"
+                  label="name"
+                  save={() =>
+                    Promise.reject(new Error('The server refused the name: 409 already taken.'))
+                  }
+                />
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="setting-row" title="SettingRow" source="setting-row.tsx">
+            <div className="gallery-stack">
+              <SettingRow label="Label only" />
+              <SettingRow
+                compact
+                label="Compact"
+                description="Keeps a small control beside the text."
+              >
+                <Button variant="ghost" size="sm">
+                  View
+                </Button>
+              </SettingRow>
+              <SettingRow label="Sounds" description="Play a sound when Nod finishes work.">
+                <Switch aria-label="Sounds" checked={switchOn} onCheckedChange={setSwitchOn} />
+              </SettingRow>
+              <SettingRow label="Repeat" description="How often the plan runs.">
+                <Select
+                  aria-label="Repeat setting"
+                  options={selectOptions}
+                  value={repeat}
+                  onValueChange={setRepeat}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Quiet hours"
+                description="Couldn’t save: 500 database unavailable."
+                descriptionRole="alert"
+              >
+                <Button variant="outline" size="sm">
+                  Retry
+                </Button>
+              </SettingRow>
+            </div>
+          </Section>
+
+          <Section id="loading" title="Loading and Skeleton" source="ui.tsx">
+            <Grid>
+              <Cell label="Loading" wide>
+                <Loading />
+              </Cell>
+              <Cell label="Loading with label" wide>
+                <Loading label="Checking your apps…" />
+              </Cell>
+              <Cell label="Skeleton lines" wide>
+                <span className="skeleton-lines gallery-skeleton">
+                  <Skeleton style={{ width: '70%' }} />
+                  <Skeleton style={{ width: '45%' }} />
+                </span>
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section
+            id="status"
+            title="Status marks"
+            source="task-mark.tsx · turn-status.tsx · bot-work.tsx · choice.tsx"
+          >
+            <h3>TaskMark</h3>
+            <Grid>
+              {(['working', 'needs_you', 'done'] as const).map((status) => (
+                <Cell key={status} label={status}>
+                  <TaskMark status={status} size={24} />
+                </Cell>
+              ))}
+            </Grid>
+            <h3>Turn StatusIcon</h3>
+            <Grid>
+              {turnStatuses.map((status) => (
+                <Cell key={status} label={status}>
+                  <span className="gallery-inline">
+                    <StatusIcon status={status} /> {statusLabels[status]}
+                  </span>
+                </Cell>
+              ))}
+            </Grid>
+            <h3>Work pill</h3>
+            <Grid>
+              {taskStatuses.map((status) => (
+                <Cell key={status} label={status}>
+                  <span className="work-pill" data-status={status}>
+                    {taskLabels[status]}
+                  </span>
+                </Cell>
+              ))}
+            </Grid>
+            <h3>ChoiceBadge</h3>
+            <Grid>
+              <Cell label="Off">
+                <ChoiceBadge index={0} />
+              </Cell>
+              <Cell label="On">
+                <ChoiceBadge index={1} on />
+              </Cell>
+              <Cell label="Custom content on">
+                <ChoiceBadge on>
+                  <PencilSimpleIcon size="sm" />
+                </ChoiceBadge>
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="avatars" title="Avatars" source="bot-avatar.tsx">
+            <h3>NodAvatar</h3>
+            <Grid>
+              {(['sm', 'md', 'lg'] as const).map((size) => (
+                <Cell key={size} label={size}>
+                  <NodAvatar size={size} />
+                </Cell>
+              ))}
+            </Grid>
+            <h3>BotAvatar</h3>
+            <Grid>
+              {(['sm', 'md', 'lg', 'hero'] as const).map((size) => (
+                <Cell key={size} label={`letter · ${size}`}>
+                  <BotAvatar name="Research" avatar="" size={size} />
+                </Cell>
+              ))}
+              <Cell label="emoji mark">
+                <BotAvatar name="Travel" avatar="✈️" size="lg" />
+              </Cell>
+              <Cell label="empty name">
+                <BotAvatar name="" avatar="" size="lg" />
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section
+            id="logos"
+            title="ServiceLogo and FileGlyph"
+            source="service-logo.tsx · attachment-glyph.tsx"
+          >
+            <h3>ServiceLogo</h3>
+            <Grid>
+              {['gmail', 'googlecalendar', 'googledrive', 'discord'].map((slug) => (
+                <Cell key={slug} label={slug}>
+                  <ServiceLogo slug={slug} size="xl" />
+                </Cell>
+              ))}
+              <Cell label="Unknown (fallback)">
+                <ServiceLogo slug="not-a-service" size="xl" />
+              </Cell>
+            </Grid>
+            <h3>FileGlyph</h3>
+            <Grid>
+              {files.map(([fileName, mimeType]) => (
+                <Cell key={fileName} label={fileName}>
+                  <FileGlyph name={fileName} mimeType={mimeType} size="lg" />
+                </Cell>
+              ))}
+            </Grid>
+          </Section>
+
+          <Section id="cards" title="ActionCard" source="action-card.tsx">
+            <Grid columns={2}>
+              <Cell label="Open, with title, logo and footer" wide>
+                <ActionCard
+                  label="Send email"
+                  title="Send this email?"
+                  logo={<ServiceLogo slug="gmail" size="md" />}
+                  footer={
+                    <div className="action-card-actions">
+                      <Button variant="ghost" size="sm">
+                        Don’t send
+                      </Button>
+                      <Button size="sm">Send</Button>
+                    </div>
+                  }
+                >
+                  <p>To: alex@example.com · Subject: Friday plans</p>
+                </ActionCard>
+              </Cell>
+              <Cell label="Settled" wide>
+                <ActionCard
+                  label="Sent email"
+                  title="Email sent"
+                  logo={<ServiceLogo slug="gmail" size="md" />}
+                  settled
+                >
+                  <p>To: alex@example.com · Subject: Friday plans</p>
+                </ActionCard>
+              </Cell>
+              <Cell label="Body only" wide>
+                <ActionCard label="Note">
+                  <p>An action card without a header.</p>
+                </ActionCard>
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="integration" title="IntegrationCard" source="integration-card.tsx">
+            <Grid columns={2}>
+              <Cell label="Not connected" wide>
+                <IntegrationCard
+                  id="card-calendar"
+                  name="Google Calendar"
+                  logo={<ServiceLogo slug="googlecalendar" size="lg" />}
+                  description="See and plan events on your calendar."
+                  actions={
+                    <Button variant="outline" size="sm">
+                      Connect
+                    </Button>
+                  }
+                />
+              </Cell>
+              <Cell label="Connected with badge and detail" wide>
+                <IntegrationCard
+                  id="card-gmail"
+                  name="Gmail"
+                  logo={<ServiceLogo slug="gmail" size="lg" />}
+                  description="Read, draft and send email."
+                  badge={
+                    <span className="work-pill" data-status="done">
+                      Connected
+                    </span>
+                  }
+                  detail="owner@example.com"
+                  actions={
+                    <Button variant="ghost" size="sm">
+                      Manage
+                    </Button>
+                  }
+                />
+              </Cell>
+              <Cell label="Long name and description" wide>
+                <IntegrationCard
+                  id="card-long"
+                  name="A very long integration name that needs truncating"
+                  logo={<ServiceLogo slug="unknown" size="lg" />}
+                  description="A description long enough to show the truncation and the tooltip that reveals the full text on hover."
+                />
+              </Cell>
+            </Grid>
+          </Section>
+
+          <Section id="connect-row" title="ConnectRow" source="connect-row.tsx">
+            <div className="gallery-stack">
+              <ConnectRow
+                logo={<ServiceLogo slug="googledrive" size="lg" />}
+                name="Google Drive"
                 actions={
-                  <Button variant="outline" size="sm">
+                  <Button variant="secondary" size="sm">
                     Connect
                   </Button>
                 }
               />
-            </Cell>
-            <Cell label="Connected with badge and detail" wide>
-              <IntegrationCard
-                id="card-gmail"
+              <ConnectRow
+                logo={<ServiceLogo slug="gmail" size="lg" />}
                 name="Gmail"
-                logo={<ServiceLogo slug="gmail" size={32} />}
-                description="Read, draft and send email."
-                badge={
-                  <span className="work-pill" data-status="done">
-                    Connected
-                  </span>
-                }
-                detail="owner@example.com"
+                details={['owner@example.com', 'Connected 2 days ago']}
                 actions={
                   <Button variant="ghost" size="sm">
-                    Manage
+                    Disconnect
                   </Button>
                 }
               />
-            </Cell>
-            <Cell label="Long name and description" wide>
-              <IntegrationCard
-                id="card-long"
-                name="A very long integration name that needs truncating"
-                logo={<ServiceLogo slug="unknown" size={32} />}
-                description="A description long enough to show the truncation and the tooltip that reveals the full text on hover."
+              <ConnectRow
+                logo={<ServiceLogo slug="discord" size="lg" />}
+                name="Discord"
+                error="Discord refused the token: 401 invalid_grant."
+                actions={
+                  <Button variant="secondary" size="sm">
+                    Reconnect
+                  </Button>
+                }
               />
-            </Cell>
-          </Grid>
-        </Section>
+              <ConnectRow
+                logo={<ServiceLogo slug="googlecalendar" size="lg" />}
+                name="Google Calendar"
+                actions={
+                  <div className="connect-row-actions">
+                    <Button variant="ghost" size="sm">
+                      Cancel
+                    </Button>
+                    <Button variant="secondary" size="sm" disabled>
+                      Connecting…
+                    </Button>
+                  </div>
+                }
+              />
+            </div>
+          </Section>
 
-        <Section id="connect-row" title="ConnectRow" source="connect-row.tsx">
-          <div className="gallery-stack">
-            <ConnectRow
-              logo={<ServiceLogo slug="googledrive" size={24} />}
-              name="Google Drive"
-              actions={
-                <Button variant="secondary" size="sm">
-                  Connect
-                </Button>
-              }
-            />
-            <ConnectRow
-              logo={<ServiceLogo slug="gmail" size={24} />}
-              name="Gmail"
-              details={['owner@example.com', 'Connected 2 days ago']}
-              actions={
-                <Button variant="ghost" size="sm">
-                  Disconnect
-                </Button>
-              }
-            />
-            <ConnectRow
-              logo={<ServiceLogo slug="discord" size={24} />}
-              name="Discord"
-              error="Discord refused the token: 401 invalid_grant."
-              actions={
-                <Button variant="secondary" size="sm">
-                  Reconnect
-                </Button>
-              }
-            />
-            <ConnectRow
-              logo={<ServiceLogo slug="googlecalendar" size={24} />}
-              name="Google Calendar"
-              actions={
-                <div className="connect-row-actions">
-                  <Button variant="ghost" size="sm">
-                    Cancel
-                  </Button>
-                  <Button variant="secondary" size="sm" disabled>
-                    Connecting…
-                  </Button>
-                </div>
-              }
-            />
-          </div>
-        </Section>
-
-        <Section id="setup-progress" title="SetupProgress" source="setup-progress.tsx">
-          <SetupProgressPreview />
-        </Section>
-      </main>
+          <Section id="setup-progress" title="SetupProgress" source="setup-progress.tsx">
+            <SetupProgressPreview />
+          </Section>
+        </main>
+      )}
     </div>
   );
 }

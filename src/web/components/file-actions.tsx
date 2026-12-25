@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
-import { Copy, Download, List, Plus } from '../ui/icons';
+import { CopyIcon, DownloadSimpleIcon, ListBulletsIcon, PlusIcon } from '../ui/icons';
 import type { Artifact } from '../../shared/contracts';
 import type { Bot } from '../lib/bots';
 import type { ImagePreview } from './attachment-images';
@@ -224,7 +224,7 @@ export function FileActions({
             label={`Use ${item.name} in message`}
             trigger={
               <Button variant="ghost" size="icon" title="Add to message">
-                <Plus size={15} />
+                <PlusIcon />
               </Button>
             }
           >
@@ -260,7 +260,7 @@ export function FileActions({
             title="Add to message"
             onClick={() => attach()}
           >
-            <Plus size={15} />
+            <PlusIcon />
           </Button>
         )}
         {image && (
@@ -272,7 +272,7 @@ export function FileActions({
             title="Copy image"
             onClick={() => void run('copy')}
           >
-            <Copy size={15} />
+            <CopyIcon />
           </Button>
         )}
         {converted ? (
@@ -281,7 +281,7 @@ export function FileActions({
             disabled={busy}
             trigger={
               <Button variant="ghost" size="icon" title="Download">
-                <Download size={15} />
+                <DownloadSimpleIcon />
               </Button>
             }
           >
@@ -328,7 +328,7 @@ export function FileActions({
               void run('save', event.detail === 0 ? event.currentTarget : undefined)
             }
           >
-            <Download size={15} />
+            <DownloadSimpleIcon />
           </Button>
         ) : (
           <Button
@@ -339,7 +339,7 @@ export function FileActions({
               <a href={artifact.url} download={item.name} aria-label={`Download ${item.name}`} />
             }
           >
-            <Download size={15} />
+            <DownloadSimpleIcon />
           </Button>
         )}
         {desktopFilesAvailable() && (
@@ -351,7 +351,7 @@ export function FileActions({
             title="More file actions"
             onClick={() => void menu()}
           >
-            <List size={15} />
+            <ListBulletsIcon />
           </Button>
         )}
       </span>

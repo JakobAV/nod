@@ -28,8 +28,7 @@
   display: grid;
 }
 .compact-account {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -54,6 +53,7 @@
   color: var(--color-text-tertiary);
 }
 .compact-account-details {
+  flex: 1;
   min-width: 0;
 }
 .compact-account-name,
@@ -81,10 +81,8 @@
 }
 .app-account-status > svg {
   flex: none;
-  color: var(--success);
 }
-.app-account-status[data-attention],
-.app-account-status[data-attention] > svg {
+.app-account-status[data-attention] {
   color: var(--warning);
 }
 .app-account-actions {
@@ -147,7 +145,6 @@
     padding: 20px;
   }
   .compact-account {
-    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
   }
   .app-account-avatar {

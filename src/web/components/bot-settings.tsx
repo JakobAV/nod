@@ -7,7 +7,7 @@ import { botsChanged, toast, type Bot } from '../lib/bots';
 import { useClayAvailable } from '../lib/clay-avatar';
 import { useModels } from '../hooks/use-models';
 import { modelOf } from './model-targets';
-import { Pencil, ChevronRight } from '../ui/icons';
+import { PencilSimpleIcon, CaretRightIcon } from '../ui/icons';
 import { NodAvatar, BotAvatar } from './bot-avatar';
 import { ClayAvatarDialog } from './clay-avatar-dialog';
 import {
@@ -357,7 +357,7 @@ function AvatarField({
           paused={!status || status === 'idle'}
         />
         <span className="avatar-edit-badge" aria-hidden="true">
-          <Pencil size={11} />
+          <PencilSimpleIcon size="xs" />
         </span>
       </button>
       {menuOpen && (
@@ -558,7 +558,7 @@ function InstructionsRow({ bot }: { bot: Bot }) {
       >
         <span>Instructions</span>
         <span className="panel-row-value">{summary}</span>
-        <ChevronRight size={14} aria-hidden="true" className="panel-row-icon" />
+        <CaretRightIcon size="sm" aria-hidden="true" className="panel-row-icon" />
       </button>
       {editing && <InstructionsDialog bot={bot} onClose={() => setEditing(false)} />}
     </>

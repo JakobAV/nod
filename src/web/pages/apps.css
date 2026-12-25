@@ -84,13 +84,6 @@
 }
 .apps-page .integration-card-actions .app-manage {
   position: relative;
-  width: 56px;
-  gap: 6px;
-}
-.app-account-count {
-  min-width: 2ch;
-  font-size: 12px;
-  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .app-account-attention {

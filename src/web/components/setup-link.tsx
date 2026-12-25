@@ -1,7 +1,7 @@
 import { Tooltip } from '../ui/tooltip';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Globe2, KeyRound, Link2 } from '../ui/icons';
+import { GlobeIcon, KeyIcon, LinkIcon } from '../ui/icons';
 import type { AppSetupStatus } from '../../shared/contracts';
 import { api, ApiError } from '../lib/api';
 import { appConnectionAnalytics, captureAnalytics } from '../lib/analytics';
@@ -17,7 +17,7 @@ const AppDiscoveryDialog = lazy(() =>
   import('./app-discovery-dialog').then((m) => ({ default: m.AppDiscoveryDialog })),
 );
 
-const icons = { vault: KeyRound, website: Globe2, app: Link2 };
+const icons = { vault: KeyIcon, website: GlobeIcon, app: LinkIcon };
 const paymentLink = /^\/payments\/([a-f0-9-]{36})\/?$/i;
 const appLink = /^\/apps\?connect=([a-f0-9-]{36})$/i;
 
@@ -162,9 +162,9 @@ function SetupAction({
     return (
       <div className="setup-app-card">
         {app ? (
-          <ServiceLogo slug={app.slug} logoUrl={app.logoUrl} size={28} />
+          <ServiceLogo slug={app.slug} logoUrl={app.logoUrl} size="lg" />
         ) : (
-          <Icon size={28} aria-hidden="true" />
+          <Icon size="lg" aria-hidden="true" />
         )}
         <span className="setup-app-name">{app?.name ?? label.replace(/^Connect\s+/i, '')}</span>
         <Button
@@ -206,7 +206,7 @@ function SetupAction({
             event.preventDefault();
         }}
       >
-        <Icon size={16} aria-hidden="true" />
+        <Icon aria-hidden="true" />
         {label}
       </a>
     </Tooltip>

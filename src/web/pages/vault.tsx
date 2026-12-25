@@ -1,6 +1,13 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionMenu, ActionMenuItem } from '../ui/action-menu';
-import { ChevronRight, CreditCard, Globe, Import, Plus, Vault as VaultIcon } from '../ui/icons';
+import {
+  CaretRightIcon,
+  CreditCardIcon,
+  GlobeIcon,
+  TrayArrowDownIcon,
+  PlusIcon,
+  VaultIcon,
+} from '../ui/icons';
 import type { VaultListEntry } from '../../shared/contracts';
 import { usePageData } from '../hooks/use-page-data';
 import { VaultDetails } from '../components/vault-details';
@@ -183,13 +190,13 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
         onClick={() => open(item)}
       >
         <span className="vault-item-icon" aria-hidden="true">
-          <VaultEntryIcon entry={item} size={24} />
+          <VaultEntryIcon entry={item} size="lg" />
         </span>
         <span className="vault-item-text">
           <strong>{item.label}</strong>
           <span>{subtitle(item)}</span>
         </span>
-        <ChevronRight className="vault-item-chevron" size={16} aria-hidden="true" />
+        <CaretRightIcon className="vault-item-chevron" aria-hidden="true" />
       </button>
     );
   }
@@ -255,17 +262,17 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
               finalFocus={() => !openingDialog.current}
               trigger={
                 <button ref={newTrigger} type="button" className="button button-primary button-sm">
-                  <Plus size={16} aria-hidden="true" />
+                  <PlusIcon aria-hidden="true" />
                   Add
                 </button>
               }
             >
               <ActionMenuItem onClick={() => start('login')}>
-                <Globe size={16} aria-hidden="true" />
+                <GlobeIcon aria-hidden="true" />
                 Login
               </ActionMenuItem>
               <ActionMenuItem onClick={() => start('card')}>
-                <CreditCard size={16} aria-hidden="true" />
+                <CreditCardIcon aria-hidden="true" />
                 Payment card
               </ActionMenuItem>
               <ActionMenuItem
@@ -276,7 +283,7 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
                   setImporting(true);
                 }}
               >
-                <Import size={16} aria-hidden="true" />
+                <TrayArrowDownIcon aria-hidden="true" />
                 Import passwords
               </ActionMenuItem>
             </ActionMenu>
@@ -287,7 +294,7 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
       <div className="vault-layout">
         {!pageMode && empty && (
           <div className="vault-empty">
-            <VaultIcon size={32} aria-hidden="true" />
+            <VaultIcon size="xl" aria-hidden="true" />
             <p>No logins or cards yet. Add one so Nod can sign in or pay when a task needs it.</p>
           </div>
         )}

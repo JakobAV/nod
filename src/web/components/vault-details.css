@@ -113,11 +113,6 @@
   height: 44px;
   color: var(--color-text-tertiary);
 }
-.vault-hero-icon > svg,
-.vault-hero-icon > img {
-  width: 36px;
-  height: 36px;
-}
 .vault-hero-title {
   font-size: 20px;
   font-weight: 500;
@@ -334,7 +329,7 @@
 }
 .vault-use {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -355,20 +350,6 @@ button.vault-use:hover {
 button.vault-use:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
-}
-.vault-glyph {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--control);
-  color: var(--color-text);
-}
-.vault-glyph.is-held,
-.vault-glyph.is-asked {
-  background: var(--accent-soft);
-  color: var(--accent);
 }
 .vault-use-text {
   display: grid;
@@ -417,16 +398,10 @@ button.vault-use:focus-visible {
 }
 @media (max-width: 640px) {
   .vault-use {
-    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     row-gap: 4px;
   }
   .vault-pill {
-    grid-column: 2;
-    justify-self: start;
-  }
-  .vault-pill.is-held {
-    display: block;
-    grid-column: 2;
     justify-self: start;
   }
 }

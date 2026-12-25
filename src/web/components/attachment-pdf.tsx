@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { FileText, Minus, Plus } from '../ui/icons';
+import { FileTextIcon, MinusIcon, PlusIcon } from '../ui/icons';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import { Button, Toggle, ToggleGroup } from '../ui/ui';
@@ -255,7 +255,7 @@ export default function PdfPreview({
     <div className="attachment-pdf-preview">
       {failed ? (
         <div className="artifact-empty" role="status">
-          <FileText size={32} aria-hidden="true" />
+          <FileTextIcon size="xl" aria-hidden="true" />
           <span>PDF preview unavailable</span>
           <Button variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>
             Try again
@@ -308,7 +308,7 @@ export default function PdfPreview({
               disabled={zoom <= 0.25}
               onClick={() => setZoom((value) => Math.max(0.25, value - 0.25))}
             >
-              <Minus size={16} aria-hidden="true" />
+              <MinusIcon aria-hidden="true" />
             </Button>
             <span className="artifact-zoom-value">{Math.round(zoom * 100)}%</span>
             <Button
@@ -318,7 +318,7 @@ export default function PdfPreview({
               disabled={zoom >= 4}
               onClick={() => setZoom((value) => Math.min(4, value + 0.25))}
             >
-              <Plus size={16} aria-hidden="true" />
+              <PlusIcon aria-hidden="true" />
             </Button>
           </div>
         </>

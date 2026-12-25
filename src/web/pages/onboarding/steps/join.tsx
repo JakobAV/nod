@@ -6,7 +6,7 @@ import {
   type OnboardingProfile,
 } from '../../../../shared/onboarding';
 import { onboardingPersonProperties } from '../../../../shared/onboarding-analytics';
-import { ArrowUpRight } from '../../../ui/icons';
+import { ArrowUpRightIcon } from '../../../ui/icons';
 import { ServiceLogo } from '../../../components/service-logo';
 import { Checkbox } from '../../../ui/check-controls';
 import { Input } from '../../../ui/ui';
@@ -181,9 +181,9 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
             rel="noreferrer"
             onClick={() => captureAnalytics('onboarding_community_opened', { channel: 'discord' })}
           >
-            <ServiceLogo slug="discord" logoUrl="/logos/discord.svg" size={18} />
+            <ServiceLogo slug="discord" logoUrl="/logos/discord.svg" size="md" />
             <span>Chat with the Nod team and community on Discord</span>
-            <ArrowUpRight size={16} aria-hidden="true" />
+            <ArrowUpRightIcon aria-hidden="true" />
           </a>
           <a
             href={communityLinks.forum}
@@ -191,9 +191,9 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
             rel="noreferrer"
             onClick={() => captureAnalytics('onboarding_community_opened', { channel: 'forum' })}
           >
-            <ServiceLogo slug="n8n" logoUrl="/logos/n8n.svg" size={18} />
+            <ServiceLogo slug="n8n" logoUrl="/logos/n8n.svg" size="md" />
             <span>Share ideas and help shape Nod on the forum</span>
-            <ArrowUpRight size={16} aria-hidden="true" />
+            <ArrowUpRightIcon aria-hidden="true" />
           </a>
         </div>
       </div>

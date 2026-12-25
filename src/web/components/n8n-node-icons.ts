@@ -1,0 +1,46 @@
+import {
+  RobotIcon,
+  BrainIcon,
+  ClockIcon,
+  CodeIcon,
+  DatabaseIcon,
+  FilterIcon,
+  GlobeIcon,
+  HourglassIcon,
+  ArrowsMergeIcon,
+  ChatCircleIcon,
+  CursorIcon,
+  PencilSimpleIcon,
+  RepeatIcon,
+  PathIcon,
+  ArrowsSplitIcon,
+  WebhooksLogoIcon,
+  WrenchIcon,
+  type IconComponent,
+} from '../ui/icons';
+
+export const nodeIcons: Record<string, IconComponent> = {
+  manualTrigger: CursorIcon,
+  scheduleTrigger: ClockIcon,
+  cron: ClockIcon,
+  webhook: WebhooksLogoIcon,
+  chatTrigger: ChatCircleIcon,
+  if: ArrowsSplitIcon,
+  switch: PathIcon,
+  filter: FilterIcon,
+  merge: ArrowsMergeIcon,
+  splitInBatches: RepeatIcon,
+  wait: HourglassIcon,
+  code: CodeIcon,
+  function: CodeIcon,
+  functionItem: CodeIcon,
+  set: PencilSimpleIcon,
+  httpRequest: GlobeIcon,
+  agent: RobotIcon,
+};
+
+export const nodeFamilies: Array<[RegExp, IconComponent]> = [
+  [/^memory/, BrainIcon],
+  [/^vectorStore/, DatabaseIcon],
+  [/^tool/, WrenchIcon],
+];

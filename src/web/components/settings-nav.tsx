@@ -2,16 +2,16 @@ import { useEffect, useRef, type MouseEvent } from 'react';
 import { settingsSections } from '../lib/settings-sections';
 import type { AccountTab } from './account-menu';
 import {
-  Bell,
-  Brain,
-  Gauge,
-  KeyRound,
-  ListChecks,
-  Mic,
-  Monitor,
-  Settings,
-  ShieldCheck,
-  Vault,
+  BellIcon,
+  BrainIcon,
+  GaugeIcon,
+  KeyIcon,
+  ListChecksIcon,
+  MicrophoneIcon,
+  MonitorIcon,
+  GearIcon,
+  ShieldCheckIcon,
+  VaultIcon,
 } from '../ui/common-icons';
 import { usePageData } from '../hooks/use-page-data';
 import { modelsNeedAttention, type ModelsResponse } from '../../shared/models';
@@ -21,16 +21,16 @@ const plain = (event: MouseEvent) =>
   !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
 
 const sectionIcons = {
-  general: Settings,
-  notifications: Bell,
-  models: KeyRound,
-  voice: Mic,
-  memory: Brain,
-  skills: ListChecks,
-  computer: Monitor,
-  privacy: ShieldCheck,
-  usage: Gauge,
-  vault: Vault,
+  general: GearIcon,
+  notifications: BellIcon,
+  models: KeyIcon,
+  voice: MicrophoneIcon,
+  memory: BrainIcon,
+  skills: ListChecksIcon,
+  computer: MonitorIcon,
+  privacy: ShieldCheckIcon,
+  usage: GaugeIcon,
+  vault: VaultIcon,
 };
 const sections = settingsSections.map((item) => ({ ...item, icon: sectionIcons[item.id] }));
 const groups = [
@@ -69,7 +69,7 @@ export function SettingsNav({
                   onSection(item.label, event.currentTarget);
                 }}
               >
-                <item.icon size={16} aria-hidden="true" />
+                <item.icon size="nav" aria-hidden="true" />
                 <span>{item.label}</span>
                 {item.id === 'models' && modelsAttention && (
                   <span className="settings-nav-attention">

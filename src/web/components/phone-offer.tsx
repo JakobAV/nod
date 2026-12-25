@@ -4,7 +4,7 @@ import { analyticsForCurrentSession, observeAnalyticsView } from '../lib/analyti
 import { errorMessage, post } from '../lib/api';
 import { navigate } from '../lib/navigation';
 import { ChoiceBadge, ChoiceCopy } from './choice';
-import { ChevronRight } from '../ui/common-icons';
+import { CaretRightIcon } from '../ui/common-icons';
 import './phone-offer.css';
 
 const names: Record<ChannelProvider, string> = { telegram: 'Telegram', whatsapp: 'WhatsApp' };
@@ -74,7 +74,7 @@ export function PhoneOfferCard({
               <img src={`/logos/${channel}.svg`} alt="" width={24} height={24} />
             </ChoiceBadge>
             <ChoiceCopy label={names[channel]} />
-            <ChevronRight size={16} aria-hidden="true" />
+            <CaretRightIcon aria-hidden="true" />
           </button>
         ))}
       </div>

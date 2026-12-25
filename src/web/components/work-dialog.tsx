@@ -7,7 +7,7 @@ import { ScheduleDetail, ScheduleRow } from '../pages/schedule';
 import { TaskCard } from '../pages/tasks';
 import { NewPlan } from './plan-controls';
 import { ScheduleIdeas } from './schedule-ideas';
-import { ChevronDown, ChevronLeft } from '../ui/icons';
+import { CaretDownIcon, CaretLeftIcon } from '../ui/icons';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, Loading, Notice } from '../ui/ui';
 import {
   StatusPill,
@@ -76,7 +76,7 @@ export default function WorkDialog({
           aria-label="Back"
           onClick={() => onView(back)}
         >
-          <ChevronLeft size={16} aria-hidden="true" />
+          <CaretLeftIcon aria-hidden="true" />
         </button>
       )}
       <div className="work-dialog-title">
@@ -133,7 +133,7 @@ export default function WorkDialog({
                   onClick={() => setFinishedOpen(!finishedOpen)}
                 >
                   {finishedOpen ? 'Show less' : `Show all ${work.done.length}`}
-                  <ChevronDown size={14} aria-hidden="true" data-open={finishedOpen} />
+                  <CaretDownIcon size="sm" aria-hidden="true" data-open={finishedOpen} />
                 </button>
               )}
             </Group>
@@ -194,7 +194,7 @@ export default function WorkDialog({
                 <details className="schedule-inactive" open={!plans.upcoming.length}>
                   <summary>
                     Inactive <span>{plans.inactive.length}</span>
-                    <ChevronDown size={16} aria-hidden="true" />
+                    <CaretDownIcon aria-hidden="true" />
                   </summary>
                   <div className="schedule-list">
                     {plans.inactive.map((item) => (

@@ -83,12 +83,6 @@
   font-weight: 500;
   color: var(--color-text-tertiary);
 }
-.voice-choice-heading .model-provider-logo,
-.voice-provider-option .model-provider-logo {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
 .voice-choice-menu .voice-picker-option {
   gap: 3px;
   padding: 0;

@@ -88,7 +88,7 @@ export function DataThumbnail({
 function CardDetails({ name, mimeType, meta }: { name: string; mimeType: string; meta: string }) {
   return (
     <span className="attachment-card-details">
-      <FileGlyph name={name} mimeType={mimeType} size={24} className="attachment-card-glyph" />
+      <FileGlyph name={name} mimeType={mimeType} size="lg" className="attachment-card-glyph" />
       <span className="attachment-card-text">
         <span className="attachment-card-name">{name}</span>
         <span className="attachment-card-meta">{meta}</span>

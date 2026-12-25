@@ -1,6 +1,6 @@
 import { useNotificationChoice } from '../../../components/browser-notifications';
 import { useDesktopSettings } from '../../../components/desktop-settings';
-import { Ellipsis, X } from '../../../ui/icons';
+import { DotsThreeIcon, XIcon } from '../../../ui/icons';
 import { Rise } from '../../../ui/motion';
 import { Button } from '../../../ui/ui';
 import { desktopSettingsAvailable } from '../../../lib/desktop';
@@ -28,8 +28,8 @@ function SampleBanner() {
         <span className="ob-notify-app">
           <img src="/nod-logo.png" alt="" />
           <span>Nod</span>
-          <Ellipsis size={14} />
-          <X size={14} />
+          <DotsThreeIcon size="sm" />
+          <XIcon size="sm" />
         </span>
         <span className="ob-notify-content">
           <img src="/nod-logo.png" alt="" />

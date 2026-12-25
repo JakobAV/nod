@@ -81,7 +81,7 @@ export function TelegramChatLink({ href }: { href: string }) {
         />
       }
     >
-      <ServiceLogo slug="telegram" logoUrl="/logos/telegram.svg" size={24} />
+      <ServiceLogo slug="telegram" logoUrl="/logos/telegram.svg" size="lg" />
       <span className="telegram-chat-name">Telegram</span>
       <span className="telegram-chat-open">Open</span>
     </Button>

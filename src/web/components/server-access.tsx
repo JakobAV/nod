@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { EyeOff } from 'lucide-react';
+import { EyeSlashIcon } from '../ui/core-icons';
 import { connectToServer, sessionStore } from '../lib/session';
 import { BrandMark } from './brand';
 import { Button, Field, Input, Notice } from '../ui/controls';
@@ -75,7 +75,7 @@ export function AccessTemplate() {
         <ServerAccess onConnected={sessionStore.refresh} />
       </template>
       <template id="hide-token">
-        <EyeOff size={18} aria-hidden="true" />
+        <EyeSlashIcon aria-hidden="true" />
       </template>
       <template id="access-error">
         <Notice>{null}</Notice>

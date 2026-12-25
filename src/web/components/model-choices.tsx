@@ -40,7 +40,6 @@ export function WorkModel({ task }: { task: Task }) {
         <strong>{chosen?.name ?? 'Model unavailable'}</strong> · {follows}
       </span>
       <ModelPicker
-        manageConnections={false}
         target={taskTarget(data, { ...task, work: kind }, usage.data?.tasks[task.id])}
         label="Change"
         appearance="quiet"
@@ -93,7 +92,6 @@ export function ScheduleModel({ schedule }: { schedule: Schedule }) {
   if (!data.connections.some((item) => item.status === 'connected')) return null;
   return (
     <ModelPicker
-      manageConnections={false}
       target={scheduleTarget(data, schedule, usage.data?.schedules[schedule.id])}
       label={current && !modelOf(data, current.selection) ? 'Model unavailable' : undefined}
     />
@@ -103,5 +101,5 @@ export function ScheduleModel({ schedule }: { schedule: Schedule }) {
 export function BotModel({ bot }: { bot: Bot }) {
   const data = useModels().data;
   if (!data) return null;
-  return <ModelPicker manageConnections={false} target={botTarget(data, bot)} />;
+  return <ModelPicker target={botTarget(data, bot)} />;
 }

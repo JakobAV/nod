@@ -261,11 +261,11 @@
 }
 
 .channel-authorized-account {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
   margin-top: 16px;
+}
+
+.channel-authorized-account + .button-ghost {
+  margin-left: -16px;
 }
 
 .channel-identity-label {

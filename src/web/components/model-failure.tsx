@@ -1,6 +1,6 @@
 import { appPages } from '../../shared/app-links';
 import type { ModelFailureSummary } from '../../shared/model-quota';
-import { CircleAlert, ExternalLink } from '../ui/common-icons';
+import { WarningCircleIcon, ArrowSquareOutIcon } from '../ui/common-icons';
 import { Button } from '../ui/ui';
 import './model-failure.css';
 
@@ -24,7 +24,7 @@ export function ModelFailureFix({
         onClick={onFollow}
       >
         Add credits
-        {failure.billingUrl && <ExternalLink size={14} aria-hidden="true" />}
+        {failure.billingUrl && <ArrowSquareOutIcon size="sm" aria-hidden="true" />}
       </a>
     );
   const label =
@@ -73,7 +73,7 @@ export function ModelFailureCard({
   return (
     <section className="chat-notice model-failure-card" aria-label={failure.sentence}>
       <header className="chat-notice-header">
-        <CircleAlert size={16} className="chat-notice-icon" aria-hidden="true" />
+        <WarningCircleIcon className="chat-notice-icon" aria-hidden="true" />
         <span className="chat-notice-title">{failure.sentence}</span>
       </header>
       <p className="chat-notice-text">

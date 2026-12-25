@@ -29,7 +29,7 @@
 }
 
 .chat-page .message .message-row > .message-bubble {
-  --message-action-space: calc(3 * var(--chat-action-size) + 2 * var(--chat-action-gap) + 8px);
+  --message-action-space: calc(3 * var(--message-action-size) + 2 * var(--chat-action-gap) + 8px);
   max-width: min(calc(100% - var(--message-action-space)), 640px);
 }
 

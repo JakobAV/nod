@@ -1,6 +1,6 @@
 import { useEffect, type CSSProperties } from 'react';
 import { dataSharingDetailsUrl } from '../../../components/data-sharing';
-import { LockKeyhole, MousePointerClick, ShieldCheck, Sparkles } from '../../../ui/icons';
+import { LockKeyIcon, CursorIcon, ShieldCheckIcon, PaperPlaneTiltIcon } from '../../../ui/icons';
 import { Button } from '../../../ui/ui';
 import { appPages } from '../../../../shared/app-links';
 import { desktopRuntimeAvailable } from '../../../lib/desktop';
@@ -11,22 +11,22 @@ import './welcome.css';
 function differentiators(local: boolean) {
   return [
     {
-      icon: MousePointerClick,
+      icon: CursorIcon,
       title: 'Gets tasks done',
       text: 'Nod uses your apps and its own browser to complete tasks.',
     },
     {
-      icon: Sparkles,
+      icon: PaperPlaneTiltIcon,
       title: 'Works proactively',
       text: `Turn on proactive work in ${appPages['/settings/notifications']} and Nod prepares useful work when your apps change, within its own monthly limit.`,
     },
     {
-      icon: LockKeyhole,
+      icon: LockKeyIcon,
       title: `Runs on your ${local ? 'computer' : 'server'}`,
       text: 'Nod works in a private workspace. Sign in with your AI provider or use your own key.',
     },
     {
-      icon: ShieldCheck,
+      icon: ShieldCheckIcon,
       title: 'Keeps you in control',
       text: 'Nod asks you before taking potentially dangerous actions.',
     },
@@ -67,7 +67,7 @@ export function Welcome({
               style={{ '--point-delay': `${200 + index * 90}ms` } as CSSProperties}
             >
               <span className="ob-welcome-point-icon" aria-hidden="true">
-                <Icon size={18} />
+                <Icon />
               </span>
               <span>
                 <strong>{title}</strong>
