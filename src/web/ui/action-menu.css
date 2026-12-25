@@ -60,7 +60,7 @@
   outline-offset: -2px;
 }
 .action-menu-item[aria-checked='true'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
   color: var(--accent);
 }
 .action-menu-item[aria-checked='true'] > svg {

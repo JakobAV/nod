@@ -41,10 +41,16 @@ button {
   border-radius: 999px;
   padding: 10px 20px;
   color: inherit;
-  background: var(--control);
+  background: var(--fill);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+}
+.recovery-actions button:hover:not(:disabled) {
+  background: var(--fill-hover);
+}
+.recovery-actions button:active:not(:disabled) {
+  background: var(--fill-pressed);
 }
 button:disabled {
   opacity: 0.5;

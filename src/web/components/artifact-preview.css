@@ -95,7 +95,7 @@
 }
 
 .artifact-code-line:hover {
-  background: var(--color-bg-subtle);
+  background: var(--fill-hover);
 }
 
 .artifact-code.has-numbers .artifact-code-line {
@@ -354,7 +354,7 @@
 }
 
 .artifact-sheet tbody tr:hover td {
-  background: color-mix(in srgb, var(--surface-raised), var(--color-text) 3%);
+  background: var(--fill-hover);
 }
 
 .artifact-sheet-limit {
@@ -465,7 +465,7 @@
 }
 
 .artifact-archive li:hover {
-  background: var(--color-bg-subtle);
+  background: var(--fill-hover);
 }
 
 .artifact-archive li svg {
@@ -619,7 +619,7 @@
 }
 
 .artifact-zoom [data-pressed] {
-  background: var(--control-active);
+  background: var(--fill-selected);
   color: var(--color-text);
 }
 

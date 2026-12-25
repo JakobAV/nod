@@ -29,8 +29,6 @@
   --color-bg-inverse: var(--color-text);
   --color-bg-subtle: var(--gray-15);
   --color-bg-strong: var(--gray-20);
-  --hover: var(--gray-20);
-  --nav-hover: color-mix(in srgb, var(--accent-soft) 60%, transparent);
   --color-text: var(--black);
   --color-text-secondary: var(--gray-80);
   --color-text-tertiary: var(--gray-70);
@@ -42,6 +40,11 @@
   --border: color-mix(in srgb, var(--base) 12%, transparent);
   --border-light: color-mix(in srgb, var(--base) 8%, transparent);
   --border-faint: color-mix(in srgb, var(--base) 5%, transparent);
+  --fill: color-mix(in srgb, var(--base) 5%, transparent);
+  --fill-hover: color-mix(in srgb, var(--base) 6%, transparent);
+  --fill-selected: color-mix(in srgb, var(--base) 10%, transparent);
+  --fill-pressed: color-mix(in srgb, var(--base) 14%, transparent);
+  --segment-selected: var(--surface-raised);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23676767' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 5.8L8 10.2L12.4 5.8'/%3E%3C/svg%3E");
   --accent: var(--pink-70);
   --accent-soft: var(--pink-10);
@@ -54,10 +57,7 @@
   --primary-foreground: var(--black);
   --chat-sent: var(--pink-20);
   --chat-sent-foreground: var(--black);
-  --control: var(--gray-15);
-  --control-hover: var(--gray-10);
   --control-foreground: var(--color-text);
-  --control-active: var(--gray-20);
   --input-background: var(--surface-raised);
   --switch-off: var(--gray-25);
   --switch-on-accent: 70%;
@@ -140,21 +140,22 @@
   --composer-background: var(--gray-90);
   --color-bg-subtle: var(--gray-90);
   --color-bg-strong: var(--gray-85);
-  --hover: var(--gray-85);
   --color-text: var(--white);
   --color-text-secondary: var(--gray-30);
   --color-text-tertiary: var(--gray-40);
   --color-text-placeholder: var(--gray-50);
   --base: var(--white);
+  --fill: color-mix(in srgb, var(--base) 5%, transparent);
+  --fill-hover: color-mix(in srgb, var(--base) 7.5%, transparent);
+  --fill-selected: color-mix(in srgb, var(--base) 12.5%, transparent);
+  --fill-pressed: color-mix(in srgb, var(--base) 20%, transparent);
+  --segment-selected: var(--fill-selected);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23bfbfbf' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 5.8L8 10.2L12.4 5.8'/%3E%3C/svg%3E");
   --accent: var(--brand-pink);
   --accent-soft: var(--pink-80);
   --accent-border: var(--pink-70);
   --chat-sent: var(--pink-80);
   --chat-sent-foreground: var(--white);
-  --control: color-mix(in srgb, var(--white) 12%, transparent);
-  --control-hover: color-mix(in srgb, var(--white) 20%, transparent);
-  --control-active: color-mix(in srgb, var(--white) 16%, transparent);
   --input-background: var(--surface-base);
   --switch-off: var(--gray-60);
   --switch-on-accent: 100%;
@@ -192,10 +193,6 @@
 
 :root[data-theme='dark'] :is(.menu, .dialog-content) {
   --color-bg-subtle: var(--gray-85);
-}
-
-:root[data-theme='dark'] .menu {
-  --hover: var(--control-hover);
 }
 
 @media (max-width: 640px) {

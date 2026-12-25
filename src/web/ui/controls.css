@@ -45,11 +45,11 @@
   background: color-mix(in srgb, var(--accent-soft), var(--accent) 8%);
 }
 .button-outline {
-  background: var(--control);
+  background: var(--fill);
   color: var(--control-foreground);
 }
 .button-outline:hover:not(:disabled) {
-  background: var(--control-hover);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 .button-ghost {
@@ -57,24 +57,18 @@
   color: var(--color-text-tertiary);
 }
 .button-ghost:hover:not(:disabled) {
-  background: var(--hover);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 .button-outline:active:not(:disabled),
 .button-ghost:active:not(:disabled) {
-  background: var(--control-active);
+  background: var(--fill-pressed);
 }
 :where(:root:not([data-theme='dark'])) .button-primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--primary), var(--black) 10%);
 }
 :where(:root:not([data-theme='dark'])) .button-primary:active:not(:disabled) {
   background: color-mix(in srgb, var(--primary), var(--black) 18%);
-}
-:where(:root:not([data-theme='dark'])) .button-outline:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--control), var(--black) 6%);
-}
-:where(:root:not([data-theme='dark'])) .button-outline:active:not(:disabled) {
-  background: color-mix(in srgb, var(--control), var(--black) 12%);
 }
 .button-destructive {
   background: var(--destructive);
@@ -208,7 +202,7 @@
   color: var(--color-text);
 }
 .filter-chip[data-pressed] {
-  background: var(--color-bg-strong);
+  background: var(--fill-selected);
   color: var(--color-text);
 }
 .filter-chips-divider {

@@ -16,7 +16,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 20px 12px;
+  padding: 12px;
   overflow-y: auto;
   border-right: 1px solid var(--border-light);
 }
@@ -57,11 +57,11 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .settings-nav-item:hover {
-    background: var(--color-bg-strong);
+    background: var(--fill-hover);
   }
 }
 .settings-nav-item[aria-current] {
-  background: color-mix(in srgb, var(--color-bg-strong), var(--color-text) 4%);
+  background: var(--fill-selected);
   color: var(--color-text);
 }
 .settings-main {
@@ -192,7 +192,7 @@
 }
 .account-settings-body .field-hint a:hover {
   color: var(--link-hover);
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .account-settings-body .notice {
   margin-top: 12px;
@@ -230,7 +230,7 @@
   padding: 3px;
   gap: 2px;
   border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
+  background: var(--fill);
 }
 .settings-segmented .button {
   min-height: 32px;
@@ -239,8 +239,11 @@
   font-size: 13px;
   font-weight: 400;
 }
-.settings-segmented .button[data-pressed] {
-  background: var(--surface-raised);
+.settings-segmented .button[aria-pressed='false']:is(:hover, :active):not(:disabled) {
+  background: transparent;
+}
+.settings-segmented button.button[data-pressed] {
+  background: var(--segment-selected);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }
@@ -449,7 +452,7 @@
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
+  background: var(--fill);
 }
 .voice-reply-options button {
   min-height: 34px;
@@ -467,7 +470,7 @@
 }
 .voice-reply-options button[data-pressed] {
   color: var(--accent);
-  background: var(--surface-raised);
+  background: var(--segment-selected);
   box-shadow: var(--shadow-sm);
 }
 .voice-library-link {
@@ -529,13 +532,13 @@
   color: var(--color-text-tertiary);
 }
 .voice-settings-choice > .voice-sample {
-  background: var(--color-bg-subtle);
+  background: var(--fill);
 }
 .voice-picker-option > .voice-sample {
-  background: var(--color-bg-subtle);
+  background: var(--fill);
 }
 .voice-sample:hover:not(:disabled) {
-  background: var(--hover);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 .voice-sample[aria-pressed='true'] {
@@ -594,7 +597,7 @@
   border-radius: var(--menu-item-radius);
 }
 .voice-picker-option[data-selected='true'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
 }
 .voice-automatic-icon {
   display: grid;
@@ -619,7 +622,7 @@
 }
 .voice-choice:hover:not(:disabled),
 .voice-choice:focus-visible {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .voice-choice > svg {
   flex: none;

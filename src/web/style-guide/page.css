@@ -50,8 +50,13 @@
   text-decoration: none;
 }
 
-.gallery-nav a:is(:hover, [aria-current]) {
-  background: var(--nav-hover);
+.gallery-nav a:hover {
+  background: var(--fill-hover);
+  color: var(--color-text);
+}
+
+.gallery-nav a[aria-current] {
+  background: var(--fill-selected);
   color: var(--color-text);
 }
 
@@ -171,7 +176,7 @@
 }
 
 .gallery-icons-grid li:hover {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 
 .gallery-icons-grid li:focus-visible {
@@ -309,7 +314,7 @@
   padding: 4px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--control);
+  background: var(--fill);
   color: var(--control-foreground);
   font-size: 13px;
 }
@@ -415,7 +420,9 @@
 
 .gallery-surfaces > figure {
   display: grid;
-  grid-template-columns: 72px repeat(5, minmax(0, 1fr));
+  grid-template-columns: 72px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   align-items: center;
   gap: 12px;
   margin: 0;

@@ -161,11 +161,11 @@
   padding: 5px 10px;
   gap: 5px;
   border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
+  background: var(--fill);
   font-size: 12px;
 }
 .voice-choice-menu .voice-download-action:hover:not(:disabled) {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .voice-download-progress {
   height: 4px;

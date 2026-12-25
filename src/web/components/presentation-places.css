@@ -23,15 +23,18 @@
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
 }
 .places-view .button {
   min-height: 28px;
   padding: 4px 10px;
   font-size: 12px;
 }
-.places-view .button[data-pressed] {
-  background: var(--surface-raised);
+.places-view .button:is(:hover, :active):not(:disabled, [data-pressed]) {
+  background: transparent;
+}
+.places-view button.button[data-pressed] {
+  background: var(--segment-selected);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }
@@ -148,7 +151,7 @@
   font: inherit;
 }
 .place-select[aria-pressed='true'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
 }
 .place-select > span:last-child {
   display: grid;
@@ -171,7 +174,7 @@
   height: 22px;
   border-radius: var(--radius-full);
   color: var(--color-text-tertiary);
-  background: var(--control);
+  background: var(--fill);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -223,7 +226,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .place-select:hover:not([aria-pressed='true']) {
-    background: var(--control-hover);
+    background: var(--fill-hover);
   }
   .place-pin:hover {
     border-color: var(--accent-border);

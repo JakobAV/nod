@@ -159,7 +159,7 @@
 }
 .model-provider-option:hover:not(:disabled),
 .model-option[data-highlighted]:not([data-disabled]) {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .model-provider-option:focus-visible {
   outline: 2px solid var(--ring);
@@ -345,7 +345,7 @@
   cursor: pointer;
 }
 .model-option[aria-selected='true'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
 }
 .model-option[data-disabled] {
   opacity: 0.5;

@@ -29,7 +29,7 @@
 .data-sharing-title span {
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
+  background: var(--fill);
   color: var(--color-text-tertiary);
   font-size: 12px;
   white-space: nowrap;

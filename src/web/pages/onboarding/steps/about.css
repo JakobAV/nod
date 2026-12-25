@@ -91,7 +91,7 @@
   cursor: pointer;
 }
 .ob-chip-action:hover {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .ob-chip-action:focus-visible,
 .ob-reply-edit:focus-visible {
@@ -126,7 +126,7 @@
   transition: opacity 120ms ease;
 }
 .ob-reply-edit:hover {
-  background: var(--hover);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 .ob-reply:hover .ob-reply-edit,

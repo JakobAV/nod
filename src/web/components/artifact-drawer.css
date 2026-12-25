@@ -190,7 +190,7 @@
 }
 
 .artifact-drawer-picker:hover {
-  background: var(--control-hover);
+  background: var(--fill-hover);
 }
 
 .artifact-drawer-picker:focus-visible {
@@ -234,7 +234,7 @@
   margin-right: 8px;
   padding: 2px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
 }
 
 .artifact-segmented button {
@@ -258,7 +258,7 @@
 }
 
 .artifact-segmented button[data-pressed] {
-  background: var(--surface-raised);
+  background: var(--segment-selected);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }

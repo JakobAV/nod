@@ -74,7 +74,7 @@ body:has(.artifact-drawer.is-overlay) .feedback-discovery-hint {
 
 .feedback-discovery-dismiss:hover {
   color: var(--color-text);
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 
 .chat-report-button[data-discovery] {

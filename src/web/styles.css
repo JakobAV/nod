@@ -142,7 +142,7 @@ select.input {
 .menu-item:hover:not(:disabled),
 .menu-item:focus-visible,
 .menu-item[data-highlighted] {
-  background: var(--hover);
+  background: var(--fill-hover);
   outline: none;
 }
 .menu > [role^='menuitem']:focus-visible,
@@ -152,7 +152,7 @@ select.input {
 }
 .menu-item[aria-selected='true'],
 .menu > [aria-current='page'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
 }
 .menu > [role^='menuitem']:disabled,
 .menu-item:disabled {
@@ -649,7 +649,7 @@ select.input {
 .setup-app-action {
   flex: none;
   padding: 7px 16px;
-  background: var(--control);
+  background: var(--fill);
   border-radius: var(--radius-full);
   font-weight: 500;
 }
@@ -898,7 +898,7 @@ select.input {
   transform: scale(0.96);
 }
 .send-button:disabled {
-  background: var(--hover);
+  background: var(--fill);
   color: var(--color-text-tertiary);
   box-shadow: none;
   opacity: 1;
@@ -949,7 +949,7 @@ select.input {
   background: var(--surface-raised);
 }
 .button.jump-latest:not(.has-unseen):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-text) 6%, var(--surface-raised));
+  background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 .jump-latest.has-unseen {
   border-color: transparent;
@@ -1440,7 +1440,7 @@ select.input {
   cursor: default;
 }
 .ghost-send {
-  background: var(--hover);
+  background: var(--fill);
   color: var(--color-text-tertiary);
   box-shadow: none;
 }

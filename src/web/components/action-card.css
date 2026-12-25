@@ -247,7 +247,7 @@ button.choice-card-row[data-readonly] {
   height: 24px;
   border-radius: 6px;
   color: var(--color-text-secondary);
-  background: var(--color-bg-subtle);
+  background: var(--fill);
   box-shadow: inset 0 0 0 1px var(--border);
   font-size: 12px;
   font-weight: 500;
@@ -271,11 +271,11 @@ button.choice-card-row[data-readonly] {
 }
 @media (hover: hover) and (pointer: fine) {
   button.choice-card-row:hover:not([aria-disabled='true'], [data-readonly]) {
-    background: var(--control-hover);
+    background: var(--fill-hover);
   }
   .choice-card-skip:hover:not([aria-disabled='true']) {
     color: var(--color-text);
-    background: var(--control-hover);
+    background: var(--fill-hover);
   }
   .choice-card-done:hover:not([aria-disabled='true']) {
     background: var(--primary-hover);
@@ -295,7 +295,7 @@ button.choice-card-row[data-readonly] {
   height: 44px;
   border: 1px dashed var(--border-strong);
   border-radius: 10px;
-  background: var(--control-hover);
+  background: var(--fill);
 }
 .code-card-hint {
   display: flex;

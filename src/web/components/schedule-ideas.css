@@ -29,7 +29,7 @@
     transform 140ms;
 }
 .task-card:hover:not(:disabled) {
-  background: var(--hover);
+  background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 .task-card:active:not(:disabled) {
   transform: scale(0.98);

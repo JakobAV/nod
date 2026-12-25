@@ -101,11 +101,11 @@
 }
 @media (hover: hover) and (pointer: fine) {
   :is(.bot-brand, .bot-item, .bot-foot-item):hover {
-    background: var(--color-bg-strong);
+    background: var(--fill-hover);
   }
 }
 :is(.bot-brand, .bot-item, .bot-foot-item)[aria-current='page'] {
-  background: color-mix(in srgb, var(--color-bg-strong), var(--color-text) 4%);
+  background: var(--fill-selected);
 }
 :is(.bot-brand, .bot-item):focus-visible {
   outline: 2px solid var(--accent);
@@ -509,7 +509,7 @@
 }
 .bot-context > button:hover,
 .bot-context > button:focus-visible {
-  background: var(--color-bg-strong);
+  background: var(--fill-hover);
   outline: none;
 }
 .bot-context > button.danger {
@@ -738,7 +738,7 @@
 @media (hover: hover) and (pointer: fine) {
   .work-row:hover,
   .work-more:hover {
-    background: color-mix(in srgb, var(--color-text) 4%, transparent);
+    background: var(--fill-hover);
   }
 }
 .dialog-content.work-dialog {
@@ -854,7 +854,7 @@
   padding: 0 10px;
   line-height: 1;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 500;

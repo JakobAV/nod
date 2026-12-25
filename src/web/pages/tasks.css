@@ -21,7 +21,7 @@
   min-width: 20px;
   padding: 0 4px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-tertiary);
   font-size: 10px;
   font-weight: 500;
@@ -33,7 +33,7 @@
   display: none;
 }
 .schedule-inactive > summary:hover {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 .schedule-inactive > summary:focus-visible {
@@ -76,7 +76,7 @@
   transition: background-color 140ms;
 }
 .schedule-row-main:hover {
-  background: color-mix(in srgb, var(--hover) 45%, transparent);
+  background: var(--fill-hover);
 }
 .schedule-row-switch {
   display: flex;
@@ -268,10 +268,10 @@
   cursor: pointer;
 }
 .schedule-run-line:hover {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .schedule-run-line[aria-current='true'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
 }
 .schedule-run-line:focus-visible {
   outline: 2px solid var(--primary);
@@ -332,7 +332,7 @@
   gap: 4px;
   padding: 4px 12px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
   font-size: var(--text-control);
   font-weight: 500;

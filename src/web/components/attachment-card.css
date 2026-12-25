@@ -25,7 +25,7 @@
 
 .file-actions > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover {
   color: var(--color-text);
-  background: var(--control-hover);
+  background: var(--fill-hover);
 }
 
 .attachment-card > .file-actions,
@@ -55,7 +55,7 @@
   > .file-actions
   > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover,
 .attachment-video-toolbar :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover {
-  background: var(--control-hover);
+  background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 
 .file-actions > :is(.tooltip-disabled-trigger, .action-menu-root) > .button {
@@ -321,7 +321,7 @@
   width: 100%;
   min-height: 148px;
   border: 0;
-  background: var(--color-bg-subtle);
+  background: var(--fill);
   color: var(--color-text-secondary);
   cursor: pointer;
 }
@@ -337,7 +337,7 @@
 }
 
 .shared-location-preview:hover {
-  background: var(--control);
+  background: var(--fill-hover);
 }
 
 .shared-location-preview:focus-visible {

@@ -39,6 +39,9 @@
   box-shadow: var(--shadow-sm);
   transition: opacity 120ms var(--ease-enter);
 }
+.presentation-expand.button:hover:not(:disabled) {
+  background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
+}
 .presentation-flights,
 .presentation-booking {
   border: 0;
@@ -316,7 +319,7 @@
   }
   .presentation-sources summary:hover {
     color: var(--color-text);
-    background: var(--control);
+    background: var(--fill-hover);
   }
   .message-presentation a:hover {
     text-decoration: underline;

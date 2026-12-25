@@ -51,7 +51,7 @@
   color: var(--success);
 }
 .booking-status.is-option {
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
 }
 .booking-status.is-pending {
@@ -59,7 +59,7 @@
   color: var(--warning);
 }
 .booking-status.is-cancelled {
-  background: var(--color-bg-strong);
+  background: var(--fill);
   color: var(--color-text-tertiary);
 }
 .booking-symbol {
@@ -291,7 +291,7 @@
   cursor: pointer;
 }
 .booking-more:focus-visible {
-  background: var(--control-hover);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 .booking-more[aria-expanded='true'] > svg {
@@ -345,11 +345,11 @@
     text-decoration: none;
   }
   .booking-more:hover {
-    background: var(--control-hover);
+    background: var(--fill-hover);
     color: var(--color-text);
   }
   .booking-photo-picker button:hover {
-    background: var(--control-hover);
+    background: var(--fill-hover);
     text-decoration: none;
   }
   .booking-photo > span {

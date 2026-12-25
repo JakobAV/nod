@@ -47,12 +47,12 @@ type Token = { name: string; declared: string; value: string };
 const semanticGroups = [
   [
     'Backgrounds',
-    /^--(surface-|composer-background|color-bg-|hover|nav-hover|scrim|image-overlay|selection|dot-grid|glass)/,
+    /^--(surface-|composer-background|color-bg-|fill|scrim|image-overlay|selection|dot-grid|glass)/,
   ],
   ['Text', /^--(color-text|placeholder|select-chevron|link|on-solid|image-foreground)/],
   ['Borders and focus', /^--(base$|border|accent-border|ring|focus-)/],
   ['Accent and primary', /^--(accent|primary|chat-sent)/],
-  ['Controls', /^--(control|input|switch)/],
+  ['Controls', /^--(control|segment|input|switch)/],
   ['Status', /^--(destructive|error|success|warning|info)/],
   ['Charts', /^--chart-/],
   ['Shadows', /^--shadow-/],
@@ -194,6 +194,13 @@ const surfaces = [
   ['Overlay', '--surface-overlay', 'Menus, dialogs'],
 ] as const;
 
+const fills = [
+  ['Rest', '--fill'],
+  ['Hover', '--fill-hover'],
+  ['Selected', '--fill-selected'],
+  ['Pressed', '--fill-pressed'],
+] as const;
+
 function Surfaces() {
   return (
     <div className="gallery-surface-steps">
@@ -202,6 +209,27 @@ function Surfaces() {
           {label}
           <span>{use}</span>
         </div>
+      ))}
+    </div>
+  );
+}
+
+function Fills() {
+  return (
+    <div className="gallery-surfaces">
+      {surfaces.map(([surface, background]) => (
+        <figure key={surface} style={{ background: `var(${background})` }}>
+          <figcaption>{surface}</figcaption>
+          {fills.map(([label, color]) => (
+            <span
+              key={label}
+              title={color}
+              style={{ background: `var(${color})`, borderColor: 'transparent' }}
+            >
+              {label}
+            </span>
+          ))}
+        </figure>
       ))}
     </div>
   );
@@ -237,6 +265,10 @@ export function FoundationsPage() {
 
       <Section id="surfaces" source="theme.css">
         <Surfaces />
+      </Section>
+
+      <Section id="fills" source="theme.css">
+        <Fills />
       </Section>
 
       <Section id="borders" source="theme.css">

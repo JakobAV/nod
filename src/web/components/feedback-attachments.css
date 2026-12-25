@@ -366,7 +366,7 @@
   font-size: 12px;
 }
 .feedback-image-zoom [data-pressed] {
-  background: var(--color-bg-subtle);
+  background: var(--fill-selected);
   color: var(--color-text);
 }
 .feedback-image-zoom output {

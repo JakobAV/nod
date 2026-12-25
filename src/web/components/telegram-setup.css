@@ -23,7 +23,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-tertiary);
   font-size: var(--text-control);
   font-weight: 500;

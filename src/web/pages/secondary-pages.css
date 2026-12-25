@@ -81,7 +81,7 @@
   flex-shrink: 0;
   padding: 4px 12px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
   font-size: var(--text-control);
   font-weight: 500;

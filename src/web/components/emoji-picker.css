@@ -25,19 +25,23 @@
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 }
 
+.chat-reaction-strip .chat-reaction-more {
+  background: var(--fill);
+  color: var(--color-text);
+}
+
 .chat-reaction-strip button:hover,
+.chat-reaction-strip .chat-reaction-more:hover {
+  background: var(--fill-hover);
+}
+
 .chat-reaction-strip button[data-pressed] {
-  background: var(--control);
+  background: var(--fill-selected);
 }
 
 .chat-reaction-strip button:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
-}
-
-.chat-reaction-strip .chat-reaction-more {
-  background: var(--control);
-  color: var(--color-text);
 }
 
 .chat-emoji-popover .EmojiPickerReact,
@@ -56,8 +60,8 @@
   --epr-category-navigation-button-size: 28px;
   --epr-horizontal-padding: 12px;
   --epr-header-padding: 10px 12px;
-  --epr-search-input-bg-color: var(--control);
-  --epr-search-input-bg-color-active: var(--control);
+  --epr-search-input-bg-color: var(--fill);
+  --epr-search-input-bg-color-active: var(--fill);
   --epr-search-input-text-color: var(--color-text);
   --epr-search-input-placeholder-color: var(--color-text-placeholder);
   --epr-search-input-border-radius: var(--control-radius);
@@ -65,8 +69,8 @@
   --epr-search-input-padding: 0 30px;
   --epr-search-border-color: transparent;
   --epr-search-border-color-active: var(--ring);
-  --epr-hover-bg-color: var(--control);
-  --epr-hover-bg-color-reduced-opacity: var(--control);
+  --epr-hover-bg-color: var(--fill-hover);
+  --epr-hover-bg-color-reduced-opacity: var(--fill-hover);
   --epr-focus-bg-color: var(--accent-soft);
   --epr-highlight-color: var(--accent);
   --epr-emoji-size: 26px;
@@ -128,8 +132,11 @@
 }
 
 .chat-emoji-popover .EmojiPickerReact .epr-cat-btn:hover,
+.avatar-catalog .EmojiPickerReact .epr-cat-btn:hover {
+  background: var(--fill-hover);
+}
+
 .chat-emoji-popover .EmojiPickerReact .epr-cat-btn[aria-selected='true'],
-.avatar-catalog .EmojiPickerReact .epr-cat-btn:hover,
 .avatar-catalog .EmojiPickerReact .epr-cat-btn[aria-selected='true'] {
-  background: var(--control);
+  background: var(--fill-selected);
 }

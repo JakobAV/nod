@@ -51,7 +51,7 @@
   gap: 4px;
   padding: 3px 7px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-tertiary);
   font-size: 11px;
 }
@@ -330,7 +330,7 @@
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: var(--control-radius);
-  background: var(--control);
+  background: var(--fill);
   font-size: 12px;
 }
 .flight-stop > strong,
@@ -518,7 +518,7 @@
 }
 .seat.is-unavailable,
 .seat-legend i.is-unavailable {
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-tertiary);
 }
 .seat.is-unavailable .seat-label {

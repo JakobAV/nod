@@ -66,7 +66,7 @@
   flex: none;
   padding: 4px 10px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 500;
@@ -93,7 +93,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .work-done:hover {
-    background: color-mix(in srgb, var(--color-text) 4%, transparent);
+    background: var(--fill-hover);
   }
 }
 .work-row-line p {
@@ -122,7 +122,7 @@ button.work-empty {
 @media (hover: hover) and (pointer: fine) {
   button.work-empty:hover {
     border-color: color-mix(in srgb, var(--color-text) 40%, transparent);
-    background: color-mix(in srgb, var(--color-text) 3%, transparent);
+    background: var(--fill-hover);
   }
 }
 .work-empty-icon {
@@ -133,7 +133,7 @@ button.work-empty {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
 }
 .work-empty-text {

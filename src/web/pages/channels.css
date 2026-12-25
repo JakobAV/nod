@@ -34,7 +34,7 @@
 }
 
 .channel-modes label:hover {
-  background: var(--control-hover);
+  background: var(--fill-hover);
 }
 
 .channel-modes label:has(:checked) {
@@ -96,7 +96,7 @@
 .channel-chip {
   padding: 4px 12px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
   font-size: var(--text-control);
   font-weight: 500;

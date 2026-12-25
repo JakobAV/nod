@@ -73,7 +73,7 @@
 }
 .search-picker-option[aria-selected='true'] {
   color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--fill-selected);
 }
 .search-picker-option[data-highlighted] {
   box-shadow: inset 0 0 0 1px var(--border-active);

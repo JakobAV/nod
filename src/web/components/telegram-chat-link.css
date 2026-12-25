@@ -19,5 +19,5 @@
 .telegram-chat-open {
   padding: 5px 14px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
 }

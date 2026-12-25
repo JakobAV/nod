@@ -116,8 +116,8 @@
 
 .chat-page .message-trigger:hover,
 .chat-page .message-trigger[aria-expanded='true'] {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--color-text);
+  background-image: linear-gradient(var(--fill-hover) 0 0);
 }
 
 .chat-page .message .reaction-pin {

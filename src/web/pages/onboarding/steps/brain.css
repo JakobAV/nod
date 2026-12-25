@@ -15,7 +15,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
 }
 .ob-brain-done {
@@ -175,7 +175,7 @@
   transition: none;
 }
 .ob-brain-provider:hover:not(:disabled) {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .ob-brain-provider:disabled {
   cursor: default;
@@ -260,7 +260,7 @@
   cursor: pointer;
 }
 .ob-brain-back:hover:not(:disabled) {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .ob-brain-back:focus-visible {
   outline: 2px solid var(--primary);

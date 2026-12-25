@@ -53,7 +53,7 @@
   font-size: var(--text-control);
 }
 .editor-style-trigger[aria-expanded='true'] {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .editor-style-menu {
   width: 201px;
@@ -76,7 +76,7 @@
   font-size: 13px;
 }
 .editor-style-menu button[aria-checked='true'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
   color: var(--accent);
 }
 .editor-style-menu button > svg:last-child {
@@ -105,7 +105,7 @@
   color: var(--color-text);
 }
 .editor-formatting button:hover:not(:disabled) {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .editor-formatting button:disabled {
   opacity: 0.4;

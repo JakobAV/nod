@@ -114,7 +114,7 @@
 }
 .settings-time-control .settings-time-toggle.button:focus-visible,
 .settings-time-control .settings-time-toggle.button[data-popup-open] {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .settings-time-menu.action-menu-surface {
   width: 144px;

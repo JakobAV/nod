@@ -105,7 +105,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .clay-dialog-name-input:hover {
-    background: var(--color-bg-strong);
+    background: var(--fill-hover);
   }
 }
 
@@ -198,7 +198,7 @@
   padding: 3px;
   gap: 2px;
   border-radius: 10px;
-  background: var(--color-bg-strong);
+  background: var(--fill);
 }
 
 .clay-segment {
@@ -228,8 +228,12 @@
     color 140ms ease;
 }
 
+.clay-segment:hover span {
+  color: var(--color-text);
+}
+
 .clay-segment input:checked + span {
-  background: var(--surface-raised);
+  background: var(--segment-selected);
   color: var(--color-text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
@@ -268,7 +272,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .clay-tile:hover {
-    background: var(--color-bg-strong);
+    background: var(--fill-hover);
   }
 }
 

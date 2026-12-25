@@ -190,7 +190,7 @@
   font-weight: 550;
 }
 .chart-bar-row[aria-pressed='true'] {
-  background: var(--control);
+  background: var(--fill-selected);
 }
 .chart-scale {
   display: flex;
@@ -274,7 +274,7 @@
   line-height: 1.4;
 }
 .chart-slice-option[aria-pressed='true'] {
-  background: var(--control);
+  background: var(--fill-selected);
 }
 .chart-slice-value {
   display: flex;
@@ -294,9 +294,9 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .chart-legend button:hover:not([data-disabled]),
-  .chart-bar-row:hover,
-  .chart-slice-option:hover {
-    background: var(--control-hover);
+  .chart-bar-row:hover:not([aria-pressed='true']),
+  .chart-slice-option:hover:not([aria-pressed='true']) {
+    background: var(--fill-hover);
   }
 }
 @media (pointer: coarse) {

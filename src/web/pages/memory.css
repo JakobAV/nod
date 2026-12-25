@@ -32,11 +32,11 @@
   cursor: pointer;
 }
 .memory-stage:hover {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 .memory-stage[data-pressed] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
   color: var(--color-text);
   font-weight: 500;
 }
@@ -48,7 +48,7 @@
   min-width: 20px;
   padding: 0 4px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-tertiary);
   font-size: 10px;
   font-weight: 500;
@@ -100,10 +100,10 @@
   cursor: pointer;
 }
 .memory-row:hover {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .memory-row[aria-current='true'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
 }
 .memory-row:focus-visible {
   outline: 2px solid var(--primary);
@@ -183,7 +183,7 @@
   gap: 4px;
   padding: 4px 12px 4px 8px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
   font-size: var(--text-control);
   font-weight: 500;
@@ -290,7 +290,7 @@
   margin-block: -6px;
 }
 .memory-import-note:hover {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .memory-import-note span {
   overflow-wrap: anywhere;
@@ -633,7 +633,7 @@ textarea.memory-skill-body {
   border-radius: 4px;
 }
 .memory-skill-file > summary:hover {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .memory-skill-file-name {
   font-variant-numeric: tabular-nums;
@@ -749,7 +749,7 @@ textarea.memory-skill-body {
   cursor: pointer;
 }
 .memory-archive-link:hover {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .memory-archive-link:focus-visible {
   outline: 2px solid var(--primary);

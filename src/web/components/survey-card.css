@@ -50,7 +50,7 @@
 
 .survey-card-close:hover {
   color: var(--color-text);
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 
 .survey-question {
@@ -112,7 +112,7 @@
   border: 0;
   border-radius: 8px;
   color: var(--control-foreground);
-  background: var(--control);
+  background: var(--fill);
   font: inherit;
   font-size: 13px;
   font-variant-numeric: tabular-nums;

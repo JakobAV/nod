@@ -39,7 +39,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--color-bg-strong);
+  background: var(--fill);
   font-size: 12px;
   font-weight: 600;
   transition:

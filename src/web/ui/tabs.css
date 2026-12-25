@@ -26,11 +26,11 @@
   cursor: pointer;
 }
 .tabs-tab:hover:not([data-disabled], [data-active]) {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 .tabs-tab[data-active] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
   color: var(--color-text);
   font-weight: 500;
 }
@@ -46,7 +46,7 @@
   min-width: 20px;
   padding: 0 4px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-tertiary);
   font-size: 10px;
   font-weight: 500;

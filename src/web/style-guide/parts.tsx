@@ -7,6 +7,7 @@ export const pages = [
     sections: [
       ['tokens', 'Colour tokens'],
       ['surfaces', 'Surfaces'],
+      ['fills', 'Fills'],
       ['borders', 'Borders'],
       ['brand', 'Brand and motion'],
       ['avatars', 'Avatars'],

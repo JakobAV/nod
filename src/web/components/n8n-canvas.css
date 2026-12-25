@@ -171,7 +171,7 @@
 }
 
 .n8n-canvas-controls .button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--surface-raised), var(--color-text) 6%);
+  background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 
 .n8n-canvas-details {

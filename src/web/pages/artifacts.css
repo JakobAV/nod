@@ -44,7 +44,7 @@
   color: var(--color-text);
 }
 .artifacts-view[data-pressed] {
-  background: var(--color-bg-strong);
+  background: var(--fill-selected);
   color: var(--color-text);
 }
 .artifacts-card-glyph[data-type='docs'] {
@@ -195,7 +195,7 @@
 }
 .artifacts-grid.is-list .artifacts-card:is(:hover, :focus-within),
 .artifacts-grid.is-list .artifacts-card:has([data-popup-open]) {
-  background: var(--color-bg-subtle);
+  background: var(--fill-hover);
 }
 .artifacts-grid.is-list .artifacts-card-open {
   grid-template-columns: auto minmax(0, 1fr);

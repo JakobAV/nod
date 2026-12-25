@@ -65,13 +65,13 @@
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--control-radius);
-  background: var(--color-bg-subtle);
+  background: var(--fill);
   color: var(--color-text);
 }
 
 .composer-file:hover,
 .composer-file:focus-within {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 
 .composer-file-open {
@@ -143,7 +143,7 @@
 }
 
 .composer-file-remove:hover {
-  background: var(--color-bg-strong);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 

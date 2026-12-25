@@ -225,7 +225,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .np button:is(.bot-brand, .bot-item):hover {
-    background: var(--color-bg-strong);
+    background: var(--fill-hover);
   }
 }
 
@@ -235,7 +235,7 @@
 }
 
 .np :is(.bot-brand, .bot-item)[aria-current='page'] {
-  background: color-mix(in srgb, var(--color-bg-strong), var(--color-text) 4%);
+  background: var(--fill-selected);
 }
 
 .np .bot-meta {
@@ -425,7 +425,7 @@
 }
 
 .np .send-button[data-disabled] {
-  background: var(--hover);
+  background: var(--fill);
   color: var(--color-text-tertiary);
   box-shadow: none;
 }
@@ -637,7 +637,7 @@
   height: 24px;
   border-radius: 6px;
   color: var(--text-secondary);
-  background: var(--color-bg-subtle);
+  background: var(--fill);
   box-shadow: inset 0 0 0 1px var(--border);
   font-size: 12px;
   font-weight: 500;

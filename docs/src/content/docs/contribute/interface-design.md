@@ -44,15 +44,20 @@ The palette lives in [`src/web/theme.css`](https://github.com/n8n-io/nod/blob/ma
 | Cards, panels        | `--surface-raised`         | `--gray-0` (#fff)        | #202020               |
 | Menus, dialogs       | `--surface-overlay`        | `--gray-0` (#fff)        | #262626               |
 | Behind a dialog      | `--scrim`                  | 30% black                | 50% #000              |
-| Quiet fill           | `--color-bg-subtle`        | `--gray-15` (#f1f1f1)    | `--gray-90` (#242424) |
-| Strong fill, inset   | `--color-bg-strong`        | `--gray-20` (#eaeaea)    | `--gray-85` (#353535) |
+| Quiet background     | `--color-bg-subtle`        | `--gray-15` (#f1f1f1)    | `--gray-90` (#242424) |
+| Strong background    | `--color-bg-strong`        | `--gray-20` (#eaeaea)    | `--gray-85` (#353535) |
 | Inverse fill         | `--color-bg-inverse`       | `--color-text`           | `--color-text`        |
 | Main text            | `--color-text`             | `--black`                | `--white`             |
 | Secondary text       | `--color-text-secondary`   | `--gray-80` (#464646)    | `--gray-30` (#d6d6d6) |
 | Tertiary text        | `--color-text-tertiary`    | `--gray-70` (#676767)    | `--gray-40` (#bfbfbf) |
 | Placeholder text     | `--color-text-placeholder` | `--gray-60` (#868686)    | `--gray-50` (#a4a4a4) |
 | Text on inverse fill | `--color-text-inverse`     | `--surface-base`         | `--surface-base`      |
-| Border base          | `--base`                   | `--black`                | `--white`             |
+| Fill and border base | `--base`                   | `--black`                | `--white`             |
+| Fill at rest         | `--fill`                   | 5% base                  | 5% base               |
+| Fill on hover        | `--fill-hover`             | 6% base                  | 7.5% base             |
+| Selected row, tab    | `--fill-selected`          | 10% base                 | 12.5% base            |
+| Pressed button       | `--fill-pressed`           | 14% base                 | 20% base              |
+| Selected segment     | `--segment-selected`       | `--surface-raised`       | `--fill-selected`     |
 | Checkbox, radio edge | `--border-active`          | 50% base                 | 50% base              |
 | Field, card on hover | `--border-strong`          | 20% base                 | 20% base              |
 | Field, card, divider | `--border`                 | 12% base                 | 12% base              |
@@ -60,12 +65,25 @@ The palette lives in [`src/web/theme.css`](https://github.com/n8n-io/nod/blob/ma
 | Faintest line        | `--border-faint`           | 5% base                  | 5% base               |
 | Primary action       | `--primary`                | `--brand-pink` (#ff91ac) | `--brand-pink`        |
 | Text on primary      | `--primary-foreground`     | `--black`                | `--black`             |
-| Selected surface     | `--accent-soft`            | `--pink-10` (#ffe8ec)    | `--pink-80` (#5a0026) |
+| Accent background    | `--accent-soft`            | `--pink-10` (#ffe8ec)    | `--pink-80` (#5a0026) |
 | Link and focus       | `--link`, `--ring`         | `--pink-70` (#87003c)    | `--brand-pink`        |
 | Sent message         | `--chat-sent`              | `--pink-20` (#ffd0d9)    | `--pink-80`           |
 | Text on sent message | `--chat-sent-foreground`   | `--black`                | `--white`             |
 
-Surfaces step up from the sidebar to menus and dialogs. In dark, each step is lighter than the one below it. In light, cards, menus and dialogs are all white, and a border or shadow sets them apart. In dark dialogs and menus, `--color-bg-subtle` is a step lighter so quiet fills still show. The main chat input keeps its own `--composer-background`.
+Surfaces step up from the sidebar to menus and dialogs. In dark, each step is lighter than the one below it. In light, cards, menus and dialogs are all white, and a border or shadow sets them apart. In dark dialogs and menus, `--color-bg-subtle` is a step lighter so quiet backgrounds still show. The main chat input keeps its own `--composer-background`.
+
+Fills mix `--base` with transparency, so they show on every surface and stack when a badge sits in a selected row.
+
+| Fill              | Use for                                                                |
+| ----------------- | ---------------------------------------------------------------------- |
+| `--fill`          | Filled buttons at rest, neutral badges and avatars                     |
+| `--fill-hover`    | Anything under the pointer: rows, tabs, menu items and neutral buttons |
+| `--fill-selected` | The selected row or tab                                                |
+| `--fill-pressed`  | A neutral button while pressed                                         |
+
+A segmented control has a `--fill` track, and its selected segment uses `--segment-selected`, which is the lightest part of the control in both themes. On hover, only a segment's text color changes.
+
+When a button or card floats over other content, layer the fill on its solid surface so the content doesn't show through. Use `--color-bg-subtle` and `--color-bg-strong` for static areas, such as messages and code blocks.
 
 Borders mix `--base` with transparency, so the same border reads correctly on the page, raised panels and dialogs. Pick a border by strength and don't write a gray step for a line.
 

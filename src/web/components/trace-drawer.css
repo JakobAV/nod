@@ -133,9 +133,12 @@
   cursor: pointer;
 }
 
-.trace-call > button:hover,
+.trace-call > button:hover {
+  background: var(--fill-hover);
+}
+
 .trace-call > button[aria-pressed='true'] {
-  background: var(--hover);
+  background: var(--fill-selected);
 }
 
 .trace-call-name {

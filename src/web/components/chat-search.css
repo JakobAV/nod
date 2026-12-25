@@ -24,7 +24,7 @@
 }
 .chat-tool-results button[role='option']:hover,
 .chat-tool-results button[role='option'][data-highlighted] {
-  background: var(--color-bg-subtle);
+  background: var(--fill-hover);
 }
 .chat-tool-results button[role='option']:focus-visible {
   outline: 2px solid var(--ring);
