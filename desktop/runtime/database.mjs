@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import {
   access,
   appendFile,
+  chmod,
   mkdir,
   open,
   readdir,
@@ -288,6 +289,35 @@ async function lockOwner(data) {
   };
 }
 
+const emptyFolders = [
+  'pg_notify',
+  'pg_snapshots',
+  'pg_dynshmem',
+  'pg_twophase',
+  'pg_replslot',
+  'pg_commit_ts',
+  'pg_logical/snapshots',
+  'pg_logical/mappings',
+];
+
+async function restoreEmptyFolders(data) {
+  const mode = (await stat(data)).mode & 0o777;
+  for (const name of emptyFolders) {
+    const folder = join(data, name);
+    try {
+      await mkdir(folder, { mode });
+      await chmod(folder, mode);
+    } catch (cause) {
+      if (cause.code !== 'EEXIST')
+        throw failure(
+          'NOD_DATABASE_START_FAILED',
+          `Nod could not restore the empty ${name} folder in its database.`,
+          cause,
+        );
+    }
+  }
+}
+
 async function stopLeftover({ data, password, pgCtl, env, signal }) {
   const lock = await lockOwner(data);
   if (!lock) return;
@@ -401,10 +431,12 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
     }
   }
   await stopLeftover({ data, password: state.password, pgCtl, env, signal }).catch(() => {});
+  const running = async () => alive((await lockOwner(data))?.pid);
   let port;
   const start = async (abort) => {
     abort?.throwIfAborted();
     await rm(log, { force: true }).catch(() => {});
+    if (!(await running())) await restoreEmptyFolders(data);
     const output = await open(`${log}.start`, 'w');
     try {
       const code = await new Promise((resolveStart, reject) => {
@@ -450,7 +482,6 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
       await output.close();
     }
   };
-  const running = async () => alive((await lockOwner(data))?.pid);
   for (let attempt = 1; ; attempt++) {
     port = await availablePort();
     try {
