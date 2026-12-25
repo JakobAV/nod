@@ -16,7 +16,7 @@
 }
 .card-count {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .card-status {
@@ -28,7 +28,7 @@
   border-radius: var(--radius-full);
   color: var(--color-text-secondary);
   background: var(--fill);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   font-style: normal;
   text-overflow: ellipsis;
@@ -55,7 +55,7 @@
 }
 .card-note {
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .card-band.card-pick-send {
   display: flex;
@@ -99,7 +99,7 @@
   color: var(--color-text);
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 20px;
 }
 .card-pick-write::placeholder {
@@ -124,7 +124,7 @@
 .card-pick-hint {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 18px;
 }
 .card-pick-send .choice-card-done {
@@ -137,7 +137,7 @@
 .card-label {
   margin: 0 0 4px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 550;
 }
 .card-title-line {
@@ -162,7 +162,7 @@
   border-radius: var(--radius-full);
   color: var(--accent);
   background: color-mix(in srgb, var(--primary) 14%, transparent);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   font-weight: 550;
   white-space: nowrap;
 }
@@ -174,7 +174,7 @@
   border-radius: var(--radius-full);
   color: var(--color-text-secondary);
   background: var(--fill);
-  font-size: 11.5px;
+  font-size: var(--font-size-caption);
   white-space: nowrap;
 }
 .card-tiles {
@@ -249,13 +249,13 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
   justify-content: center;
   color: var(--color-text-tertiary);
   background: var(--color-bg-subtle);
-  font-size: 20px;
+  font-size: var(--font-size-title);
   font-weight: 600;
   letter-spacing: 0.04em;
   user-select: none;
 }
 .message-presentation span.card-thumb[data-logo][data-empty] {
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .card-tiles li[data-selected] .card-rank {
   color: var(--accent);
@@ -304,7 +304,7 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
 }
 .card-rank {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .card-tile-detail {
@@ -312,7 +312,7 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
   margin-top: 4px;
   overflow: hidden;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.4;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
@@ -322,16 +322,14 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
   flex-direction: column;
   margin-top: auto;
   padding-top: 8px;
-  font-size: 17px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }
 .card-tile-value small {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 400;
-  letter-spacing: 0;
 }
 @container (max-width: 440px) {
   .card-tiles,
@@ -353,21 +351,19 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
 }
 .card-stats dt {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .card-stats dd {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--font-size-title);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
   line-height: 1.2;
 }
 .card-stats dd.card-stat-sub {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 400;
-  letter-spacing: 0;
 }
 .card-day + .card-day {
   margin-top: 10px;
@@ -437,7 +433,7 @@ a.card-row {
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   font-weight: 550;
 }
 .card-items li[data-selected] .card-index {
@@ -453,16 +449,15 @@ a.card-row {
   min-width: 0;
 }
 .card-title {
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   line-height: 1.35;
-  letter-spacing: -0.01em;
   overflow-wrap: break-word;
 }
 .card-sub,
 .card-main small {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.4;
 }
 .card-items li:not([data-open]) .card-sub {
@@ -480,7 +475,7 @@ a.card-row {
   flex-direction: column;
   align-items: flex-end;
   max-width: 40%;
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
@@ -488,7 +483,7 @@ a.card-row {
 }
 .card-value small {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 400;
 }
 .card-chevron {
@@ -502,7 +497,7 @@ a.card-row {
   display: grid;
   gap: 8px;
   padding: 0 0 14px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .card-items[data-gutter='dot'] .card-detail {
   padding-left: 19px;
@@ -523,15 +518,14 @@ a.card-row {
   color: var(--color-text-secondary);
 }
 .card-times {
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }
 .card-times sup {
   margin-left: 1px;
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
 }
 .card-dash {
@@ -622,7 +616,7 @@ a.card-row {
 .card-stop,
 .card-warning {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .card-stop b {
   color: var(--color-text-secondary);
@@ -673,7 +667,7 @@ a.card-row {
   border-radius: var(--radius-full);
   background: var(--color-bg-inverse);
   color: var(--color-text-inverse);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   box-shadow: var(--shadow-sm);
@@ -695,7 +689,7 @@ a.card-row {
   border-top-left-radius: 6px;
   background: color-mix(in srgb, var(--surface-raised) 80%, transparent);
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   text-decoration: none;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -720,7 +714,7 @@ a.card-row {
 .card-journey header small,
 .card-journey li small {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 400;
 }
 .card-journey ol {
@@ -774,7 +768,7 @@ a.card-row {
 .card-journey li[data-kind='wait'] {
   padding-block: 6px;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .card-journey li[data-kind='wait']::before {
   background: none;
@@ -821,7 +815,7 @@ a.card-row {
 }
 .card-facts > div[data-stacked] dt {
   max-width: none;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
 }
 .card-facts > div[data-stacked] dd {
@@ -848,7 +842,7 @@ a.card-row {
 }
 .card-fact-copy code {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   letter-spacing: 0.02em;
 }
@@ -890,11 +884,11 @@ a.card-row {
 }
 .card-reference-label {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .card-reference-value {
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: var(--font-size-body);
   font-weight: 550;
   letter-spacing: 0.015em;
   color: var(--color-text);
@@ -912,7 +906,7 @@ a.card-row {
   color: var(--color-text-secondary);
   background: var(--surface-raised);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   cursor: pointer;
 }
@@ -954,7 +948,7 @@ a.card-row {
 .card-action-host {
   min-width: 0;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -983,7 +977,7 @@ a.card-row {
 }
 .card-time small {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .card-bar {
   min-height: 20px;
@@ -1001,7 +995,7 @@ a.card-row {
 .card-compare {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   table-layout: fixed;
 }
@@ -1044,7 +1038,7 @@ a.card-row {
   color: inherit;
   background: var(--color-bg-subtle);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   text-align: left;
 }
 button.card-contender {
@@ -1068,7 +1062,7 @@ button.card-contender {
 }
 .card-contender .card-sub {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.35;
 }
 .card-contender .card-pick,
@@ -1219,7 +1213,7 @@ button.card-contender {
   gap: 6px;
   flex: none;
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   text-decoration: none;
   white-space: nowrap;
 }

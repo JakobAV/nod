@@ -4,7 +4,7 @@
 }
 .ob-personal-muted {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-personal-manage {
   color: var(--color-text-tertiary);
@@ -14,7 +14,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .connect-row > .ob-personal-retry {
   flex-basis: 100%;

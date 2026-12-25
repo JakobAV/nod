@@ -8,15 +8,7 @@ const AudioControls = lazy(() =>
 );
 const Sticker = lazy(() => import('./sticker-player').then((m) => ({ default: m.StickerPlayer })));
 
-export function AudioPlayer({
-  item,
-  selected,
-  onDuration,
-}: {
-  item: ImagePreview;
-  selected?: boolean;
-  onDuration?(duration: number): void;
-}) {
+export function AudioPlayer({ item, selected }: { item: ImagePreview; selected?: boolean }) {
   const container = useRef<HTMLDivElement>(null);
   if (!ownedArtifactUrl(item.url) && !localPreviewUrl(item.url)) return null;
   return (
@@ -28,7 +20,7 @@ export function AudioPlayer({
       aria-current={selected || undefined}
     >
       <Suspense fallback={<span aria-busy="true">…</span>}>
-        <AudioControls key={item.url} item={item} onDuration={onDuration} container={container} />
+        <AudioControls key={item.url} item={item} container={container} />
       </Suspense>
     </div>
   );

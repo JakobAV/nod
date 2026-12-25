@@ -153,7 +153,7 @@
 }
 .artifacts-card-title {
   overflow: hidden;
-  font-size: var(--text-body);
+  font-size: var(--font-size-heading);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -164,7 +164,7 @@
   gap: 6px;
   overflow: hidden;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

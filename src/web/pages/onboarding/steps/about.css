@@ -18,7 +18,7 @@
   background: var(--surface-raised);
   color: var(--color-text);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   cursor: pointer;
   transition:
     border-color 120ms ease,
@@ -71,7 +71,7 @@
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   outline: none;
 }
 .ob-chip-input > input::placeholder {

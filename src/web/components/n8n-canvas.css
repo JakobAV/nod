@@ -207,7 +207,7 @@
 
 .n8n-canvas-details h3 {
   margin: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 20px;
   overflow-wrap: anywhere;
@@ -216,7 +216,7 @@
 .n8n-canvas-details header span {
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 18px;
   overflow-wrap: anywhere;
 }
@@ -229,13 +229,13 @@
   padding: 12px 16px;
   border-bottom: 1px solid var(--border);
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .n8n-canvas-details .artifact-code {
   padding: 12px 0;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 18px;
 }

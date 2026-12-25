@@ -15,9 +15,8 @@
   color: var(--color-text-tertiary);
 }
 .app-manage-heading h2 {
-  font-size: 20px;
+  font-size: var(--font-size-title);
   line-height: 1.4;
-  letter-spacing: -0.4px;
   overflow-wrap: anywhere;
 }
 .app-manage-heading h2:focus-visible {
@@ -59,7 +58,7 @@
 .compact-account-name,
 .compact-account-email {
   display: block;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -67,7 +66,7 @@
   font-weight: 500;
 }
 .compact-account-email {
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
 }
 .app-account-status {
@@ -76,7 +75,7 @@
   gap: 4px;
   margin-top: 4px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
 }
 .app-account-status > svg {
@@ -114,7 +113,7 @@
 }
 .app-disconnect-dialog > h2 {
   padding-right: 24px;
-  font-size: 18px;
+  font-size: var(--font-size-title);
 }
 .app-disconnect-dialog > p {
   overflow-wrap: anywhere;

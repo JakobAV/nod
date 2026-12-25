@@ -11,7 +11,7 @@
   border-radius: 18px;
   background: var(--surface-raised);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.4;
 }
 .ob-notify-banner img {
@@ -35,7 +35,7 @@
 }
 .ob-notify-note {
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .ob-notify-banner[data-platform='windows'] {
   display: grid;
@@ -44,14 +44,13 @@
   padding: 10px 14px 16px;
   border-radius: 8px;
   font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
-  font-size: 14px;
 }
 .ob-notify-app {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .ob-notify-app img {
   width: 16px;

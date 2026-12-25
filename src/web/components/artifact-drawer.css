@@ -8,7 +8,7 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--border-faint);
   background: var(--surface-raised);
   outline: none;
   animation: artifact-drawer-open 260ms var(--ease-reveal);
@@ -120,7 +120,7 @@
   min-height: 56px;
   flex-wrap: wrap;
   padding: 8px 8px 8px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-faint);
 }
 
 :root[data-desktop='true'] .artifact-drawer-header {
@@ -147,23 +147,14 @@
   min-width: 100px;
 }
 
-.artifact-drawer-title h2,
-.artifact-drawer-title > span {
+.artifact-drawer-title h2 {
   overflow: hidden;
   margin: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.artifact-drawer-title h2 {
   font-weight: 500;
-}
-
-.artifact-drawer-title > span {
-  color: var(--color-text-tertiary);
-  font-variant-numeric: tabular-nums;
 }
 
 .artifact-drawer-picker {
@@ -218,7 +209,7 @@
 .artifact-drawer-nav span {
   min-width: 48px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -248,7 +239,7 @@
   background: transparent;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   cursor: pointer;
 }
@@ -286,7 +277,7 @@
   gap: 12px;
   padding: 24px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   text-align: center;
 }
 

@@ -13,7 +13,7 @@
   align-items: center;
   gap: 4px 8px;
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.6;
 }
 .work-model-label {
@@ -32,7 +32,7 @@
 }
 .model-section-heading > h3 {
   margin: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .model-section-heading {
@@ -62,7 +62,7 @@
   min-width: 0;
 }
 .model-service-identity > strong {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -70,7 +70,7 @@
 .model-service-identity > span,
 .model-connection-meta {
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -92,14 +92,14 @@
 }
 .model-empty-state {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
   margin: 0;
   padding: 20px 0;
 }
 .model-intro {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
   margin: 0 0 16px;
 }
@@ -139,7 +139,7 @@
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   text-align: left;
   cursor: pointer;
 }
@@ -154,7 +154,7 @@
 }
 .model-provider-option > span > span {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
 }
 .model-provider-option:hover:not(:disabled),
@@ -171,7 +171,7 @@
   align-items: center;
   gap: 8px;
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .model-service-status[data-attention] {
   color: var(--warning);
@@ -211,13 +211,13 @@
 .model-connect-methods > p {
   margin: 0 0 4px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .model-key-note,
 .model-sign-in {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.6;
 }
 .model-key-note {
@@ -234,7 +234,7 @@
 }
 .model-details {
   margin-top: 16px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   color: var(--color-text-tertiary);
 }
 .model-details summary {
@@ -262,7 +262,7 @@
   white-space: nowrap;
 }
 .model-needs-reconnect {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   color: var(--error);
   overflow-wrap: anywhere;
 }
@@ -313,13 +313,13 @@
   min-height: 34px;
   padding: 7px 9px 5px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.4;
 }
 .model-option-group-heading > strong {
   color: var(--color-text-secondary);
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .model-option-group-heading > span:last-child {
@@ -363,12 +363,12 @@
   gap: 4px 8px;
 }
 .model-option-heading > strong {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 400;
 }
 .model-option-detail {
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
 }
 .model-option-recommended {
   display: inline-flex;
@@ -377,7 +377,7 @@
   padding: 1px 7px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   font-weight: 550;
   line-height: 1.5;
 }
@@ -399,7 +399,7 @@
 .model-option-price {
   flex: 0 1 155px;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -419,12 +419,12 @@
   gap: 8px;
   height: 100%;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .model-empty {
   padding: 12px 8px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .model-picker-footer {
   display: flex;
@@ -436,7 +436,7 @@
 }
 .model-picker-footer > span {
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
 }
 .model-settings-dialog {
   width: min(650px, calc(100vw - 32px));

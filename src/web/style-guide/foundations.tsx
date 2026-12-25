@@ -252,6 +252,28 @@ function Borders() {
   );
 }
 
+const textSizes = [
+  ['--font-size-display', 'Welcome, sign-in and large numbers'],
+  ['--font-size-title', 'Pages and dialogs'],
+  ['--font-size-heading', 'Sections, cards and chat names'],
+  ['--font-size-chat', 'Messages and the composer'],
+  ['--font-size-body', 'Controls, rows and paragraphs'],
+  ['--font-size-caption', 'Details, badges and hints'],
+] as const;
+
+function TextSizes() {
+  return (
+    <div className="gallery-text-sizes">
+      {textSizes.map(([size, use]) => (
+        <div key={size}>
+          <code>{size}</code>
+          <span style={{ fontSize: `var(${size})` }}>{use}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const files = [
   ['report.pdf', 'application/pdf'],
   ['workflow.n8n.json', 'application/json'],
@@ -273,6 +295,10 @@ export function FoundationsPage() {
 
       <Section id="borders" source="theme.css">
         <Borders />
+      </Section>
+
+      <Section id="text-sizes" source="theme.css">
+        <TextSizes />
       </Section>
 
       <Section id="brand" source="brand.tsx · motion.tsx">

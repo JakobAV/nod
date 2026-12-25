@@ -56,7 +56,7 @@
   background: transparent;
 }
 .credential-embedded .credential-card h1 {
-  font-size: 24px;
+  font-size: var(--font-size-title);
 }
 .credential-embedded .credential-card:focus {
   outline: none;
@@ -67,7 +67,7 @@
 }
 .credential-payment p {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.65;
 }
 .private-entry-workspace.is-narrow .private-entry-panel {
@@ -96,5 +96,5 @@
   padding-top: 0;
 }
 .private-entry-card .vault-hero-title {
-  font-size: 24px;
+  font-size: var(--font-size-title);
 }

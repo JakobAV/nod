@@ -15,7 +15,7 @@
   background: none;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -41,7 +41,7 @@
 }
 .work-row-line {
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .work-row-chevron {
   flex: none;
@@ -68,7 +68,7 @@
   border-radius: var(--radius-full);
   background: var(--fill);
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -88,7 +88,7 @@
   background: none;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -138,6 +138,6 @@ button.work-empty {
 }
 .work-empty-text {
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
 }

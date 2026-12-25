@@ -20,6 +20,7 @@
 body {
   margin: 0;
   min-width: 320px;
+  font-size: var(--font-size-body);
 }
 button,
 input,
@@ -82,7 +83,7 @@ a svg {
   border-radius: var(--input-radius);
   background: var(--input-background);
   color: var(--color-text);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease;
@@ -103,7 +104,6 @@ a svg {
 @media (max-width: 640px) {
   .input {
     min-height: 44px;
-    font-size: 16px;
   }
 }
 .input[data-popup-open],
@@ -118,18 +118,18 @@ a svg {
   gap: 8px;
 }
 .field-label {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .field-hint {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.6;
   color: var(--color-text-tertiary);
 }
 .notice {
   border-radius: var(--input-radius);
   padding: 8px 16px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.55;
   margin: 8px 0;
   overflow-wrap: anywhere;
@@ -217,21 +217,20 @@ a svg {
 
 .server-access-header h1 {
   color: var(--color-text);
-  font-size: var(--text-title);
+  font-size: var(--font-size-display);
   font-weight: 500;
   line-height: 1.2;
-  letter-spacing: -0.035em;
 }
 
 .server-access-header p {
   color: var(--color-text-secondary);
-  font-size: var(--text-body);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 
 .server-access-note {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
   text-align: center;
 }

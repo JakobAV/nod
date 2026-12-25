@@ -23,5 +23,5 @@
 .chat-search-dialog h2 {
   flex: none;
   margin: 0 32px 20px 0;
-  font-size: 20px;
+  font-size: var(--font-size-title);
 }

@@ -35,10 +35,10 @@
 }
 .ob-brain-label {
   margin-top: 4px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-form .field-label {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-optional {
   color: var(--color-text-tertiary);
@@ -46,12 +46,12 @@
 }
 .ob-brain-note {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-error {
   flex-basis: 100%;
   color: var(--error);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-form {
   display: grid;
@@ -78,7 +78,7 @@
 .ob-brain-fallback {
   flex-basis: 100%;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-fallback > summary {
   width: fit-content;
@@ -100,7 +100,7 @@
   padding: 8px 12px;
   border-radius: var(--control-radius);
   background: var(--warning-soft);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-card {
   box-sizing: content-box;
@@ -140,7 +140,7 @@
 .ob-brain-empty {
   padding: 16px 12px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-providers > li {
   position: relative;
@@ -190,7 +190,7 @@
 }
 .ob-brain-provider-hint {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 400;
   line-height: 1.35;
 }
@@ -245,7 +245,7 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: var(--text-body);
+  font-size: var(--font-size-heading);
   font-weight: 500;
 }
 .ob-brain-back {
@@ -282,7 +282,7 @@
 .ob-brain-quiet {
   justify-self: start;
   margin-top: 4px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-reveal {
   margin-top: 4px;
@@ -321,7 +321,7 @@
 }
 .ob-brain-model-label {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-model .model-picker {
   padding: 0;
@@ -332,7 +332,7 @@
   border: 1px solid var(--border);
 }
 .ob-brain-another {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-alternative {
   display: grid;

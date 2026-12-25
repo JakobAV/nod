@@ -9,6 +9,7 @@ export const pages = [
       ['surfaces', 'Surfaces'],
       ['fills', 'Fills'],
       ['borders', 'Borders'],
+      ['text-sizes', 'Text sizes'],
       ['brand', 'Brand and motion'],
       ['avatars', 'Avatars'],
       ['logos', 'ServiceLogo and FileGlyph'],

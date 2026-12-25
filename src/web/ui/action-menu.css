@@ -52,7 +52,7 @@
 .action-menu-item small {
   display: block;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 :is(.action-menu-surface, .menu-list) > [role^='menuitem']:focus-visible,
 .action-menu-item:focus-visible {

@@ -20,11 +20,9 @@ function audioTime(seconds: number) {
 
 export function AudioControls({
   item,
-  onDuration,
   container,
 }: {
   item: ImagePreview;
-  onDuration?(duration: number): void;
   container: RefObject<HTMLDivElement | null>;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -69,9 +67,6 @@ export function AudioControls({
       .catch(() => {});
     return () => controller.abort();
   }, [visible, item.url, item.size, failed]);
-  useEffect(() => {
-    if (duration > 0) onDuration?.(duration);
-  }, [duration, onDuration]);
   useEffect(() => {
     const element = audio.current;
     return () => {

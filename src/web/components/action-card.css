@@ -23,7 +23,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   font-weight: 500;
   line-height: 20px;
   overflow-wrap: anywhere;
@@ -56,7 +56,7 @@
   flex: 1 1 100%;
   margin: 0;
   color: var(--destructive);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
   text-align: right;
   overflow-wrap: anywhere;
@@ -75,7 +75,7 @@
   align-items: center;
   gap: 6px;
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 20px;
 }
 .action-card-status[data-state='done'] {
@@ -90,7 +90,7 @@
   border-radius: 10px;
   color: var(--warning);
   background: var(--warning-soft);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   line-height: 18px;
 }
 .action-card-note p {
@@ -100,7 +100,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 20px;
 }
@@ -120,7 +120,7 @@
   padding: 14px 16px 4px;
 }
 .choice-card-title {
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   line-height: 22px;
 }
@@ -158,7 +158,7 @@
   color: var(--color-text-secondary);
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   white-space: nowrap;
   flex: none;
@@ -180,7 +180,7 @@
   color: var(--primary-foreground);
   background: var(--primary);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   cursor: pointer;
 }
@@ -205,7 +205,7 @@
   color: var(--color-text);
   background: transparent;
   font: inherit;
-  font-size: 15px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 21px;
   text-align: left;
@@ -249,7 +249,7 @@ button.choice-card-row[data-readonly] {
   color: var(--color-text-secondary);
   background: var(--fill);
   box-shadow: inset 0 0 0 1px var(--border);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
 }
 .choice-card-badge[data-on] {
@@ -264,7 +264,7 @@ button.choice-card-row[data-readonly] {
   flex: 1 1 100%;
   margin: 0;
   color: var(--destructive);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
   text-align: right;
   overflow-wrap: anywhere;
@@ -303,7 +303,7 @@ button.choice-card-row[data-readonly] {
   gap: 8px;
   margin: 12px 0 16px;
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 20px;
 }
 .code-card-hint svg {
@@ -324,7 +324,7 @@ button.choice-card-row[data-readonly] {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 20px;
 }
 .action-card-fields :is(dt, dd) {
@@ -342,7 +342,7 @@ button.choice-card-row[data-readonly] {
 .action-card-content {
   padding-top: 12px;
   border-top: 1px solid var(--border-faint);
-  font-size: 15px;
+  font-size: var(--font-size-chat);
   line-height: 24px;
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -351,7 +351,7 @@ button.choice-card-row[data-readonly] {
 .approval-reason {
   margin: 8px 0 0;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 20px;
 }
 .choice-card-heading .approval-reason {

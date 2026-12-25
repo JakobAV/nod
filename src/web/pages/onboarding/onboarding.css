@@ -6,7 +6,7 @@
   overflow: hidden;
   background: var(--surface-base);
   color: var(--color-text);
-  font-size: var(--text-body);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 :root[data-desktop='true'] .ob {
@@ -33,7 +33,7 @@
   align-items: center;
   gap: 8px;
   height: 32px;
-  font-size: 24px;
+  font-size: var(--font-size-title);
   font-weight: 500;
   letter-spacing: -1px;
 }
@@ -93,7 +93,7 @@
   margin-bottom: var(--ob-navigation-height);
   padding: 16px 24px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-step {
   display: flex;
@@ -121,7 +121,7 @@
 }
 .ob-choices-error {
   color: var(--error);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-row {
   display: flex;
@@ -209,7 +209,7 @@
   padding: 8px 16px;
   border-radius: 24px;
   background: var(--color-bg-subtle);
-  font-size: var(--text-body);
+  font-size: var(--font-size-chat);
   line-height: 1.6;
 }
 .ob-typing {
@@ -267,7 +267,7 @@
 .ob-footer-summary {
   margin-right: 12px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob .ob-next {
   min-width: 120px;
@@ -289,7 +289,7 @@
 }
 .ob .ob-data-sharing {
   margin-right: auto;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 @media (max-width: 640px) {
   .ob {

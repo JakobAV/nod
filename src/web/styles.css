@@ -131,7 +131,7 @@ select.input {
   border-radius: var(--menu-item-radius);
   background: transparent;
   color: var(--color-text);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.4;
   text-align: left;
   text-decoration: none;
@@ -176,7 +176,7 @@ select.input {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .form-stack {
   display: grid;
@@ -188,7 +188,7 @@ select.input {
   justify-content: center;
   gap: 8px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   padding: 32px;
 }
 .spin {
@@ -372,7 +372,7 @@ select.input {
   gap: 12px;
   padding: 6px 8px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .browser-handoff-bar > span {
   flex: 1;
@@ -381,7 +381,7 @@ select.input {
 .browser-handoff-state {
   margin-left: auto;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 400;
 }
 .browser-handoff-feedback {
@@ -392,7 +392,7 @@ select.input {
   margin: 0;
   padding: 10px 14px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .browser-handoff-feedback p {
   margin: 0;
@@ -412,7 +412,7 @@ select.input {
   max-width: 42ch;
   margin: 8px auto 16px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .browser-handoff-actions {
   display: flex;
@@ -427,7 +427,7 @@ select.input {
   gap: 12px;
   padding: 8px 10px 8px 14px;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .browser-handoff-overlay {
   position: fixed;
@@ -455,7 +455,7 @@ select.input {
   gap: 8px;
   padding: 6px 10px 6px 14px;
   border-bottom: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 550;
 }
 .browser-handoff-title {
@@ -524,7 +524,7 @@ select.input {
   min-width: 0;
 }
 .message-text {
-  font-size: var(--text-control);
+  font-size: var(--font-size-chat);
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
@@ -547,13 +547,12 @@ select.input {
   margin: 16px 0 8px;
 }
 .message-text h1 {
-  font-size: 24px;
+  font-size: var(--font-size-title);
 }
-.message-text h2 {
-  font-size: 19px;
-}
-.message-text h3 {
-  font-size: 16px;
+.message-text h2,
+.message-text h3,
+.message-text h4 {
+  font-size: var(--font-size-heading);
 }
 .message-text ul,
 .message-text ol {
@@ -610,7 +609,7 @@ select.input {
   color: var(--accent);
   background: var(--surface-raised);
   font-family: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   text-decoration: none;
   text-align: left;
@@ -639,7 +638,7 @@ select.input {
   border-radius: var(--radius-md);
   background: var(--surface-raised);
   color: var(--color-text);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .setup-app-name {
   flex: 1;
@@ -665,7 +664,7 @@ select.input {
   padding: 12px 16px;
   border-radius: var(--control-radius);
   margin: 12px 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -687,7 +686,7 @@ select.input {
   border-collapse: collapse;
   max-width: 100%;
   margin: 12px 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .message-text th,
 .message-text td {
@@ -744,13 +743,12 @@ select.input {
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--border);
+  background: var(--border-faint);
 }
 .day-divider span {
   flex: none;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
-  font-weight: 500;
+  font-size: var(--font-size-body);
   line-height: 1.5;
   text-align: center;
   white-space: nowrap;
@@ -760,7 +758,7 @@ select.input {
   align-items: center;
   gap: 8px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   padding: 8px 0;
 }
 .live-line {
@@ -795,7 +793,7 @@ select.input {
   border-left: 1px solid var(--border);
   list-style: none;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .live-line > ol > li {
@@ -922,7 +920,7 @@ select.input {
   align-items: center;
   justify-content: space-between;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   padding: 8px 4px;
   gap: 12px;
 }
@@ -1023,9 +1021,8 @@ select.input {
   background: var(--surface-base);
   padding: 8px 16px;
   border-radius: var(--control-radius);
-  font-size: var(--text-title);
+  font-size: var(--font-size-display);
   font-weight: 500;
-  letter-spacing: 0;
 }
 .content-page {
   padding: var(--page-top) var(--page-inline) 64px;
@@ -1042,8 +1039,7 @@ select.input {
   margin-bottom: 32px;
 }
 .page-heading h1 {
-  font-size: var(--text-title);
-  letter-spacing: 0;
+  font-size: var(--font-size-title);
   font-weight: 500;
   line-height: 1.125;
 }
@@ -1056,13 +1052,13 @@ select.input {
   padding: 64px 16px;
   color: var(--color-text-tertiary);
 }
-.empty-state h2 {
-  font-size: 18px;
+.empty-state :is(h1, h2) {
+  font-size: var(--font-size-title);
   font-weight: 500;
   color: var(--color-text-secondary);
 }
 .empty-state p {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   max-width: 340px;
   line-height: 1.65;
 }
@@ -1085,12 +1081,11 @@ select.input {
   margin-bottom: 24px;
 }
 .dialog-heading h2 {
-  font-size: 24px;
-  letter-spacing: -0.6px;
+  font-size: var(--font-size-title);
   font-weight: 500;
 }
 .dialog-heading p {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.7;
   color: var(--color-text-tertiary);
   margin-top: 8px;
@@ -1115,7 +1110,7 @@ select.input {
   gap: 8px;
   min-height: 40px;
   margin-bottom: 24px;
-  font-size: 28px;
+  font-size: var(--font-size-display);
   font-weight: 500;
   letter-spacing: -1px;
 }
@@ -1135,14 +1130,12 @@ select.input {
 }
 .credential-card .input {
   min-height: 44px;
-  font-size: var(--text-body);
 }
 .credential-card .form-stack > .button {
   min-height: 44px;
 }
 .credential-card h1 {
-  font-size: 28px;
-  letter-spacing: -0.8px;
+  font-size: var(--font-size-display);
   font-weight: 500;
   line-height: 1.35;
 }
@@ -1169,7 +1162,7 @@ select.input {
 }
 .credential-complete p {
   max-width: 32ch;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.75;
   color: var(--color-text-tertiary);
 }
@@ -1199,9 +1192,6 @@ select.input {
   .conversation-column {
     padding-inline: 6%;
   }
-  .message-text {
-    font-size: var(--text-body);
-  }
 }
 @media (max-width: 800px) {
   .conversation-column {
@@ -1210,14 +1200,8 @@ select.input {
   .content-page {
     padding: 24px 24px;
   }
-  .page-heading h1 {
-    font-size: 24px;
-  }
   .page-heading {
     gap: 12px;
-  }
-  .message-text {
-    font-size: var(--text-control);
   }
   .message {
     gap: 8px;
@@ -1263,7 +1247,6 @@ select.input {
     background: var(--surface-base);
     padding: 8px 16px;
     border-radius: var(--control-radius);
-    font-size: 24px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1405,7 +1388,7 @@ select.input {
 .ghost-user-bubble {
   display: grid;
   align-items: center;
-  min-height: 42px;
+  min-height: 38px;
 }
 .ghost-user-bubble .skeleton {
   background: color-mix(in srgb, var(--chat-sent-foreground) 10%, transparent);
@@ -1419,7 +1402,7 @@ select.input {
   margin: 0;
   padding-bottom: 4px;
   text-align: center;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   color: var(--color-text-tertiary);
 }
 .skeleton-note > span {
@@ -1430,7 +1413,7 @@ select.input {
   margin: 0;
   padding: 0 4px;
   min-height: 40px;
-  font-size: var(--text-body);
+  font-size: var(--font-size-chat);
   line-height: 1.6;
   color: var(--color-text-placeholder);
   opacity: 0.6;

@@ -11,7 +11,7 @@
   min-height: 20px;
 }
 .settings-time-heading .field-label {
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 450;
   color: var(--color-text-tertiary);
 }
@@ -59,7 +59,7 @@
   outline: none;
   color: var(--color-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   text-align: center;
   caret-color: var(--accent);
@@ -85,7 +85,7 @@
 }
 .settings-time-colon {
   flex: none;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   color: var(--color-text-tertiary);
   user-select: none;
 }
@@ -97,7 +97,7 @@
   padding: 0 2px;
   border-radius: 5px;
   color: var(--color-text);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .settings-time-control > .action-menu-root {
   flex: none;
@@ -137,7 +137,6 @@
     flex-basis: 34px;
     height: 44px;
     min-height: 44px;
-    font-size: 16px;
   }
   .settings-time-control .settings-time-toggle.button {
     width: 44px;
@@ -148,7 +147,7 @@
     min-width: 40px;
     height: 44px;
     min-height: 44px;
-    font-size: 14px;
+    font-size: var(--font-size-body);
   }
 }
 @media (prefers-reduced-motion: reduce) {

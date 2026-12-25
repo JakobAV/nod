@@ -20,7 +20,7 @@
   background: transparent;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 20px;
   white-space: nowrap;
   cursor: pointer;
@@ -48,7 +48,7 @@
   border-radius: var(--radius-full);
   background: var(--fill);
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   line-height: 20px;
   text-align: center;

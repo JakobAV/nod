@@ -46,7 +46,7 @@
 }
 .task-title {
   display: block;
-  font-size: var(--text-body);
+  font-size: var(--font-size-heading);
   font-weight: 500;
   line-height: 1.4;
   text-wrap: pretty;
@@ -57,7 +57,7 @@
   align-items: center;
   gap: 6px;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
 }
 .task-card-logo {
@@ -80,7 +80,7 @@
   align-items: center;
   gap: 8px;
   min-height: var(--control-height-sm);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 @container (max-width: 640px) {
@@ -101,7 +101,7 @@
 .schedule-ideas > h2 {
   margin: 0;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .schedule-ideas .task-cards {

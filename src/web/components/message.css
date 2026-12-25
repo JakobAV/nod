@@ -10,7 +10,7 @@
   background: var(--surface-overlay);
   box-shadow: var(--shadow-sm);
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   font-weight: 400;
   line-height: 14px;
   text-align: right;
@@ -203,7 +203,7 @@
   color: var(--color-text-tertiary);
   text-align: left;
   font-family: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
   cursor: pointer;
 }
@@ -267,7 +267,7 @@
   background: none;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   line-height: 1.4;
   text-align: left;
 }
@@ -296,7 +296,7 @@ button.message-work:is(:hover, :focus-visible) {
 }
 .chat-page .message-reply-quote {
   margin-bottom: 4px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .message-copy-block {
   position: relative;
@@ -334,7 +334,7 @@ button.message-work:is(:hover, :focus-visible) {
   gap: 9px;
   width: fit-content;
   margin-bottom: 6px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 550;
   color: var(--color-text);
   text-decoration: none;

@@ -1,15 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ImagePreview } from './attachment-images';
 
-export function AttachmentVideo({
-  item,
-  onMetadata,
-  onError,
-}: {
-  item: ImagePreview;
-  onMetadata?(video: HTMLVideoElement): void;
-  onError?(): void;
-}) {
+export function AttachmentVideo({ item, onError }: { item: ImagePreview; onError?(): void }) {
   const video = useRef<HTMLVideoElement>(null);
   const started = useRef(false);
   const previewTime = useRef<number | null>(null);
@@ -47,7 +39,6 @@ export function AttachmentVideo({
           previewTime.current = Math.min(0.1, element.duration / 2);
           element.currentTime = previewTime.current;
         }
-        onMetadata?.(element);
       }}
       onSeeking={(event) => {
         if (event.currentTarget.currentTime !== previewTime.current) previewTime.current = null;

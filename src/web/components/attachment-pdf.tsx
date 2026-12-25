@@ -174,11 +174,9 @@ export function PdfPage({
 
 export default function PdfPreview({
   url,
-  onDetail,
   loadDocument = loadPreviewPdf,
 }: {
   url: string;
-  onDetail(detail: string): void;
   loadDocument?: LoadPdf;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
@@ -209,7 +207,6 @@ export default function PdfPreview({
         const pdf = await loading.promise;
         if (controller.signal.aborted) return;
         setDocument(pdf);
-        onDetail(`${pdf.numPages} ${pdf.numPages === 1 ? 'page' : 'pages'}`);
       } catch {
         if (!controller.signal.aborted) setFailed(true);
       }
@@ -218,7 +215,7 @@ export default function PdfPreview({
       controller.abort();
       void task?.destroy().catch(() => {});
     };
-  }, [url, safe, attempt, loadDocument, onDetail]);
+  }, [url, safe, attempt, loadDocument]);
   useEffect(() => {
     const element = scroll.current;
     if (!element) return;

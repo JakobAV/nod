@@ -15,7 +15,7 @@
 }
 .panel-identity-text h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 .panel-name {
@@ -28,7 +28,7 @@
   background: none;
   color: var(--color-text);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 .panel-name:hover,
@@ -41,7 +41,7 @@
   margin: 2px 0 0;
   overflow: hidden;
   color: var(--color-text-tertiary);
-  font-size: 12.5px;
+  font-size: var(--font-size-caption);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -94,7 +94,7 @@
   background: none;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--font-size-caption);
   cursor: pointer;
   transition:
     background-color 150ms ease,
@@ -120,7 +120,7 @@
 }
 .avatar-hint {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .panel-body {
   display: flex;
@@ -150,7 +150,7 @@
   background: none;
   color: var(--color-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   text-align: left;
 }
 .panel-row:first-child .panel-row-head {
@@ -187,7 +187,7 @@ button.panel-row-head {
   background: none;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   cursor: pointer;
 }
 .panel-remove:hover,

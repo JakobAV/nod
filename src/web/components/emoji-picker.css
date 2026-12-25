@@ -92,13 +92,13 @@
 
 .chat-emoji-popover .EmojiPickerReact input,
 .avatar-catalog .EmojiPickerReact input {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 400;
 }
 
 .chat-emoji-popover .EmojiPickerReact .epr-emoji-category-label,
 .avatar-catalog .EmojiPickerReact .epr-emoji-category-label {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   text-transform: none;
 }

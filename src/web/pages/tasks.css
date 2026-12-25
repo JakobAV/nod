@@ -13,7 +13,7 @@
   padding: 4px 12px;
   border-radius: var(--radius-full);
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   list-style: none;
   cursor: pointer;
 }
@@ -23,7 +23,7 @@
   border-radius: var(--radius-full);
   background: var(--fill);
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   line-height: 20px;
   text-align: center;
@@ -45,7 +45,7 @@
 }
 .schedule-live-line {
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -90,7 +90,7 @@
 }
 .schedule-row-name h2 {
   margin: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 1.45;
 }
@@ -115,7 +115,7 @@
   align-items: center;
   gap: 2px 8px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.45;
 }
 .schedule-row-part {
@@ -123,7 +123,7 @@
 }
 .schedule-row-when .task-status {
   padding-block: 1px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .schedule-row-model {
   min-width: 0;
@@ -171,7 +171,7 @@
 .schedule-computer-note {
   margin: -24px 0 16px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-body);
+  font-size: var(--font-size-body);
 }
 @container (max-width: 640px) {
   .schedule-row-main {
@@ -226,7 +226,7 @@
 }
 .schedule-runs > h3 {
   margin: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .schedule-runs-body {
@@ -263,7 +263,7 @@
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   text-align: left;
   cursor: pointer;
 }
@@ -284,7 +284,7 @@
 .schedule-run-line > .task-status,
 .schedule-run-detail-heading > .task-status {
   padding-block: 1px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .schedule-run-preview {
   min-width: 0;
@@ -314,11 +314,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .schedule-run-text {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   overflow-wrap: anywhere;
 }
 .schedule-run-detail > .schedule-run-files {
@@ -334,7 +334,7 @@
   border-radius: var(--radius-full);
   background: var(--fill);
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .task-status:has(svg) {
@@ -379,7 +379,7 @@ button.task-status[data-status='needs_you']:hover,
   margin: 0;
   padding: 0;
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.6;
   list-style: none;
   overflow-wrap: anywhere;
@@ -441,7 +441,7 @@ button.task-status[data-status='needs_you']:hover,
 .task-preview-line {
   min-width: 0;
   overflow: hidden;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -519,7 +519,7 @@ button.task-status[data-status='needs_you']:hover,
 }
 .task-preview-question,
 .task-preview-result {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -534,7 +534,7 @@ button.task-status[data-status='needs_you']:hover,
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.45;
 }
 .task-preview-steps > li[data-state='todo'] {
@@ -549,7 +549,7 @@ button.task-status[data-status='needs_you']:hover,
 .task-preview-meta {
   margin: 0;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .task-preview-actions {
@@ -582,7 +582,7 @@ button.task-status[data-status='needs_you']:hover,
   margin: 0;
   padding-left: 0;
   list-style: none;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .task-activity li {
   margin: 0.35rem 0;
@@ -621,9 +621,8 @@ button.task-status[data-status='needs_you']:hover,
   animation: startup-fade 180ms ease-out;
 }
 .tasks-ideas .statement-summary {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.6;
-  letter-spacing: normal;
 }
 [role='tabpanel'] > .tasks-ideas {
   padding-top: var(--secondary-empty-inset);
@@ -655,9 +654,8 @@ button.task-status[data-status='needs_you']:hover,
 }
 .schedule-empty h2 {
   margin: 0 0 4px;
-  font-size: 20px;
+  font-size: var(--font-size-title);
   font-weight: 500;
-  letter-spacing: -0.2px;
 }
 .schedule-empty p {
   margin: 0;
@@ -667,7 +665,7 @@ button.task-status[data-status='needs_you']:hover,
 .task-commands {
   display: grid;
   gap: 8px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .task-commands-where {
   display: flex;
@@ -689,7 +687,7 @@ button.task-status[data-status='needs_you']:hover,
 }
 .task-commands li > small {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 @container (max-width: 900px) {
   .schedule-runs-body {

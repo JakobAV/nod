@@ -72,10 +72,7 @@ export async function documentHtml(buffer: ArrayBuffer) {
   }
   for (const image of Array.from(page.querySelectorAll('img')))
     if (!rasterImage.test(image.getAttribute('src') ?? '')) image.remove();
-  return {
-    html: page.body.innerHTML,
-    words: (page.body.textContent ?? '').split(/\s+/).filter(Boolean).length,
-  };
+  return page.body.innerHTML;
 }
 
 export function documentFrame(body: string, stage: string) {

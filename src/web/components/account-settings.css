@@ -41,7 +41,7 @@
   padding: 0 10px;
   border-radius: 8px;
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   text-decoration: none;
 }
 .settings-nav-item svg {
@@ -92,16 +92,14 @@
 .settings-category > h2,
 .settings-page-title {
   margin: 0 0 28px;
-  font-size: 24px;
+  font-size: var(--font-size-title);
   font-weight: 550;
   line-height: 1.4;
-  letter-spacing: -0.65px;
   outline: none;
 }
 .account-settings-body .statement-summary {
-  font-size: var(--text-body);
+  font-size: var(--font-size-body);
   line-height: 1.6;
-  letter-spacing: normal;
 }
 .settings-page {
   position: relative;
@@ -144,7 +142,7 @@
   background: none;
   color: var(--accent);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   cursor: pointer;
 }
 .settings-data-sharing:hover {
@@ -173,7 +171,7 @@
   background: var(--color-bg-subtle);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.4;
   user-select: all;
   overflow-x: auto;
@@ -217,7 +215,7 @@
   display: inline-flex;
   gap: 12px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -236,7 +234,7 @@
   min-height: 32px;
   padding: 6px 12px;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 400;
 }
 .settings-segmented .button[aria-pressed='false']:is(:hover, :active):not(:disabled) {
@@ -271,7 +269,7 @@
 .account-font-size-stepper output {
   min-width: 52px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .settings-save-bar {
@@ -293,7 +291,7 @@
 .settings-save-error {
   margin: 0;
   color: var(--error);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.4;
 }
 .settings-review-dialog {
@@ -305,7 +303,7 @@
 }
 .settings-review-dialog > p {
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .settings-change-list {
   max-height: min(400px, 45dvh);
@@ -318,7 +316,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 16px;
   padding: 12px 0;
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .settings-change-list > div + div {
   border-top: 1px solid var(--border);
@@ -409,7 +407,6 @@
   }
   .settings-category > h2,
   .settings-page-title {
-    font-size: 21px;
     margin-bottom: 20px;
   }
   .settings-save-bar {
@@ -461,7 +458,7 @@
   border-radius: var(--radius-full);
   color: var(--color-text-tertiary);
   background: transparent;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -478,7 +475,7 @@
   align-items: center;
   gap: 4px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   text-underline-offset: 3px;
 }
 .voice-library-link:hover {
@@ -512,7 +509,7 @@
 }
 .voice-picker-label > small {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
   font-weight: 400;
 }
@@ -522,7 +519,7 @@
   padding: 6px 12px;
 }
 .voice-automatic-choice .voice-picker-label > span {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .voice-sample {
   flex: none;
@@ -562,7 +559,7 @@
 }
 .voice-picker-heading h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--font-size-title);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -586,7 +583,7 @@
   padding: 12px 8px 8px;
   color: var(--color-text-tertiary);
   background: var(--surface-overlay);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
 }
 .voice-picker-option {
@@ -617,7 +614,7 @@
   border: 0;
   color: var(--color-text);
   background: transparent;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   cursor: pointer;
 }
 .voice-choice:hover:not(:disabled),
@@ -641,7 +638,7 @@
   margin: 0;
   padding: 24px 12px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
   text-align: center;
 }
@@ -661,7 +658,7 @@
   align-items: center;
   gap: 6px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
 }
 .voice-connection-status > svg {
@@ -669,7 +666,7 @@
 }
 .voice-connect-form > p {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.5;
   color: var(--color-text-tertiary);
 }
@@ -683,7 +680,7 @@
 .voice-connect-manage {
   margin: 8px 0 0;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .voice-connection-entry {
   display: flex;
@@ -702,7 +699,7 @@
 }
 .voice-connect-form details {
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .voice-connect-form summary {
   cursor: pointer;
@@ -726,7 +723,7 @@
     flex: 1;
     min-width: 0;
     padding-inline: 8px;
-    font-size: 12px;
+    font-size: var(--font-size-caption);
     white-space: normal;
   }
   .voice-reply-options {
@@ -764,7 +761,7 @@
   flex: none;
   margin: 0;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .local-files-keep-out {
   min-width: 0;

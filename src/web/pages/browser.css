@@ -57,7 +57,7 @@
 .screen-caption {
   padding: 8px 4px 0;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .browser-window {
   min-height: 100dvh;
@@ -79,7 +79,7 @@
 }
 .browser-window-heading h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-heading);
   font-weight: 500;
 }
 .browser-window .screen-preview img {

@@ -13,13 +13,12 @@
   align-items: center;
   gap: 8px;
   color: var(--color-text);
-  font-size: 24px;
+  font-size: var(--font-size-title);
   font-weight: 500;
-  letter-spacing: 0;
 }
 .privacy-back {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .privacy-back:hover {
   color: var(--color-text);
@@ -31,14 +30,13 @@
 }
 .privacy-document > h1 {
   margin-bottom: 32px;
-  font-size: var(--text-title);
+  font-size: var(--font-size-display);
   font-weight: 500;
-  letter-spacing: 0;
 }
 .privacy-content,
 .privacy-empty {
   color: var(--color-text-tertiary);
-  font-size: var(--text-body);
+  font-size: var(--font-size-body);
   line-height: 1.85;
   overflow-wrap: anywhere;
 }
@@ -51,13 +49,12 @@
 }
 .privacy-content h2 {
   margin: 32px 0 12px;
-  font-size: 24px;
-  letter-spacing: -0.4px;
+  font-size: var(--font-size-title);
 }
 .privacy-content h3,
 .privacy-content h4 {
   margin: 24px 0 8px;
-  font-size: 16px;
+  font-size: var(--font-size-heading);
 }
 .privacy-content p + p {
   margin-top: 12px;
@@ -99,11 +96,7 @@
   .privacy-header {
     gap: 16px;
   }
-  .privacy-header .privacy-brand {
-    font-size: 24px;
-  }
   .privacy-back {
-    font-size: var(--text-control);
     text-align: right;
   }
   .privacy-document {
@@ -111,6 +104,5 @@
   }
   .privacy-document > h1 {
     margin-bottom: 24px;
-    font-size: var(--text-title);
   }
 }

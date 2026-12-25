@@ -51,6 +51,6 @@
 
 #startup-feedback-report {
   font:
-    12px/1.5 ui-monospace,
+    var(--font-size-caption)/1.5 ui-monospace,
     monospace;
 }

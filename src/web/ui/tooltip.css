@@ -10,7 +10,7 @@
   color: var(--white);
   box-shadow: var(--shadow-menu);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 400;
   line-height: 1.4;
   text-align: start;
@@ -36,7 +36,7 @@
   background: var(--surface-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-menu);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.4;
   text-align: start;
   overflow-wrap: anywhere;

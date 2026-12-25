@@ -65,10 +65,9 @@
 .survey-question legend,
 .survey-question > span {
   padding: 0 24px 0 0;
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   line-height: 21px;
   font-weight: 550;
-  letter-spacing: -0.2px;
 }
 
 .survey-question legend {
@@ -94,7 +93,7 @@
 .survey-card-hint {
   margin-top: -4px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 16px;
 }
 
@@ -114,7 +113,7 @@
   color: var(--control-foreground);
   background: var(--fill);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:
@@ -141,7 +140,7 @@
   justify-content: space-between;
   gap: 12px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 16px;
 }
 
@@ -151,14 +150,14 @@
   justify-content: space-between;
   gap: 12px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 16px;
 }
 
 .survey-card-thanks {
   margin: 0;
   padding-right: 28px;
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   line-height: 21px;
   font-weight: 550;
 }

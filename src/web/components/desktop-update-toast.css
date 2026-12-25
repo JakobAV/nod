@@ -35,7 +35,7 @@ body:has(.composer) .desktop-toasts {
   background: var(--surface-overlay);
   color: var(--color-text);
   box-shadow: var(--shadow-menu);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   pointer-events: auto;
 }
 .desktop-update-toast-icon {
@@ -90,13 +90,13 @@ body:has(.composer) .desktop-toasts {
   background: var(--surface-overlay);
   color: var(--color-text);
   box-shadow: var(--shadow-menu);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
   -webkit-app-region: no-drag;
 }
 .desktop-update-card strong {
   display: block;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .desktop-update-card p {
@@ -118,7 +118,7 @@ body:has(.composer) .desktop-toasts {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid var(--border-light);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
 }
 .desktop-update-card-foot a {

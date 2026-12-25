@@ -12,7 +12,6 @@ import {
 } from 'react';
 import { ArrowSquareOutIcon, ScanIcon, XIcon } from '../ui/icons';
 import { iconSizes } from '../ui/core-icons';
-import { formatNumber } from '../lib/date-format';
 import { safeMessageLink } from '../lib/message-links';
 import { CodeView } from './attachment-code';
 import { nodeFamilies, nodeIcons } from './n8n-node-icons';
@@ -731,19 +730,7 @@ function Canvas({ workflow }: { workflow: Workflow }) {
   );
 }
 
-export default function WorkflowCanvas({
-  text,
-  onDetail,
-  fallback,
-}: {
-  text: string;
-  onDetail(detail: string): void;
-  fallback: ReactNode;
-}) {
+export default function WorkflowCanvas({ text, fallback }: { text: string; fallback: ReactNode }) {
   const workflow = useMemo(() => parseWorkflow(text), [text]);
-  const count = workflow?.nodes.filter((node) => node.type !== stickyType).length ?? 0;
-  useEffect(() => {
-    if (workflow) onDetail(`${formatNumber(count)} ${count === 1 ? 'node' : 'nodes'}`);
-  }, [workflow, count, onDetail]);
   return workflow ? <Canvas workflow={workflow} /> : fallback;
 }

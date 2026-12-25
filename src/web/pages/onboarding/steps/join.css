@@ -7,7 +7,7 @@
 .ob-join-intro .ob-bubble {
   max-width: 492px;
   padding: 8px 14px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.45;
 }
 .ob-join-card {
@@ -42,7 +42,7 @@
   gap: 8px;
   color: var(--color-text-tertiary);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.45;
 }
 .ob-join-consent > .checkbox {
@@ -65,12 +65,12 @@
   margin: -12px 0 0 44px;
   padding-left: 16px;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   line-height: 1.45;
 }
 .ob-join-feedback {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .ob-join-error {
   color: var(--error);
@@ -99,7 +99,7 @@
   align-items: center;
   gap: 12px;
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   text-decoration: none;
 }
 .ob .ob-join-links a:hover {

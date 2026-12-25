@@ -40,7 +40,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--fill);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   transition:
     background-color 0.3s,
@@ -57,7 +57,7 @@
   grid-template-columns: 72px minmax(0, 1fr);
   gap: 2px 0;
   margin: 4px 0 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .whatsapp-paths dt {
@@ -86,14 +86,14 @@
 
 .whatsapp-panel h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--font-size-heading);
   font-weight: 500;
 }
 
 .whatsapp-panel > p:not(.whatsapp-pill) {
   margin: 0;
   color: var(--success);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .whatsapp-viewfinder {
@@ -193,7 +193,7 @@
   border-radius: var(--radius-full);
   background: var(--surface-base);
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .whatsapp-panel[data-attention] .whatsapp-viewfinder {
@@ -224,7 +224,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .whatsapp-hello-steps > li {
@@ -241,7 +241,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--surface-base);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
 }
 
@@ -254,7 +254,7 @@
 .whatsapp-setup-hint a,
 .whatsapp-setup-link {
   color: var(--color-text);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .whatsapp-setup-footer {
@@ -268,7 +268,7 @@
 .whatsapp-setup-footer > span {
   flex-grow: 1;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   line-height: 1.3;
 }
 
@@ -300,13 +300,13 @@
 }
 
 .whatsapp-connected-identity strong {
-  font-size: var(--text-body);
+  font-size: var(--font-size-heading);
   font-weight: 500;
 }
 
 .whatsapp-connected-identity span {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -329,7 +329,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .whatsapp-number strong {

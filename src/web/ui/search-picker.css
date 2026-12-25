@@ -21,7 +21,7 @@
   padding: 0 4px;
   border-radius: var(--radius-full);
   background: var(--surface-overlay);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .search-picker-backdrop {
@@ -97,7 +97,7 @@
   margin: 0;
   padding: 28px 16px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
   text-align: center;
 }

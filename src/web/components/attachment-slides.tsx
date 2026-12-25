@@ -783,15 +783,7 @@ function SlideItem({ item, deck }: { item: Item; deck: Deck }) {
   );
 }
 
-export function SlidesView({
-  buffer,
-  onDetail,
-  onError,
-}: {
-  buffer: ArrayBuffer;
-  onDetail(detail: string): void;
-  onError(): void;
-}) {
+export function SlidesView({ buffer, onError }: { buffer: ArrayBuffer; onError(): void }) {
   const [deck, setDeck] = useState<Deck | null>(null);
   useEffect(() => {
     let active = true;
@@ -802,7 +794,6 @@ export function SlidesView({
         if (!active) return value.urls.forEach((url) => URL.revokeObjectURL(url));
         if (!value.slides.length) return onError();
         setDeck(value);
-        onDetail(`${value.slides.length} ${value.slides.length === 1 ? 'slide' : 'slides'}`);
       })
       .catch(() => {
         if (active) onError();
@@ -811,7 +802,7 @@ export function SlidesView({
       active = false;
       loaded?.urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [buffer, onDetail, onError]);
+  }, [buffer, onError]);
   if (!deck) return null;
   return (
     <div className="artifact-slides" tabIndex={0} data-artifact-scroll="">

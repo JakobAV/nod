@@ -22,7 +22,7 @@
   flex: 1;
   min-width: 90px;
   width: 100px;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   height: 26px;
   outline: none;
 }
@@ -45,7 +45,7 @@
 }
 .editor-link-error {
   color: var(--error);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   width: 100%;
   padding: 3px;
 }

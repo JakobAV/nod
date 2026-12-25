@@ -12,7 +12,7 @@
   box-shadow: var(--shadow-sm);
   color: var(--color-text);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   transition:
     box-shadow 240ms ease,
     border-color 240ms ease;

@@ -108,16 +108,20 @@
   --input-radius: 12px;
   --radius-full: 400px;
   --card-radius: 12px;
-  --chat-radius: 22px;
+  --chat-radius: 20px;
+  --chat-bubble-padding: 8px 12px;
   --dialog-radius: 16px;
   --control-height: 40px;
   --control-height-sm: 32px;
   --input-height: 40px;
   --menu-radius: 12px;
   --menu-item-radius: 8px;
-  --text-body: 16px;
-  --text-control: 14px;
-  --text-title: 32px;
+  --font-size-display: 32px;
+  --font-size-title: 22px;
+  --font-size-heading: 15px;
+  --font-size-chat: 15px;
+  --font-size-body: 14px;
+  --font-size-caption: 12px;
   --page-inline: clamp(24px, 4vw, 48px);
   --page-width: 1184px;
   --chat-width: 880px;
@@ -198,7 +202,7 @@
 @media (max-width: 640px) {
   :root {
     --page-inline: 16px;
-    --text-title: 28px;
+    --font-size-display: 28px;
   }
 }
 

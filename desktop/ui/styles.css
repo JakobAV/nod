@@ -7,7 +7,7 @@
 }
 :root {
   --desktop-titlebar-height: 48px;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 1.5;
   font-family: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
   font-synthesis: none;
@@ -79,7 +79,7 @@ button:focus-visible {
   border: 0;
   background: transparent;
   color: var(--color-text);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -131,9 +131,8 @@ button:focus-visible {
 
 .server-form h1 {
   margin: 0 0 12px;
-  font-size: 28px;
+  font-size: var(--font-size-display);
   font-weight: 550;
-  letter-spacing: -0.035em;
 }
 
 .server-form > p {
@@ -164,7 +163,7 @@ button:focus-visible {
 
 .server-form .server-help {
   margin: 10px 0 20px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 
 .server-form .server-error {
