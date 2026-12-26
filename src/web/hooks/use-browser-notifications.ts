@@ -51,13 +51,10 @@ export function useBrowserNotifications(ownerId: string, state: AppState | null)
       if (!consent.enabled) scope.pushSynced = false;
       else if (!scope.pushSynced) {
         scope.pushSynced = true;
-        void syncBrowserPush(() => browserNotificationStatus(ownerId).enabled)
-          .then((registered) => {
-            if (!registered) scope.pushSynced = false;
-          })
-          .catch(() => {
-            scope.pushSynced = false;
-          });
+        void syncBrowserPush(() => browserNotificationStatus(ownerId).enabled).then(
+          (registered) => (scope.pushSynced = registered),
+          () => (scope.pushSynced = false),
+        );
       }
       scope.consent = consent;
     });

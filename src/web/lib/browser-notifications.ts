@@ -2,7 +2,6 @@ import type { Message, Preferences } from '../../shared/contracts';
 import { navigate } from './navigation';
 import { desktopSettingsAvailable } from './desktop';
 import { captureAnalytics } from './analytics';
-import { api } from './api';
 
 const changed = 'nod:browser-notifications';
 const invalidatedChoices = new Set<string>();
@@ -109,134 +108,10 @@ export function watchBrowserNotificationFocus(ownerId: string) {
   };
 }
 
-const clickHandlers = new Map<string, { click: string; run: () => void }>();
-let worker:
-  Promise<{ registration: ServiceWorkerRegistration; client: string } | undefined> | undefined;
-
-function notificationWorker() {
-  worker ??= (async () => {
-    if (!('serviceWorker' in window.navigator)) return undefined;
-    try {
-      const container = window.navigator.serviceWorker;
-      container.addEventListener('message', (event: MessageEvent) => {
-        const data: unknown = event.data;
-        if (!data || typeof data !== 'object' || !('click' in data)) return;
-        const entry = [...clickHandlers].find(([, handler]) => handler.click === data.click);
-        if (!entry) return;
-        clickHandlers.delete(entry[0]);
-        entry[1].run();
-      });
-      await container.register('/sw.js');
-      const registration = await container.ready;
-      const active = registration.active;
-      if (!active) return undefined;
-      const client = await new Promise<string>((resolve) => {
-        const channel = new MessageChannel();
-        channel.port1.onmessage = (event: MessageEvent) => resolve(String(event.data));
-        active.postMessage(null, [channel.port2]);
-      });
-      return { registration, client };
-    } catch {
-      return undefined;
-    }
-  })();
-  return worker;
-}
-
-const pushKey = 'nod.browser-push';
-let pushSync = Promise.resolve(false);
-
-async function pushSubscription(create: boolean) {
-  if (!('PushManager' in window) || !/Android/i.test(window.navigator.userAgent)) return null;
-  const fallback = await notificationWorker();
-  if (!fallback) return null;
-  const manager = fallback.registration.pushManager;
-  const existing = await manager.getSubscription();
-  if (!create) return existing;
-  const { publicKey } = await api<{ publicKey: string }>('/api/push');
-  const key = existing?.options.applicationServerKey;
-  if (
-    existing &&
-    key &&
-    btoa(String.fromCharCode(...new Uint8Array(key)))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '') === publicKey
-  )
-    return existing;
-  await existing?.unsubscribe();
-  return manager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
-}
-
-async function pushRegistered() {
-  const subscription = await pushSubscription(false).catch(() => null);
-  return !!subscription && window.localStorage.getItem(pushKey) === subscription.endpoint;
-}
+const push = () => import('./browser-push');
 
 export function syncBrowserPush(enabled: () => boolean) {
-  pushSync = pushSync
-    .catch(() => false)
-    .then(async () => {
-      const subscription = await pushSubscription(enabled()).catch(() => null);
-      if (!subscription) return false;
-      const body = JSON.stringify({ endpoint: subscription.endpoint });
-      if (enabled()) {
-        await api('/api/push', { method: 'PUT', body });
-        if (!enabled()) return false;
-        window.localStorage.setItem(pushKey, subscription.endpoint);
-        return true;
-      }
-      window.localStorage.removeItem(pushKey);
-      await api('/api/push', { method: 'DELETE', body }).catch(() => {});
-      await subscription.unsubscribe();
-      return false;
-    });
-  return pushSync;
-}
-
-async function showNotification(
-  tag: string,
-  body: string,
-  keep: () => boolean,
-  onclick?: () => void,
-) {
-  const options = {
-    silent: true,
-    body,
-    icon: new URL('/nod-logo.png', window.location.origin).href,
-    tag,
-  };
-  try {
-    const notification = new window.Notification('Nod', options);
-    notification.onshow = () => {
-      if (!keep()) notification.close();
-    };
-    if (onclick)
-      notification.onclick = () => {
-        notification.close();
-        onclick();
-      };
-    return notification;
-  } catch (error) {
-    const fallback = await notificationWorker();
-    if (!fallback) throw error;
-    if (!keep()) return undefined;
-    const click = window.crypto.randomUUID();
-    if (onclick) clickHandlers.set(tag, { click, run: onclick });
-    else clickHandlers.delete(tag);
-    const shown = await fallback.registration
-      .showNotification('Nod', { ...options, data: { click, client: fallback.client } })
-      .then(() => fallback.registration.getNotifications({ tag }))
-      .then(([notification]) => notification)
-      .catch(() => undefined);
-    if (!shown || !keep()) {
-      if (clickHandlers.get(tag)?.click === click) clickHandlers.delete(tag);
-      shown?.close();
-      if (!shown) throw error;
-      return undefined;
-    }
-    return shown;
-  }
+  return push().then((module) => module.syncBrowserPush(enabled));
 }
 
 export async function setBrowserNotifications(
@@ -269,7 +144,9 @@ export async function setBrowserNotifications(
   window.localStorage.setItem(key, 'enabled');
   let notification;
   try {
-    notification = await showNotification(
+    notification = await (
+      await push()
+    ).showNotification(
       key,
       'Notifications are on.',
       () => isCurrent() && browserNotificationStatus(ownerId).enabled,
@@ -317,7 +194,13 @@ export async function deliverBrowserNotification(
   canDeliver: () => boolean = () => true,
   botId?: string,
 ) {
-  if (await pushRegistered()) return null;
+  if (
+    await push().then(
+      (module) => module.pushRegistered(),
+      () => false,
+    )
+  )
+    return null;
   const key = `nod.browser-notifications.last.${JSON.stringify(botId ? [ownerId, threadId, botId] : [ownerId, threadId])}`;
   const eligible = () =>
     isCurrent() &&
@@ -338,16 +221,18 @@ export async function deliverBrowserNotification(
       key,
       JSON.stringify({ createdAt: message.createdAt, ids: [...ids, message.id] }),
     );
-    return showNotification(key, 'Nod has a new reply for you.', eligible, () => {
-      if (!isCurrent()) return;
-      window.focus();
-      captureAnalytics('notification_opened', { kind: 'reply' });
-      if (botId) navigate(`/bot/${botId}`);
-      else
-        window.dispatchEvent(
-          new CustomEvent('nod:focus-message', { detail: { messageId: message.id } }),
-        );
-    });
+    return push().then((module) =>
+      module.showNotification(key, 'Nod has a new reply for you.', eligible, () => {
+        if (!isCurrent()) return;
+        window.focus();
+        captureAnalytics('notification_opened', { kind: 'reply' });
+        if (botId) navigate(`/bot/${botId}`);
+        else
+          window.dispatchEvent(
+            new CustomEvent('nod:focus-message', { detail: { messageId: message.id } }),
+          );
+      }),
+    );
   };
   const locks = window.navigator.locks;
   if (!locks) return null;
