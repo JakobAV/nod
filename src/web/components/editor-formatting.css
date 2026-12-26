@@ -22,8 +22,8 @@
   padding: 4px;
   gap: 1px;
   border-radius: var(--menu-radius);
-  background: var(--color-bg-overlay);
-  border: 1px solid var(--color-border-secondary);
+  background: var(--surface-overlay);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-menu);
 }
 .editor-format-tool {
@@ -40,7 +40,7 @@
 .editor-format-separator {
   height: 17px;
   width: 1px;
-  background: var(--color-border);
+  background: var(--border-strong);
   margin: 0 5px;
 }
 .editor-style-trigger {
@@ -50,18 +50,18 @@
   height: 34px;
   border-radius: var(--menu-item-radius);
   padding: 0 8px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .editor-style-trigger[aria-expanded='true'] {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .editor-style-menu {
   width: 201px;
   max-width: 100%;
   padding: 5px;
   border-radius: var(--menu-radius);
-  background: var(--color-bg-overlay);
-  border: 1px solid var(--color-border-secondary);
+  background: var(--surface-overlay);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-menu);
 }
 .editor-style-menu button {
@@ -73,10 +73,10 @@
   padding: 0 10px;
   border-radius: var(--menu-item-radius);
   text-align: left;
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .editor-style-menu button[aria-checked='true'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
   color: var(--accent);
 }
 .editor-style-menu button > svg:last-child {
@@ -93,7 +93,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
+  font-size: var(--font-size-body);
   color: var(--color-text-tertiary);
 }
 .editor-link-panel .editor-format-tool {
@@ -105,7 +105,7 @@
   color: var(--color-text);
 }
 .editor-formatting button:hover:not(:disabled) {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .editor-formatting button:disabled {
   opacity: 0.4;

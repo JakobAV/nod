@@ -11,7 +11,7 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
 .dialog-overlay {
   position: fixed;
   inset: 0;
-  background: var(--overlay);
+  background: var(--scrim);
   z-index: 50;
   backdrop-filter: blur(3px);
 }
@@ -25,8 +25,8 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
   width: min(490px, calc(100vw - 32px));
   max-height: min(90dvh, calc(var(--dialog-viewport-height) - 24px));
   overflow: auto;
-  background: var(--color-bg-overlay);
-  border: 1px solid var(--color-border-secondary);
+  background: var(--surface-overlay);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-dialog);
   border-radius: var(--dialog-radius);
   padding: 24px;
@@ -35,13 +35,12 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
   outline: none;
 }
 .dialog-content > h2 {
-  font-size: 24px;
+  font-size: var(--font-size-title);
   font-weight: 500;
-  letter-spacing: -0.6px;
   margin-bottom: 8px;
 }
 .dialog-content > p {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.7;
   color: var(--color-text-tertiary);
   margin-bottom: 24px;

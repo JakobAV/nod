@@ -15,7 +15,7 @@
   background: none;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -41,7 +41,7 @@
 }
 .work-row-line {
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .work-row-chevron {
   flex: none;
@@ -66,9 +66,9 @@
   flex: none;
   padding: 4px 10px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -88,12 +88,12 @@
   background: none;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
   .work-done:hover {
-    background: color-mix(in srgb, var(--color-text) 4%, transparent);
+    background: var(--fill-hover);
   }
 }
 .work-row-line p {
@@ -106,7 +106,7 @@
   gap: 12px;
   width: 100%;
   padding: 14px 16px;
-  border: 1px dashed var(--color-border);
+  border: 1px dashed var(--border-strong);
   border-radius: 18px;
   background: none;
   color: var(--color-text);
@@ -122,7 +122,7 @@ button.work-empty {
 @media (hover: hover) and (pointer: fine) {
   button.work-empty:hover {
     border-color: color-mix(in srgb, var(--color-text) 40%, transparent);
-    background: color-mix(in srgb, var(--color-text) 3%, transparent);
+    background: var(--fill-hover);
   }
 }
 .work-empty-icon {
@@ -133,11 +133,11 @@ button.work-empty {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
 }
 .work-empty-text {
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
 }

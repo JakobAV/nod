@@ -3,14 +3,12 @@ import type { Connection } from '../../shared/contracts';
 import { errorMessage } from '../lib/api';
 import { connectionIdentity, connectionIssue } from '../lib/secondary-pages';
 import {
-  CircleAlert,
-  CircleCheck,
-  LoaderCircle,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Unlink,
-  UserRound,
+  WarningCircleIcon,
+  CircleNotchIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  ArrowsClockwiseIcon,
+  LinkBreakIcon,
 } from '../ui/icons';
 import { ServiceLogo } from './service-logo';
 import {
@@ -187,7 +185,7 @@ export function AppAccountManager({
           finalFocus={false}
         >
           <div className="dialog-heading app-manage-heading">
-            {group && <ServiceLogo {...group.service} size={28} />}
+            {group && <ServiceLogo {...group.service} size="lg" />}
             <DialogTitle ref={title} tabIndex={-1}>
               {group?.service.name} accounts
             </DialogTitle>
@@ -211,9 +209,6 @@ export function AppAccountManager({
               const label = accountLabel(account);
               return (
                 <div className="compact-account" key={account.connectionId} role="listitem">
-                  <span className="app-account-avatar" aria-hidden="true">
-                    <UserRound size={18} />
-                  </span>
                   <div className="compact-account-details" data-analytics-private>
                     <span className="compact-account-name">{identity.primary}</span>
                     {identity.secondary && (
@@ -223,11 +218,7 @@ export function AppAccountManager({
                       className="app-account-status"
                       data-attention={Boolean(issue) || undefined}
                     >
-                      {issue ? (
-                        <CircleAlert size={12} aria-hidden="true" />
-                      ) : (
-                        <CircleCheck size={12} aria-hidden="true" />
-                      )}
+                      {issue && <WarningCircleIcon size="xs" aria-hidden="true" />}
                       {issue ?? 'Connected'}
                     </span>
                   </div>
@@ -242,7 +233,7 @@ export function AppAccountManager({
                         disabled={busy || editingName}
                         onClick={() => onConnect(account, false)}
                       >
-                        <RefreshCw size={16} aria-hidden="true" />
+                        <ArrowsClockwiseIcon aria-hidden="true" />
                       </Button>
                     )}
                     <Button
@@ -259,7 +250,7 @@ export function AppAccountManager({
                         setSelected(account);
                       }}
                     >
-                      <Unlink size={16} aria-hidden="true" />
+                      <LinkBreakIcon aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
@@ -313,7 +304,7 @@ export function AppAccountManager({
                   disabled={busy}
                   onClick={() => setNameDraft(group.service.name)}
                 >
-                  <Pencil size={16} aria-hidden="true" />
+                  <PencilSimpleIcon aria-hidden="true" />
                   Rename
                 </Button>
               )}
@@ -324,9 +315,9 @@ export function AppAccountManager({
                   onClick={() => addAccount && onConnect(addAccount, true)}
                 >
                   {busy ? (
-                    <LoaderCircle size={16} className="spin" aria-hidden="true" />
+                    <CircleNotchIcon className="spin" aria-hidden="true" />
                   ) : (
-                    <Plus size={16} aria-hidden="true" />
+                    <PlusIcon aria-hidden="true" />
                   )}
                   Add account
                 </Button>

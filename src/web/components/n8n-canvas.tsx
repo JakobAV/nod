@@ -10,33 +10,11 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import {
-  Bot,
-  Brain,
-  Clock,
-  Code,
-  Database,
-  ExternalLink,
-  Filter,
-  Globe,
-  Hourglass,
-  Merge,
-  MessageCircle,
-  MousePointerClick,
-  PenLine,
-  Repeat,
-  Route,
-  Scan,
-  Sparkles,
-  Split,
-  Webhook,
-  Wrench,
-  X,
-  type IconComponent,
-} from '../ui/icons';
-import { formatNumber } from '../lib/date-format';
+import { ArrowSquareOutIcon, ScanIcon, XIcon } from '../ui/icons';
+import { iconSizes } from '../ui/core-icons';
 import { safeMessageLink } from '../lib/message-links';
 import { CodeView } from './attachment-code';
+import { nodeFamilies, nodeIcons } from './n8n-node-icons';
 import { Button } from '../ui/ui';
 import './n8n-canvas.css';
 
@@ -79,31 +57,6 @@ const outputLabels: Record<string, string[]> = {
   filter: ['kept', 'discarded'],
   splitInBatches: ['done', 'loop'],
 };
-const icons: Record<string, IconComponent> = {
-  manualTrigger: MousePointerClick,
-  scheduleTrigger: Clock,
-  cron: Clock,
-  webhook: Webhook,
-  chatTrigger: MessageCircle,
-  if: Split,
-  switch: Route,
-  filter: Filter,
-  merge: Merge,
-  splitInBatches: Repeat,
-  wait: Hourglass,
-  code: Code,
-  function: Code,
-  functionItem: Code,
-  set: PenLine,
-  httpRequest: Globe,
-  agent: Bot,
-};
-const families: Array<[RegExp, IconComponent]> = [
-  [/^lm/, Sparkles],
-  [/^memory/, Brain],
-  [/^vectorStore/, Database],
-  [/^tool/, Wrench],
-];
 const readable = 0.75;
 
 const record = (value: unknown) =>
@@ -201,9 +154,9 @@ function icon(type: string) {
   const name = segment(type);
   const tool = name.replace(/^tool(?=[A-Z])/, '');
   return (
-    icons[name] ??
-    icons[tool.charAt(0).toLowerCase() + tool.slice(1)] ??
-    families.find(([pattern]) => pattern.test(name))?.[1]
+    nodeIcons[name] ??
+    nodeIcons[tool.charAt(0).toLowerCase() + tool.slice(1)] ??
+    nodeFamilies.find(([pattern]) => pattern.test(name))?.[1]
   );
 }
 
@@ -594,7 +547,7 @@ function Canvas({ workflow }: { workflow: Workflow }) {
               const middle = box.y + box.h / 2;
               const center = wide ? box.x + 50 : box.x + box.w / 2;
               const Icon = icon(box.type);
-              const glyph = box.sub ? 32 : 40;
+              const glyph = box.sub ? 'xl' : '2xl';
               return (
                 <g
                   key={index}
@@ -675,8 +628,8 @@ function Canvas({ workflow }: { workflow: Workflow }) {
                   {Icon ? (
                     <Icon
                       className="n8n-node-icon"
-                      x={center - glyph / 2}
-                      y={middle - glyph / 2}
+                      x={center - iconSizes[glyph] / 2}
+                      y={middle - iconSizes[glyph] / 2}
                       size={glyph}
                     />
                   ) : (
@@ -728,7 +681,7 @@ function Canvas({ workflow }: { workflow: Workflow }) {
           shortcut="0"
           onClick={() => fit(true)}
         >
-          <Scan size={16} />
+          <ScanIcon />
         </Button>
         {workflow.url && (
           <Button
@@ -736,7 +689,7 @@ function Canvas({ workflow }: { workflow: Workflow }) {
             size="sm"
             render={<a href={workflow.url} target="_blank" rel="noopener noreferrer" />}
           >
-            <ExternalLink size={16} aria-hidden="true" />
+            <ArrowSquareOutIcon aria-hidden="true" />
             Open in n8n
           </Button>
         )}
@@ -759,7 +712,7 @@ function Canvas({ workflow }: { workflow: Workflow }) {
               shortcut="Esc"
               onClick={close}
             >
-              <X size={16} />
+              <XIcon />
             </Button>
           </header>
           {active.notes && <p>{active.notes}</p>}
@@ -777,19 +730,7 @@ function Canvas({ workflow }: { workflow: Workflow }) {
   );
 }
 
-export default function WorkflowCanvas({
-  text,
-  onDetail,
-  fallback,
-}: {
-  text: string;
-  onDetail(detail: string): void;
-  fallback: ReactNode;
-}) {
+export default function WorkflowCanvas({ text, fallback }: { text: string; fallback: ReactNode }) {
   const workflow = useMemo(() => parseWorkflow(text), [text]);
-  const count = workflow?.nodes.filter((node) => node.type !== stickyType).length ?? 0;
-  useEffect(() => {
-    if (workflow) onDetail(`${formatNumber(count)} ${count === 1 ? 'node' : 'nodes'}`);
-  }, [workflow, count, onDetail]);
   return workflow ? <Canvas workflow={workflow} /> : fallback;
 }

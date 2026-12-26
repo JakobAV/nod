@@ -73,7 +73,7 @@
   min-width: 0;
   gap: 2px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -91,7 +91,7 @@
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   cursor: pointer;
@@ -118,7 +118,7 @@
   grid-column: 1 / -1;
   margin: 0 0 8px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .audio-player-loading {

@@ -6,9 +6,9 @@
   min-width: 0;
   min-height: 92px;
   padding: 20px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .integration-card-logo {
   display: grid;
@@ -38,7 +38,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-text);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 1.5;
 }
@@ -49,12 +49,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .integration-card-detail {
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .integration-card-actions {
   display: flex;

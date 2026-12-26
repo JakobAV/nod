@@ -19,7 +19,7 @@ import { useArtifactDrawer } from './artifact-context';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import { reuseFile } from './attachment-files';
 import { Button, SearchField, Skeleton } from '../ui/ui';
-import { ArrowUpRight } from '../ui/icons';
+import { ArrowUpRightIcon } from '../ui/icons';
 import type { SearchItems } from './chat-tools';
 import './chat-search.css';
 
@@ -238,7 +238,7 @@ export default function ChatSearch({
                         <time dateTime={message.createdAt}>
                           {formatDateTime(message.createdAt, dateFormat)}
                         </time>
-                        <ArrowUpRight size={14} aria-hidden="true" />
+                        <ArrowUpRightIcon size="sm" aria-hidden="true" />
                       </span>
                       <span className="chat-search-excerpt">
                         {highlighted(snippet, trimmedQuery)}

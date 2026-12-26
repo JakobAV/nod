@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ActionMenu, ActionMenuItem } from './action-menu';
 import { Button } from './ui';
-import { Check, ChevronDown } from './icons';
+import { CheckIcon, CaretDownIcon } from './icons';
 import {
   formatClockPeriod,
   formatClockTime,
@@ -341,7 +341,7 @@ export function TimePicker({
               title={disabled ? undefined : `Choose ${label.toLowerCase()} time`}
               disabled={disabled}
             >
-              <ChevronDown size={14} aria-hidden="true" />
+              <CaretDownIcon size="sm" aria-hidden="true" />
             </Button>
           }
         >
@@ -357,7 +357,7 @@ export function TimePicker({
                 }}
               >
                 <span>{formatClockTime(time, format)}</span>
-                {time === selected && <Check size={15} aria-hidden="true" />}
+                {time === selected && <CheckIcon aria-hidden="true" />}
               </ActionMenuItem>
             ))
           }

@@ -21,26 +21,31 @@
   --brand-pink: #ff91ac;
   --pink-70: #87003c;
   --pink-80: #5a0026;
-  --color-bg-page: #fdfdfd;
-  --color-bg-sidebar: var(--gray-10);
+  --surface-sunken: #f5f5f5;
+  --surface-base: #fdfdfd;
+  --surface-raised: var(--gray-0);
+  --surface-overlay: var(--gray-0);
+  --composer-background: var(--gray-0);
   --color-bg-inverse: var(--color-text);
-  --color-bg-raised: var(--gray-0);
-  --color-bg-overlay: var(--gray-0);
   --color-bg-subtle: var(--gray-15);
   --color-bg-strong: var(--gray-20);
-  --hover: var(--gray-20);
-  --nav-hover: color-mix(in srgb, var(--accent-soft) 60%, transparent);
   --color-text: var(--black);
   --color-text-secondary: var(--gray-80);
   --color-text-tertiary: var(--gray-70);
   --color-text-placeholder: var(--gray-60);
-  --color-text-inverse: var(--color-bg-page);
-  --color-base: var(--black);
-  --color-border: color-mix(in srgb, var(--color-base) 24%, transparent);
-  --color-border-secondary: color-mix(in srgb, var(--color-base) 12%, transparent);
-  --color-border-tertiary: color-mix(in srgb, var(--color-base) 8%, transparent);
-  --color-border-quaternary: color-mix(in srgb, var(--color-base) 6%, transparent);
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23676767' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --color-text-inverse: var(--surface-base);
+  --base: var(--black);
+  --border-active: color-mix(in srgb, var(--base) 50%, transparent);
+  --border-strong: color-mix(in srgb, var(--base) 20%, transparent);
+  --border: color-mix(in srgb, var(--base) 12%, transparent);
+  --border-light: color-mix(in srgb, var(--base) 8%, transparent);
+  --border-faint: color-mix(in srgb, var(--base) 5%, transparent);
+  --fill: color-mix(in srgb, var(--base) 5%, transparent);
+  --fill-hover: color-mix(in srgb, var(--base) 6%, transparent);
+  --fill-selected: color-mix(in srgb, var(--base) 10%, transparent);
+  --fill-pressed: color-mix(in srgb, var(--base) 14%, transparent);
+  --segment-selected: var(--surface-raised);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23676767' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 5.8L8 10.2L12.4 5.8'/%3E%3C/svg%3E");
   --accent: var(--pink-70);
   --accent-soft: var(--pink-10);
   --accent-border: var(--pink-30);
@@ -52,17 +57,13 @@
   --primary-foreground: var(--black);
   --chat-sent: var(--pink-20);
   --chat-sent-foreground: var(--black);
-  --control: var(--gray-15);
-  --control-hover: var(--gray-10);
   --control-foreground: var(--color-text);
-  --control-active: var(--gray-20);
-  --input-background: var(--color-bg-raised);
-  --input-hover: var(--gray-50);
+  --input-background: var(--surface-raised);
   --switch-off: var(--gray-25);
   --switch-on-accent: 70%;
   --switch-thumb: var(--white);
   --ring: var(--pink-70);
-  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--color-border-secondary));
+  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--border));
   --focus-halo: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
   --selection: var(--pink-20);
   --dot-grid: var(--gray-30);
@@ -92,7 +93,7 @@
   --chart-line-1: var(--pink-70);
   --chart-line-2: var(--gray-90);
   --chart-line-3: color-mix(in srgb, var(--pink-70) 30%, var(--brand-pink));
-  --overlay: color-mix(in srgb, var(--black) 44%, transparent);
+  --scrim: color-mix(in srgb, var(--black) 30%, transparent);
   --shadow-overlay: color-mix(in srgb, var(--black) 12%, transparent);
   --shadow-color: color-mix(in srgb, var(--black) 4%, transparent);
   --image-overlay: color-mix(in srgb, var(--black) 85%, transparent);
@@ -100,60 +101,66 @@
   --shadow-sm: 0 1px 3px var(--shadow-color);
   --shadow-composer: 0 4px 20px color-mix(in srgb, var(--black) 4%, transparent);
   --shadow-composer-focus: 0 4px 20px color-mix(in srgb, var(--black) 8%, transparent);
-  --border-composer-focus: color-mix(in srgb, var(--color-border-secondary), var(--color-text) 8%);
+  --border-composer-focus: color-mix(in srgb, var(--border), var(--color-text) 8%);
   --shadow-menu: 0 12px 32px var(--shadow-overlay), 0 2px 8px var(--shadow-color);
   --shadow-dialog: 0 24px 80px var(--shadow-overlay);
   --control-radius: 8px;
   --input-radius: 12px;
   --radius-full: 400px;
   --card-radius: 12px;
-  --chat-radius: 22px;
+  --chat-radius: 20px;
+  --chat-bubble-padding: 8px 12px;
   --dialog-radius: 16px;
   --control-height: 40px;
   --control-height-sm: 32px;
   --input-height: 40px;
   --menu-radius: 12px;
   --menu-item-radius: 8px;
-  --text-body: 16px;
-  --text-control: 14px;
-  --text-title: 32px;
+  --font-size-display: 32px;
+  --font-size-title: 22px;
+  --font-size-heading: 15px;
+  --font-size-chat: 15px;
+  --font-size-body: 14px;
+  --font-size-caption: 12px;
   --page-inline: clamp(24px, 4vw, 48px);
   --page-width: 1184px;
   --chat-width: 880px;
   --chat-action-size: 32px;
   --chat-action-gap: 4px;
+  --message-action-size: 28px;
   --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
-  --glass: color-mix(in srgb, var(--color-bg-raised) 78%, transparent);
+  --glass: color-mix(in srgb, var(--surface-raised) 78%, transparent);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
   --link-hover: var(--pink-20);
-  --color-bg-page: var(--black);
-  --color-bg-sidebar: #1f1f1f;
-  --color-bg-raised: var(--gray-90);
-  --color-bg-overlay: var(--gray-85);
+  --surface-sunken: #131313;
+  --surface-base: var(--black);
+  --surface-raised: #202020;
+  --surface-overlay: #262626;
+  --composer-background: var(--gray-90);
   --color-bg-subtle: var(--gray-90);
   --color-bg-strong: var(--gray-85);
-  --hover: var(--gray-85);
   --color-text: var(--white);
   --color-text-secondary: var(--gray-30);
   --color-text-tertiary: var(--gray-40);
   --color-text-placeholder: var(--gray-50);
-  --color-base: var(--white);
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bfbfbf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --base: var(--white);
+  --fill: color-mix(in srgb, var(--base) 5%, transparent);
+  --fill-hover: color-mix(in srgb, var(--base) 7.5%, transparent);
+  --fill-selected: color-mix(in srgb, var(--base) 12.5%, transparent);
+  --fill-pressed: color-mix(in srgb, var(--base) 20%, transparent);
+  --segment-selected: var(--fill-selected);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23bfbfbf' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 5.8L8 10.2L12.4 5.8'/%3E%3C/svg%3E");
   --accent: var(--brand-pink);
   --accent-soft: var(--pink-80);
   --accent-border: var(--pink-70);
   --chat-sent: var(--pink-80);
   --chat-sent-foreground: var(--white);
-  --control: color-mix(in srgb, var(--white) 12%, transparent);
-  --control-hover: color-mix(in srgb, var(--white) 20%, transparent);
-  --control-active: color-mix(in srgb, var(--white) 16%, transparent);
-  --input-background: var(--black);
-  --input-hover: var(--gray-70);
+  --input-background: var(--surface-base);
   --switch-off: var(--gray-60);
   --switch-on-accent: 100%;
   --switch-thumb: var(--black);
@@ -181,25 +188,25 @@
   --chart-line-1: var(--brand-pink);
   --chart-line-2: var(--gray-60);
   --chart-line-3: var(--pink-10);
-  --overlay: color-mix(in srgb, var(--black) 72%, transparent);
+  --scrim: #00000080;
   --shadow-overlay: #00000059;
   --shadow-color: #00000026;
   --shadow-composer: 0 4px 20px #00000033;
   --shadow-composer-focus: 0 4px 20px #00000059;
 }
 
-:root[data-theme='dark'] .menu {
-  --hover: var(--control-hover);
+:root[data-theme='dark'] :is(.menu, .dialog-content) {
+  --color-bg-subtle: var(--gray-85);
 }
 
 @media (max-width: 640px) {
   :root {
     --page-inline: 16px;
-    --text-title: 28px;
+    --font-size-display: 28px;
   }
 }
 
 body {
   color: var(--color-text);
-  background: var(--color-bg-page);
+  background: var(--surface-base);
 }

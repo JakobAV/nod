@@ -18,7 +18,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .workspace-command-line:hover code {
   text-decoration: underline;
@@ -36,7 +36,7 @@
   margin-left: auto;
   color: var(--color-text-tertiary);
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .workspace-command-line > svg {
   flex-shrink: 0;
@@ -49,7 +49,7 @@
   display: flex;
   gap: 12px;
   margin-bottom: 12px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .workspace-command-result[data-state='failed'],
 .workspace-command-result[data-state='finished']:not([data-exit='0'], [data-exit='']) {
@@ -69,7 +69,7 @@
   border-radius: 6px;
   background: var(--color-bg-subtle);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -81,12 +81,12 @@
 }
 .workspace-command-output-title {
   margin: 20px 0 8px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .workspace-command-dialog .workspace-command-empty {
   margin-bottom: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   color: var(--color-text-tertiary);
 }
 

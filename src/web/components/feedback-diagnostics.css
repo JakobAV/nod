@@ -14,7 +14,7 @@
 }
 .feedback-diagnostics-heading > label {
   min-width: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   cursor: pointer;
 }
@@ -29,7 +29,7 @@
 .feedback-diagnostics-snapshot,
 .feedback-diagnostics-empty {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .feedback-diagnostics-disclosure {
@@ -39,9 +39,9 @@
 .feedback-diagnostics-preview {
   margin-top: 16px;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .feedback-diagnostics-tabs {
   min-height: 48px;
@@ -63,8 +63,8 @@
 .feedback-diagnostics-message {
   min-width: 0;
   padding-left: 12px;
-  border-left: 2px solid var(--color-border-secondary);
-  font-size: var(--text-control);
+  border-left: 2px solid var(--border);
+  font-size: var(--font-size-body);
   line-height: 1.6;
 }
 .feedback-diagnostics-message[data-role='user'] {
@@ -83,12 +83,12 @@
 .feedback-diagnostics-groups h3 {
   margin: 0 0 4px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   line-height: 1.5;
 }
 .feedback-diagnostics-entry + .feedback-diagnostics-entry {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .feedback-diagnostics summary {
   display: flex;
@@ -97,7 +97,7 @@
   min-height: 44px;
   list-style: none;
   cursor: pointer;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .feedback-diagnostics summary::-webkit-details-marker {
   display: none;
@@ -108,7 +108,7 @@
   min-height: 44px;
   align-items: flex-start;
   padding-block: 12px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .feedback-diagnostics-entry-heading > span:first-child {
   flex: 1;
@@ -126,7 +126,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
 }
 .feedback-diagnostics summary > svg {
@@ -143,7 +143,7 @@
 }
 .feedback-diagnostics-status {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   white-space: nowrap;
 }
 .feedback-diagnostics-status:is(
@@ -163,7 +163,7 @@
   margin: 0 0 12px;
   border-radius: var(--control-radius);
   background: var(--color-bg-subtle);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -177,7 +177,7 @@
 .feedback-diagnostics-footer {
   position: relative;
   padding: 4px 12px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   background: var(--color-bg-subtle);
 }
 .feedback-diagnostics-full > summary {
@@ -188,7 +188,7 @@
 }
 .feedback-diagnostics-full pre {
   margin-top: 8px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .feedback-diagnostics-download {
   position: absolute;
@@ -207,7 +207,7 @@
   gap: 8px;
   margin-top: 8px;
   color: var(--error);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .feedback-diagnostics-error .button {
@@ -250,13 +250,13 @@
   padding: 16px;
   border-radius: var(--control-radius);
   background: var(--color-bg-subtle);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 .feedback-diagnostics-details h4 {
   margin: 0 0 8px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .feedback-diagnostics-fields,
@@ -286,7 +286,7 @@
   list-style: none;
 }
 .feedback-diagnostics-values > li + li {
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   padding-top: 12px;
 }
 .feedback-diagnostics-value {
@@ -304,5 +304,5 @@
 .bug-report-card-summary + .feedback-diagnostics {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid var(--color-border-quaternary);
+  border-top: 1px solid var(--border-faint);
 }

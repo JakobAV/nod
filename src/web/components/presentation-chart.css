@@ -1,6 +1,6 @@
 .chart-content {
   color: var(--color-text);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .chart-line {
@@ -23,14 +23,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 10px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   min-width: 0;
 }
 .chart-measure,
 .chart-reading-unit,
 .chart-axis-label {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .chart-reading-unit {
   display: block;
@@ -88,12 +88,12 @@
   width: max-content;
   max-width: min(260px, calc(100% - 24px));
   padding: 10px 12px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
   pointer-events: none;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .chart-reading.is-left {
   right: auto;
@@ -146,10 +146,10 @@
 .presentation-chart text {
   fill: var(--color-text-tertiary);
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--font-size-caption);
 }
 .chart-gridline {
-  stroke: var(--color-border-secondary);
+  stroke: var(--border);
   stroke-width: 1;
 }
 .chart-baseline {
@@ -186,18 +186,18 @@
 }
 .chart-bar-heading strong {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 550;
 }
 .chart-bar-row[aria-pressed='true'] {
-  background: var(--control);
+  background: var(--fill-selected);
 }
 .chart-scale {
   display: flex;
   justify-content: space-between;
   padding-top: 5px;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
 }
 .chart-radial-layout {
   display: grid;
@@ -232,9 +232,8 @@
   max-width: 52%;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 24px;
+  font-size: var(--font-size-title);
   font-weight: 550;
-  letter-spacing: -0.04em;
   white-space: nowrap;
 }
 .chart-donut-centre > span {
@@ -244,7 +243,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.35;
   text-align: center;
   overflow-wrap: anywhere;
@@ -274,14 +273,14 @@
   line-height: 1.4;
 }
 .chart-slice-option[aria-pressed='true'] {
-  background: var(--control);
+  background: var(--fill-selected);
 }
 .chart-slice-value {
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .chart-slice-value strong {
   font-weight: 550;
@@ -289,14 +288,14 @@
 .chart-slice-value small {
   min-width: 40px;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   text-align: right;
 }
 @media (hover: hover) and (pointer: fine) {
   .chart-legend button:hover:not([data-disabled]),
-  .chart-bar-row:hover,
-  .chart-slice-option:hover {
-    background: var(--control-hover);
+  .chart-bar-row:hover:not([aria-pressed='true']),
+  .chart-slice-option:hover:not([aria-pressed='true']) {
+    background: var(--fill-hover);
   }
 }
 @media (pointer: coarse) {

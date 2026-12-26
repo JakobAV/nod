@@ -7,8 +7,8 @@
   max-width: calc(100vw - 24px);
   padding: 7px 8px 7px 12px;
   border-radius: var(--menu-radius);
-  background: var(--color-bg-overlay);
-  border: 1px solid var(--color-border-secondary);
+  background: var(--surface-overlay);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-menu);
 }
 .editor-link-panel > svg {
@@ -22,7 +22,7 @@
   flex: 1;
   min-width: 90px;
   width: 100px;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   height: 26px;
   outline: none;
 }
@@ -45,7 +45,7 @@
 }
 .editor-link-error {
   color: var(--error);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   width: 100%;
   padding: 3px;
 }

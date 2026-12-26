@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  font-size: 40px;
+  font-size: var(--font-size-display);
   font-weight: 500;
   line-height: 1;
   letter-spacing: -1.8px;
@@ -36,16 +36,15 @@
 
 .ob-welcome-copy {
   max-width: 600px;
-  font-size: 24px;
+  font-size: var(--font-size-title);
   font-weight: 400;
   line-height: 1.43;
-  letter-spacing: -0.45px;
 }
 
 .ob-welcome-note {
   grid-row: 4;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
   text-align: center;
 }
@@ -63,16 +62,11 @@
   }
   .ob-welcome-wordmark {
     gap: 12px;
-    font-size: 36px;
     letter-spacing: -1.5px;
   }
   .ob-welcome-mark {
     width: 44px;
     height: 44px;
-  }
-  .ob-welcome-copy {
-    font-size: 20px;
-    letter-spacing: -0.3px;
   }
 }
 
@@ -98,14 +92,14 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
   color: var(--color-text-tertiary);
 }
 
 .ob-welcome-point strong {
   color: var(--color-text);
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   font-weight: 550;
 }
 
@@ -134,8 +128,5 @@
 @media (max-width: 600px) {
   .ob-welcome-points {
     gap: 16px;
-  }
-  .ob-welcome-point > span:last-child {
-    font-size: 13px;
   }
 }

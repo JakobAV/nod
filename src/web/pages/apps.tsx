@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { AlertCircle, ListFilter, MessageCircle, Plus, Users, X } from '../ui/icons';
+import { WarningCircleIcon, FilterIcon, ChatCircleIcon, PlusIcon, XIcon } from '../ui/icons';
 import type { Configuration, Connection } from '../../shared/contracts';
 import { SetupNotice } from '../components/setup-notice';
 import { ServiceLogo } from '../components/service-logo';
@@ -565,7 +565,7 @@ export function Apps({
                 service.status === 'not_configured' && (
                   <Tooltip content="Sign-in unavailable">
                     <span className="app-card-attention">
-                      <AlertCircle size={14} aria-label="Sign-in unavailable" />
+                      <WarningCircleIcon size="sm" aria-label="Sign-in unavailable" />
                     </span>
                   </Tooltip>
                 )
@@ -574,7 +574,7 @@ export function Apps({
                 accounts.length ? (
                   <Button
                     variant="ghost"
-                    size="icon"
+                    size="sm"
                     className="app-manage"
                     data-manage-service={key}
                     data-pointer-restored={pointerRestoredService === key || undefined}
@@ -590,10 +590,7 @@ export function Apps({
                       setManageService(key);
                     }}
                   >
-                    <Users size={16} aria-hidden="true" />
-                    <span className="app-account-count" aria-hidden="true">
-                      {accounts.length > 99 ? '99+' : accounts.length}
-                    </span>
+                    {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
                     {issue && <span className="app-account-attention" aria-hidden="true" />}
                   </Button>
                 ) : (
@@ -646,7 +643,7 @@ export function Apps({
           size="sm"
           onClick={(event) => openManualMcp(event.currentTarget)}
         >
-          <Plus size={16} aria-hidden="true" />
+          <PlusIcon aria-hidden="true" />
           Connect MCP
         </Button>
       </PageHeader>
@@ -719,7 +716,7 @@ export function Apps({
               <SearchPicker
                 multiple
                 triggerLabel="Categories"
-                icon={<ListFilter size={16} aria-hidden="true" />}
+                icon={<FilterIcon aria-hidden="true" />}
                 className="app-category-trigger"
                 value={selectedCategories}
                 options={categories.map((value) => ({ value, label: categoryLabel(value) }))}
@@ -749,7 +746,7 @@ export function Apps({
                     onClick={() => toggleCategory(name)}
                   >
                     <span>{categoryLabel(name)}</span>
-                    <X size={14} aria-hidden="true" />
+                    <XIcon size="sm" aria-hidden="true" />
                   </Button>
                 ))}
                 <Button variant="ghost" size="sm" onClick={clearCategories}>
@@ -842,7 +839,7 @@ export function Apps({
                   id="app-connection-help"
                   className="app-connection-help"
                   name="Connect another tool"
-                  logo={<MessageCircle aria-hidden="true" />}
+                  logo={<ChatCircleIcon aria-hidden="true" />}
                   description="Tell Nod what you use and get help setting it up."
                   actions={
                     <Button

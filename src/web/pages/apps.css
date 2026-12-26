@@ -52,7 +52,7 @@
 }
 .apps-empty h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--font-size-title);
   font-weight: 500;
   line-height: 1.5;
 }
@@ -60,7 +60,7 @@
   max-width: 360px;
   margin: 0 0 12px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.6;
 }
 .app-connection-help {
@@ -84,13 +84,6 @@
 }
 .apps-page .integration-card-actions .app-manage {
   position: relative;
-  width: 56px;
-  gap: 6px;
-}
-.app-account-count {
-  min-width: 2ch;
-  font-size: 12px;
-  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .app-account-attention {

@@ -45,7 +45,7 @@
   --primary-hover: oklch(0.9 calc(var(--tone-c) * 0.5) var(--tone-h));
   --primary-pressed: oklch(0.86 calc(var(--tone-c) * 0.6) var(--tone-h));
   --chat-sent: oklch(0.9 calc(var(--tone-c) * 0.45) var(--tone-h));
-  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--color-border-secondary));
+  --focus-border: color-mix(in srgb, var(--primary) 55%, var(--border));
   --focus-halo: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
   --selection: var(--chat-sent);
   --chart-1: var(--primary);
@@ -96,7 +96,7 @@
 }
 
 .app-shell[data-tone='ink'] .message-user .message-bubble {
-  --color-bg-page: var(--black);
+  --surface-base: var(--black);
   --color-text-inverse: var(--black);
   --color-text-secondary: var(--gray-30);
   --color-text-tertiary: var(--gray-40);
@@ -104,7 +104,7 @@
 }
 
 :root[data-theme='dark'] .app-shell[data-tone='ink'] .message-user .message-bubble {
-  --color-bg-page: var(--white);
+  --surface-base: var(--white);
   --color-text-inverse: var(--white);
   --color-text-secondary: var(--gray-80);
   --color-text-tertiary: var(--gray-70);

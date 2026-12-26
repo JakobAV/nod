@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { clsx as cn } from 'clsx';
-import { Check, ChevronDown } from './icons';
+import { CheckIcon, CaretDownIcon } from './icons';
 import { useUnmountOnClose } from './unmount-on-close';
 import { Tooltip } from './tooltip';
 
@@ -58,7 +58,7 @@ export default function Select<Value extends string>({
           aria-label={ariaLabel}
         >
           <SelectPrimitive.Value placeholder={placeholder} />
-          <ChevronDown size={12} aria-hidden="true" />
+          <CaretDownIcon size="xs" aria-hidden="true" />
         </SelectPrimitive.Trigger>
       </Tooltip>
       <SelectPrimitive.Portal>
@@ -81,7 +81,7 @@ export default function Select<Value extends string>({
                   {option.label}
                 </SelectPrimitive.ItemText>
                 <SelectPrimitive.ItemIndicator className="select-option-check">
-                  <Check size={16} aria-hidden="true" />
+                  <CheckIcon aria-hidden="true" />
                 </SelectPrimitive.ItemIndicator>
               </SelectPrimitive.Item>
             ))}

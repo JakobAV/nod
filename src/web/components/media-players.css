@@ -6,11 +6,6 @@
   background: transparent;
   color: inherit;
 }
-.chat-page .message-body .audio-player[aria-current='true'] {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-  border-radius: var(--card-radius);
-}
 .audio-player {
   container: audio-player / inline-size;
   display: grid;
@@ -20,16 +15,13 @@
   width: 340px;
   max-width: 100%;
   padding: 12px 14px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
 }
 .audio-player audio {
   display: none;
-}
-.audio-player[aria-current='true'] {
-  border-color: var(--accent);
 }
 
 .audio-player button:disabled {

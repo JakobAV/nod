@@ -6,7 +6,7 @@
   padding: 0 4px 8px;
   outline: none;
   color: var(--color-text);
-  font-size: var(--text-body);
+  font-size: var(--font-size-chat);
   line-height: 1.6;
   cursor: text;
 }
@@ -65,13 +65,13 @@
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--control-radius);
-  background: var(--color-bg-subtle);
+  background: var(--fill);
   color: var(--color-text);
 }
 
 .composer-file:hover,
 .composer-file:focus-within {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 
 .composer-file-open {
@@ -103,7 +103,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 20px;
 }
 
@@ -111,7 +111,7 @@
   flex: none;
   margin-left: 2px;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
   line-height: 16px;
 }
@@ -143,13 +143,13 @@
 }
 
 .composer-file-remove:hover {
-  background: var(--color-bg-strong);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 
 .composer-file-retry {
   color: var(--error);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
 }
 
 .composer-file.is-failed {
@@ -249,5 +249,5 @@
   pointer-events: none;
 }
 .record-button-progress-track {
-  stroke: var(--color-border-secondary);
+  stroke: var(--border);
 }

@@ -13,9 +13,8 @@ import {
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { remarkLinkDestinations } from '../lib/markdown';
-import { ExternalLink, FileText, Folder, Plus } from '../ui/icons';
+import { ArrowSquareOutIcon, FileTextIcon, FolderIcon, PlusIcon } from '../ui/icons';
 import { safeMessageLink } from '../lib/message-links';
-import { formatNumber } from '../lib/date-format';
 import { fileSize, textPreviewBytes } from '../lib/attachment-kind';
 import { csvDelimiter, expandedBytes, expandedSize } from '../lib/convert';
 import { ownedArtifactUrl } from '../lib/attachment-url';
@@ -102,7 +101,7 @@ function SpreadsheetLink({ href }: { href: string }) {
         aria-label={`Open ${url.hostname}`}
       >
         {url.hostname}
-        <ExternalLink size={16} aria-hidden="true" />
+        <ArrowSquareOutIcon aria-hidden="true" />
       </a>
     </Tooltip>
   );
@@ -200,14 +199,10 @@ function columnName(index: number) {
 
 function SheetView({
   sheets,
-  onDetail,
-  active = true,
   editable = false,
   onSave,
 }: {
   sheets: Sheet[];
-  onDetail(detail: string): void;
-  active?: boolean;
   editable?: boolean;
   onSave?(
     edits: ReadonlyMap<string, string>,
@@ -264,7 +259,6 @@ function SheetView({
     ...Array.from({ length: extraRows }, (_, index) => appendedStart + index),
   ];
   const total = Math.max(0, (sheet.header ? sheet.total - 1 : sheet.total) + extraRows);
-  const totalColumns = Math.max(sheet.columns + extraCols, width);
   const numeric = colIndices.map((rawCol) => {
     const values = rowIndices.map((rawRow) => cellValue(rawRow, rawCol).trim()).filter(Boolean);
     return (
@@ -279,12 +273,6 @@ function SheetView({
     editing.value !== originalEditValue(editing.row, editing.col) &&
     !edits.has(cellKey(selected, editing.row, editing.col));
   const dirtyCount = edits.size + extraRowTotal + extraColTotal + (activeDirty ? 1 : 0);
-  useEffect(() => {
-    if (!active) return;
-    onDetail(
-      `${formatNumber(total)} ${total === 1 ? 'row' : 'rows'} · ${formatNumber(totalColumns)} ${totalColumns === 1 ? 'column' : 'columns'}`,
-    );
-  }, [active, onDetail, total, totalColumns]);
   const commitEdit = (rawRow: number, col: number, value: string) => {
     const original = originalEditValue(rawRow, col);
     const key = cellKey(selected, rawRow, col);
@@ -441,11 +429,11 @@ function SheetView({
         <div className="artifact-sheet-toolbar">
           <div className="artifact-sheet-toolbar-group">
             <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={addRow}>
-              <Plus size={14} />
+              <PlusIcon size="sm" />
               Row
             </Button>
             <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={addColumn}>
-              <Plus size={14} />
+              <PlusIcon size="sm" />
               Column
             </Button>
             {dirtyCount > 0 && (
@@ -573,6 +561,11 @@ function SheetView({
           </table>
           {total > rowIndices.length && (
             <p className="artifact-sheet-limit">Showing the first {baseRows.length} rows.</p>
+          )}
+          {sheet.columns > baseWidth && (
+            <p className="artifact-sheet-limit">
+              Showing the first {baseWidth} of {sheet.columns} columns.
+            </p>
           )}
         </div>
       ) : (
@@ -735,7 +728,7 @@ function ArchiveView({ entries }: { entries: Entry[] }) {
           return (
             <li key={entry.path} style={{ paddingLeft: `${12 + (parts.length - 1) * 20}px` }}>
               {entry.folder ? (
-                <Folder size={16} aria-hidden="true" />
+                <FolderIcon aria-hidden="true" />
               ) : (
                 <FileGlyph name={name} mimeType="" />
               )}
@@ -799,23 +792,20 @@ function DocumentView({
   buffer,
   name,
   stage,
-  onDetail,
   onError,
 }: {
   buffer: ArrayBuffer;
   name: string;
   stage: string;
-  onDetail(detail: string): void;
   onError(): void;
 }) {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     void documentHtml(buffer)
-      .then(({ html, words }) => {
+      .then((html) => {
         if (!active) return;
         setHtml(html);
-        onDetail(`${formatNumber(words)} ${words === 1 ? 'word' : 'words'}`);
       })
       .catch(() => {
         if (active) onError();
@@ -823,7 +813,7 @@ function DocumentView({
     return () => {
       active = false;
     };
-  }, [buffer, onDetail, onError]);
+  }, [buffer, onError]);
   const page = useMemo(() => (html === null ? null : documentFrame(html, stage)), [html, stage]);
   return page === null ? (
     <PreviewLoading />
@@ -838,7 +828,6 @@ export default function AttachmentData({
   mode,
   stage,
   thumbnail = false,
-  onDetail,
   onSaved,
 }: {
   item: ImagePreview;
@@ -846,7 +835,6 @@ export default function AttachmentData({
   mode: 'preview' | 'code';
   stage: string;
   thumbnail?: boolean;
-  onDetail(detail: string): void;
   onSaved?(artifact: Artifact): void;
 }) {
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
@@ -938,18 +926,6 @@ export default function AttachmentData({
         : text,
     [text, language, item.name],
   );
-  useEffect(() => {
-    if (content?.kind === 'archive') {
-      const files = content.entries.filter((entry) => !entry.folder);
-      onDetail(`${formatNumber(files.length)} ${files.length === 1 ? 'file' : 'files'}`);
-    } else if (source !== null && (kind === 'text' || mode === 'code')) {
-      const lines = source.replace(/\r?\n$/, '').split('\n').length;
-      onDetail(`${formatNumber(lines)} ${lines === 1 ? 'line' : 'lines'}`);
-    } else if (source !== null && kind === 'markdown') {
-      const words = source.split(/\s+/).filter(Boolean).length;
-      onDetail(`${formatNumber(words)} ${words === 1 ? 'word' : 'words'}`);
-    } else if (kind === 'html') onDetail('');
-  }, [content, source, kind, mode, onDetail]);
   const frame = useMemo(
     () => (kind === 'html' && text !== null ? sandboxedDocument(text, escapeForwarder) : null),
     [kind, text],
@@ -1009,22 +985,12 @@ export default function AttachmentData({
     );
   if (!buffer) return <PreviewLoading />;
   if (kind === 'document')
-    return (
-      <DocumentView
-        buffer={buffer}
-        name={item.name}
-        stage={stage}
-        onDetail={onDetail}
-        onError={fail}
-      />
-    );
-  if (kind === 'presentation')
-    return <SlidesView buffer={buffer} onDetail={onDetail} onError={fail} />;
+    return <DocumentView buffer={buffer} name={item.name} stage={stage} onError={fail} />;
+  if (kind === 'presentation') return <SlidesView buffer={buffer} onError={fail} />;
   if (content?.kind === 'sheets')
     return (
       <SheetView
         sheets={content.sheets}
-        onDetail={onDetail}
         editable={sheetEditable}
         onSave={sheetEditable ? handleSheetSave : undefined}
       />
@@ -1039,18 +1005,14 @@ export default function AttachmentData({
   if (!source.trim())
     return (
       <div className="artifact-empty" role="status">
-        <FileText size={32} aria-hidden="true" />
+        <FileTextIcon size="xl" aria-hidden="true" />
         This file is empty.
       </div>
     );
   if (kind === 'n8n-workflow' && mode === 'preview')
     return (
       <Suspense fallback={<PreviewLoading />}>
-        <WorkflowCanvas
-          text={source}
-          onDetail={onDetail}
-          fallback={<PreviewUnavailable item={item} />}
-        />
+        <WorkflowCanvas text={source} fallback={<PreviewUnavailable item={item} />} />
       </Suspense>
     );
   if (csv && (mode === 'preview' || mode === 'code'))
@@ -1060,8 +1022,6 @@ export default function AttachmentData({
         <div hidden={mode === 'code'} style={mode === 'code' ? undefined : { display: 'contents' }}>
           <SheetView
             sheets={csv}
-            active={mode === 'preview'}
-            onDetail={onDetail}
             editable={sheetEditable}
             onSave={sheetEditable ? handleSheetSave : undefined}
           />

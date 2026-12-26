@@ -1,36 +1,17 @@
 ---
-import * as drawings from '../../../../src/web/ui/icon-drawings';
-import type { IconDrawing, IconPath } from '../../../../src/web/ui/icon-drawings';
+import type { SvgComponent } from 'astro/types';
 
-const arrowUp: IconDrawing = {
-  outline16: 'M15.56 8 14.5 9.06 8.75 3.31v11.94h-1.5V3.31L1.5 9.06.44 8 8 .44z',
-  solid16: 'M15.768 8 14 9.768l-4.75-4.75V15.25h-2.5V5.018L2 9.768.232 8 8 .232z',
-};
+const icons = import.meta.glob<SvgComponent>('../../assets/preview/icons/*.svg', { eager: true, import: 'default' });
+const sizes = { xs: 12, nav: 16, md: 20 };
 
 type Props = {
   name: string;
-  size?: 12 | 16;
-  solid?: boolean;
+  size?: keyof typeof sizes;
 };
 
-const { name, size = 16, solid = false } = Astro.props;
-const key = `draw${name.replace(/(^|-)(\w)/g, (_, _dash, letter: string) => letter.toUpperCase())}`;
-const drawing = (name === 'arrow-up' ? arrowUp : (drawings as Record<string, unknown>)[key]) as
-  | Record<string, IconPath | undefined>
-  | undefined;
-if (!drawing) throw new Error(`Preview icon "${name}" has no drawing ${key} in icon-drawings.ts`);
-const style = solid ? 'solid' : 'outline';
-const path = drawing[`${style}${size}`] ?? drawing[`${style}16`]!;
-const d = typeof path === 'string' ? path : path.d;
-const viewBox = typeof path === 'string' ? `0 0 ${size} ${size}` : path.viewBox;
+const { name, size = 'md' } = Astro.props;
+const Drawing = icons[`../../assets/preview/icons/${name}.svg`];
+if (!Drawing) throw new Error(`Icon "${name}" has no file in docs/src/assets/preview/icons`);
 ---
 
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  width={size}
-  height={size}
-  viewBox={viewBox}
-  fill="currentColor"
-  aria-hidden="true"
-  class="icon"><path d={d}></path></svg
->
+<Drawing width={sizes[size]} height={sizes[size]} aria-hidden="true" class="icon" />

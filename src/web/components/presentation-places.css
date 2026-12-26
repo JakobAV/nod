@@ -13,7 +13,7 @@
   align-items: center;
   gap: 6px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   white-space: nowrap;
 }
 .places-view {
@@ -23,22 +23,25 @@
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
 }
 .places-view .button {
   min-height: 28px;
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
-.places-view .button[data-pressed] {
-  background: var(--color-bg-raised);
+.places-view .button:is(:hover, :active):not(:disabled, [data-pressed]) {
+  background: transparent;
+}
+.places-view button.button[data-pressed] {
+  background: var(--segment-selected);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }
 .places-layout {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-  border-block: 1px solid var(--color-border-secondary);
+  border-block: 1px solid var(--border);
 }
 .places-map {
   position: relative;
@@ -58,12 +61,12 @@
   bottom: 10px;
   left: 12px;
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
 }
 .places-plot {
   position: absolute;
   inset: 12px 8px 28px;
-  background-image: radial-gradient(var(--color-border-secondary) 1px, transparent 1px);
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 .place-marker-group {
@@ -74,9 +77,9 @@
 }
 .place-marker-group.is-cluster {
   padding: 4px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 22px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
 }
 .place-marker-group:focus-within {
@@ -89,13 +92,13 @@
   min-width: 36px;
   height: 36px;
   padding: 0 8px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--color-text);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 550;
   transition:
     color 140ms ease,
@@ -125,7 +128,7 @@
   max-height: 320px;
   overflow: auto;
   list-style: none;
-  border-inline-start: 1px solid var(--color-border-secondary);
+  border-inline-start: 1px solid var(--border);
   scrollbar-width: thin;
 }
 .places-list li {
@@ -148,7 +151,7 @@
   font: inherit;
 }
 .place-select[aria-pressed='true'] {
-  background: var(--accent-soft);
+  background: var(--fill-selected);
 }
 .place-select > span:last-child {
   display: grid;
@@ -156,12 +159,12 @@
   min-width: 0;
 }
 .place-select strong {
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 550;
 }
 .place-select span span {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
 }
 .place-index {
@@ -171,13 +174,13 @@
   height: 22px;
   border-radius: var(--radius-full);
   color: var(--color-text-tertiary);
-  background: var(--control);
-  font-size: 11px;
+  background: var(--fill);
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .place-select[aria-pressed='true'] .place-index {
   color: var(--accent);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .place-actions {
   display: flex;
@@ -186,7 +189,7 @@
   align-items: center;
   gap: 4px 12px;
   padding: 6px 16px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .place-actions > span {
   flex: 1 1 140px;
@@ -214,7 +217,7 @@
   .places-list {
     max-height: 240px;
     border-inline-start: 0;
-    border-top: 1px solid var(--color-border-secondary);
+    border-top: 1px solid var(--border);
   }
   .place-actions > span {
     flex-basis: 100%;
@@ -223,7 +226,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .place-select:hover:not([aria-pressed='true']) {
-    background: var(--control-hover);
+    background: var(--fill-hover);
   }
   .place-pin:hover {
     border-color: var(--accent-border);

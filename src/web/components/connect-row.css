@@ -8,9 +8,9 @@
   align-items: center;
   gap: 12px;
   padding: 18px 20px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .connect-row > .service-logo {
   flex-shrink: 0;
@@ -20,7 +20,7 @@
   flex: 1;
   gap: 2px;
   min-width: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .connect-row-identity > span {
   overflow: hidden;
@@ -38,7 +38,7 @@
 }
 .connect-row-error {
   color: var(--error);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .connect-row-actions {
   display: flex;
@@ -49,7 +49,7 @@
 .connect-row-done {
   padding-inline: 16px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 @media (max-width: 640px) {

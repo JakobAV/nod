@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, Monitor } from '../ui/icons';
+import { ArrowsOutSimpleIcon, MonitorIcon } from '../ui/icons';
 import { Button, Dialog, DialogContent, DialogTitle, Notice } from '../ui/ui';
 import { post, errorMessage, apiResponse } from '../lib/api';
 import { formatTime } from '../lib/date-format';
@@ -130,7 +130,7 @@ export function BrowserScreen({
                 title="Enlarge browser screen"
                 onClick={() => setEnlarged(true)}
               >
-                <Maximize2 size={16} />
+                <ArrowsOutSimpleIcon />
               </Button>
             )}
             {capturePaused && (
@@ -176,7 +176,7 @@ export function BrowserScreen({
             </button>
           ) : (
             <div className="screen-empty">
-              <Monitor size={24} />
+              <MonitorIcon size="lg" />
               <p>{screenState}</p>
             </div>
           )}

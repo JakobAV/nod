@@ -10,7 +10,7 @@
   color: var(--white);
   box-shadow: var(--shadow-menu);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 400;
   line-height: 1.4;
   text-align: start;
@@ -31,12 +31,12 @@
   width: max-content;
   max-width: 240px;
   padding: 8px 12px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-menu);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.4;
   text-align: start;
   overflow-wrap: anywhere;
@@ -64,7 +64,7 @@
 }
 
 :root[data-theme='dark'] .tooltip-surface {
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
 }
 .tooltip-disabled-trigger {
   display: inline-flex;

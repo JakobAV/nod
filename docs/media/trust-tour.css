@@ -79,7 +79,7 @@ body {
   padding: 28px;
 }
 .tour-messages {
-  --text-control: 22px;
+  --font-size-body: 22px;
   display: flex;
   flex-direction: column;
   gap: 20px;

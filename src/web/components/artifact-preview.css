@@ -74,7 +74,7 @@
   padding: 16px 0;
   color: var(--color-text);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 20px;
   tab-size: 4;
   counter-reset: line;
@@ -95,7 +95,7 @@
 }
 
 .artifact-code-line:hover {
-  background: var(--color-bg-subtle);
+  background: var(--fill-hover);
 }
 
 .artifact-code.has-numbers .artifact-code-line {
@@ -146,7 +146,7 @@
   max-width: 720px;
   margin: 0 auto;
   padding: 40px 40px 64px;
-  font-size: var(--text-body);
+  font-size: 16px;
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
@@ -163,8 +163,7 @@
 
 .artifact-prose h1 {
   margin: 0 0 16px;
-  font-size: var(--text-title);
-  letter-spacing: -0.01em;
+  font-size: 32px;
 }
 
 .artifact-prose h2 {
@@ -179,7 +178,7 @@
 
 .artifact-prose :is(h4, h5, h6) {
   margin: 24px 0 8px;
-  font-size: var(--text-body);
+  font-size: 16px;
 }
 
 .artifact-prose p {
@@ -221,9 +220,14 @@
 }
 
 .artifact-prose a {
-  color: var(--link);
+  color: inherit;
   text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   text-underline-offset: 3px;
+}
+
+.artifact-prose a:hover {
+  text-decoration-color: currentColor;
 }
 
 .artifact-prose blockquote {
@@ -243,14 +247,14 @@
 .artifact-prose hr {
   margin: 32px 0;
   border: 0;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 
 .artifact-prose .artifact-code {
   flex: none;
   margin: 16px 0;
   padding: 12px 0;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
   background: var(--color-bg-subtle);
 }
@@ -262,20 +266,20 @@
 .artifact-prose-table {
   margin: 16px 0;
   overflow-x: auto;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
 }
 
 .artifact-prose table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-control);
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 .artifact-prose :is(th, td) {
   padding: 8px 12px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
 }
@@ -307,7 +311,7 @@
   min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -316,9 +320,9 @@
   height: 32px;
   overflow: hidden;
   padding: 0 12px;
-  border-right: 1px solid var(--color-border-secondary);
-  border-bottom: 1px solid var(--color-border-secondary);
-  background: var(--color-bg-raised);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -354,21 +358,23 @@
 }
 
 .artifact-sheet tbody tr:hover td {
-  background: color-mix(in srgb, var(--color-bg-raised), var(--color-text) 3%);
+  background: var(--fill-hover);
 }
 
 .artifact-sheet-limit {
+  position: sticky;
+  left: 0;
   margin: 0;
   padding: 12px 16px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .artifact-sheet-tabs {
   flex: none;
   padding: 8px 12px;
   overflow-x: auto;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 
 .artifact-sheet-toolbar {
@@ -379,7 +385,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
   background: var(--color-bg-subtle);
 }
 
@@ -391,15 +397,15 @@
 
 .artifact-sheet-dirty {
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .artifact-sheet-error {
   margin: 0;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
   color: var(--color-danger, #c4314b);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .artifact-sheet .is-editable-cell {
@@ -407,7 +413,7 @@
 }
 
 .artifact-sheet .is-modified {
-  background: color-mix(in srgb, var(--color-bg-raised), var(--color-accent, #ff6d5a) 10%);
+  background: color-mix(in srgb, var(--surface-raised), var(--color-accent, #ff6d5a) 10%);
 }
 
 .artifact-sheet .is-editing {
@@ -421,7 +427,7 @@
   height: 31px;
   padding: 0 11px;
   border: 2px solid var(--color-accent, #ff6d5a);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   font: inherit;
   font-variant-numeric: tabular-nums;
@@ -461,11 +467,11 @@
   gap: 8px;
   height: 32px;
   padding-right: 16px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .artifact-archive li:hover {
-  background: var(--color-bg-subtle);
+  background: var(--fill-hover);
 }
 
 .artifact-archive li svg {
@@ -507,7 +513,7 @@
 .artifact-slide figcaption {
   order: -1;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -518,7 +524,7 @@
   border-radius: 6px;
   container-type: inline-size;
   box-shadow:
-    0 0 0 1px var(--color-border-secondary),
+    0 0 0 1px var(--border),
     0 8px 24px var(--shadow-color);
 }
 
@@ -601,9 +607,9 @@
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   box-shadow: var(--shadow-menu);
   transform: translateX(-50%);
   white-space: nowrap;
@@ -619,14 +625,14 @@
 }
 
 .artifact-zoom [data-pressed] {
-  background: var(--control-active);
+  background: var(--fill-selected);
   color: var(--color-text);
 }
 
 .artifact-zoom-value {
   min-width: 44px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -635,12 +641,16 @@
   width: 1px;
   height: 20px;
   margin: 0 4px;
-  background: var(--color-border-secondary);
+  background: var(--border);
 }
 
 @media (max-width: 640px) {
   .artifact-prose article {
     padding: 24px 20px 48px;
+  }
+
+  .artifact-prose h1 {
+    font-size: 28px;
   }
 
   .artifact-slides {

@@ -6,7 +6,7 @@ import {
   type AnalyticsSurvey,
 } from '../lib/analytics';
 import { BrandMark } from './brand';
-import { X } from '../ui/common-icons';
+import { XIcon } from '../ui/common-icons';
 import { Button } from '../ui/ui';
 import './survey-card.css';
 
@@ -121,7 +121,7 @@ function SurveyForm({ survey, onClose }: { survey: AnalyticsSurvey; onClose(): v
   return (
     <aside ref={card} className="survey-card" aria-labelledby={title} data-analytics-private>
       <button type="button" className="survey-card-close" aria-label="Close" onClick={dismiss}>
-        <X size={14} aria-hidden="true" />
+        <XIcon size="sm" aria-hidden="true" />
       </button>
       {sent ? (
         <p id={title} className="survey-card-thanks" role="status">

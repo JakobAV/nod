@@ -1,5 +1,5 @@
 .n8n-canvas {
-  --n8n-line: var(--input-hover);
+  --n8n-line: var(--gray-50);
   --n8n-http: oklch(0.52 0.14 250);
   position: relative;
   flex: 1;
@@ -9,6 +9,7 @@
 }
 
 :root[data-theme='dark'] .n8n-canvas {
+  --n8n-line: var(--gray-70);
   --n8n-http: oklch(0.8 0.1 250);
 }
 
@@ -88,14 +89,14 @@
 }
 
 .n8n-node-box {
-  fill: color-mix(in srgb, var(--tone) 8%, var(--color-bg-raised));
-  stroke: var(--color-border);
+  fill: color-mix(in srgb, var(--tone) 8%, var(--surface-raised));
+  stroke: var(--border-strong);
   stroke-width: 2;
   transition: stroke 120ms ease;
 }
 
 .n8n-node:hover .n8n-node-box {
-  stroke: var(--input-hover);
+  stroke: var(--n8n-line);
 }
 
 .n8n-node[aria-pressed='true'] .n8n-node-box {
@@ -164,13 +165,13 @@
 }
 
 .n8n-canvas-controls .button {
-  border-color: var(--color-border-secondary);
-  background: var(--color-bg-raised);
+  border-color: var(--border);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
 }
 
 .n8n-canvas-controls .button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-bg-raised), var(--color-text) 6%);
+  background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 
 .n8n-canvas-details {
@@ -182,9 +183,9 @@
   width: min(360px, calc(100% - 24px));
   max-height: calc(100% - 24px);
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-menu);
 }
 
@@ -194,7 +195,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 12px 8px 12px 16px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 
 .n8n-canvas-details header div {
@@ -206,7 +207,7 @@
 
 .n8n-canvas-details h3 {
   margin: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 20px;
   overflow-wrap: anywhere;
@@ -215,7 +216,7 @@
 .n8n-canvas-details header span {
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 18px;
   overflow-wrap: anywhere;
 }
@@ -226,15 +227,15 @@
   overflow: auto;
   margin: 0;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .n8n-canvas-details .artifact-code {
   padding: 12px 0;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 18px;
 }

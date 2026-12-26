@@ -13,19 +13,19 @@
   gap: 8px;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   cursor: pointer;
   transition:
     border-color 120ms ease,
     box-shadow 120ms ease;
 }
 .ob-chip:hover {
-  border-color: var(--input-hover);
+  border-color: var(--border-strong);
 }
 .ob-chip:focus-visible {
   outline: 2px solid var(--primary);
@@ -43,7 +43,7 @@
   box-sizing: border-box;
   width: 18px;
   height: 18px;
-  border: 1.5px solid var(--input-hover);
+  border: 1.5px solid var(--border-active);
   border-radius: 5px;
   color: var(--color-text-inverse);
 }
@@ -60,7 +60,7 @@
   padding: 0 4px 0 16px;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--focus-halo);
 }
 .ob-chip-input > input {
@@ -71,7 +71,7 @@
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   outline: none;
 }
 .ob-chip-input > input::placeholder {
@@ -91,7 +91,7 @@
   cursor: pointer;
 }
 .ob-chip-action:hover {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .ob-chip-action:focus-visible,
 .ob-reply-edit:focus-visible {
@@ -126,7 +126,7 @@
   transition: opacity 120ms ease;
 }
 .ob-reply-edit:hover {
-  background: var(--hover);
+  background: var(--fill-hover);
   color: var(--color-text);
 }
 .ob-reply:hover .ob-reply-edit,

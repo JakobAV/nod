@@ -6,14 +6,14 @@ import { useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import type { FormattingCommand, FormattingControls } from './formatting';
 import {
-  Bold,
-  Check,
-  ChevronDown,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  Underline,
+  TextBIcon,
+  CheckIcon,
+  CaretDownIcon,
+  TextItalicIcon,
+  LinkIcon,
+  ListBulletsIcon,
+  ListNumbersIcon,
+  TextUnderlineIcon,
 } from '../ui/common-icons';
 import { formatSelectedText } from '../lib/editor-formatting';
 import { EditorLink } from './editor-link';
@@ -27,8 +27,8 @@ const styles = [
   ['heading1', 'Heading 1', 'H₁'],
   ['heading2', 'Heading 2', 'H₂'],
   ['heading3', 'Heading 3', 'H₃'],
-  ['orderedList', 'Numbered list', ListOrdered],
-  ['bulletList', 'Bulleted list', List],
+  ['orderedList', 'Numbered list', ListNumbersIcon],
+  ['bulletList', 'Bulleted list', ListBulletsIcon],
 ] as const;
 
 function activeBlock(editor: Editor) {
@@ -279,14 +279,14 @@ export function FormattingMenu({
               onMouseDown={(event) => event.preventDefault()}
               onClick={openLink}
             >
-              <Link2 size={17} />
+              <LinkIcon />
             </Toolbar.Button>
           </Tooltip>
           {(
             [
-              ['bold', 'Bold', 'B', Bold, 'toggleBold'],
-              ['italic', 'Italic', 'I', Italic, 'toggleItalic'],
-              ['underline', 'Underline', 'U', Underline, 'toggleUnderline'],
+              ['bold', 'Bold', 'B', TextBIcon, 'toggleBold'],
+              ['italic', 'Italic', 'I', TextItalicIcon, 'toggleItalic'],
+              ['underline', 'Underline', 'U', TextUnderlineIcon, 'toggleUnderline'],
             ] as const
           ).map(([mark, label, key, Icon, command]) => (
             <Tooltip
@@ -303,7 +303,7 @@ export function FormattingMenu({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => editor.chain().focus()[command]().run()}
               >
-                <Icon size={17} />
+                <Icon />
               </Toolbar.Button>
             </Tooltip>
           ))}
@@ -337,7 +337,7 @@ export function FormattingMenu({
               onMouseDown={(event) => event.preventDefault()}
             >
               {styles.find(([value]) => value === state.block)?.[1] ?? 'Text'}
-              <ChevronDown size={13} />
+              <CaretDownIcon size="sm" />
             </Toolbar.Button>
             <Menu.Portal container={toolbar}>
               <Menu.Positioner anchor={bar} side="top" align="end" sideOffset={6}>
@@ -358,10 +358,10 @@ export function FormattingMenu({
                         onClick={() => applyStyle(value)}
                       >
                         <span className="editor-style-icon">
-                          {typeof Icon === 'string' ? Icon : <Icon size={17} />}
+                          {typeof Icon === 'string' ? Icon : <Icon />}
                         </span>
                         <span>{label}</span>
-                        {state.block === value && <Check size={14} />}
+                        {state.block === value && <CheckIcon size="sm" />}
                       </Menu.RadioItem>
                     ))}
                   </Menu.RadioGroup>

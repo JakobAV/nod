@@ -15,7 +15,7 @@ import {
   useClayFinish,
 } from '../lib/clay-avatar';
 import { ClayAvatar } from './clay-avatar';
-import { Pencil } from '../ui/icons';
+import { PencilSimpleIcon } from '../ui/icons';
 import { Button, Dialog, DialogContent, DialogTitle, Notice } from '../ui/ui';
 import './clay-avatar-dialog.css';
 
@@ -150,7 +150,7 @@ export function ClayAvatarDialog({
                         onClearError?.();
                       }}
                     />
-                    <Pencil className="clay-dialog-name-icon" size={16} aria-hidden="true" />
+                    <PencilSimpleIcon className="clay-dialog-name-icon" aria-hidden="true" />
                   </label>
                 </div>
               ) : (

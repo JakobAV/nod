@@ -104,7 +104,7 @@
   gap: 2px;
   min-width: 0;
   color: var(--color-text-tertiary);
-  font-size: var(--text-body);
+  font-size: var(--font-size-chat);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -170,9 +170,9 @@
   border: 0;
   border-radius: 999px;
   background: var(--color-bg-inverse);
-  box-shadow: 0 0 0 2px var(--color-bg-page);
+  box-shadow: 0 0 0 2px var(--surface-base);
   color: var(--color-text-inverse);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   line-height: 17px;
   text-align: center;
@@ -196,7 +196,7 @@
 }
 .chat-page .working-receipt {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .chat-page .thinking[hidden] {
@@ -282,7 +282,7 @@
   height: 40px;
   padding: 4px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .history-loading {
   display: inline-flex;
@@ -333,7 +333,7 @@
   padding-block: 8px;
   scroll-margin-top: 16px;
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 20px;
 }
 .unread-divider::before,
@@ -341,7 +341,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--color-border-secondary);
+  background: var(--border);
 }
 .unread-divider > span {
   flex: none;
@@ -368,7 +368,7 @@
 .chat-page .message .message-body {
   --message-background: var(--color-bg-subtle);
   flex: 0 1 auto;
-  padding: 8px 16px;
+  padding: var(--chat-bubble-padding);
   border-radius: var(--chat-radius);
   background: var(--message-background);
   color: var(--color-text);
@@ -379,7 +379,6 @@
 }
 .chat-page .message-user .message-body {
   --message-background: var(--chat-sent);
-  padding: 8px 16px;
   color: var(--chat-sent-foreground);
 }
 .chat-page .message-bubble {
@@ -390,7 +389,7 @@
   max-width: min(82%, 640px);
 }
 .chat-page .message .message-text {
-  font-size: var(--text-body);
+  font-size: var(--font-size-chat);
   line-height: 1.5;
   font-kerning: normal;
   font-variant-ligatures: common-ligatures;
@@ -434,7 +433,7 @@
 .chat-page .message .message-text h3,
 .chat-page .message .message-text h4 {
   margin: 12px 0 4px;
-  font-size: var(--text-body);
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 .chat-page .message .message-text blockquote {
@@ -494,11 +493,6 @@
 .chat-page .attachment-cards:last-child {
   margin-bottom: 0;
 }
-@media (min-width: 1500px) {
-  .chat-page .message .message-text {
-    font-size: 16px;
-  }
-}
 @container (max-width: 640px) {
   .chat-page .message-assistant .message-bubble {
     max-width: 100%;
@@ -518,10 +512,10 @@
 .task-bubble {
   max-width: min(82%, 640px);
   margin: 0;
-  padding: 8px 16px;
-  border-radius: 22px;
+  padding: var(--chat-bubble-padding);
+  border-radius: var(--chat-radius);
   background: var(--color-bg-subtle);
-  font-size: var(--text-body);
+  font-size: var(--font-size-chat);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -537,12 +531,12 @@
   gap: 5px;
   margin: -3px 0;
   padding: 3px 8px 3px 6px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.85em;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   line-height: 1;
   vertical-align: middle;
@@ -559,7 +553,7 @@
 .sender-offer-issue {
   margin: 8px 0 0;
   color: var(--error);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 18px;
 }
 
@@ -587,7 +581,7 @@
   gap: 8px;
   padding: 8px 0;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .chat-page .working-text > div > .live-line-current,
 .chat-page .live-line > summary > .live-line-current {
@@ -611,7 +605,7 @@
   align-items: flex-start;
   gap: 10px;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 18px;
 }
 .task-todo-box {
@@ -622,7 +616,7 @@
   width: 16px;
   height: 16px;
   margin-top: 1px;
-  border: 1.5px solid var(--color-border);
+  border: 1.5px solid var(--border-strong);
   border-radius: 50%;
   color: var(--color-text-inverse);
 }
@@ -643,7 +637,7 @@
 .task-todo-count {
   flex: 1;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 @container (max-width: 520px) {

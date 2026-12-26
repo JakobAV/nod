@@ -5,8 +5,8 @@
   flex: none;
   min-height: 72px;
   padding: 14px 16px 14px 24px;
-  border-bottom: 1px solid var(--color-border-secondary);
-  background: var(--color-bg-page);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-base);
 }
 .chat-header-copy {
   display: grid;
@@ -16,7 +16,7 @@
 }
 .chat-header-copy h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-heading);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -24,7 +24,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.4;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -61,9 +61,8 @@
   flex: 1 0 auto;
 }
 .page-header.is-large h1 {
-  font-size: 24px;
+  font-size: var(--font-size-title);
   font-weight: 550;
-  letter-spacing: -0.65px;
 }
 .page-header.is-large + .content-page {
   padding-top: 4px;
@@ -88,9 +87,6 @@
 @media (max-width: 640px) {
   .page-header.is-large {
     flex-wrap: wrap;
-  }
-  .page-header.is-large h1 {
-    font-size: 21px;
   }
   .page-header.is-large .page-header-search {
     flex: 1 1 160px;

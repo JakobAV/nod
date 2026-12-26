@@ -18,7 +18,6 @@ const defaultLoadPdf: LoadPdf = async (...args) =>
 const LazyPdfPage = lazy(async () => ({ default: (await import('./attachment-pdf')).PdfPage }));
 const AttachmentData = lazy(() => import('./attachment-data'));
 type DataKind = ComponentProps<typeof AttachmentData>['kind'];
-const ignoreDetail = () => {};
 export const thumbnailKinds = new Set([
   'markdown',
   'text',
@@ -70,14 +69,7 @@ export function DataThumbnail({
       {visible && (
         <div className="attachment-card-preview-content">
           <Suspense fallback={null}>
-            <AttachmentData
-              item={item}
-              kind={kind}
-              mode="preview"
-              stage="#f1f1f1"
-              thumbnail
-              onDetail={ignoreDetail}
-            />
+            <AttachmentData item={item} kind={kind} mode="preview" stage="#f1f1f1" thumbnail />
           </Suspense>
         </div>
       )}
@@ -88,7 +80,7 @@ export function DataThumbnail({
 function CardDetails({ name, mimeType, meta }: { name: string; mimeType: string; meta: string }) {
   return (
     <span className="attachment-card-details">
-      <FileGlyph name={name} mimeType={mimeType} size={24} className="attachment-card-glyph" />
+      <FileGlyph name={name} mimeType={mimeType} size="lg" className="attachment-card-glyph" />
       <span className="attachment-card-text">
         <span className="attachment-card-name">{name}</span>
         <span className="attachment-card-meta">{meta}</span>
@@ -208,7 +200,7 @@ function DocumentCard({
       draggable
       onDragStart={(event) => fileDrag(event, item)}
       onPointerEnter={() => prepareFile(item)}
-      className={`attachment-card is-${kind ?? 'file'}${wide ? ' is-page' : ''}${thumbnail || dataThumbnail ? ' has-preview' : ''}${selected ? ' is-selected' : ''}`}
+      className={`attachment-card is-${kind ?? 'file'}${wide ? ' is-page' : ''}${thumbnail || dataThumbnail ? ' has-preview' : ''}`}
     >
       {thumbnail && (
         <PdfThumbnail

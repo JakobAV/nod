@@ -41,16 +41,16 @@
 }
 
 .startup-feedback textarea {
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--control-radius);
   padding: 10px 12px;
   color: var(--color-text);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   font: inherit;
 }
 
 #startup-feedback-report {
   font:
-    12px/1.5 ui-monospace,
+    var(--font-size-caption)/1.5 ui-monospace,
     monospace;
 }

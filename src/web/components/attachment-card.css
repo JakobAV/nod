@@ -25,7 +25,7 @@
 
 .file-actions > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover {
   color: var(--color-text);
-  background: var(--control-hover);
+  background: var(--fill-hover);
 }
 
 .attachment-card > .file-actions,
@@ -44,7 +44,7 @@
   > .file-actions
   > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root),
 .attachment-video-toolbar :is(.button, a, .tooltip-disabled-trigger, .action-menu-root) {
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
 }
 
@@ -55,7 +55,7 @@
   > .file-actions
   > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover,
 .attachment-video-toolbar :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover {
-  background: var(--control-hover);
+  background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 
 .file-actions > :is(.tooltip-disabled-trigger, .action-menu-root) > .button {
@@ -82,10 +82,10 @@
   overflow: auto;
   padding: 6px 8px;
   border-radius: var(--control-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
   color: var(--color-text);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   overflow-wrap: anywhere;
   pointer-events: auto;
 }
@@ -113,9 +113,9 @@
   width: 360px;
   max-width: 100%;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
 }
 
@@ -143,17 +143,11 @@
 }
 
 .attachment-card:hover {
-  border-color: var(--color-border);
+  border-color: var(--border-strong);
 }
 
 .message-attachments [aria-current='true'] {
   scroll-margin-block: 72px 96px;
-}
-
-.attachment-card.is-selected,
-.shared-message-card[aria-current='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .attachment-card-open:focus-visible {
@@ -166,7 +160,7 @@
   min-height: 104px;
   padding: 10px 8px 0;
   overflow: hidden;
-  border-right: 1px solid var(--color-border-secondary);
+  border-right: 1px solid var(--border);
   background: var(--color-bg-strong);
 }
 
@@ -183,7 +177,7 @@
   overflow: hidden;
   transform: scale(0.15);
   transform-origin: top left;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   pointer-events: none;
 }
 
@@ -205,7 +199,7 @@
   min-height: 0;
   aspect-ratio: 16 / 10;
   border-right: 0;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
   container-type: inline-size;
 }
 
@@ -269,7 +263,7 @@
 
 .attachment-card-name {
   overflow: hidden;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 1.45;
   text-overflow: ellipsis;
@@ -279,7 +273,7 @@
 .attachment-card-meta {
   overflow: hidden;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
   text-overflow: ellipsis;
@@ -301,11 +295,11 @@
   width: 340px;
   max-width: 100%;
   overflow: hidden;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   color: var(--color-text);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 
 .shared-message-card > p {
@@ -321,7 +315,7 @@
   width: 100%;
   min-height: 148px;
   border: 0;
-  background: var(--color-bg-subtle);
+  background: var(--fill);
   color: var(--color-text-secondary);
   cursor: pointer;
 }
@@ -333,11 +327,11 @@
 
 .shared-location-preview small {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 
 .shared-location-preview:hover {
-  background: var(--control);
+  background: var(--fill-hover);
 }
 
 .shared-location-preview:focus-visible {
@@ -361,7 +355,7 @@
 
 .shared-location-details > span {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 
 .shared-location-details a {
@@ -371,41 +365,23 @@
   width: fit-content;
   margin-top: 4px;
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 
 .shared-contact {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
-}
-
-.shared-contact + .shared-contact {
-  border-top: 1px solid var(--color-border-secondary);
-}
-
-.shared-contact-avatar {
   display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.shared-contact > div {
-  display: grid;
-  min-width: 0;
   gap: 3px;
+  padding: 16px;
   overflow-wrap: anywhere;
 }
 
-.shared-contact span:not(.shared-contact-avatar) {
+.shared-contact + .shared-contact {
+  border-top: 1px solid var(--border);
+}
+
+.shared-contact span {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   white-space: pre-wrap;
 }
 

@@ -11,7 +11,7 @@
   min-height: 20px;
 }
 .settings-time-heading .field-label {
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 450;
   color: var(--color-text-tertiary);
 }
@@ -22,7 +22,7 @@
   height: 42px;
   padding: 3px 4px 3px 8px;
   gap: 1px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: var(--input-radius);
   background: var(--input-background);
   transition:
@@ -30,7 +30,7 @@
     box-shadow 120ms ease;
 }
 .settings-time-control:hover:not([data-disabled]) {
-  border-color: var(--input-hover);
+  border-color: var(--border-strong);
 }
 .settings-time-control:focus-within:not([data-disabled]),
 .settings-time-control[data-open]:not([data-disabled]) {
@@ -59,7 +59,7 @@
   outline: none;
   color: var(--color-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   text-align: center;
   caret-color: var(--accent);
@@ -85,7 +85,7 @@
 }
 .settings-time-colon {
   flex: none;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   color: var(--color-text-tertiary);
   user-select: none;
 }
@@ -97,7 +97,7 @@
   padding: 0 2px;
   border-radius: 5px;
   color: var(--color-text);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .settings-time-control > .action-menu-root {
   flex: none;
@@ -114,7 +114,7 @@
 }
 .settings-time-control .settings-time-toggle.button:focus-visible,
 .settings-time-control .settings-time-toggle.button[data-popup-open] {
-  background: var(--hover);
+  background: var(--fill-hover);
 }
 .settings-time-menu.action-menu-surface {
   width: 144px;
@@ -137,7 +137,6 @@
     flex-basis: 34px;
     height: 44px;
     min-height: 44px;
-    font-size: 16px;
   }
   .settings-time-control .settings-time-toggle.button {
     width: 44px;
@@ -148,7 +147,7 @@
     min-width: 40px;
     height: 44px;
     min-height: 44px;
-    font-size: 14px;
+    font-size: var(--font-size-body);
   }
 }
 @media (prefers-reduced-motion: reduce) {

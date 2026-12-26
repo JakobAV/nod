@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ComponentProps } from 'react';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { post } from '../lib/api';
-import { ArrowUpRight } from '../ui/common-icons';
+import { ArrowUpRightIcon } from '../ui/common-icons';
 import { useUnmountOnClose } from '../ui/unmount-on-close';
 import './message-link-tooltip.css';
 
@@ -98,7 +98,7 @@ export function MessageLinkTooltip({ preview }: { preview: LinkPreview }) {
                 }
               >
                 <span>{payload}</span>
-                <ArrowUpRight size={14} />
+                <ArrowUpRightIcon size="sm" />
               </PreviewCard.Popup>
             </PreviewCard.Positioner>
           </PreviewCard.Portal>

@@ -5,7 +5,14 @@ import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import { Tabs } from '../ui/tabs';
 import { Button, Loading, SearchField } from '../ui/ui';
 import Select from '../ui/select';
-import { Check, Copy, Maximize2, Minimize2, RefreshCw, X } from '../ui/icons';
+import {
+  CheckIcon,
+  CopyIcon,
+  ArrowsOutSimpleIcon,
+  ArrowsInSimpleIcon,
+  ArrowsClockwiseIcon,
+  XIcon,
+} from '../ui/icons';
 import './trace-drawer.css';
 import './artifact-drawer.css';
 
@@ -132,7 +139,7 @@ function Copyable({ text, label }: { text: string; label: string }) {
         )
       }
     >
-      {copied ? <Check size={16} /> : <Copy size={16} />}
+      {copied ? <CheckIcon /> : <CopyIcon />}
     </Button>
   );
 }
@@ -666,7 +673,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
               aria-pressed={expanded}
               onClick={() => setExpanded(!expanded)}
             >
-              {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              {expanded ? <ArrowsInSimpleIcon /> : <ArrowsOutSimpleIcon />}
             </Button>
             <Button
               variant="ghost"
@@ -676,7 +683,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
               disabled={!current || loading}
               onClick={() => current && void load(current)}
             >
-              <RefreshCw size={16} />
+              <ArrowsClockwiseIcon />
             </Button>
             <Button
               variant="ghost"
@@ -685,7 +692,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
               title="Close"
               onClick={onClose}
             >
-              <X size={16} />
+              <XIcon />
             </Button>
           </div>
         </header>

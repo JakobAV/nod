@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RotateCcw } from '../ui/common-icons';
+import { ArrowCounterClockwiseIcon } from '../ui/common-icons';
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -41,7 +41,7 @@ export function ResetChat({ onReset }: { onReset(): Promise<unknown> }) {
             />
           }
         >
-          <RotateCcw size={16} />
+          <ArrowCounterClockwiseIcon size="nav" />
         </AlertDialogTrigger>
       </Tooltip>
       <DialogContent className="delete-plan-dialog">

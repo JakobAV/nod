@@ -17,7 +17,7 @@
   background: var(--primary);
   color: var(--primary-foreground);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   text-align: left;
   white-space: nowrap;

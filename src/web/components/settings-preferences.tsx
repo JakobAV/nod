@@ -4,7 +4,7 @@ import type { ModelsResponse } from '../../shared/models';
 import type { HourCycle } from '../../shared/contracts';
 import type { AccountControls } from './account-menu';
 import type { useDesktopSettings } from './desktop-settings';
-import { Minus, Monitor, Moon, Plus, Sun } from '../ui/icons';
+import { MinusIcon, MonitorIcon, MoonIcon, PlusIcon, SunIcon } from '../ui/icons';
 import { Switch } from '../ui/check-controls';
 import { Button, Loading, Notice, Toggle, ToggleGroup } from '../ui/ui';
 import { SearchPicker } from '../ui/search-picker';
@@ -132,7 +132,7 @@ function FontSizeControls() {
                 if (smaller !== undefined) void change(smaller);
               }}
             >
-              <Minus size={16} aria-hidden="true" />
+              <MinusIcon aria-hidden="true" />
             </Button>
             <output aria-live="polite">{percent === null ? '—' : `${percent}%`}</output>
             <Button
@@ -145,7 +145,7 @@ function FontSizeControls() {
                 if (larger !== undefined) void change(larger);
               }}
             >
-              <Plus size={16} aria-hidden="true" />
+              <PlusIcon aria-hidden="true" />
             </Button>
           </div>
           <Button
@@ -253,10 +253,11 @@ export function GeneralPreferences({
             }}
           >
             {(['light', 'dark', 'system'] as AccountTheme[]).map((value) => {
-              const Icon = value === 'system' ? Monitor : value === 'light' ? Sun : Moon;
+              const Icon =
+                value === 'system' ? MonitorIcon : value === 'light' ? SunIcon : MoonIcon;
               return (
                 <Toggle key={value} value={value} render={<Button size="sm" variant="ghost" />}>
-                  <Icon size={14} aria-hidden="true" />
+                  <Icon size="sm" aria-hidden="true" />
                   {value[0].toUpperCase() + value.slice(1)}
                 </Toggle>
               );

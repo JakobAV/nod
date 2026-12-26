@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { ChevronDown, Code, Download } from '../ui/icons';
+import { CaretDownIcon, CodeIcon, DownloadSimpleIcon } from '../ui/icons';
 import type { FeedbackReport } from '../../shared/feedback';
 import { parseFeedbackActivity } from '../../shared/feedback-activity';
 import { integrationMetadata } from '../../shared/integrations';
@@ -161,7 +161,7 @@ function ReportEntry({
           {typeof description === 'string' && description && <span>{description}</span>}
         </span>
         {status !== undefined && <Status value={status} />}
-        {!!details.length && <ChevronDown size={14} />}
+        {!!details.length && <CaretDownIcon size="sm" />}
       </Heading>
       {!!details.length && (
         <div className="feedback-diagnostics-details">
@@ -271,7 +271,7 @@ export function FeedbackDiagnostics({
             aria-controls={preview && data ? previewId : undefined}
           >
             {loading ? 'Preparing…' : preview ? 'Hide' : 'Review'}
-            <ChevronDown size={14} aria-hidden="true" />
+            <CaretDownIcon size="sm" aria-hidden="true" />
           </Button>
         )}
       </div>
@@ -471,9 +471,9 @@ export function FeedbackDiagnostics({
               <div className="feedback-diagnostics-footer">
                 <details className="feedback-diagnostics-full">
                   <summary>
-                    <Code size={16} />
+                    <CodeIcon />
                     <span>Full report</span>
-                    <ChevronDown size={14} />
+                    <CaretDownIcon size="sm" />
                   </summary>
                   <pre aria-label="Full diagnostic report">{JSON.stringify(data, null, 2)}</pre>
                 </details>
@@ -486,7 +486,7 @@ export function FeedbackDiagnostics({
                   title="Download report"
                   onClick={download}
                 >
-                  <Download size={16} /> <span>Download</span>
+                  <DownloadSimpleIcon /> <span>Download</span>
                 </Button>
               </div>
             </>

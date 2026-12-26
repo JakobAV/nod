@@ -23,7 +23,7 @@
 .secondary-heading-actions > .button {
   min-height: var(--control-height);
   padding: 8px 16px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .delete-plan-dialog {
   max-width: 440px;
@@ -33,7 +33,7 @@
   display: block;
   margin-top: 12px;
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .delete-plan-actions {
   display: flex;
@@ -48,7 +48,7 @@
 }
 .schedule-run-error {
   color: var(--error);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -60,9 +60,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 24px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .saved-plan-title {
   display: flex;
@@ -72,7 +72,7 @@
 .saved-plan-title h2 {
   flex: 1;
   min-width: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -81,9 +81,9 @@
   flex-shrink: 0;
   padding: 4px 12px;
   border-radius: var(--radius-full);
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 .saved-plan-meta {
@@ -92,7 +92,7 @@
   align-items: center;
   gap: 4px 8px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .saved-plan-meta > :not(svg) ~ *::before {
@@ -132,14 +132,14 @@
 }
 .saved-plan-description {
   color: var(--color-text-secondary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .saved-plan-note {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -176,9 +176,8 @@
 }
 .statement-summary {
   color: var(--color-text-tertiary);
-  font-size: 24px;
+  font-size: var(--font-size-title);
   line-height: 1.35;
-  letter-spacing: -0.01em;
   text-wrap: pretty;
 }
 .statement-summary b {
@@ -200,22 +199,17 @@
   width: max-content;
   max-width: calc(100vw - 32px);
   padding: 16px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-overlay);
+  background: var(--surface-overlay);
   box-shadow: var(--shadow-menu);
 }
 .statement-pop small {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
 }
 .statement-empty {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
-}
-@media (max-width: 640px) {
-  .statement-summary {
-    font-size: 20px;
-  }
+  font-size: var(--font-size-body);
 }

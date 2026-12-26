@@ -4,7 +4,7 @@
 }
 .bug-report-card-summary {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--font-size-chat);
   line-height: 24px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -14,12 +14,12 @@
   min-width: 0;
   margin: 0;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 18px;
   overflow-wrap: anywhere;
 }
 .bug-report-card-link {
   color: var(--link);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 20px;
 }

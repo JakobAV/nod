@@ -1,7 +1,13 @@
 import { Tooltip } from '../ui/tooltip';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Slider } from '@base-ui/react/slider';
-import { Download, LoaderCircle, Pause, Play, RotateCcw } from '../ui/icons';
+import {
+  DownloadSimpleIcon,
+  CircleNotchIcon,
+  PauseIcon,
+  PlayIcon,
+  ArrowCounterClockwiseIcon,
+} from '../ui/icons';
 import { loadAudioWaveform } from '../lib/audio-waveform';
 import type { ImagePreview } from './attachment-images';
 import { Button } from '../ui/ui';
@@ -14,11 +20,9 @@ function audioTime(seconds: number) {
 
 export function AudioControls({
   item,
-  onDuration,
   container,
 }: {
   item: ImagePreview;
-  onDuration?(duration: number): void;
   container: RefObject<HTMLDivElement | null>;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -63,9 +67,6 @@ export function AudioControls({
       .catch(() => {});
     return () => controller.abort();
   }, [visible, item.url, item.size, failed]);
-  useEffect(() => {
-    if (duration > 0) onDuration?.(duration);
-  }, [duration, onDuration]);
   useEffect(() => {
     const element = audio.current;
     return () => {
@@ -158,13 +159,13 @@ export function AudioControls({
           }}
         >
           {failed ? (
-            <RotateCcw size={20} aria-hidden="true" />
+            <ArrowCounterClockwiseIcon aria-hidden="true" />
           ) : waiting && playing ? (
-            <LoaderCircle size={20} className="audio-player-loading" aria-hidden="true" />
+            <CircleNotchIcon className="audio-player-loading" aria-hidden="true" />
           ) : playing ? (
-            <Pause size={20} fill="currentColor" aria-hidden="true" />
+            <PauseIcon aria-hidden="true" />
           ) : (
-            <Play size={20} solid aria-hidden="true" />
+            <PlayIcon aria-hidden="true" />
           )}
         </button>
       </Tooltip>
@@ -232,7 +233,7 @@ export function AudioControls({
           title="Download audio"
           render={<a href={item.url} download={item.name} aria-label={`Download ${item.name}`} />}
         >
-          <Download size={16} aria-hidden="true" />
+          <DownloadSimpleIcon aria-hidden="true" />
         </Button>
       </div>
       {failed && (

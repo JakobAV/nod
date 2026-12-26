@@ -25,9 +25,18 @@
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 }
 
+.chat-reaction-strip .chat-reaction-more {
+  background: var(--fill);
+  color: var(--color-text);
+}
+
 .chat-reaction-strip button:hover,
+.chat-reaction-strip .chat-reaction-more:hover {
+  background: var(--fill-hover);
+}
+
 .chat-reaction-strip button[data-pressed] {
-  background: var(--control);
+  background: var(--fill-selected);
 }
 
 .chat-reaction-strip button:focus-visible {
@@ -35,18 +44,13 @@
   outline-offset: -2px;
 }
 
-.chat-reaction-strip .chat-reaction-more {
-  background: var(--control);
-  color: var(--color-text);
-}
-
 .chat-emoji-popover .EmojiPickerReact,
 .avatar-catalog .EmojiPickerReact {
-  --epr-bg-color: var(--color-bg-overlay);
+  --epr-bg-color: var(--surface-overlay);
   --epr-text-color: var(--color-text);
   --epr-picker-border-color: transparent;
   --epr-picker-border-radius: var(--menu-radius);
-  --epr-category-label-bg-color: var(--color-bg-overlay);
+  --epr-category-label-bg-color: var(--surface-overlay);
   --epr-category-label-text-color: var(--color-text-tertiary);
   --epr-category-label-height: 28px;
   --epr-category-label-padding: 0 12px;
@@ -56,8 +60,8 @@
   --epr-category-navigation-button-size: 28px;
   --epr-horizontal-padding: 12px;
   --epr-header-padding: 10px 12px;
-  --epr-search-input-bg-color: var(--control);
-  --epr-search-input-bg-color-active: var(--control);
+  --epr-search-input-bg-color: var(--fill);
+  --epr-search-input-bg-color-active: var(--fill);
   --epr-search-input-text-color: var(--color-text);
   --epr-search-input-placeholder-color: var(--color-text-placeholder);
   --epr-search-input-border-radius: var(--control-radius);
@@ -65,8 +69,8 @@
   --epr-search-input-padding: 0 30px;
   --epr-search-border-color: transparent;
   --epr-search-border-color-active: var(--ring);
-  --epr-hover-bg-color: var(--control);
-  --epr-hover-bg-color-reduced-opacity: var(--control);
+  --epr-hover-bg-color: var(--fill-hover);
+  --epr-hover-bg-color-reduced-opacity: var(--fill-hover);
   --epr-focus-bg-color: var(--accent-soft);
   --epr-highlight-color: var(--accent);
   --epr-emoji-size: 26px;
@@ -88,13 +92,13 @@
 
 .chat-emoji-popover .EmojiPickerReact input,
 .avatar-catalog .EmojiPickerReact input {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 400;
 }
 
 .chat-emoji-popover .EmojiPickerReact .epr-emoji-category-label,
 .avatar-catalog .EmojiPickerReact .epr-emoji-category-label {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   text-transform: none;
 }
@@ -108,7 +112,7 @@
 .chat-emoji-popover .EmojiPickerReact .epr-category-nav,
 .avatar-catalog .EmojiPickerReact .epr-category-nav {
   padding: 0 8px 8px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 
 .chat-emoji-popover .EmojiPickerReact .epr-cat-btn,
@@ -128,8 +132,11 @@
 }
 
 .chat-emoji-popover .EmojiPickerReact .epr-cat-btn:hover,
+.avatar-catalog .EmojiPickerReact .epr-cat-btn:hover {
+  background: var(--fill-hover);
+}
+
 .chat-emoji-popover .EmojiPickerReact .epr-cat-btn[aria-selected='true'],
-.avatar-catalog .EmojiPickerReact .epr-cat-btn:hover,
 .avatar-catalog .EmojiPickerReact .epr-cat-btn[aria-selected='true'] {
-  background: var(--control);
+  background: var(--fill-selected);
 }

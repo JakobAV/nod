@@ -2,10 +2,10 @@
 import Icon from './icon.astro';
 
 const links = [
-  { label: 'Artifacts', icon: 'file-code' },
-  { label: 'Apps', icon: 'blocks' },
-  { label: 'Channels', icon: 'paperplane' },
-  { label: 'Settings', icon: 'gear' },
+  { label: 'Artifacts', icon: 'sheet' },
+  { label: 'Apps', icon: 'apps' },
+  { label: 'Channels', icon: 'send' },
+  { label: 'Settings', icon: 'settings' },
 ] as const;
 ---
 
@@ -19,7 +19,7 @@ const links = [
       {
         links.map((link) => (
           <span class="bot-foot-item">
-            <Icon name={link.icon} />
+            <Icon name={link.icon} size="nav" />
             <span>{link.label}</span>
           </span>
         ))

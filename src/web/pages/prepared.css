@@ -11,7 +11,7 @@
 }
 .prepared-work-time {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .prepared-work section {
   max-width: 72ch;
@@ -19,12 +19,12 @@
 }
 .prepared-work-draft {
   white-space: pre-wrap;
-  font-size: var(--text-body);
+  font-size: var(--font-size-body);
   line-height: 1.65;
 }
 .prepared-work h2 {
   margin-bottom: 12px;
-  font-size: var(--text-body);
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 .prepared-work-notes ul,

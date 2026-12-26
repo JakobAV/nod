@@ -15,7 +15,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--control);
+  background: var(--fill);
   color: var(--color-text-secondary);
 }
 .ob-brain-done {
@@ -35,10 +35,10 @@
 }
 .ob-brain-label {
   margin-top: 4px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-form .field-label {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-optional {
   color: var(--color-text-tertiary);
@@ -46,12 +46,12 @@
 }
 .ob-brain-note {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-error {
   flex-basis: 100%;
   color: var(--error);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-form {
   display: grid;
@@ -78,7 +78,7 @@
 .ob-brain-fallback {
   flex-basis: 100%;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-fallback > summary {
   width: fit-content;
@@ -100,14 +100,14 @@
   padding: 8px 12px;
   border-radius: var(--control-radius);
   background: var(--warning-soft);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-card {
   box-sizing: content-box;
   overflow: clip;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   transition: height 220ms var(--ease-enter);
 }
 .ob-brain-page {
@@ -140,7 +140,7 @@
 .ob-brain-empty {
   padding: 16px 12px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-providers > li {
   position: relative;
@@ -151,7 +151,7 @@
   top: 0;
   right: 12px;
   left: 12px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
 }
 .ob-brain-providers > li:has(:hover:not(:disabled), :focus-visible)::before,
 .ob-brain-providers > li:has(:hover:not(:disabled), :focus-visible) + li::before {
@@ -175,7 +175,7 @@
   transition: none;
 }
 .ob-brain-provider:hover:not(:disabled) {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .ob-brain-provider:disabled {
   cursor: default;
@@ -190,14 +190,14 @@
 }
 .ob-brain-provider-hint {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-weight: 400;
   line-height: 1.35;
 }
 .ob-brain-provider > svg,
 .ob-brain-lead {
   flex-shrink: 0;
-  color: var(--input-hover);
+  color: var(--color-text-placeholder);
 }
 .ob-brain-provider:hover:not(:disabled) > svg,
 .ob-brain-provider:hover:not(:disabled) > .ob-brain-lead {
@@ -238,14 +238,14 @@
   gap: 8px;
   min-height: 52px;
   padding: 8px 16px 8px 8px;
-  border-bottom: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--border);
 }
 .ob-brain-header > h3 {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: var(--text-body);
+  font-size: var(--font-size-heading);
   font-weight: 500;
 }
 .ob-brain-back {
@@ -260,7 +260,7 @@
   cursor: pointer;
 }
 .ob-brain-back:hover:not(:disabled) {
-  background: var(--nav-hover);
+  background: var(--fill-hover);
 }
 .ob-brain-back:focus-visible {
   outline: 2px solid var(--primary);
@@ -282,12 +282,12 @@
 .ob-brain-quiet {
   justify-self: start;
   margin-top: 4px;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-reveal {
   margin-top: 4px;
   padding-top: 16px;
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   animation: ob-brain-reveal 200ms var(--ease-enter) both;
 }
 @keyframes ob-brain-reveal {
@@ -321,7 +321,7 @@
 }
 .ob-brain-model-label {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-model .model-picker {
   padding: 0;
@@ -329,10 +329,10 @@
 .ob-brain-model .model-picker-trigger {
   min-height: 36px;
   padding-inline: 12px 8px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
 }
 .ob-brain-another {
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .ob-brain-alternative {
   display: grid;

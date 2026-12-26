@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, CreditCard, Globe } from '../ui/icons';
+import { CaretLeftIcon, CreditCardIcon, GlobeIcon } from '../ui/icons';
+import { iconSizes, type IconSize } from '../ui/core-icons';
 import type { VaultEntry } from '../../shared/contracts';
 import { Button } from '../ui/ui';
 import { apiResponse } from '../lib/api';
 import './vault-details.css';
 
-export function VaultEntryIcon({ entry, size = 20 }: { entry: VaultEntry; size?: number }) {
+export function VaultEntryIcon({ entry, size = 'md' }: { entry: VaultEntry; size?: IconSize }) {
   const [loaded, setLoaded] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -31,17 +32,17 @@ export function VaultEntryIcon({ entry, size = 20 }: { entry: VaultEntry; size?:
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [entry.id, entry.kind]);
-  if (entry.kind === 'card') return <CreditCard size={size} aria-hidden="true" />;
+  if (entry.kind === 'card') return <CreditCardIcon size={size} aria-hidden="true" />;
   return (
     <>
-      {!loaded && <Globe size={size} aria-hidden="true" />}
+      {!loaded && <GlobeIcon size={size} aria-hidden="true" />}
       {url && (
         <img
           className="vault-site-icon"
           src={url}
           alt=""
-          width={size}
-          height={size}
+          width={iconSizes[size]}
+          height={iconSizes[size]}
           decoding="async"
           referrerPolicy="no-referrer"
           hidden={!loaded}
@@ -100,7 +101,7 @@ export function VaultSurface({
 export function VaultBackButton({ label, onClick }: { label: string; onClick(): void }) {
   return (
     <Button type="button" variant="ghost" size="sm" className="vault-back" onClick={onClick}>
-      <ChevronLeft size={16} aria-hidden="true" />
+      <CaretLeftIcon aria-hidden="true" />
       {label}
     </Button>
   );

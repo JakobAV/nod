@@ -1,18 +1,27 @@
 import { useSyncExternalStore } from 'react';
 import Picker, { Categories, EmojiStyle, Theme } from 'emoji-picker-react';
-import { Flag, Gamepad2, Heart, Leaf, Lightbulb, Plane, Smile, Utensils } from '../ui/icons';
+import {
+  FlagIcon,
+  GameControllerIcon,
+  HeartIcon,
+  LeafIcon,
+  LightbulbIcon,
+  AirplaneTiltIcon,
+  SmileyIcon,
+  ForkKnifeIcon,
+} from '../ui/icons';
 import { currentTheme, subscribeTheme } from '../lib/theme';
 
 const EmojiPicker = (Picker as typeof Picker & { default?: typeof Picker }).default ?? Picker;
 const categoryIcons = {
-  [Categories.SMILEYS_PEOPLE]: <Smile size={18} aria-hidden="true" />,
-  [Categories.ANIMALS_NATURE]: <Leaf size={18} aria-hidden="true" />,
-  [Categories.FOOD_DRINK]: <Utensils size={18} aria-hidden="true" />,
-  [Categories.TRAVEL_PLACES]: <Plane size={18} aria-hidden="true" />,
-  [Categories.ACTIVITIES]: <Gamepad2 size={18} aria-hidden="true" />,
-  [Categories.OBJECTS]: <Lightbulb size={18} aria-hidden="true" />,
-  [Categories.SYMBOLS]: <Heart size={18} aria-hidden="true" />,
-  [Categories.FLAGS]: <Flag size={18} aria-hidden="true" />,
+  [Categories.SMILEYS_PEOPLE]: <SmileyIcon aria-hidden="true" />,
+  [Categories.ANIMALS_NATURE]: <LeafIcon aria-hidden="true" />,
+  [Categories.FOOD_DRINK]: <ForkKnifeIcon aria-hidden="true" />,
+  [Categories.TRAVEL_PLACES]: <AirplaneTiltIcon aria-hidden="true" />,
+  [Categories.ACTIVITIES]: <GameControllerIcon aria-hidden="true" />,
+  [Categories.OBJECTS]: <LightbulbIcon aria-hidden="true" />,
+  [Categories.SYMBOLS]: <HeartIcon aria-hidden="true" />,
+  [Categories.FLAGS]: <FlagIcon aria-hidden="true" />,
 };
 export default function EmojiCatalog({
   onSelect,

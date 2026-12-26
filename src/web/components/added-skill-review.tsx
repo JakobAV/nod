@@ -6,7 +6,7 @@ import {
   type AddedSkillPreview,
 } from '../../shared/memory';
 import { clsx as cn } from 'clsx';
-import { ChevronDown, FileCode } from '../ui/icons';
+import { CaretDownIcon } from '../ui/icons';
 import { Notice } from '../ui/ui';
 
 const skillSource = (source: string) => (/^(~\/|https?:)/.test(source) ? `From ${source}` : source);
@@ -72,14 +72,13 @@ export function SkillBody({
     <details className="memory-skill-file" open={open}>
       <summary>
         <span className="memory-skill-file-name">
-          <FileCode size={14} aria-hidden="true" />
           <span translate="no">{label}</span> · {text.length.toLocaleString()}
           {'\u00a0'}characters
         </span>
         <span className="memory-skill-file-toggle">
           <span className="memory-skill-file-view">View</span>
           <span className="memory-skill-file-hide">Hide</span>
-          <ChevronDown size={14} aria-hidden="true" />
+          <CaretDownIcon size="sm" aria-hidden="true" />
         </span>
       </summary>
       <pre className="memory-skill-code" translate="no">

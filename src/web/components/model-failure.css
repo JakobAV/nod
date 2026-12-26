@@ -2,16 +2,16 @@
   padding: 1px 6px;
   border-radius: 6px;
   color: var(--color-text-tertiary);
-  background: var(--color-bg-subtle);
+  background: var(--fill);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 18px;
   white-space: nowrap;
 }
 .model-failure-details {
   width: 100%;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 18px;
   color: var(--color-text-tertiary);
 }
@@ -26,7 +26,7 @@
   background: var(--color-bg-subtle);
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
   max-height: 180px;
   overflow: auto;
@@ -57,16 +57,16 @@
   max-width: 680px;
   margin: 0 0 8px;
   padding: 12px 16px;
-  border: 1px solid var(--color-border-tertiary);
+  border: 1px solid var(--border-light);
   border-radius: var(--chat-radius);
   color: var(--color-text);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 .chat-notice-header {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   line-height: 22px;
 }
 .chat-notice-icon {
@@ -84,13 +84,13 @@
 .chat-notice-text {
   margin: 0;
   padding-left: 24px;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 20px;
   overflow-wrap: anywhere;
 }
 .chat-notice-quiet {
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .chat-notice-actions {
   display: flex;
@@ -109,7 +109,7 @@
   align-items: center;
   gap: 6px;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 18px;
   text-decoration: none;
 }

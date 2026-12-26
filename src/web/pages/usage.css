@@ -16,7 +16,7 @@
   height: 12px;
   overflow: hidden;
   border-radius: 6px;
-  background: var(--color-border-secondary);
+  background: var(--border);
 }
 .usage-bar > span {
   min-width: 2px;
@@ -26,7 +26,7 @@
   display: grid;
   gap: 6px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .usage-parts > div {
@@ -59,8 +59,8 @@
   justify-content: space-between;
   width: 100%;
   min-height: 48px;
-  border-top: 1px solid var(--color-border-secondary);
-  font-size: var(--text-control);
+  border-top: 1px solid var(--border);
+  font-size: var(--font-size-body);
   font-weight: 500;
   text-align: left;
 }
@@ -76,7 +76,7 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .usage-forecast.is-over {
   color: var(--link);
@@ -84,13 +84,12 @@
 .usage-total {
   margin: 0;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .usage-total strong {
   color: var(--color-text);
-  font-size: 28px;
+  font-size: var(--font-size-display);
   font-weight: 550;
-  letter-spacing: -0.65px;
   line-height: 1.2;
 }
 .usage-total strong,
@@ -154,19 +153,19 @@
   gap: 8px;
   min-height: 40px;
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .usage-row-cost {
   display: grid;
   justify-items: end;
   gap: 2px;
   flex-shrink: 0;
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .usage-row-cost small {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
 }
 .usage-row-cost.is-label {
   color: var(--color-text-tertiary);
@@ -176,7 +175,7 @@
 }
 .usage-filter {
   color: var(--color-text-tertiary);
-  font-size: var(--text-control);
+  font-size: var(--font-size-body);
 }
 .usage-filter button {
   color: var(--color-text);
@@ -184,19 +183,7 @@
   text-underline-offset: 2px;
 }
 .vault-use.usage-row {
-  grid-template-columns: 16px minmax(0, 1fr) auto 16px;
-}
-.vault-days .vault-use:not(.usage-row) {
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-}
-.vault-days .vault-glyph {
-  width: 16px;
-  height: 16px;
-  background: none;
-}
-.vault-days .vault-glyph > svg {
-  width: 16px;
-  height: 16px;
+  grid-template-columns: minmax(0, 1fr) auto 20px;
 }
 .vault-days .vault-day > ul > li {
   content-visibility: auto;
@@ -216,10 +203,7 @@
 }
 @media (max-width: 640px) {
   .vault-use.usage-row {
-    grid-template-columns: 16px minmax(0, 1fr) auto;
-  }
-  .vault-days .vault-use:not(.usage-row) {
-    grid-template-columns: 16px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .usage-chevron {
     display: none;
@@ -229,9 +213,9 @@
   display: grid;
   justify-items: start;
   gap: 10px;
-  margin: 2px 12px 12px 20px;
-  padding: 4px 0 4px 20px;
-  border-left: 1px solid var(--color-border-secondary);
+  margin: 2px 12px 12px;
+  padding: 4px 0 4px 16px;
+  border-left: 1px solid var(--border);
 }
 .usage-log-rows {
   position: relative;
@@ -250,12 +234,12 @@
   gap: 12px;
   align-items: center;
   height: 26px;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   white-space: nowrap;
 }
 .usage-log time {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .usage-log-text {
@@ -269,7 +253,7 @@
 .usage-log-text span,
 .usage-log-text small {
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 .usage-log li[data-kind='note'] b,
 .usage-log li[data-kind='reply'] b {
@@ -294,7 +278,7 @@
 }
 .usage-log-cost {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .usage-log-link {
@@ -303,7 +287,7 @@
   background: none;
   color: var(--link);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   cursor: pointer;
 }
 .usage-log-link:hover {

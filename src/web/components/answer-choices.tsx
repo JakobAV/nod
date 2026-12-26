@@ -8,7 +8,7 @@ import type { Message } from '../../shared/contracts';
 import { errorMessage } from '../lib/api';
 import { analyticsForCurrentSession, observeAnalyticsView } from '../lib/analytics';
 import { ChoiceBadge, ChoiceCopy, ChoiceAnswer } from './choice';
-import { PenLine } from '../ui/common-icons';
+import { PencilSimpleIcon } from '../ui/common-icons';
 import './answer-choices.css';
 
 export interface AnswerChoicesProps {
@@ -208,7 +208,7 @@ export function AnswerChoices({
         })}
         <div className="choice-card-row choice-card-input">
           <ChoiceBadge on={Boolean(typed)}>
-            <PenLine size={14} />
+            <PencilSimpleIcon size="sm" />
           </ChoiceBadge>
           <input
             className="answer-choices-write"

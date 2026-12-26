@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { mapLocationUrl, type Presentation } from '../../shared/presentation';
-import { ExternalLink, MapPin } from '../ui/icons';
+import { ArrowSquareOutIcon } from '../ui/icons';
 import { Button, Toggle, ToggleGroup } from '../ui/ui';
 import { Tooltip } from '../ui/tooltip';
 import './presentation-places.css';
@@ -129,7 +129,6 @@ export function Places({ visual }: { visual: PlacesVisual }) {
     <>
       <div className="places-toolbar">
         <span>
-          <MapPin size={16} aria-hidden="true" />
           {visual.places.length} {visual.places.length === 1 ? 'place' : 'places'}
         </span>
         <ToggleGroup
@@ -234,7 +233,7 @@ export function Places({ visual }: { visual: PlacesVisual }) {
               referrerPolicy="no-referrer"
             >
               Source<span className="sr-only"> for {place.name}</span>
-              <ExternalLink size={13} aria-hidden="true" />
+              <ArrowSquareOutIcon size="sm" aria-hidden="true" />
             </a>
           )}
           <a
@@ -244,7 +243,7 @@ export function Places({ visual }: { visual: PlacesVisual }) {
             referrerPolicy="no-referrer"
           >
             Open in Maps<span className="sr-only"> for {place.name}</span>
-            <ExternalLink size={13} aria-hidden="true" />
+            <ArrowSquareOutIcon size="sm" aria-hidden="true" />
           </a>
         </div>
       </div>

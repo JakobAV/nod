@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link2 } from '../ui/icons';
+import { LinkIcon } from '../ui/icons';
 import { api, errorMessage } from '../lib/api';
 import {
   Button,
@@ -70,7 +70,7 @@ export function ManualMcpDialog({
       >
         <div className="app-discovery-heading">
           <span className="app-discovery-logo">
-            <Link2 size={24} aria-hidden="true" />
+            <LinkIcon size="lg" aria-hidden="true" />
           </span>
           <div>
             <DialogTitle>Connect an MCP server</DialogTitle>

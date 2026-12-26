@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import type { Presentation } from '../../shared/presentation';
 import { shorten } from '../../shared/text.ts';
 import { Toggle, ToggleGroup } from '../ui/ui';
@@ -90,6 +98,7 @@ function measure(visual: ChartVisual) {
 function CartesianChart({ visual }: { visual: ChartVisual }) {
   const canvas = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(560);
+  const [gutter, setGutter] = useState(54);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const labels = [
     ...new Set(visual.series.flatMap((series) => series.points.map((point) => point.label))),
@@ -107,9 +116,9 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
   const span = high - low || 1;
   const ratio = (value: number) => (value / magnitude - low) / span;
   const y = (value: number) => 190 - ratio(value) * 166;
-  const plotWidth = Math.max(80, width - 76);
+  const plotWidth = Math.max(80, width - gutter - 22);
   const x = (index: number) =>
-    54 + (labels.length === 1 ? 0.5 : index / (labels.length - 1)) * plotWidth;
+    gutter + (labels.length === 1 ? 0.5 : index / (labels.length - 1)) * plotWidth;
   const ticks = [low, low + span / 2, low + span];
   const step = Math.max(
     1,
@@ -118,12 +127,19 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
   const inspect = (event: PointerEvent<SVGSVGElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     if (!bounds.width) return;
-    const position = (((event.clientX - bounds.left) / bounds.width) * width - 54) / plotWidth;
+    const position = (((event.clientX - bounds.left) / bounds.width) * width - gutter) / plotWidth;
     setSelected(
       Math.max(0, Math.min(labels.length - 1, Math.round(position * (labels.length - 1)))),
     );
     setActive(true);
   };
+  useLayoutEffect(() => {
+    const widths = Array.from(
+      canvas.current?.querySelectorAll<SVGTextElement>('.chart-tick') ?? [],
+      (label) => label.getComputedTextLength(),
+    );
+    setGutter(Math.max(54, Math.ceil(Math.max(0, ...widths)) + 15));
+  });
   useEffect(() => {
     if (!canvas.current || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([entry]) => {
@@ -234,18 +250,23 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
                 {ticks.map((value, index) => (
                   <g key={index}>
                     <line
-                      x1="54"
+                      x1={gutter}
                       x2={width - 22}
                       y1={190 - ((value - low) / span) * 166}
                       y2={190 - ((value - low) / span) * 166}
                       className="chart-gridline"
                     />
-                    <text x="43" y={194 - ((value - low) / span) * 166} textAnchor="end">
+                    <text
+                      className="chart-tick"
+                      x={gutter - 11}
+                      y={194 - ((value - low) / span) * 166}
+                      textAnchor="end"
+                    >
                       {tick(value * magnitude)}
                     </text>
                   </g>
                 ))}
-                <line x1="54" x2={width - 22} y1={y(0)} y2={y(0)} className="chart-baseline" />
+                <line x1={gutter} x2={width - 22} y1={y(0)} y2={y(0)} className="chart-baseline" />
                 {active && (
                   <line
                     x1={x(selected)}
@@ -277,7 +298,7 @@ function CartesianChart({ visual }: { visual: ChartVisual }) {
                           cy={y(point.value)}
                           r={active && point.label === labels[selected] ? 5 : 3}
                           fill="currentColor"
-                          stroke="var(--color-bg-raised)"
+                          stroke="var(--surface-raised)"
                           strokeWidth="2"
                         ></circle>
                       ))}
@@ -498,7 +519,7 @@ function RadialChart({ visual }: { visual: ChartVisual }) {
                     d={slicePath(start, angle, visual.chart === 'donut' ? 64 : 0)}
                     fill={colours[index]}
                     fillRule="evenodd"
-                    stroke="var(--color-bg-raised)"
+                    stroke="var(--surface-raised)"
                     strokeWidth="2"
                     className={selected === index ? 'is-selected' : ''}
                     onPointerEnter={(event) => {

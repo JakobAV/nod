@@ -4,7 +4,7 @@
   grid-template-rows: minmax(28px, 2fr) auto minmax(28px, 3fr) auto;
   min-height: 100dvh;
   padding: 28px;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   color: var(--color-text);
   text-align: center;
   outline: none;
@@ -39,16 +39,15 @@
 }
 .setup-progress-message h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--font-size-title);
   font-weight: 500;
-  letter-spacing: normal;
   line-height: 1.5;
   text-wrap: balance;
 }
 .setup-progress-message p {
   margin: 0;
   color: var(--color-text-tertiary);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 1.6;
   text-wrap: pretty;
   overflow-wrap: anywhere;
@@ -66,7 +65,7 @@
   width: 100%;
   min-width: 0;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
 }
 .setup-progress-details summary {
@@ -100,7 +99,7 @@
   max-width: 340px;
   margin: 0 auto;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -108,8 +107,5 @@
   .setup-progress-mark {
     width: 96px;
     height: 96px;
-  }
-  .setup-progress-message h1 {
-    font-size: 22px;
   }
 }

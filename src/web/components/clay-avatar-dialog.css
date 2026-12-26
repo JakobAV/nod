@@ -21,9 +21,8 @@
 
 .clay-dialog-head h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--font-size-title);
   font-weight: 500;
-  letter-spacing: -0.02em;
 }
 
 .clay-dialog-body {
@@ -47,7 +46,7 @@
 }
 
 .clay-dialog-name {
-  font-size: 15px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   color: var(--color-text);
 }
@@ -81,15 +80,14 @@
   width: 100%;
   height: 48px;
   padding: 0 40px;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
   transition: background-color 140ms ease;
   color: var(--color-text);
   font: inherit;
-  font-size: 22px;
+  font-size: var(--font-size-title);
   font-weight: 500;
-  letter-spacing: -0.01em;
   text-align: center;
 }
 
@@ -100,12 +98,12 @@
 .clay-dialog-name-input:focus {
   outline: none;
   border-color: var(--accent);
-  background: var(--color-bg-raised);
+  background: var(--surface-raised);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .clay-dialog-name-input:hover {
-    background: var(--color-bg-strong);
+    background: var(--fill-hover);
   }
 }
 
@@ -132,12 +130,12 @@
 .clay-group-hint {
   margin-top: -4px;
   color: var(--color-text-tertiary);
-  font-size: 12.5px;
+  font-size: var(--font-size-caption);
 }
 .clay-group-label {
   padding: 0;
   margin-bottom: 2px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   color: var(--color-text-tertiary);
 }
@@ -171,7 +169,7 @@
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--color-border-tertiary);
+  box-shadow: inset 0 0 0 1px var(--border-light);
   transition:
     transform 140ms ease,
     box-shadow 140ms ease;
@@ -183,8 +181,8 @@
 
 .clay-swatch input:checked + i {
   box-shadow:
-    0 0 0 3px var(--color-bg-raised),
-    0 0 0 5px var(--color-border-secondary);
+    0 0 0 3px var(--surface-raised),
+    0 0 0 5px var(--border);
 }
 
 .clay-swatch input:focus-visible + i {
@@ -198,7 +196,7 @@
   padding: 3px;
   gap: 2px;
   border-radius: 10px;
-  background: var(--color-bg-strong);
+  background: var(--fill);
 }
 
 .clay-segment {
@@ -220,7 +218,7 @@
   padding: 7px 12px;
   text-align: center;
   border-radius: 7px;
-  font-size: 13.5px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   color: var(--color-text-tertiary);
   transition:
@@ -228,8 +226,12 @@
     color 140ms ease;
 }
 
+.clay-segment:hover span {
+  color: var(--color-text);
+}
+
 .clay-segment input:checked + span {
-  background: var(--color-bg-raised);
+  background: var(--segment-selected);
   color: var(--color-text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
@@ -268,13 +270,13 @@
 
 @media (hover: hover) and (pointer: fine) {
   .clay-tile:hover {
-    background: var(--color-bg-strong);
+    background: var(--fill-hover);
   }
 }
 
 .clay-tile:has(input:checked) {
-  background: var(--color-bg-raised);
-  box-shadow: inset 0 0 0 1.5px var(--color-border-secondary);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1.5px var(--border);
 }
 
 .clay-tile:has(input:focus-visible) {

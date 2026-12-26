@@ -8,10 +8,10 @@
   gap: 32px;
   box-sizing: border-box;
   padding: 12px 32px 24px;
-  background: var(--color-bg-page);
+  background: var(--surface-base);
   color: var(--color-text);
   font:
-    var(--text-body)/1.5 system-ui,
+    var(--font-size-chat)/1.5 system-ui,
     sans-serif;
 }
 @media (min-width: 761px) {
@@ -19,8 +19,8 @@
     padding-left: calc(32px + var(--opening-sidebar));
     background: linear-gradient(
       90deg,
-      var(--color-bg-sidebar) var(--opening-sidebar),
-      var(--color-bg-page) 0
+      var(--surface-sunken) var(--opening-sidebar),
+      var(--surface-base) 0
     );
   }
 }
@@ -37,7 +37,7 @@
 }
 .opening-chat > section article {
   margin: 0 0 16px;
-  padding: 8px 16px;
+  padding: var(--chat-bubble-padding);
   white-space: pre-wrap;
   box-sizing: border-box;
   border-radius: var(--chat-radius);
@@ -53,8 +53,8 @@
 .opening-chat > div {
   padding: 12px;
   border-radius: 24px;
-  background: var(--color-bg-raised);
-  border: 1px solid var(--color-border-secondary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-composer);
 }
 .opening-chat > div:focus-within {
@@ -81,7 +81,7 @@
   pointer-events: none;
 }
 .opening-chat span[role='status'] {
-  font-size: 13px;
+  font-size: var(--font-size-body);
   color: var(--color-text-tertiary);
   padding: 0 6px;
   line-height: 34px;
@@ -90,7 +90,7 @@
   float: right;
   cursor: pointer;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   border: none;
   background: var(--primary);
   color: var(--primary-foreground);
@@ -107,18 +107,18 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   border-radius: 24px;
   padding: 6px 16px 6px 8px;
-  background: var(--color-bg-raised);
-  border: 1px solid var(--color-border-secondary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-composer);
 }
 .opening-chat > section:before {
   display: block;
   content: '';
-  border-top: 1px solid var(--color-border-secondary);
+  border-top: 1px solid var(--border);
   margin: 25px 0 30px;
 }
 @media (max-width: 760px) {
@@ -142,8 +142,8 @@
 }
 .opening-chat article code {
   border-radius: 6px;
-  background: var(--color-border-secondary);
-  font-size: 14px;
+  background: var(--border);
+  font-size: var(--font-size-body);
   padding: 0 6px;
 }
 .opening-chat > section article:last-child {

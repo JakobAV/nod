@@ -8,7 +8,7 @@ import { usePageData } from '../hooks/use-page-data';
 import { useDateFormat } from '../lib/date-format';
 import { newPlanPrompt, scheduleDate, scheduleLabel } from '../lib/schedules';
 import { schedulesPath } from '../lib/schedule-reconciliation';
-import { CalendarClock, Check, ChevronRight, ListChecks } from '../ui/common-icons';
+import { CalendarDotsIcon, CheckIcon, CaretRightIcon, ListChecksIcon } from '../ui/common-icons';
 import { Loading, Notice } from '../ui/ui';
 import './bot-work.css';
 
@@ -93,7 +93,7 @@ export function WorkRow({
         )}
       </span>
       {end}
-      <ChevronRight size={14} aria-hidden="true" className="work-row-chevron" />
+      <CaretRightIcon size="sm" aria-hidden="true" className="work-row-chevron" />
     </button>
   );
 }
@@ -199,20 +199,20 @@ export function PanelWork({
             {more > 0 && (
               <button type="button" className="work-more" onClick={() => onOpen({ kind: 'tasks' })}>
                 {more} more open
-                <ChevronRight size={14} aria-hidden="true" />
+                <CaretRightIcon size="sm" aria-hidden="true" />
               </button>
             )}
           </div>
         ) : (
           <EmptyCard
-            icon={<ListChecks size={16} />}
+            icon={<ListChecksIcon />}
             title={work.done.length ? 'Nothing running' : 'No tasks yet'}
             text={`Bigger jobs like research or a booking run here while you chat. ${name} asks when it needs you.`}
           />
         )}
         {work.doneToday.length > 0 && (
           <button type="button" className="work-done" onClick={() => onOpen({ kind: 'tasks' })}>
-            <Check size={14} aria-hidden="true" />
+            <CheckIcon size="sm" aria-hidden="true" />
             {work.doneToday.length} done today
           </button>
         )}
@@ -249,13 +249,13 @@ export function PanelWork({
                 onClick={() => onOpen({ kind: 'schedules' })}
               >
                 Show all {allPlans.length}
-                <ChevronRight size={14} aria-hidden="true" />
+                <CaretRightIcon size="sm" aria-hidden="true" />
               </button>
             )}
           </div>
         ) : (
           <EmptyCard
-            icon={<CalendarClock size={16} />}
+            icon={<CalendarDotsIcon />}
             title="Create your first schedule"
             text={`${name} can do something for you every day or week.`}
             onClick={() => onAsk(newPlanPrompt)}
