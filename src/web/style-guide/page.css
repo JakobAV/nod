@@ -249,6 +249,7 @@
 
 .gallery-stage {
   display: flex;
+  gap: 8px;
   align-items: center;
   justify-content: center;
   min-height: 48px;
@@ -260,6 +261,11 @@
 }
 
 .gallery-cell[data-wide] .gallery-stage > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.gallery-stage-fields > :not(.button) {
   flex: 1;
   min-width: 0;
 }
@@ -537,6 +543,14 @@
 
   .gallery-row-label {
     grid-column: 1 / -1;
+  }
+
+  .gallery-matrix {
+    grid-template-columns: auto repeat(3, minmax(max-content, 1fr));
+  }
+
+  .gallery-matrix .gallery-row-label {
+    grid-column: auto;
   }
 }
 

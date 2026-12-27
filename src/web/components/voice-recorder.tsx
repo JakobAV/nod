@@ -1,11 +1,11 @@
 import { Tooltip } from '../ui/tooltip';
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Meter } from '@base-ui/react/meter';
 import type { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import {
-  CheckIcon,
   CircleNotchIcon,
   MicrophoneIcon,
   PauseIcon,
@@ -13,165 +13,94 @@ import {
   TrashIcon,
   XIcon,
 } from '../ui/common-icons';
-import { Button, keepFocusInside, PopoverPositioner, PopoverRoot } from '../ui/ui';
-import { ActionMenuItem, ActionMenuPopup, focusMenuItem, useActionMenu } from '../ui/action-menu';
+import { Button } from '../ui/button';
+import { ActionMenuItem, ActionMenuPopup, ActionMenuRadioItem } from '../ui/action-menu';
 import './audio-player.css';
 import './voice-recorder.css';
 
 export function MicrophonePicker({
   recorder,
   disabled,
-  triggerDisabled,
-  hint,
-  shortcut,
   children,
   setup,
-  setupOpen = false,
+  setupOpen,
   onSetupOpenChange,
 }: {
   recorder: ReturnType<typeof useVoiceRecorder>;
   disabled: boolean;
-  triggerDisabled: boolean;
-  hint: string;
-  shortcut?: string;
   children: ReactNode;
-  setup?: ReactNode;
-  setupOpen?: boolean;
-  onSetupOpenChange?(open: boolean): void;
+  setup: ReactNode;
+  setupOpen: boolean;
+  onSetupOpenChange(open: boolean): void;
 }) {
   const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLSpanElement>(null);
-  const restoreSetupFocus = useRef(true);
-  const awaitSelected = useRef(false);
-  const currentlyDisabled = useRef(disabled);
-  currentlyDisabled.current = disabled;
+  const anchor = useRef<HTMLDivElement>(null);
   const selected = recorder.microphones.find((device) => device.deviceId === recorder.microphoneId);
-  const microphoneAccess = recorder.microphoneAccess;
-  const choices = microphoneAccess
-    ? [
-        { id: '', label: 'System default' },
-        ...recorder.microphones.map((device, index) => ({
-          id: device.deviceId,
-          label: device.label || `Microphone ${index + 1}`,
-        })),
-      ]
-    : [];
-  const recordButton = () => anchor.current?.querySelector('button');
   function changeOpen(value: boolean) {
-    awaitSelected.current = value;
+    if (value && disabled) return;
     setOpen(value);
-    if (value) void recorder.refreshMicrophones();
-    else recorder.cancelMicrophoneDiscovery();
+    if (value) {
+      onSetupOpenChange(false);
+      void recorder.refreshMicrophones();
+    } else recorder.cancelMicrophoneDiscovery();
   }
-  const menu = useActionMenu({
-    open,
-    onOpenChange: changeOpen,
-    control: recordButton,
-    restoreFocus: () => !currentlyDisabled.current,
-    onOpened(popup) {
-      focusMenuItem(
-        popup.querySelector<HTMLElement>(
-          '[aria-checked="true"], [aria-label="Allow microphone access"]',
-        ),
-      );
-      if (microphoneAccess && (!recorder.microphoneId || selected)) awaitSelected.current = false;
-    },
-  });
-  const stopWaiting = () => {
-    awaitSelected.current = false;
-  };
   useEffect(() => {
-    if (disabled) changeOpen(false);
-  }, [disabled]);
-  useEffect(() => {
-    if (setupOpen) changeOpen(false);
-  }, [setupOpen]);
-  useEffect(() => {
-    if (!triggerDisabled && document.activeElement === anchor.current)
-      anchor.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-  }, [triggerDisabled]);
-  useEffect(() => {
-    const popup = menu.popup.ref.current;
-    if (
-      !open ||
-      !awaitSelected.current ||
-      !microphoneAccess ||
-      (recorder.microphoneId && !selected) ||
-      !popup ||
-      (!popup.contains(document.activeElement) && document.activeElement !== document.body)
-    )
-      return;
-    awaitSelected.current = false;
-    focusMenuItem(popup.querySelector<HTMLElement>('[aria-checked="true"]'));
-  }, [open, recorder.microphoneId, selected?.deviceId, microphoneAccess]);
-  useEffect(() => () => recorder.cancelMicrophoneDiscovery(), []);
+    if (disabled || setupOpen) changeOpen(false);
+  }, [disabled, setupOpen]);
   return (
     <>
-      <Tooltip content={hint} shortcut={shortcut} disabled={open || setupOpen}>
-        <span
+      <ContextMenu.Root open={open} onOpenChange={changeOpen} disabled={disabled}>
+        <ContextMenu.Trigger
           ref={anchor}
-          className="composer-microphone tooltip-disabled-trigger"
-          tabIndex={triggerDisabled ? 0 : undefined}
-          aria-label={triggerDisabled ? hint : undefined}
-          onContextMenu={(event) => {
-            if (disabled) return;
-            event.preventDefault();
-            onSetupOpenChange?.(false);
-            changeOpen(true);
-          }}
+          className="composer-microphone"
           onKeyDown={(event) => {
             if (
-              !disabled &&
-              (event.key === 'ContextMenu' ||
-                (event.shiftKey && event.key === 'F10') ||
-                (event.altKey && event.key === 'ArrowDown'))
+              event.key === 'ContextMenu' ||
+              (event.shiftKey && event.key === 'F10') ||
+              (event.altKey && event.key === 'ArrowDown')
             ) {
               event.preventDefault();
-              onSetupOpenChange?.(false);
               changeOpen(true);
             }
           }}
         >
           {children}
-        </span>
-      </Tooltip>
-      <Menu.Root {...menu.root}>
+        </ContextMenu.Trigger>
         <ActionMenuPopup
-          menu={menu}
           label="Microphone"
           className="microphone-picker"
           anchor={anchor}
           side="top"
           data-analytics-private
-          onKeyDown={stopWaiting}
-          onPointerDownCapture={stopWaiting}
-          onWheelCapture={stopWaiting}
         >
           <p className="microphone-picker-heading">Microphone</p>
-          {choices.map((choice) => (
-            <ActionMenuItem
-              key={choice.id}
-              aria-label={choice.label}
-              checked={choice.id === (selected?.deviceId ?? '')}
-              onClick={() => {
-                recorder.selectMicrophone(choice.id);
-                changeOpen(false);
-              }}
+          {recorder.microphoneAccess ? (
+            <Menu.RadioGroup
+              value={selected?.deviceId ?? ''}
+              onValueChange={recorder.selectMicrophone}
             >
-              <span>{choice.label}</span>
-              {choice.id === (selected?.deviceId ?? '') && (
-                <CheckIcon size="sm" aria-hidden="true" />
-              )}
-            </ActionMenuItem>
-          ))}
-          {!microphoneAccess && (
+              <ActionMenuRadioItem value="" aria-label="System default">
+                <span>System default</span>
+              </ActionMenuRadioItem>
+              {recorder.microphones.map((device, index) => {
+                const label = device.label || `Microphone ${index + 1}`;
+                return (
+                  <ActionMenuRadioItem
+                    key={device.deviceId}
+                    value={device.deviceId}
+                    aria-label={label}
+                  >
+                    <span>{label}</span>
+                  </ActionMenuRadioItem>
+                );
+              })}
+            </Menu.RadioGroup>
+          ) : (
             <ActionMenuItem
               aria-label="Allow microphone access"
-              aria-disabled={recorder.discovering}
-              onClick={() => {
-                awaitSelected.current = true;
-                void recorder.discoverMicrophones();
-              }}
+              closeOnClick={false}
+              disabled={recorder.discovering}
+              onClick={() => void recorder.discoverMicrophones()}
             >
               {recorder.discovering ? (
                 <CircleNotchIcon size="sm" className="spin" />
@@ -183,18 +112,10 @@ export function MicrophonePicker({
           )}
           {recorder.microphoneFailure && <p role="alert">{recorder.microphoneFailure}</p>}
         </ActionMenuPopup>
-      </Menu.Root>
-      <PopoverRoot
-        open={setupOpen}
-        onOpenChange={(value, details) => {
-          if (!value && (details.reason === 'outside-press' || details.reason === 'focus-out'))
-            restoreSetupFocus.current = false;
-          onSetupOpenChange?.(value);
-        }}
-      >
+      </ContextMenu.Root>
+      <Popover.Root open={setupOpen} onOpenChange={onSetupOpenChange}>
         <Popover.Portal>
-          <PopoverPositioner
-            className="microphone-setup-positioner"
+          <Popover.Positioner
             anchor={anchor}
             align="end"
             side="top"
@@ -205,22 +126,12 @@ export function MicrophonePicker({
               className="microphone-setup"
               data-analytics-private
               aria-label="Audio messages"
-              initialFocus={() => {
-                restoreSetupFocus.current = true;
-                return true;
-              }}
-              finalFocus={() =>
-                restoreSetupFocus.current && !currentlyDisabled.current
-                  ? (recordButton() ?? false)
-                  : false
-              }
-              onKeyDown={keepFocusInside}
             >
               {setup}
             </Popover.Popup>
-          </PopoverPositioner>
+          </Popover.Positioner>
         </Popover.Portal>
-      </PopoverRoot>
+      </Popover.Root>
     </>
   );
 }
@@ -459,7 +370,7 @@ export function VoiceRecorder({
             ref={discardButton}
             type="button"
             variant="ghost"
-            size="icon"
+            square
             aria-label={
               preparing
                 ? 'Cancel sending'
@@ -490,7 +401,7 @@ export function VoiceSetup({ error, onRetry }: { error: string; onRetry(): void 
   return (
     <div className="voice-setup">
       <p role="alert">{error}</p>
-      <Button type="button" size="sm" onClick={onRetry}>
+      <Button type="button" onClick={onRetry}>
         Try again
       </Button>
     </div>

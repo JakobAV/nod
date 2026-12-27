@@ -25,7 +25,9 @@ import { pageDataCache } from '../lib/page-data-cache';
 import { api } from '../lib/api';
 import { NewPlan, PlanToast, ScheduleTask } from '../components/plan-controls';
 import { TaskNeedsYou } from '../components/task-reply';
-import { Button, Loading, Notice } from '../ui/ui';
+import { Button, ButtonLink } from '../ui/button';
+import { Loading } from '../ui/loading';
+import { Notice } from '../ui/notice';
 import { MessageText } from '../components/message';
 import { focusMessage, botPath } from '../lib/bots';
 import { usePageData } from '../hooks/use-page-data';
@@ -304,14 +306,13 @@ export function TaskCard({
             )}
             <div className="task-preview-actions">
               {task.delegation && task.botId && (
-                <Button variant="ghost" size="sm" render={<a href={botPath(task.botId)} />}>
+                <ButtonLink variant="ghost" href={botPath(task.botId)}>
                   Open {task.delegation.name} →
-                </Button>
+                </ButtonLink>
               )}
               {handoffMessage ? (
                 <Button
                   variant="ghost"
-                  size="sm"
                   onClick={() => {
                     captureAnalytics('task_action', { action: 'open_browser' });
                     focusMessage(handoffMessage, task.botId ?? undefined);
@@ -324,7 +325,6 @@ export function TaskCard({
                 startMessage && (
                   <Button
                     variant="ghost"
-                    size="sm"
                     onClick={() => {
                       captureAnalytics('task_action', { action: 'show_in_chat' });
                       focusMessage(
@@ -342,7 +342,6 @@ export function TaskCard({
               )}
               <Button
                 variant="ghost"
-                size="sm"
                 aria-expanded={showActivity}
                 onClick={() => {
                   if (!showActivity) captureAnalytics('task_action', { action: 'show_activity' });
@@ -353,7 +352,6 @@ export function TaskCard({
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
                 aria-expanded={showCommands}
                 onClick={() => {
                   if (!showCommands) captureAnalytics('task_action', { action: 'show_commands' });
@@ -365,7 +363,6 @@ export function TaskCard({
               {!closed(task) && (
                 <Button
                   variant="ghost"
-                  size="sm"
                   disabled={stopping}
                   onClick={async () => {
                     captureAnalytics('task_action', { action: 'stop' });
@@ -409,7 +406,7 @@ function LoadError({
   return (
     <Notice>
       Could not load {what}. {error}{' '}
-      <Button variant="ghost" size="sm" disabled={refreshing} onClick={() => void retry()}>
+      <Button variant="ghost" disabled={refreshing} onClick={() => void retry()}>
         {refreshing ? 'Retrying…' : 'Try again'}
       </Button>
     </Notice>
@@ -461,7 +458,7 @@ export function Scheduled({
       <PlanToast />
       <header className="page-heading secondary-heading">
         <div className="secondary-heading-actions">
-          <Button variant="ghost" size="sm" onClick={() => onAsk('Show my rules')}>
+          <Button variant="ghost" onClick={() => onAsk('Show my rules')}>
             Rules
           </Button>
           {!empty && <NewPlan onAsk={onAsk} />}

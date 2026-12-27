@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OnboardingStep } from '../../../../shared/onboarding';
 import { OnboardingFrame } from '../frame';
-import { Button, Notice } from '../../../ui/ui';
+import { Button } from '../../../ui/button';
+import { Notice } from '../../../ui/notice';
 import { analyticsForCurrentSession } from '../../../lib/analytics';
 import { errorMessage } from '../../../lib/api';
 import { desktopSetup, completeDesktopPreferences } from '../../../lib/desktop';

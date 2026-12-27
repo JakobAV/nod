@@ -11,10 +11,13 @@ import '../ui/search-picker.css';
 import '../ui/action-menu.css';
 import '../ui/tooltip.css';
 import { StyleGuide } from './page';
+import { TooltipProvider } from '../ui/tooltip';
 
 initializeFocusVisibility();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <StyleGuide />
+    <TooltipProvider>
+      <StyleGuide />
+    </TooltipProvider>
   </StrictMode>,
 );

@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { Button, Loading, Notice, Skeleton, Toggle, ToggleGroup } from '../ui/ui';
+import { Button, ButtonLink } from '../ui/button';
+import { Loading, Skeleton } from '../ui/loading';
+import { Notice } from '../ui/notice';
+import { Toggle } from '@base-ui/react/toggle';
+import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { ChoiceBadge } from '../components/choice';
 import { TaskMark } from '../components/task-mark';
 import { StatusIcon, statusLabels } from '../components/turn-status';
@@ -88,7 +92,7 @@ export function FeedbackPage() {
   const [notices, setNotices] = useState(true);
   return (
     <>
-      <Section id="notices" source="controls.tsx">
+      <Section id="notices" source="notice.tsx">
         <div className="gallery-stack">
           <Notice kind="error">Gmail refused the request: 403 insufficient permissions.</Notice>
           <Notice kind="info">Nod checks back every morning at 9:00.</Notice>
@@ -98,7 +102,7 @@ export function FeedbackPage() {
               Dismissible notice. Dismiss it to see it go.
             </Notice>
           ) : (
-            <Button variant="outline" size="sm" onClick={() => setNotices(true)}>
+            <Button variant="outline" onClick={() => setNotices(true)}>
               Show dismissible notice again
             </Button>
           )}
@@ -142,13 +146,11 @@ export function FeedbackPage() {
                 <p role="alert">The download server returned 503 Service Unavailable.</p>
                 <p>You can keep using Nod.</p>
                 <div className="desktop-update-toast-actions">
-                  <Button type="button" size="sm">
-                    Try again
-                  </Button>
-                  <Button variant="outline" size="sm" render={<a href="#desktop-toast" />}>
+                  <Button type="button">Try again</Button>
+                  <ButtonLink variant="outline" href="#desktop-toast">
                     Download Nod
-                  </Button>
-                  <Button type="button" variant="ghost" size="sm">
+                  </ButtonLink>
+                  <Button type="button" variant="ghost">
                     Dismiss
                   </Button>
                 </div>
@@ -161,7 +163,7 @@ export function FeedbackPage() {
                 <strong>Using your Chrome</strong>
                 <p>docs.n8n.io · Default</p>
                 <div className="desktop-update-toast-actions">
-                  <Button type="button" size="sm" variant="secondary">
+                  <Button type="button" variant="secondary">
                     Stop
                   </Button>
                 </div>
@@ -216,7 +218,7 @@ export function FeedbackPage() {
         </Grid>
       </Section>
 
-      <Section id="loading" source="ui.tsx">
+      <Section id="loading" source="loading.tsx">
         <Grid>
           <Cell label="Loading" wide>
             <Loading />

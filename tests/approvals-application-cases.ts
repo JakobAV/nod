@@ -351,7 +351,7 @@ export const approvalCases = inParts(
           task === 'review' &&
           sendReview &&
           'action' in input &&
-          Object(input.action).name === 'GMAIL_SEND_EMAIL'
+          ['GMAIL_SEND_EMAIL', 'GMAIL_CREATE_EMAIL_DRAFT'].includes(Object(input.action).name)
         )
           return sendReview(responseSchema);
         if (task === 'review' && 'reply' in input) {
@@ -3067,54 +3067,149 @@ export const approvalCases = inParts(
               },
             );
 
-            await t.test('a refused scheduled write is sent once and never retried', async () => {
-              appRefusal = { status: 503, code: 'security_service_unavailable' };
-              const cited: string[] = [];
-              sendReview = (schema) => {
-                const source = z
-                  .object({
-                    properties: z.object({
-                      source: z.object({
-                        anyOf: z.tuple([z.object({ enum: z.array(z.string()) })], z.unknown()),
+            await t.test(
+              'a scheduled email is sent again once only when the service refused it before forwarding',
+              async (t) => {
+                const scheduledSource = (schema: unknown) => {
+                  const source = z
+                    .object({
+                      properties: z.object({
+                        source: z.object({
+                          anyOf: z.tuple([z.object({ enum: z.array(z.string()) })], z.unknown()),
+                        }),
                       }),
-                    }),
-                  })
-                  .parse(schema)
-                  .properties.source.anyOf[0].enum.find((entry) => entry !== 'read');
-                if (source) cited.push(source);
-                return { run: Boolean(source), source: source ?? null, rule: false };
-              };
-              const before = executedApps.filter((action) => action === 'GMAIL_SEND_EMAIL').length;
-              const writes = integrationFixture.writes.length;
-              const prompt = `Synthetic retry write ${randomUUID()}`;
-              plans.set(prompt, {
-                tool: 'apps',
-                action: 'GMAIL_SEND_EMAIL',
-                args: {
-                  recipient_email: 'retry-write@example.test',
-                  subject: 'Synthetic scheduled summary',
-                  body: 'Synthetic scheduled body.',
-                },
-              });
-              try {
-                const turn = await enqueueTurn(prompt, {
-                  source: 'task',
-                  parentTurnId: parent,
-                  background: true,
-                });
-                await waitFor(turn, 'succeeded|failed');
-                await delay(200);
-                assert.equal(
-                  executedApps.filter((action) => action === 'GMAIL_SEND_EMAIL').length,
-                  before + 1,
-                );
-                assert.equal(integrationFixture.writes.length, writes);
-                assert.equal(cited.length, 1);
-              } finally {
-                sendReview = undefined;
-                appRefusal = undefined;
-              }
-            });
+                    })
+                    .parse(schema)
+                    .properties.source.anyOf[0].enum.find((entry) => entry !== 'read');
+                  return { run: Boolean(source), source: source ?? null, rule: false };
+                };
+                const refused = { status: 503, code: 'security_service_unavailable' };
+                const cases: Array<{
+                  name: string;
+                  refusal: NonNullable<typeof appRefusal>;
+                  recovers?: boolean;
+                  stops?: boolean;
+                  action?: string;
+                  attempts: number;
+                  status: string;
+                  error?: RegExp;
+                }> = [
+                  {
+                    name: 'refused once',
+                    refusal: refused,
+                    recovers: true,
+                    attempts: 2,
+                    status: 'succeeded',
+                  },
+                  {
+                    name: 'limited once',
+                    refusal: { status: 429 },
+                    recovers: true,
+                    attempts: 2,
+                    status: 'succeeded',
+                  },
+                  {
+                    name: 'limited twice',
+                    refusal: { status: 429 },
+                    attempts: 2,
+                    status: 'failed',
+                    error: /The email was not sent\..*HTTP 429/,
+                  },
+                  {
+                    name: 'refused twice',
+                    refusal: refused,
+                    attempts: 2,
+                    status: 'failed',
+                    error: /The email was not sent\..*security_service_unavailable.*HTTP 503/,
+                  },
+                  {
+                    name: 'stopped while waiting',
+                    refusal: refused,
+                    stops: true,
+                    attempts: 1,
+                    status: 'cancelled',
+                  },
+                  ...[
+                    { status: 503, code: 'provider_unavailable' },
+                    { status: 503, code: 'service_unavailable' },
+                    { status: 502 },
+                    { status: 409, code: 'request_already_used' },
+                    { reason: 'timeout' },
+                  ].map((refusal) => ({
+                    name: `unclear ${JSON.stringify(refusal)}`,
+                    refusal,
+                    attempts: 1,
+                    status: 'failed',
+                    error: /The email may have reached its recipient/,
+                  })),
+                  {
+                    name: 'rejected for good',
+                    refusal: { status: 403 },
+                    attempts: 1,
+                    status: 'failed',
+                    error: /The email was not sent\..*HTTP 403/,
+                  },
+                  {
+                    name: 'another write',
+                    refusal: refused,
+                    action: 'GMAIL_CREATE_EMAIL_DRAFT',
+                    attempts: 1,
+                    status: 'failed',
+                    error: /^The app request failed: security_service_unavailable/,
+                  },
+                ];
+                for (const item of cases)
+                  await t.test(item.name, async () => {
+                    const action = item.action ?? 'GMAIL_SEND_EMAIL';
+                    const priorResult = appResult;
+                    appResult = undefined;
+                    appRefusal = item.refusal;
+                    sendReview = scheduledSource;
+                    scheduledReadRetryDelay = () => (item.stops ? 5_000 : 60);
+                    const attempts = () => executedApps.filter((value) => value === action).length;
+                    const before = attempts();
+                    const writes = integrationFixture.writes.length;
+                    const prompt = `Synthetic scheduled email ${randomUUID()}`;
+                    plans.set(prompt, {
+                      tool: 'apps',
+                      action,
+                      args: {
+                        recipient_email: `${randomUUID()}@example.test`,
+                        subject: 'Synthetic scheduled summary',
+                        body: 'Synthetic scheduled body.',
+                      },
+                    });
+                    try {
+                      const turn = await enqueueTurn(prompt, {
+                        source: 'task',
+                        parentTurnId: parent,
+                        background: true,
+                      });
+                      for (let count = 0; count < 300 && attempts() === before; count++)
+                        await delay(10);
+                      if (item.recovers) appRefusal = undefined;
+                      if (item.stops)
+                        assert.equal((await request('POST', '/api/thread/stop')).statusCode, 200);
+                      await waitFor(turn, item.status);
+                      await delay(100);
+                      assert.equal(attempts(), before + item.attempts);
+                      assert.equal(
+                        integrationFixture.writes.length,
+                        writes + (item.recovers ? 1 : 0),
+                      );
+                      const { error } = (
+                        await pool.query('SELECT error FROM turns WHERE id=$1', [turn])
+                      ).rows[0];
+                      if (item.error) assert.match(error, item.error);
+                    } finally {
+                      appResult = priorResult;
+                      sendReview = undefined;
+                      appRefusal = undefined;
+                      scheduledReadRetryDelay = () => 30;
+                    }
+                  });
+              },
+            );
 
             await t.test('Stop during the wait aborts without retrying', async () => {
               appRefusal = { status: 503, code: 'security_service_unavailable' };

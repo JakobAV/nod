@@ -1,0 +1,30 @@
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.filter-chip {
+  height: var(--size-control);
+  padding: 0 var(--size-control-padding);
+  border-radius: 999px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-control);
+  font-weight: 500;
+  transition:
+    background-color 120ms var(--ease-enter),
+    color 120ms var(--ease-enter);
+}
+.filter-chip:hover {
+  color: var(--color-text);
+}
+.filter-chip[data-pressed] {
+  background: var(--fill-selected);
+  color: var(--color-text);
+}
+.filter-chips-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--border);
+}

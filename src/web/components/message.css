@@ -83,8 +83,8 @@
 .chat-page .message-trigger {
   display: grid;
   place-items: center;
-  width: var(--chat-action-size);
-  height: var(--chat-action-size);
+  width: var(--size-control);
+  height: var(--size-control);
   padding: 0;
   border: 0;
   border-radius: var(--radius-full);
@@ -94,11 +94,6 @@
   transition:
     background 110ms,
     color 110ms;
-}
-
-.chat-page .message-actions .message-trigger {
-  width: var(--message-action-size);
-  height: var(--message-action-size);
 }
 
 .chat-page .message-row:hover .message-actions,
@@ -351,9 +346,6 @@ button.message-work:is(:hover, :focus-visible) {
 .message-text a.bot-mention:hover,
 .delegated-speaker:hover {
   text-decoration: underline;
-}
-.chat-emoji-positioner {
-  z-index: 100;
 }
 .chat-emoji-popover {
   display: flex;

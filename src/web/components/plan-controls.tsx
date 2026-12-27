@@ -2,17 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Toast } from '@base-ui/react/toast';
 import { CircleNotchIcon, PencilSimpleIcon, PlusIcon } from '../ui/icons';
 import type { PhoneOffer, Schedule } from '../../shared/contracts';
-import { Checkbox, Switch } from '../ui/check-controls';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-  Field,
-  Input,
-  Notice,
-} from '../ui/ui';
+import { Checkbox } from '../ui/checkbox';
+import { Switch } from '../ui/switch';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../ui/dialog';
+import { Field } from '../ui/field';
+import { Input, Textarea } from '../ui/input';
+import { Notice } from '../ui/notice';
 import { PhoneOfferCard } from './phone-offer';
 import { SearchPicker, type PickerOption } from '../ui/search-picker';
 import { TimeZonePicker } from '../ui/time-zone-picker';
@@ -80,7 +76,6 @@ function PlanToasts() {
         {toast.data?.undo && (
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => {
               showToast(null);
               toast.data?.undo?.();
@@ -106,9 +101,11 @@ export function PlanToast() {
   useEffect(() => () => showToast(null), []);
   return (
     <Toast.Provider toastManager={planToasts}>
-      <Toast.Viewport className="plan-toast">
-        <PlanToasts />
-      </Toast.Viewport>
+      <Toast.Portal>
+        <Toast.Viewport className="plan-toast">
+          <PlanToasts />
+        </Toast.Viewport>
+      </Toast.Portal>
     </Toast.Provider>
   );
 }
@@ -258,18 +255,7 @@ function SchedulePicker({
       <span className="field-label" id={id}>
         {label}
       </span>
-      <SearchPicker
-        {...props}
-        labelledBy={id}
-        labels={{
-          choose: `Choose ${label.toLowerCase()}`,
-          search: `Search ${label.toLowerCase()}`,
-          placeholder: 'Search options',
-          clear: 'Clear search',
-          list: label,
-          empty: 'No options found.',
-        }}
-      />
+      <SearchPicker {...props} labelledBy={id} noun="options" />
     </div>
   );
 }
@@ -280,21 +266,11 @@ export function PauseSwitch({ schedule, change }: { schedule: Schedule; change: 
       {change.busy && <CircleNotchIcon className="spin" aria-label="Saving" />}
       {change.uncertain && (
         <>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={change.busy}
-            onClick={() => void change.check()}
-          >
+          <Button variant="ghost" disabled={change.busy} onClick={() => void change.check()}>
             Check status
           </Button>
           {change.retryable && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={change.busy}
-              onClick={() => void change.retry()}
-            >
+            <Button variant="outline" disabled={change.busy} onClick={() => void change.retry()}>
               Try again
             </Button>
           )}
@@ -338,7 +314,6 @@ export function ScheduleEditor({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             disabled={change.busy}
             aria-label={`Edit schedule ${schedule.title}`}
           />
@@ -502,8 +477,7 @@ function ScheduleEditorForm({
           />
         </Field>
         <Field label="What Nod should do">
-          <textarea
-            className="input"
+          <Textarea
             rows={4}
             value={draft.prompt}
             required
@@ -643,7 +617,6 @@ function ScheduleEditorForm({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   disabled={change.busy}
                   onClick={() =>
                     void change.check().then((result) => {
@@ -658,7 +631,6 @@ function ScheduleEditorForm({
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     disabled={change.busy}
                     onClick={() =>
                       void change.retry().then((result) => {
@@ -804,8 +776,7 @@ function TaskScheduleForm({
             />
           </Field>
           <Field label="Instructions for each run">
-            <textarea
-              className="input"
+            <Textarea
               rows={5}
               value={draft.prompt}
               disabled={busy}
@@ -888,26 +859,20 @@ function TaskScheduleForm({
         <Notice>
           {error}
           {!draft && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setAttempt((value) => value + 1)}
-            >
+            <Button type="button" variant="ghost" onClick={() => setAttempt((value) => value + 1)}>
               Try again
             </Button>
           )}
         </Notice>
       )}
       <div className="schedule-timing-actions">
-        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onClose}>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
         {uncertain && (
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={() => {
               void pageDataCache.refresh('/api/schedules', true);
               onClose();
@@ -918,7 +883,7 @@ function TaskScheduleForm({
           </Button>
         )}
         {draft && (
-          <Button type="submit" size="sm" disabled={busy || !valid}>
+          <Button type="submit" disabled={busy || !valid}>
             {busy ? 'Creating…' : 'Create schedule'}
           </Button>
         )}
@@ -941,7 +906,7 @@ export function ScheduleTask({ taskId, onCreated }: { taskId: string; onCreated?
     />
   ) : (
     <div className="saved-plan-footer">
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
         Schedule task
       </Button>
     </div>
@@ -950,7 +915,7 @@ export function ScheduleTask({ taskId, onCreated }: { taskId: string; onCreated?
 
 export function NewPlan({ onAsk }: { onAsk(text: string): void }) {
   return (
-    <Button size="sm" onClick={() => onAsk(newPlanPrompt)}>
+    <Button onClick={() => onAsk(newPlanPrompt)}>
       <PlusIcon aria-hidden="true" />
       New schedule
     </Button>

@@ -9,7 +9,8 @@ import {
   AirplaneTiltIcon,
 } from '../ui/icons';
 import { Tooltip } from '../ui/tooltip';
-import { Toggle, ToggleGroup } from '../ui/ui';
+import { Toggle } from '@base-ui/react/toggle';
+import { ToggleGroup } from '@base-ui/react/toggle-group';
 import './presentation-travel.css';
 
 type FlightsVisual = Extract<Presentation, { type: 'flights' }>;
@@ -333,7 +334,7 @@ export function Flights({ visual, action }: { visual: FlightsVisual; action?: Re
                       ))}
                     {flight.url && (
                       <a
-                        className="flight-source-link"
+                        className="text-link flight-source-link"
                         href={flight.url}
                         target="_blank"
                         rel="noopener noreferrer"

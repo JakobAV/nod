@@ -220,43 +220,8 @@
   }
 }
 
-.artifact-segmented {
-  display: inline-flex;
+.artifact-drawer-actions .segmented-control {
   margin-right: 8px;
-  padding: 2px;
-  border-radius: var(--radius-full);
-  background: var(--fill);
-}
-
-.artifact-segmented button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font: inherit;
-  font-size: var(--font-size-body);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.artifact-segmented button:hover {
-  color: var(--color-text);
-}
-
-.artifact-segmented button[data-pressed] {
-  background: var(--segment-selected);
-  color: var(--color-text);
-  box-shadow: var(--shadow-sm);
-}
-
-.artifact-segmented button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
 }
 
 .artifact-drawer-body {

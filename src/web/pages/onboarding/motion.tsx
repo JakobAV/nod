@@ -4,7 +4,7 @@ import { ClayAvatar } from '../../components/clay-avatar';
 import { prefersReducedMotion } from '../../ui/motion';
 import { useClayAvailable } from '../../lib/clay-avatar';
 import { defaultNodClayAvatar } from '../../../shared/clay-avatar';
-import { Button } from '../../ui/ui';
+import { Button } from '../../ui/button';
 import { clsx as cn } from 'clsx';
 
 export type RevealStep = { wait?: number; typing?: number };

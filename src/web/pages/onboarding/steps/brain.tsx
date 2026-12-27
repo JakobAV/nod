@@ -24,7 +24,10 @@ import {
   modelSource,
   usesServerAddress,
 } from '../../../../shared/models';
-import { Button, Input, Notice, SearchField } from '../../../ui/ui';
+import { Button } from '../../../ui/button';
+import { Input } from '../../../ui/input';
+import { Notice } from '../../../ui/notice';
+import { SearchField } from '../../../ui/search-field';
 import {
   CloudKeyFields,
   ModelKeyHelp,
@@ -284,7 +287,6 @@ function Waiting({ c }: { c: Connect }) {
       </p>
       <Button
         variant="ghost"
-        size="sm"
         disabled={c.locked}
         onClick={() => void c.flow.cancel().then((done) => done && setCallback(''))}
       >
@@ -294,7 +296,7 @@ function Waiting({ c }: { c: Connect }) {
         <details className="ob-brain-fallback">
           <summary>Sign-in page didn’t open?</summary>
           <p>
-            <button type="button" className="ob-link" onClick={c.flow.reopen}>
+            <button type="button" className="text-link" onClick={c.flow.reopen}>
               Open it again
             </button>{' '}
             or paste the address your browser ended up on.
@@ -516,7 +518,7 @@ function SignInFirst({ c, provider }: { c: Connect; provider: SignInProvider }) 
       ) : (
         <button
           type="button"
-          className="ob-link ob-brain-quiet"
+          className="text-link ob-brain-quiet"
           onClick={() => {
             c.clearError();
             setKey(true);
@@ -668,7 +670,7 @@ function Connected({ c, onReconnect }: { c: Connect; onReconnect: () => void }) 
         );
       })()}
       <Alternative c={c} source={source} />
-      <button type="button" className="ob-link ob-brain-another" onClick={c.addAnother}>
+      <button type="button" className="text-link ob-brain-another" onClick={c.addAnother}>
         Use a different provider
       </button>
     </div>
@@ -754,7 +756,7 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
     <>
       {expanded && (
         <SearchField
-          inputRef={searchInput}
+          ref={searchInput}
           placeholder="Search providers"
           aria-label="Search providers"
           value={search}
@@ -854,7 +856,6 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
             <span data-analytics-private>{c.models.error}</span>{' '}
             <Button
               variant="ghost"
-              size="sm"
               disabled={c.models.refreshing}
               onClick={() => {
                 c.models.setError('');

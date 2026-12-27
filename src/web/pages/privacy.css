@@ -74,11 +74,6 @@
 .privacy-content li + li {
   margin-top: 4px;
 }
-.privacy-content a {
-  color: var(--color-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .privacy-content blockquote {
   margin: 16px 0;
   padding-left: 16px;

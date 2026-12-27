@@ -9,7 +9,7 @@ import { ConnectRow, SignInActions, signInIssue } from '../../../components/conn
 import { ServiceLogo } from '../../../components/service-logo';
 import { AppAccountManager } from '../../../components/app-account-manager';
 import { Rise } from '../../../ui/motion';
-import { Button } from '../../../ui/ui';
+import { Button } from '../../../ui/button';
 import { usePageData } from '../../../hooks/use-page-data';
 import { useAppSignIn } from '../../../hooks/use-app-sign-in';
 import { api, errorMessage } from '../../../lib/api';
@@ -248,7 +248,6 @@ export function PersonalConnection({
                   ) : account ? (
                     <Button
                       variant="ghost"
-                      size="sm"
                       className="ob-personal-manage"
                       aria-label={`Manage ${name} accounts`}
                       disabled={Boolean(pending || recovering)}
@@ -264,7 +263,6 @@ export function PersonalConnection({
                   ) : (
                     <Button
                       variant="secondary"
-                      size="sm"
                       disabled={!canConnect(slug) || Boolean(pending)}
                       onClick={() => connect(slug)}
                     >
@@ -291,7 +289,6 @@ export function PersonalConnection({
                     <p>Disconnection wasn’t confirmed.</p>
                     <Button
                       variant="ghost"
-                      size="sm"
                       disabled={Boolean(recovering || pending || !connection.connectionId)}
                       onClick={() => void retryDisconnection(connection)}
                     >
@@ -307,7 +304,7 @@ export function PersonalConnection({
         {unavailable && (
           <div className="ob-personal-retry">
             <p className="ob-personal-muted">{unavailable}</p>
-            <Button variant="ghost" size="sm" disabled={reloading} onClick={() => void reload()}>
+            <Button variant="ghost" disabled={reloading} onClick={() => void reload()}>
               Try again
             </Button>
           </div>

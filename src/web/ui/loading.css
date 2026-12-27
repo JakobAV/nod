@@ -1,0 +1,93 @@
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+  padding: 32px;
+}
+.skeleton {
+  position: relative;
+  display: block;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--color-bg-subtle);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--color-bg-subtle), var(--color-text) 7%) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: startup-sheen 1.9s linear infinite;
+}
+.skeleton-lines {
+  flex: 1;
+  max-width: min(90%, 86ch);
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+}
+.loading {
+  animation: startup-fade 0.24s ease-out 0.4s backwards;
+}
+.loading-ghost {
+  display: none;
+}
+.loading-label {
+  display: contents;
+}
+.secondary-page .loading {
+  display: block;
+  padding: 0;
+}
+.secondary-page .loading-ghost {
+  display: block;
+  border-top: 1px solid var(--border);
+}
+.secondary-page .loading-label {
+  position: absolute;
+  display: block;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.loading-ghost .skeleton-lines {
+  padding-top: 0;
+  gap: 8px;
+}
+.ghost-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--control-radius);
+}
+.apps-page .loading-ghost {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 0;
+}
+.apps-page .loading-ghost .resource-row {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+}
+.apps-page .loading-ghost .ghost-icon {
+  width: 28px;
+  height: 28px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after,
+  .loading {
+    animation: none;
+  }
+}

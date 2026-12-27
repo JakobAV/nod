@@ -422,8 +422,6 @@
   margin-left: auto;
   width: auto;
   max-width: 65%;
-  min-height: 32px;
-  height: 32px;
   field-sizing: content;
   padding: 0 20px 0 0;
   border-color: transparent;
@@ -482,69 +480,30 @@
     color: var(--color-text);
   }
 }
-.bot-context {
-  position: fixed;
-  z-index: 300;
-  display: flex;
-  flex-direction: column;
-  min-width: 180px;
-  max-width: 280px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-menu);
-  animation: bot-menu-in 140ms var(--ease-enter);
-}
-.bot-context > button {
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-body);
-  text-align: left;
-  cursor: pointer;
-}
-.bot-context > button:hover,
-.bot-context > button:focus-visible {
-  background: var(--fill-hover);
-  outline: none;
-}
-.bot-context > button.danger {
-  color: var(--error);
-}
-.bot-context > button.danger:hover {
-  background: var(--error-soft);
-}
 .bot-toast {
-  pointer-events: none;
   position: fixed;
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   left: 50%;
-  z-index: 400;
+  z-index: 1;
+  max-width: calc(100vw - 32px);
   padding: 10px 16px;
   border-radius: 12px;
   background: var(--color-bg-inverse);
   box-shadow: var(--shadow-menu);
   color: var(--color-text-inverse);
   font-size: var(--font-size-body);
-  opacity: 0;
-  transform: translate(-50%, 100%);
+  transform: translate(-50%, 0);
   transition:
     opacity 400ms ease,
     transform 400ms ease;
 }
-.bot-toast[data-open] {
-  opacity: 1;
-  transform: translate(-50%, 0);
+.bot-toast:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  transform: translate(-50%, 100%);
 }
-@starting-style {
-  .bot-toast[data-open] {
-    opacity: 0;
-    transform: translate(-50%, 100%);
-  }
+.bot-toast:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 .secondary-heading:empty {
   display: none;
@@ -668,8 +627,7 @@
 @media (prefers-reduced-motion: reduce) {
   .bot-dot,
   .bot-fresh .bot-item,
-  .panel-row-body,
-  .bot-context {
+  .panel-row-body {
     animation: none;
   }
   .bot-panel {
@@ -684,7 +642,7 @@
     transform: none;
   }
   .bot-toast,
-  .bot-toast[data-open] {
+  .bot-toast:is([data-starting-style], [data-ending-style]) {
     transform: translate(-50%, 0);
     transition: opacity 200ms ease;
   }
@@ -881,8 +839,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 6px 14px;
+  min-height: var(--size-control);
+  padding: 0 var(--size-control-padding);
   border: 0;
   border-radius: var(--radius-full);
   background: var(--accent-soft);

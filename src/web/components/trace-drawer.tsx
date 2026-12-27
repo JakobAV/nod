@@ -2,8 +2,10 @@ import { trackResize } from '../lib/track-resize';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, errorMessage } from '../lib/api';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
-import { Tabs } from '../ui/tabs';
-import { Button, Loading, SearchField } from '../ui/ui';
+import { Tabs, TabsList, TabsPanel } from '../ui/tabs';
+import { Button } from '../ui/button';
+import { Loading } from '../ui/loading';
+import { SearchField } from '../ui/search-field';
 import Select from '../ui/select';
 import {
   CheckIcon,
@@ -129,7 +131,7 @@ function Copyable({ text, label }: { text: string; label: string }) {
   return (
     <Button
       variant="ghost"
-      size="icon"
+      square
       aria-label={copied ? 'Copied' : label}
       title={copied ? 'Copied' : label}
       onClick={() =>
@@ -558,7 +560,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
             Call {shown.calls.indexOf(selected) + 1} · {callLabel(selected)} · {selected.provider} ·{' '}
             {selected.model} · {selected.messages.length} messages sent
           </span>
-          <Button variant="ghost" size="sm" onClick={() => setMessagesOpen(!messagesOpen)}>
+          <Button variant="ghost" onClick={() => setMessagesOpen(!messagesOpen)}>
             {messagesOpen ? 'Collapse all' : 'Expand all'}
           </Button>
         </div>
@@ -645,6 +647,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
           <div className="artifact-drawer-title">
             <h2>Trace</h2>
             <Select
+              plain
               className="trace-turn-picker"
               aria-label="Turn"
               options={[
@@ -667,7 +670,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
           <div className="artifact-drawer-actions">
             <Button
               variant="ghost"
-              size="icon"
+              square
               aria-label={expanded ? 'Exit full screen' : 'Full screen'}
               title={expanded ? 'Exit full screen' : 'Full screen'}
               aria-pressed={expanded}
@@ -677,7 +680,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
             </Button>
             <Button
               variant="ghost"
-              size="icon"
+              square
               aria-label="Reload trace"
               title="Reload"
               disabled={!current || loading}
@@ -685,13 +688,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
             >
               <ArrowsClockwiseIcon />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Close trace"
-              title="Close"
-              onClick={onClose}
-            >
+            <Button variant="ghost" square aria-label="Close trace" title="Close" onClick={onClose}>
               <XIcon />
             </Button>
           </div>
@@ -727,20 +724,18 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
             </div>
           </dl>
         )}
-        <Tabs
-          id={id}
-          panelId={`${id}-panel`}
-          label="Trace view"
-          items={views}
-          value={view}
-          onValueChange={setView}
-          variant="underline"
-          size="compact"
-          className="trace-tabs"
-        />
-        <div id={`${id}-panel`} role="tabpanel" className="artifact-drawer-body trace-body">
-          {body}
-        </div>
+        <Tabs value={view} onValueChange={setView}>
+          <TabsList
+            label="Trace view"
+            items={views}
+            variant="underline"
+            size="sm"
+            className="trace-tabs"
+          />
+          <TabsPanel value={view} className="artifact-drawer-body trace-body">
+            {body}
+          </TabsPanel>
+        </Tabs>
       </div>
     </aside>
   );

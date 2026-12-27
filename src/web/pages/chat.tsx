@@ -71,7 +71,8 @@ const PhoneOfferCard = lazy(() =>
 import { BrandMark } from '../components/brand';
 import { BotAvatar, NodAvatar } from '../components/bot-avatar';
 import { FeedbackLauncher } from '../components/feedback-discovery';
-import { Button, Notice } from '../ui/ui';
+import { Button, ButtonLink } from '../ui/button';
+import { Notice } from '../ui/notice';
 import type { ModelSelection } from '../../shared/models';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { usePageData } from '../hooks/use-page-data';
@@ -795,9 +796,9 @@ export function Chat({
           ? 'Reconnect your model to keep chatting'
           : 'Choose a model to start chatting'}
       </h2>
-      <Button variant="outline" render={<a href="/settings/models" />}>
+      <ButtonLink variant="outline" href="/settings/models">
         Open {appPages['/settings/models']}
-      </Button>
+      </ButtonLink>
     </div>
   );
   useEffect(() => {
@@ -3183,7 +3184,7 @@ export function Chat({
         <Tooltip content={tracing ? 'Hide trace' : 'Show trace'}>
           <Button
             variant="ghost"
-            size="icon"
+            square
             aria-label={tracing ? 'Hide trace' : 'Show trace'}
             aria-pressed={tracing}
             onClick={() => toggleTrace(!tracing)}
@@ -3282,7 +3283,6 @@ export function Chat({
                 </Tooltip>
                 <Button
                   variant="ghost"
-                  size="sm"
                   onClick={() => {
                     setUnreadFailure(null);
                     setUnreadAttempt((value) => value + 1);
@@ -3307,7 +3307,7 @@ export function Chat({
                         {historyError}
                       </span>
                     </Tooltip>
-                    <Button variant="ghost" size="sm" onClick={() => void history(true)}>
+                    <Button variant="ghost" onClick={() => void history(true)}>
                       Retry
                     </Button>
                   </>
@@ -3394,7 +3394,6 @@ export function Chat({
                 <Button
                   className="jump-latest"
                   variant="outline"
-                  size="sm"
                   onClick={() => {
                     cancelFocusedMessage();
                     onReturnToMemory();
@@ -3408,7 +3407,6 @@ export function Chat({
                 <Button
                   className="jump-latest"
                   variant="outline"
-                  size="sm"
                   onClick={() => {
                     if (scroll.current && returnPosition.current !== null) {
                       stickToBottom.current = false;
@@ -3425,7 +3423,6 @@ export function Chat({
                 <Button
                   className={`jump-latest${unseen ? ' has-unseen' : ''}`}
                   variant="outline"
-                  size="sm"
                   aria-label={
                     unseen
                       ? `Back to latest, ${unseen} new ${unseen === 1 ? 'reply' : 'replies'}`
@@ -3464,7 +3461,6 @@ export function Chat({
                 <span>This chat needs a restart. Your messages, files and tasks stay.</span>
                 <Button
                   variant="outline"
-                  size="sm"
                   disabled={!connected || sending || Boolean(chatWork) || recovering}
                   onClick={async () => {
                     const expectedThread = threadId;
@@ -3528,7 +3524,6 @@ export function Chat({
                     {modelAdvice && state.configuration.modelAlternative && (
                       <Button
                         type="button"
-                        size="sm"
                         variant="secondary"
                         disabled={recovering || working || sending}
                         onClick={() => void recover(state.configuration.modelAlternative)}
@@ -3539,7 +3534,6 @@ export function Chat({
                     {failedRequest && (
                       <Button
                         type="button"
-                        size="sm"
                         variant="ghost"
                         disabled={recovering || working || sending}
                         onClick={() => void recover()}

@@ -194,7 +194,7 @@ export default defineConfig(({ mode }) => {
                   { name: 'editor', test: /[\\/]web[\\/]lib[\\/]composer-editor\.ts$/ },
                   {
                     name: 'controls',
-                    test: /[\\/]web[\\/]ui[\\/]ui\.tsx$/,
+                    test: /[\\/]web[\\/]ui[\\/](?:dialog|popover|search-field|toggle-group|segmented-control|loading|notice)\.tsx$/,
                   },
                   {
                     name: 'file-controls',

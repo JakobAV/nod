@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { VaultActivity, VaultActivityEntry } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { formatDayLabel, formatTime, useDateFormat, type DateFormat } from '../lib/date-format';
-import { Button, Notice } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Notice } from '../ui/notice';
 import { becauseText } from '../../shared/trust';
 import { vaultActivityTitle, vaultReasons as reasons } from '../../shared/vault-activity';
 import './vault-details.css';
@@ -135,7 +136,7 @@ export function VaultActivityPages({
       <VaultActivityList entries={[...activity.entries, ...more]} opener={opener} />
       {error && <Notice>{error}</Notice>}
       {next && (
-        <Button variant="ghost" size="sm" disabled={loading} onClick={() => void load()}>
+        <Button variant="ghost" disabled={loading} onClick={() => void load()}>
           Show earlier
         </Button>
       )}

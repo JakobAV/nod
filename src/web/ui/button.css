@@ -1,0 +1,78 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--size-control);
+  padding: 0 var(--size-control-padding);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-control);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.button-square {
+  flex-shrink: 0;
+  width: var(--size-control);
+  height: var(--size-control);
+  padding: 0;
+}
+.button-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.button-primary:hover:not([data-disabled]) {
+  background: var(--primary-hover);
+}
+.button-primary:active:not([data-disabled]) {
+  background: var(--primary-pressed);
+}
+.button-secondary {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.button-secondary:hover:not([data-disabled]) {
+  background: color-mix(in srgb, var(--accent-soft), var(--accent) 8%);
+}
+.button-outline {
+  background: var(--fill);
+  color: var(--control-foreground);
+}
+.button-outline:hover:not([data-disabled]) {
+  background: var(--fill-hover);
+  color: var(--color-text);
+}
+.button-ghost {
+  background: transparent;
+  color: var(--color-text-tertiary);
+}
+.button-ghost:hover:not([data-disabled]) {
+  background: var(--fill-hover);
+  color: var(--color-text);
+}
+.button-outline:active:not([data-disabled]),
+.button-ghost:active:not([data-disabled]) {
+  background: var(--fill-pressed);
+}
+:where(:root:not([data-theme='dark'])) .button-primary:hover:not([data-disabled]) {
+  background: color-mix(in srgb, var(--primary), var(--black) 10%);
+}
+:where(:root:not([data-theme='dark'])) .button-primary:active:not([data-disabled]) {
+  background: color-mix(in srgb, var(--primary), var(--black) 18%);
+}
+.button-destructive {
+  background: var(--destructive);
+  color: var(--on-solid);
+}
+.button-destructive:hover:not([data-disabled]) {
+  background: var(--destructive-hover);
+}
+.button[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

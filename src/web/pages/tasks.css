@@ -9,7 +9,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--control-height-sm);
+  min-height: var(--size-control);
   padding: 4px 12px;
   border-radius: var(--radius-full);
   color: var(--color-text-tertiary);
@@ -603,10 +603,6 @@ button.task-status[data-status='needs_you']:hover,
   .tasks-page .task-preview-head,
   .tasks-page .task-preview-body {
     padding: 16px;
-  }
-  .task-preview-actions .button,
-  .tasks-page .saved-plan-footer .button {
-    min-height: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

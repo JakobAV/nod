@@ -145,13 +145,7 @@ export function DesktopUpdateButton({ rail = false }: { rail?: boolean }) {
         <span>{label}</span>
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Positioner
-          className="desktop-update-card-positioner"
-          side="right"
-          align="end"
-          sideOffset={10}
-          collisionPadding={12}
-        >
+        <Tooltip.Positioner side="right" align="end" sideOffset={10} collisionPadding={12}>
           <Tooltip.Popup
             className="desktop-update-card"
             role="region"

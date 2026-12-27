@@ -7025,7 +7025,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => picker().querySelector('.voice-sample').focus());
         await act(async () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })));
         assert.equal(document.activeElement, picker().querySelector('.voice-choice'));
-        await click('Clear voice search', picker());
+        await click('Clear search', picker());
         assert.equal(document.activeElement, search);
         await act(async () => {
           Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(search, 'Kokoro');
@@ -7033,7 +7033,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         });
         assert.equal(picker().querySelectorAll('.voice-choice').length, 1);
         assert.ok(picker().querySelector('[aria-label^="Choose Heart"]'));
-        await click('Clear voice search', picker());
+        await click('Clear search', picker());
         await act(async () => picker().querySelector('[aria-label^="Choose Coral"]').focus());
         await act(async () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true, cancelable: true })));
         assert.equal(document.activeElement, picker().querySelector('[aria-label^="Choose Dora"]'));
@@ -7212,7 +7212,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         settings = { ...settings, speechVoice: 'elevenlabs-direct:saved' };
         await act(async () => window.dispatchEvent(new Event('focus')));
         await settle(() => document.querySelector('.voice-settings .setting-row-description[role="status"]'));
-        assert.equal(document.querySelector('.voice-settings-choice .voice-sample').disabled, true);
+        assert.equal(document.querySelector('.voice-settings-choice .voice-sample').getAttribute('aria-disabled'), 'true');
         assert.equal(writes.length, beforeCatalogLoss);
         await open();
         assert.equal(picker().querySelector('[aria-checked="true"]'), null);
@@ -8859,7 +8859,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await microphoneSettings();
         assert.equal(microphoneRequests.length, beforeDiscovery);
         assert.equal(document.querySelectorAll('[role="menuitemradio"]').length, 0);
-        assert.equal(document.activeElement, document.querySelector('[aria-label="Allow microphone access"]'));
+        assert.ok(document.querySelector('[role="menu"]').contains(document.activeElement));
         await click('Allow microphone access');
         assert.equal(microphoneRequests.length, beforeDiscovery + 1);
         await click('Allow microphone access');
@@ -11317,9 +11317,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.match(retentionTrigger.textContent ?? '', /Never/);
         await act(async () => retentionTrigger.click());
         await frames();
-        const retentionOptions = [...document.querySelectorAll('.select-option')].map(el => el.textContent?.trim());
+        const retentionOptions = [...document.querySelectorAll('[role="option"]')].map(el => el.textContent?.trim());
         assert.deepEqual(retentionOptions, ['Never', '7 days', '30 days', '90 days']);
-        const thirtyDays = [...document.querySelectorAll('.select-option')].find(el => el.textContent?.trim() === '30 days');
+        const thirtyDays = [...document.querySelectorAll('[role="option"]')].find(el => el.textContent?.trim() === '30 days');
         assert.ok(thirtyDays);
         await act(async () => thirtyDays.click());
         await show('Privacy & data', true);
@@ -11650,11 +11650,20 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => element.click());
         await settle();
       };
-      const field = label => document.querySelector('[aria-label="' + label + '"]');
-      const period = label => document.querySelector('[aria-label^="' + label + ' period:"]');
-      const assertTime = (label, hour, meridiem) => {
-        assert.equal(field(label + ' hours')?.value, hour);
-        assert.equal(period(label)?.textContent.trim().toUpperCase(), meridiem);
+      const field = label => [...document.querySelectorAll('.account-quiet-times label')]
+        .find(item => item.textContent === label)?.control;
+      const time = label => field(label)?.value.replace(/\s+/g, ' ').toUpperCase();
+      const type = async (label, value, commit) => {
+        const input = field(label);
+        if (value !== undefined) await act(async () => {
+          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, value);
+          input.dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
+        });
+        await act(async () => {
+          if (commit !== 'blur') input.dispatchEvent(new KeyboardEvent('keydown', { key: commit, bubbles: true, cancelable: true }));
+          else input.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true }));
+        });
+        await settle();
       };
       const replacePreferences = async changes => {
         preferences = { ...preferences, ...changes };
@@ -11665,13 +11674,6 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => { await new Promise(resolve => setTimeout(resolve, 700)); });
         await settle();
         assert.equal(document.querySelector('.settings-save-bar'), null);
-      };
-      const step = async (input, key) => {
-        assert.ok(input);
-        await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', {
-          key, bubbles: true, cancelable: true,
-        })));
-        await settle();
       };
       try {
         await act(async () => root.render(createElement(AccountSettings, {
@@ -11685,46 +11687,65 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await save();
         assert.equal(preferences.proactivePaused, false);
         assert.equal(preparation().getAttribute('aria-checked'), 'true');
-        assert.equal(field('From hours')?.value, '22');
+        assert.equal(time('From'), '22:00');
+        await type('From', '21:35', 'Enter');
+        await save();
+        assert.equal(preferences.quietStart, '21:35');
         await click(button('12-hour'));
         assert.equal(preferences.hourCycle, 'h12');
-        assertTime('From', '10', 'PM');
-        assertTime('Until', '8', 'AM');
-        await click(period('From'));
+        assert.equal(time('From'), '9:35 PM');
+        assert.equal(time('Until'), '8:00 AM');
+        await type('From', '10', 'blur');
+        await type('Until', '12am', 'blur');
         await save();
-        assert.equal(preferences.quietStart, '10:00');
-        await replacePreferences({ quietStart: '00:00', quietEnd: '12:00' });
-        assertTime('From', '12', 'AM');
-        assertTime('Until', '12', 'PM');
-        await click(period('From'));
-        await click(period('Until'));
-        await save();
-        assert.equal(preferences.quietStart, '12:00');
+        assert.equal(preferences.quietStart, '22:00');
         assert.equal(preferences.quietEnd, '00:00');
-        await replacePreferences({ quietStart: '11:00', quietEnd: '23:00' });
-        await step(field('From hours'), 'ArrowUp');
-        await step(field('Until hours'), 'ArrowUp');
-        assertTime('From', '12', 'PM');
-        assertTime('Until', '12', 'AM');
+        await type('From', '25:00', 'blur');
+        await type('Until', 'later', 'Enter');
         await save();
-        assert.equal(preferences.quietStart, '12:00');
+        assert.equal(time('From'), '10:00 PM');
+        assert.equal(time('Until'), '12:00 AM');
+        assert.equal(preferences.quietStart, '22:00');
         assert.equal(preferences.quietEnd, '00:00');
-        await step(field('From hours'), 'ArrowDown');
-        await step(field('Until hours'), 'ArrowDown');
-        assertTime('From', '11', 'AM');
-        assertTime('Until', '11', 'PM');
+        const paste = async (label, value) => {
+          const event = new window.Event('paste', { bubbles: true, cancelable: true });
+          event.clipboardData = { getData: () => value };
+          await act(async () => field(label).dispatchEvent(event));
+          await save();
+        };
+        await paste('From', '08:30');
+        assert.equal(preferences.quietStart, '08:30');
+        await paste('From', '10:00 PM');
+        assert.equal(preferences.quietStart, '22:00');
+        await type('From', '9 PM', 'Escape');
+        assert.equal(time('From'), '10:00 PM');
+        await type('From', undefined, 'blur');
         await save();
-        assert.equal(preferences.quietStart, '11:00');
-        assert.equal(preferences.quietEnd, '23:00');
+        assert.equal(preferences.quietStart, '22:00');
+        const openTimes = () => click(field('From').parentElement.querySelector('button'));
+        await openTimes();
+        await click([...document.querySelectorAll('[role="option"]')]
+          .find(option => option.textContent.replace(/\s+/g, ' ').toUpperCase() === '6:15 AM'));
+        await save();
+        assert.equal(preferences.quietStart, '06:15');
+        await openTimes();
+        await type('From', undefined, 'ArrowDown');
+        const highlighted = document.getElementById(field('From').getAttribute('aria-activedescendant'));
+        assert.ok(highlighted);
+        const chosen = highlighted.textContent.replace(/\s+/g, ' ').toUpperCase();
+        assert.notEqual(chosen, '6:15 AM');
+        await type('From', undefined, 'Enter');
+        await save();
+        assert.equal(time('From'), chosen);
+        assert.notEqual(preferences.quietStart, '06:15');
+        await paste('From', '22:00');
         await click(button('24-hour'));
-        assert.equal(field('From hours')?.value, '11');
-        assert.equal(period('From'), null);
+        assert.equal(time('From'), '22:00');
         await click(button('Automatic'));
-        assert.equal(field('Until hours')?.value, '23');
-        assert.equal(period('Until'), null);
+        assert.equal(time('Until'), '00:00');
         await replacePreferences({ locale: 'en-US' });
-        assertTime('From', '11', 'AM');
-        assertTime('Until', '11', 'PM');
+        assert.equal(time('From'), '10:00 PM');
+        assert.equal(time('Until'), '12:00 AM');
       } finally {
         await act(async () => root.unmount());
         pageDataCache.clear();
@@ -11985,7 +12006,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           } else trigger().click();
         });
         await tick();
-        const input = document.querySelector('[role="combobox"]');
+        const input = document.querySelector('input[role="combobox"]');
         assert.equal(document.activeElement, input);
         return input;
       };
@@ -12002,7 +12023,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           value: 'mic-1',
           onChange: (value) => selected.push(value),
           options: [{ value: '', label: 'System default' }, { value: 'mic-1', label: 'Studio microphone' }],
-          labels: { choose: 'Choose microphone', search: 'Search microphones', placeholder: 'Search', clear: 'Clear', list: 'Microphones', empty: 'No microphones' },
+          noun: 'microphones',
         })));
         let search = await open(true);
         await key(search, 'ArrowUp');
@@ -12010,7 +12031,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await key(search, 'Enter');
         await tick();
         assert.deepEqual(selected, ['']);
-        assert.equal(document.querySelector('[role="combobox"]'), null);
+        assert.equal(document.querySelector('input[role="combobox"]'), null);
         assert.equal(document.activeElement, trigger());
         search = await open();
         await key(search, 'ArrowUp');
@@ -12031,11 +12052,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(search.getAttribute('aria-activedescendant'), null);
         await key(search, 'ArrowDown');
         await key(search, 'Enter');
-        assert.deepEqual(selected, ['', 'mic-1', '']);
-        assert.equal(document.activeElement, search);
-        await key(search, 'Escape');
         await tick();
-        assert.equal(document.querySelector('[role="combobox"]'), null);
+        assert.deepEqual(selected, ['', 'mic-1', '']);
+        assert.equal(document.querySelector('input[role="combobox"]'), null);
         assert.equal(document.activeElement, trigger());
       } finally {
         await act(async () => root.unmount());
@@ -12078,7 +12097,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       globalThis.fetch = async path => { throw new Error('Unexpected request: ' + path); };
       const { createElement: h, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Button } = await import('./src/web/ui/ui.tsx');
+      const { Button } = await import('./src/web/ui/button.tsx');
       const root = createRoot(document.querySelector('#root'));
       const render = content => act(async () => root.render(content));
       const key = (node, key) => act(async () => node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
@@ -12087,17 +12106,16 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         let clicked = 0;
         await render(h(Button, { disabled: true, title: 'A spending limit pauses control', onClick() { clicked++; } }, 'Return to Nod'));
         const button = document.querySelector('button');
-        assert.equal(button.disabled, true);
-        const target = document.querySelector('.tooltip-disabled-trigger');
-        assert.equal(target.tabIndex, 0);
-        await act(async () => target.focus());
+        assert.equal(button.getAttribute('aria-disabled'), 'true');
+        await act(async () => button.focus());
+        assert.equal(document.activeElement, button);
         await tick();
         const explanation = document.querySelector('[role="tooltip"]');
         assert.ok(explanation);
-        assert.equal(target.getAttribute('aria-describedby'), explanation.id);
+        assert.equal(button.getAttribute('aria-describedby'), explanation.id);
         await act(async () => button.click());
         assert.equal(clicked, 0);
-        await key(target, 'Escape');
+        await key(button, 'Escape');
         assert.equal(document.querySelector('[role="tooltip"]'), null);
       } finally {
         await act(async () => root.unmount());

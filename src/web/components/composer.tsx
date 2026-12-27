@@ -39,7 +39,8 @@ import {
   parseComposerMarkdown,
 } from '../lib/composer-markdown';
 import { EditorFormatting } from './formatting';
-import { Button, Notice } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Notice } from '../ui/notice';
 import type { ImagePreview } from './attachment-images';
 import { FileGlyph } from './attachment-glyph';
 import { attachmentKind, fileSize, localPreviewable } from '../lib/attachment-kind';
@@ -1060,7 +1061,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
                 onClick={retryReplyPreview}
                 aria-label="Retry reply availability"
               >
@@ -1073,7 +1073,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           <Button
             type="button"
             variant="ghost"
-            size="icon"
+            square
             onClick={clearReply}
             aria-label="Cancel reply"
             title="Cancel reply"
@@ -1269,7 +1269,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                square
                 aria-label="Attach files"
                 title="Attach files or paste an image"
                 shortcut={shortcutLabel('u', mac)}
@@ -1282,9 +1282,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             <MicrophonePicker
               recorder={recorder}
               disabled={!active || !ready || !recorder.supported || hasRecording}
-              triggerDisabled={microphoneDisabled}
-              hint={microphoneTitle}
-              shortcut={shortcutLabel('d', mac)}
               setupOpen={showAudioSetup}
               onSetupOpenChange={setShowAudioSetup}
               setup={<VoiceSetup error={recorder.error} onRetry={retryAudio} />}
@@ -1292,10 +1289,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                square
                 className={`record-button${recorder.phase === 'recording' ? ' is-recording' : ''}${audioFailure ? ' has-error' : ''}`}
                 aria-label={microphoneLabel}
                 aria-description={microphoneTitle}
+                title={showAudioSetup ? undefined : microphoneTitle}
+                shortcut={shortcutLabel('d', mac)}
                 aria-haspopup={canRecord ? 'menu' : 'dialog'}
                 aria-expanded={showAudioSetup || undefined}
                 aria-keyshortcuts={`${mac ? 'Meta+D' : 'Control+D'} Shift+F10 Alt+ArrowDown`}
@@ -1368,7 +1367,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
+                  square
                   className="stop-button"
                   aria-label="Stop all work"
                   title="Stop all work"
@@ -1382,7 +1381,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             <Button
               ref={sendButton}
               type="submit"
-              size="icon"
+              square
               className={`send-button${hasRecording ? ' send-audio-button' : ''}`}
               title={sendDisabled ? undefined : sendLabel}
               aria-label={sendLabel}

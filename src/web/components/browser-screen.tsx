@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowsOutSimpleIcon, MonitorIcon } from '../ui/icons';
-import { Button, Dialog, DialogContent, DialogTitle, Notice } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Notice } from '../ui/notice';
 import { post, errorMessage, apiResponse } from '../lib/api';
 import { formatTime } from '../lib/date-format';
 import type { CurrentBrowser } from '../../shared/contracts';
@@ -125,7 +127,7 @@ export function BrowserScreen({
             {screen && (
               <Button
                 variant="ghost"
-                size="icon"
+                square
                 aria-label="Enlarge browser screen"
                 title="Enlarge browser screen"
                 onClick={() => setEnlarged(true)}
@@ -134,11 +136,7 @@ export function BrowserScreen({
               </Button>
             )}
             {capturePaused && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCaptureAttempt((value) => value + 1)}
-              >
+              <Button variant="outline" onClick={() => setCaptureAttempt((value) => value + 1)}>
                 Retry view
               </Button>
             )}
@@ -147,7 +145,6 @@ export function BrowserScreen({
               data.currentBrowser.status === 'running' && (
                 <Button
                   variant="ghost"
-                  size="sm"
                   disabled={stoppingBrowser === browserId}
                   aria-label="Stop Nod"
                   onClick={() => {

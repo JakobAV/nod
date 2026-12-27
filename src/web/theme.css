@@ -45,12 +45,10 @@
   --fill-selected: color-mix(in srgb, var(--base) 10%, transparent);
   --fill-pressed: color-mix(in srgb, var(--base) 14%, transparent);
   --segment-selected: var(--surface-raised);
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23676767' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 5.8L8 10.2L12.4 5.8'/%3E%3C/svg%3E");
   --accent: var(--pink-70);
   --accent-soft: var(--pink-10);
   --accent-border: var(--pink-30);
-  --link: var(--accent);
-  --link-hover: var(--pink-80);
+  --accent-hover: var(--pink-80);
   --primary: var(--brand-pink);
   --primary-hover: var(--pink-20);
   --primary-pressed: var(--pink-30);
@@ -105,15 +103,12 @@
   --shadow-menu: 0 12px 32px var(--shadow-overlay), 0 2px 8px var(--shadow-color);
   --shadow-dialog: 0 24px 80px var(--shadow-overlay);
   --control-radius: 8px;
-  --input-radius: 12px;
+  --input-radius: 7px;
   --radius-full: 400px;
   --card-radius: 12px;
   --chat-radius: 20px;
   --chat-bubble-padding: 8px 12px;
   --dialog-radius: 16px;
-  --control-height: 40px;
-  --control-height-sm: 32px;
-  --input-height: 40px;
   --menu-radius: 12px;
   --menu-item-radius: 8px;
   --font-size-display: 32px;
@@ -125,18 +120,35 @@
   --page-inline: clamp(24px, 4vw, 48px);
   --page-width: 1184px;
   --chat-width: 880px;
-  --chat-action-size: 32px;
   --chat-action-gap: 4px;
-  --message-action-size: 28px;
   --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
   --glass: color-mix(in srgb, var(--surface-raised) 78%, transparent);
 }
 
+[data-size='sm'] {
+  --size-control: 24px;
+  --size-control-padding: 8px;
+  --font-size-control: var(--font-size-caption);
+}
+
+:root,
+[data-size='md'] {
+  --size-control: 32px;
+  --size-control-padding: 12px;
+  --font-size-control: var(--font-size-body);
+}
+
+[data-size='lg'] {
+  --size-control: 36px;
+  --size-control-padding: 16px;
+  --font-size-control: var(--font-size-body);
+}
+
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --link-hover: var(--pink-20);
+  --accent-hover: var(--pink-20);
   --surface-sunken: #131313;
   --surface-base: var(--black);
   --surface-raised: #202020;
@@ -154,7 +166,6 @@
   --fill-selected: color-mix(in srgb, var(--base) 12.5%, transparent);
   --fill-pressed: color-mix(in srgb, var(--base) 20%, transparent);
   --segment-selected: var(--fill-selected);
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23bfbfbf' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 5.8L8 10.2L12.4 5.8'/%3E%3C/svg%3E");
   --accent: var(--brand-pink);
   --accent-soft: var(--pink-80);
   --accent-border: var(--pink-70);

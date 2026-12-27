@@ -2,6 +2,20 @@ import type { ChannelLinkStatus } from '../shared/contracts.ts';
 
 export class MessagingConnectionError extends Error {}
 
+export class MessagingRefusedError extends Error {
+  readonly retryAfterMs?: number;
+  readonly sentIds: string[];
+  constructor(
+    reason: string,
+    refusal: { retryAfterMs?: number; sentIds: string[] },
+    options?: ErrorOptions,
+  ) {
+    super(reason, options);
+    this.retryAfterMs = refusal.retryAfterMs;
+    this.sentIds = refusal.sentIds;
+  }
+}
+
 export class MessagingAttachmentError extends Error {
   constructor(readonly maxBytes: number) {
     super('The channel file is too large.');
@@ -130,6 +144,7 @@ export interface MessagingTransport {
     attachments?: MessagingAttachment[];
     replyToMessageId?: string;
     replyToText?: string;
+    sentIds?: string[];
     attachmentFailure?: (files: { name: string; reason?: string }[]) => Promise<string | undefined>;
   }): Promise<{ id: string; ids?: string[]; approvalButtons?: true }>;
   react?(input: {

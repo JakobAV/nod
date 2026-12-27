@@ -13,14 +13,14 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: var(--control-height);
-  padding: 8px 16px;
+  min-height: var(--size-control);
+  padding: 0 var(--size-control-padding);
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-tertiary);
   font: inherit;
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-control);
   line-height: 20px;
   white-space: nowrap;
   cursor: pointer;
@@ -80,15 +80,4 @@
   border-radius: 2px;
   background: var(--accent);
   content: '';
-}
-.tabs-compact .tabs-tab {
-  min-height: 28px;
-  padding: 4px 12px;
-}
-@media (pointer: coarse) {
-  .tabs-tab,
-  .tabs-compact .tabs-tab {
-    min-height: 44px;
-    min-width: 44px;
-  }
 }

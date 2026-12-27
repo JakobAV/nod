@@ -3,7 +3,7 @@ import { useAnalyticsView } from '../hooks/use-analytics-view';
 import { analyticsForCurrentSession, type SleepNoticeSettings } from '../lib/analytics';
 import { errorMessage, post } from '../lib/api';
 import { useDesktopSettings } from './desktop-settings';
-import { Button } from '../ui/controls';
+import { Button } from '../ui/button';
 
 let due = false;
 const listeners = new Set<() => void>();
@@ -81,18 +81,12 @@ export function SleepNotice() {
         <div className="desktop-update-toast-actions">
           {offer ? (
             <>
-              <Button
-                type="button"
-                size="sm"
-                disabled={disabled}
-                onClick={() => void close('turn_on')}
-              >
+              <Button type="button" disabled={disabled} onClick={() => void close('turn_on')}>
                 Turn on
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
                 disabled={disabled}
                 onClick={() => void close('not_now')}
               >
@@ -100,7 +94,7 @@ export function SleepNotice() {
               </Button>
             </>
           ) : (
-            <Button type="button" size="sm" disabled={disabled} onClick={() => void close('ok')}>
+            <Button type="button" disabled={disabled} onClick={() => void close('ok')}>
               OK
             </Button>
           )}

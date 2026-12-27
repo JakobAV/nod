@@ -11,7 +11,7 @@ import { desktopLinksAvailable, openConnection } from '../lib/desktop';
 import { AppConnectionDialog, type AppSignIn } from './app-connection-dialog';
 import { ServiceLogo } from './service-logo';
 import { usePrivateEntry } from './private-entry';
-import { Button } from '../ui/ui';
+import { Button } from '../ui/button';
 
 const AppDiscoveryDialog = lazy(() =>
   import('./app-discovery-dialog').then((m) => ({ default: m.AppDiscoveryDialog })),
@@ -170,7 +170,6 @@ function SetupAction({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           data-setup={setup}
           className="setup-app-action"
           disabled={app?.available === false}

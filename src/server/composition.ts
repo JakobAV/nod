@@ -62,8 +62,11 @@ import { localeRegion, timeZoneRegion } from '../shared/date-locale.ts';
 import type { ObservationProvider, ObservationSource } from '../ports/proactivity.ts';
 import {
   ScheduledAppReadError,
+  ScheduledEmailError,
   awaitScheduledReadRetry,
   randomScheduledReadRetryDelayMs,
+  refusedBeforeForwarding,
+  sendsEmail,
   connectionCode,
   type IntegrationProvider,
 } from '../ports/integrations.ts';
@@ -907,6 +910,24 @@ function transientAppFailure(error: unknown): { coded: boolean } | undefined {
       : status === 429 || (status >= 500 && status <= 599);
   if (!transient) return undefined;
   return { coded: connectionCode(failure.data.code) !== undefined };
+}
+
+function emailNotSent(error: unknown) {
+  const failure = z
+    .object({
+      upstreamStatus: z.number().optional(),
+      status: z.number().optional(),
+      code: z.string().optional(),
+      notRun: z.boolean().optional(),
+    })
+    .safeParse(error);
+  if (!failure.success) return false;
+  const status = failure.data.upstreamStatus ?? failure.data.status;
+  return (
+    failure.data.notRun === true ||
+    refusedBeforeForwarding(failure.data.code) ||
+    (status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 409)
+  );
 }
 
 const devTools = developmentMode && !desktopMode;
@@ -3215,6 +3236,7 @@ async function initializeApplication(
           input: Record<string, unknown>,
           binding: string | undefined,
           work: 'read' | 'background' | 'action',
+          validate?: (client: import('pg').PoolClient) => Promise<void>,
         ) => {
           try {
             return await integrations.execute(
@@ -3227,6 +3249,43 @@ async function initializeApplication(
               work,
             );
           } catch (error) {
+            if (scheduled && work === 'action' && sendsEmail(action)) {
+              if (options.signal?.aborted) throw error;
+              const emailFailure = (cause: unknown) =>
+                new ScheduledEmailError(
+                  safeIntegrationFailure(cause, 2_000),
+                  emailNotSent(cause),
+                  Boolean(transientAppFailure(cause)),
+                );
+              const fenceToken = runningTurnFence(turn.turnId);
+              if (!emailNotSent(error) || !transientAppFailure(error) || fenceToken === undefined)
+                throw emailFailure(error);
+              await awaitScheduledReadRetry(
+                adapters.scheduledReadRetryDelayMs?.() ?? randomScheduledReadRetryDelayMs(),
+                options.signal,
+              );
+              try {
+                return await integrations.execute(
+                  ownerId,
+                  action,
+                  input,
+                  turn,
+                  options.signal,
+                  binding,
+                  'read',
+                  false,
+                  () =>
+                    withTurnLock(
+                      { turnId: turn.turnId, signal: options.signal, fenceToken },
+                      async (client) => {
+                        await validate?.(client);
+                      },
+                    ),
+                );
+              } catch (resent) {
+                throw options.signal?.aborted ? resent : emailFailure(resent);
+              }
+            }
             const interactiveFailure =
               work === 'read' && action !== 'SEARCH_TOOLS' ? transientAppFailure(error) : undefined;
             if (
@@ -3405,35 +3464,37 @@ async function initializeApplication(
           signal: options.signal,
           httpDetails: connectedDetails,
         });
+        const validate = async (client: import('pg').PoolClient) => {
+          if (confirmationSession.verifiedInstructionRevision)
+            await validateInstructionRevision(
+              client,
+              ownerId,
+              confirmationSession.verifiedInstructionRevision,
+            );
+          if (
+            confirmationSession.connected &&
+            (await discovered.binding(String(prepared.connectionId), client)) !==
+              confirmationSession.connected.verifiedBinding
+          )
+            throw Object.assign(
+              new Error(
+                `This connected account changed before ${verdict.confirm ? 'confirmation' : 'execution'}.`,
+              ),
+              { notRun: true },
+            );
+        };
         const result = await approvals.request(turn, action, prepared, {
           allowed: !verdict.confirm,
           ...(verdict.confirm ? {} : { basis: verdict.basis }),
           admit: options.admit,
           signal: options.signal,
-          validate: async (client) => {
-            if (confirmationSession.verifiedInstructionRevision)
-              await validateInstructionRevision(
-                client,
-                ownerId,
-                confirmationSession.verifiedInstructionRevision,
-              );
-            if (
-              confirmationSession.connected &&
-              (await discovered.binding(String(prepared.connectionId), client)) !==
-                confirmationSession.connected.verifiedBinding
-            )
-              throw Object.assign(
-                new Error(
-                  `This connected account changed before ${verdict.confirm ? 'confirmation' : 'execution'}.`,
-                ),
-                { notRun: true },
-              );
-          },
+          validate,
           run: async () => {
             const result = await executeApp(
               prepared,
               confirmationSession.executionBinding,
               !verdict.confirm && verdict.basis.kind === 'read' ? readWork : 'action',
+              validate,
             );
             await ledger.action(
               turn.turnId,

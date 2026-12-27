@@ -24,7 +24,7 @@ import {
 } from '../../../../shared/onboarding-analytics';
 import { CheckIcon, PencilSimpleIcon, XIcon } from '../../../ui/icons';
 import { prefersReducedMotion, Rise } from '../../../ui/motion';
-import { Notice } from '../../../ui/ui';
+import { Notice } from '../../../ui/notice';
 import { api, ApiError, errorMessage } from '../../../lib/api';
 import { analyticsForCurrentSession } from '../../../lib/analytics';
 import type { StepProps } from '..';

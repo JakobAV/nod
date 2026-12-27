@@ -95,7 +95,7 @@
 .app-account-actions .account-reconnect {
   color: var(--accent);
 }
-.app-manage-dialog .account-disconnect:hover:not(:disabled) {
+.app-manage-dialog .account-disconnect:hover:not([data-disabled]) {
   color: var(--error);
   background: var(--error-soft);
 }
@@ -132,12 +132,6 @@
 .app-manage-dialog[aria-busy='true'] > .dialog-close,
 .app-disconnect-dialog[aria-busy='true'] > .dialog-close {
   visibility: hidden;
-}
-@media (pointer: coarse) {
-  .app-account-actions .button {
-    width: 40px;
-    height: 40px;
-  }
 }
 @media (max-width: 420px) {
   .app-manage-dialog {

@@ -10,7 +10,7 @@ import {
 } from '../ui/icons';
 import { loadAudioWaveform } from '../lib/audio-waveform';
 import type { ImagePreview } from './attachment-images';
-import { Button } from '../ui/ui';
+import { ButtonLink } from '../ui/button';
 import './audio-player.css';
 
 function audioTime(seconds: number) {
@@ -226,15 +226,17 @@ export function AudioControls({
             {rate}×
           </button>
         </Tooltip>
-        <Button
+        <ButtonLink
           variant="ghost"
-          size="icon"
+          square
           className="audio-player-download"
           title="Download audio"
-          render={<a href={item.url} download={item.name} aria-label={`Download ${item.name}`} />}
+          href={item.url}
+          download={item.name}
+          aria-label={`Download ${item.name}`}
         >
           <DownloadSimpleIcon aria-hidden="true" />
-        </Button>
+        </ButtonLink>
       </div>
       {failed && (
         <p className="audio-player-error" role="status">

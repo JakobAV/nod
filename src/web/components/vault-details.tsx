@@ -18,15 +18,10 @@ import {
 } from './vault-item-form';
 import { useSettingsDraft } from './settings-drafts';
 import { VaultBackButton, VaultEntryIcon, VaultSurface, VaultTitle } from './vault-surface';
-import {
-  AlertDialog,
-  Button,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  Loading,
-  Notice,
-} from '../ui/ui';
+import { Button } from '../ui/button';
+import { AlertDialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Loading } from '../ui/loading';
+import { Notice } from '../ui/notice';
 import './vault-details.css';
 
 function hasChanges(form: HTMLFormElement, details: VaultEntryDetails) {
@@ -419,7 +414,7 @@ export function VaultDetails({
           <Button
             type="button"
             variant="ghost"
-            size="icon"
+            square
             aria-label={`${value === undefined ? 'Show' : 'Hide'} ${label.toLowerCase()}`}
             aria-pressed={value !== undefined}
             disabled={saving || (value === undefined && busy !== null)}
@@ -432,7 +427,7 @@ export function VaultDetails({
           <Button
             type="button"
             variant="ghost"
-            size="icon"
+            square
             aria-label={`Copy ${label.toLowerCase()}`}
             disabled={saving || busy !== null}
             onClick={() => void performAction('copy', name)}
@@ -466,7 +461,7 @@ export function VaultDetails({
     <Button
       type="button"
       variant="ghost"
-      size="icon"
+      square
       aria-label={`Copy ${label.toLowerCase()}`}
       disabled={saving || busy !== null}
       onClick={onClick}
@@ -491,16 +486,10 @@ export function VaultDetails({
         <div className="vault-bar-actions">
           {editing ? (
             <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={saving}
-                onClick={discardChanges}
-              >
+              <Button type="button" variant="ghost" disabled={saving} onClick={discardChanges}>
                 Cancel
               </Button>
-              <Button type="submit" size="sm" form={formId} disabled={saving || !dirty}>
+              <Button type="submit" form={formId} disabled={saving || !dirty}>
                 {saving ? 'Saving…' : 'Save'}
               </Button>
             </>
@@ -511,7 +500,6 @@ export function VaultDetails({
                   ref={deleteTrigger}
                   type="button"
                   variant="outline"
-                  size="sm"
                   className="vault-delete"
                   disabled={saving}
                   onClick={() => {
@@ -525,7 +513,6 @@ export function VaultDetails({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 data-vault-edit
                 disabled={!details || saving}
                 onClick={startEditing}

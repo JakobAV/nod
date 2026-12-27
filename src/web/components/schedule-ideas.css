@@ -79,7 +79,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--control-height-sm);
+  min-height: var(--size-control);
   font-size: var(--font-size-body);
   font-weight: 500;
 }

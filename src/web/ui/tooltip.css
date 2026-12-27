@@ -17,9 +17,6 @@
   overflow-wrap: anywhere;
   -webkit-app-region: no-drag;
 }
-.tooltip-positioner {
-  z-index: 400;
-}
 .tooltip {
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
@@ -42,10 +39,10 @@
   overflow-wrap: anywhere;
   -webkit-app-region: no-drag;
 }
-.tooltip-card-title {
+.tooltip-card > .tooltip-label {
   font-weight: 600;
 }
-.tooltip-card-detail {
+.tooltip-detail {
   display: -webkit-box;
   overflow: hidden;
   color: var(--color-text-tertiary);
@@ -65,21 +62,4 @@
 
 :root[data-theme='dark'] .tooltip-surface {
   background: var(--surface-overlay);
-}
-.tooltip-disabled-trigger {
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-  vertical-align: middle;
-  pointer-events: auto;
-  -webkit-app-region: no-drag;
-}
-.tooltip-disabled-trigger > :disabled {
-  pointer-events: none;
-}
-
-.tooltip-disabled-trigger:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: var(--radius-full);
 }

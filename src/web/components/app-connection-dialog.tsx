@@ -2,7 +2,8 @@ import { useEffect, useRef, type ComponentProps } from 'react';
 import { ArrowSquareOutIcon } from '../ui/icons';
 import { NodGlyph } from '../ui/motion';
 import { ServiceLogo } from './service-logo';
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/ui';
+import { Button, ButtonLink } from '../ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import './app-connection-dialog.css';
 
 export type AppSignIn = {
@@ -127,13 +128,9 @@ export function AppConnectionDialog({
               {recovery && onRetry ? (
                 <Button onClick={onRetry}>Try again</Button>
               ) : canOpen ? (
-                <Button
-                  render={
-                    <a href={signIn.url} target="_blank" rel="noreferrer" onClick={onOpened} />
-                  }
-                >
+                <ButtonLink href={signIn.url} target="_blank" rel="noreferrer" onClick={onOpened}>
                   Open sign-in window <ArrowSquareOutIcon aria-hidden="true" />
-                </Button>
+                </ButtonLink>
               ) : !outcome && onRetry && !opening ? (
                 <Button variant="outline" onClick={onRetry}>
                   Start again

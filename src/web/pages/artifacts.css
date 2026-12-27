@@ -135,7 +135,7 @@
   transition: opacity 120ms var(--ease-enter);
 }
 .artifacts-card:is(:hover, :focus-within) .artifacts-card-menu,
-.artifacts-card-menu:has([data-popup-open]) {
+.artifacts-card-menu[data-popup-open] {
   opacity: 1;
 }
 .artifacts-card-blank {

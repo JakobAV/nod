@@ -5,7 +5,10 @@ import { desktopSettingsAvailable } from '../lib/desktop';
 import { isEditingTarget, isPrimaryModifier, shortcutLabel } from '../lib/navigation';
 import type { Bot } from '../lib/bots';
 import type { ImagePreview } from './attachment-images';
-import { Button, Dialog, DialogContent, DialogTitle, Notice, SearchField } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Notice } from '../ui/notice';
+import { SearchField } from '../ui/search-field';
 import { MagnifyingGlassIcon } from '../ui/common-icons';
 import './chat-tools.css';
 
@@ -116,7 +119,7 @@ export function ChatTools({ enabled = true, ...items }: SearchItems & { enabled?
       <span className="chat-tools">
         <Button
           variant="ghost"
-          size="icon"
+          square
           aria-label="Search chat"
           title="Search chat"
           shortcut={desktop ? shortcutLabel('f', mac) : undefined}
@@ -149,12 +152,9 @@ export function ChatTools({ enabled = true, ...items }: SearchItems & { enabled?
           {!ChatSearch || composing ? (
             <SearchField
               {...field}
-              inputRef={pendingInput}
+              ref={pendingInput}
               value={query}
-              onClear={() => {
-                setQuery('');
-                input.current?.focus();
-              }}
+              onClear={() => setQuery('')}
               onCompositionStart={() => setComposing(true)}
               onCompositionEnd={() => setComposing(false)}
               onChange={(event) => setQuery(event.target.value)}

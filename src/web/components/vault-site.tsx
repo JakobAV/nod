@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { VaultActivity } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { VaultActivityPages } from './vault-activity';
-import { Notice } from '../ui/ui';
+import { Notice } from '../ui/notice';
 import './vault-details.css';
 
 export function VaultSiteAccess({ origin }: { origin: string }) {

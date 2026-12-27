@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Menu } from '@base-ui/react/menu';
+import { ContextMenu } from '@base-ui/react/context-menu';
 import { Popover } from '@base-ui/react/popover';
 import { parseClayAvatar } from '../../shared/clay-avatar';
 import { TaskMark } from './task-mark';
@@ -38,8 +38,11 @@ import { ModelFailureCard, type ModelRecovery } from './model-failure';
 import { LiveLine } from './live-line';
 import { reactionEmoji } from '../../shared/emoji';
 import { usePresentations } from '../hooks/use-presentations';
-import { Button, Loading, Notice, PopoverPositioner, PopoverRoot } from '../ui/ui';
-import { ActionMenuItem, ActionMenuPopup, focusMenuItem, useActionMenu } from '../ui/action-menu';
+import { Button } from '../ui/button';
+import { Loading } from '../ui/loading';
+import { Notice } from '../ui/notice';
+import { ActionMenuItem, ActionMenuPopup } from '../ui/action-menu';
+import { pointAnchor } from '../lib/point-anchor';
 import { errorMessage, post } from '../lib/api';
 import {
   analyticsForCurrentSession,
@@ -548,20 +551,6 @@ type MessagePanel =
     };
 type PointAnchor = ReturnType<typeof pointAnchor>;
 
-function pointAnchor(element: HTMLElement, point: { x: number; y: number }) {
-  const start = element.getBoundingClientRect();
-  const offset = { x: point.x - start.left, y: point.y - start.top };
-  return {
-    contextElement: element,
-    getBoundingClientRect() {
-      const box = element.getBoundingClientRect();
-      const x = box.left + offset.x;
-      const y = box.top + offset.y;
-      return { x, y, left: x, top: y, right: x, bottom: y, width: 0, height: 0 };
-    },
-  };
-}
-
 export interface MessageWork {
   title: string;
   status: 'needs_you' | 'working' | 'idle';
@@ -955,6 +944,7 @@ export const MessageBubble = memo(function MessageBubble({
   const messageBody = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const pickerTrigger = useRef<HTMLButtonElement>(null);
+  const menuPopup = useRef<HTMLDivElement>(null);
   const switchingPanel = useRef(false);
   const reactionFocus = useRef<HTMLElement | null>(null);
   const copyTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -1000,7 +990,7 @@ export const MessageBubble = memo(function MessageBubble({
   }
   function openReactions(fromMenu: boolean, keyboard: boolean) {
     const body = messageBody.current;
-    const menuBox = menu.popup.ref.current?.getBoundingClientRect();
+    const menuBox = menuPopup.current?.getBoundingClientRect();
     switchingPanel.current = fromMenu;
     reactionFocus.current = fromMenu ? menuTrigger.current : pickerTrigger.current;
     setPanel({
@@ -1014,16 +1004,6 @@ export const MessageBubble = memo(function MessageBubble({
           : undefined,
     });
   }
-  const menu = useActionMenu({
-    open: panel?.kind === 'menu',
-    onOpenChange(next) {
-      if (!next) setPanel((current) => (current?.kind === 'menu' ? null : current));
-    },
-    control: () => menuTrigger.current,
-    restoreFocus: () => !switchingPanel.current,
-    onOpened: (popup) =>
-      focusMenuItem(popup.querySelector<HTMLElement>('[role^="menuitem"]:not([data-disabled])')),
-  });
   const agentReaction =
     message.role === 'user'
       ? reactionEmoji(message.reactions?.find((item) => item.actor === 'assistant')?.reaction ?? '')
@@ -1404,7 +1384,12 @@ export const MessageBubble = memo(function MessageBubble({
                     {formatTime(message.createdAt, dateFormat)}
                   </time>
                 </TooltipTrigger>
-                <div className="message-actions" role="group" aria-label="Message actions">
+                <div
+                  className="message-actions"
+                  data-size="sm"
+                  role="group"
+                  aria-label="Message actions"
+                >
                   {onReply && (
                     <TooltipTrigger content="Reply">
                       <button
@@ -1418,7 +1403,7 @@ export const MessageBubble = memo(function MessageBubble({
                     </TooltipTrigger>
                   )}
                   {message.role === 'assistant' && (
-                    <PopoverRoot
+                    <Popover.Root
                       open={panel?.kind === 'reactions'}
                       onOpenChange={(next, details) => {
                         if (next)
@@ -1449,8 +1434,7 @@ export const MessageBubble = memo(function MessageBubble({
                         </Popover.Trigger>
                       </TooltipTrigger>
                       <Popover.Portal>
-                        <PopoverPositioner
-                          className="chat-emoji-positioner"
+                        <Popover.Positioner
                           anchor={panel?.kind === 'reactions' ? panel.anchor : undefined}
                           align={panel?.kind === 'reactions' && panel.fromMenu ? 'start' : 'end'}
                           sideOffset={4}
@@ -1485,9 +1469,9 @@ export const MessageBubble = memo(function MessageBubble({
                               />
                             </Suspense>
                           </Popover.Popup>
-                        </PopoverPositioner>
+                        </Popover.Positioner>
                       </Popover.Portal>
-                    </PopoverRoot>
+                    </Popover.Root>
                   )}
                   {canCopy && (
                     <TooltipTrigger content={copied ? 'Copied' : 'Copy message'}>
@@ -1543,13 +1527,7 @@ export const MessageBubble = memo(function MessageBubble({
         </div>
         {onRetry && !streaming && !modelFailure && (
           <div className="message-retry">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={answersDisabled}
-              onClick={onRetry}
-            >
+            <Button type="button" variant="outline" disabled={answersDisabled} onClick={onRetry}>
               Retry
             </Button>
           </div>
@@ -1588,9 +1566,8 @@ export const MessageBubble = memo(function MessageBubble({
               ref={quoteButton}
               type="button"
               variant="outline"
-              size="sm"
               className="selection-reply"
-              style={{ position: 'fixed', ...quotePoint, zIndex: 60 }}
+              style={{ position: 'fixed', ...quotePoint }}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => reply('button')}
             >
@@ -1607,9 +1584,15 @@ export const MessageBubble = memo(function MessageBubble({
         )}
       </div>
       {canOpenMenu && menuMounted && (
-        <Menu.Root {...menu.root}>
+        <ContextMenu.Root
+          open={panel?.kind === 'menu'}
+          onOpenChange={(next) => {
+            if (!next) setPanel((current) => (current?.kind === 'menu' ? null : current));
+          }}
+        >
           <ActionMenuPopup
-            menu={menu}
+            ref={menuPopup}
+            finalFocus={() => !switchingPanel.current && menuTrigger.current}
             label="Message actions"
             className="chat-message-menu"
             anchor={(panel?.kind === 'menu' && panel.anchor) || menuTrigger}
@@ -1646,7 +1629,7 @@ export const MessageBubble = memo(function MessageBubble({
               </>
             )}
           </ActionMenuPopup>
-        </Menu.Root>
+        </ContextMenu.Root>
       )}
     </article>
   );

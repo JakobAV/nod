@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DataSharing } from '../../../components/data-sharing';
 import { Rise } from '../../../ui/motion';
-import { Button } from '../../../ui/ui';
+import { Button } from '../../../ui/button';
 import { errorMessage } from '../../../lib/api';
 import type { StepProps } from '..';
 import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion';
@@ -56,7 +56,7 @@ export function Privacy({ arrived, onNext, onBack, nextLabel, traces, usageShare
       <Messages revealed={revealed} typing={typing} items={items} />
       <Rise show={done} className="ob-choices">
         <DataSharing
-          className="ob-link ob-data-sharing"
+          className="text-link ob-data-sharing"
           usage={Boolean(usageShared)}
           traces={traces?.enabled}
         />

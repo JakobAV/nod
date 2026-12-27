@@ -6,6 +6,10 @@ import './access.css';
 const root = document.getElementById('root')!;
 const template = (id: string) =>
   document.querySelector<HTMLTemplateElement>(id)!.content.cloneNode(true);
+function setDisabled(button: HTMLButtonElement, disabled: boolean) {
+  button.disabled = disabled;
+  button.toggleAttribute('data-disabled', disabled);
+}
 function showAccess() {
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -78,7 +82,7 @@ function showAccess() {
   );
   form.onreset = () => {
     hide();
-    submit.disabled = true;
+    setDisabled(submit, true);
   };
   toggle.onpointerenter = (event) => {
     if (event.pointerType !== 'touch') timer = window.setTimeout(openTip, 100);
@@ -89,14 +93,16 @@ function showAccess() {
   };
   toggle.onclick = () => reveal(input.type === 'password');
   const update = () => {
-    submit.disabled = input.disabled || !input.value.trim();
+    setDisabled(submit, input.disabled || !input.value.trim());
   };
   input.oninput = input.onchange = update;
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (input.disabled || !input.value.trim()) return;
     hide();
-    input.disabled = toggle.disabled = submit.disabled = true;
+    input.disabled = true;
+    setDisabled(toggle, true);
+    setDisabled(submit, true);
     submit.textContent = 'Connecting…';
     form.querySelector('[role="alert"]')?.remove();
     const error = await connectToServer(input.value, sessionStore.refresh);
@@ -105,8 +111,9 @@ function showAccess() {
       submit.before(template('#access-error'));
       form.querySelector('[role="alert"]')!.textContent = error;
     }
-    input.disabled = toggle.disabled = false;
-    submit.disabled = !input.value.trim();
+    input.disabled = false;
+    setDisabled(toggle, false);
+    update();
     submit.textContent = connect;
   };
   root.replaceChildren(page);
@@ -142,7 +149,7 @@ void accessReady.then(() => {
     root.replaceChildren(status);
     void import('./main').catch(() => {
       const retry = document.createElement('button');
-      retry.className = 'access-loading button button-primary button-default';
+      retry.className = 'access-loading button button-primary';
       retry.textContent = 'Nod could not load. Reload Nod.';
       retry.onclick = () => location.reload();
       root.replaceChildren(retry);

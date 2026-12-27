@@ -8,7 +8,10 @@ import { TaskCard } from '../pages/tasks';
 import { NewPlan } from './plan-controls';
 import { ScheduleIdeas } from './schedule-ideas';
 import { CaretDownIcon, CaretLeftIcon } from '../ui/icons';
-import { Dialog, DialogContent, DialogDescription, DialogTitle, Loading, Notice } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Loading } from '../ui/loading';
+import { Notice } from '../ui/notice';
 import {
   StatusPill,
   WorkRow,
@@ -70,14 +73,9 @@ export default function WorkDialog({
   const head = (title: string, description: string, end?: ReactNode) => (
     <header className="work-dialog-head">
       {back && (
-        <button
-          type="button"
-          className="button button-ghost button-icon"
-          aria-label="Back"
-          onClick={() => onView(back)}
-        >
+        <Button variant="ghost" square aria-label="Back" onClick={() => onView(back)}>
           <CaretLeftIcon aria-hidden="true" />
-        </button>
+        </Button>
       )}
       <div className="work-dialog-title">
         <DialogTitle>{title}</DialogTitle>

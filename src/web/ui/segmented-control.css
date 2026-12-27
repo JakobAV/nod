@@ -1,0 +1,27 @@
+.segmented-control {
+  display: inline-flex;
+  align-items: center;
+  height: var(--size-control);
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-full);
+  background: var(--fill);
+}
+.segmented-control .button {
+  height: 100%;
+  min-height: 0;
+  color: var(--color-text-tertiary);
+  font-weight: 400;
+}
+.segmented-control .button-square {
+  width: auto;
+  aspect-ratio: 1;
+}
+.segmented-control .button[aria-pressed='false']:is(:hover, :active):not([data-disabled]) {
+  background: transparent;
+}
+.segmented-control button.button[data-pressed] {
+  background: var(--segment-selected);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+}

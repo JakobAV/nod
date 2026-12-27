@@ -13,17 +13,17 @@
   pointer-events: none;
 }
 
-.file-actions > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root) {
+.file-actions > .button {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--size-control);
+  height: var(--size-control);
   padding: 0;
   border-radius: var(--radius-full);
   color: var(--color-text-tertiary);
   pointer-events: auto;
 }
 
-.file-actions > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover {
+.file-actions > .button:hover {
   color: var(--color-text);
   background: var(--fill-hover);
 }
@@ -39,39 +39,20 @@
   margin: 0;
 }
 
-.attachment-card > .file-actions > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root),
-.attachment-image-item
-  > .file-actions
-  > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root),
-.attachment-video-toolbar :is(.button, a, .tooltip-disabled-trigger, .action-menu-root) {
+.attachment-card > .file-actions > .button,
+.attachment-image-item > .file-actions > .button,
+.attachment-video-toolbar .button {
   background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
 }
 
-.attachment-card
-  > .file-actions
-  > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover,
-.attachment-image-item
-  > .file-actions
-  > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover,
-.attachment-video-toolbar :is(.button, a, .tooltip-disabled-trigger, .action-menu-root):hover {
+.attachment-card > .file-actions > .button:hover,
+.attachment-image-item > .file-actions > .button:hover,
+.attachment-video-toolbar .button:hover {
   background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 
-.file-actions > :is(.tooltip-disabled-trigger, .action-menu-root) > .button {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  color: inherit;
-  background: transparent;
-  box-shadow: none;
-}
-
-.file-action-notice-positioner {
-  z-index: 90;
-}
 .file-action-notice {
-  z-index: 90;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -281,11 +262,6 @@
 }
 
 @media (pointer: coarse) {
-  .file-actions > :is(.button, a, .tooltip-disabled-trigger, .action-menu-root) {
-    width: 44px;
-    height: 44px;
-  }
-
   .attachment-card-details {
     padding-top: 56px;
   }
@@ -364,7 +340,6 @@
   gap: 4px;
   width: fit-content;
   margin-top: 4px;
-  color: var(--accent);
   font-size: var(--font-size-caption);
 }
 

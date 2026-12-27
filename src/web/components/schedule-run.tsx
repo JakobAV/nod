@@ -13,7 +13,7 @@ import { browserDateFormat, formatDateTime, formatTime, useDateFormat } from '..
 import { schedulesPath, uncertainScheduleMutation } from '../lib/schedule-reconciliation';
 import { CheckIcon, WarningCircleIcon } from '../ui/icons';
 import { ModelFailureFix, modelFailureBlocksRetry, NoticeDetails } from './model-failure';
-import { Button } from '../ui/ui';
+import { Button, ButtonLink } from '../ui/button';
 import './schedule-run.css';
 
 function runs(count: number) {
@@ -91,7 +91,6 @@ function RunNow({ run, onStarted }: { run: ScheduleRunPresentation; onStarted: (
     <>
       <Button
         type="button"
-        size="sm"
         variant="secondary"
         disabled={state === 'busy'}
         onClick={() => void start()}
@@ -194,13 +193,9 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
         <div className="chat-notice-actions">
           {modelFailure && <ModelFailureFix failure={modelFailure} onFollow={followed('models')} />}
           {run.link === 'usage' && (
-            <a
-              className="button button-sm button-primary"
-              href="/usage"
-              onClick={followed('usage')}
-            >
+            <ButtonLink href="/usage" onClick={followed('usage')}>
               Raise the limit
-            </a>
+            </ButtonLink>
           )}
           {!blocked && !run.acted && <RunNow run={run} onStarted={() => setRestarted(true)} />}
           {run.link === 'server' && (

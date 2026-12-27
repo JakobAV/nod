@@ -11,17 +11,11 @@ import {
   LinkBreakIcon,
 } from '../ui/icons';
 import { ServiceLogo } from './service-logo';
-import {
-  AlertDialog,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  Field,
-  Input,
-  Notice,
-} from '../ui/ui';
+import { Button } from '../ui/button';
+import { AlertDialog, Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Field } from '../ui/field';
+import { Input } from '../ui/input';
+import { Notice } from '../ui/notice';
 import './app-account-manager.css';
 
 function accountLabel(account: Connection) {
@@ -226,7 +220,7 @@ export function AppAccountManager({
                     {account.canReconnect && (
                       <Button
                         variant="ghost"
-                        size="icon"
+                        square
                         className="account-reconnect"
                         aria-label={`Reconnect ${label} to ${account.name}`}
                         title={`Reconnect ${label}`}
@@ -238,7 +232,7 @@ export function AppAccountManager({
                     )}
                     <Button
                       variant="ghost"
-                      size="icon"
+                      square
                       className="account-disconnect"
                       data-disconnect-account={account.connectionId}
                       aria-label={`Disconnect ${label} from ${account.name}`}

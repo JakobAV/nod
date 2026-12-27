@@ -20,10 +20,6 @@
 .page-header-search input::-webkit-search-cancel-button {
   -webkit-appearance: none;
 }
-.app-category-trigger {
-  min-height: var(--control-height);
-  padding: 8px 12px;
-}
 .app-category-filters {
   display: flex;
   flex-wrap: wrap;

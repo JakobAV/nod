@@ -20,11 +20,6 @@
   align-items: center;
   gap: 4px;
 }
-.secondary-heading-actions > .button {
-  min-height: var(--control-height);
-  padding: 8px 16px;
-  font-size: var(--font-size-body);
-}
 .delete-plan-dialog {
   max-width: 440px;
   padding: 24px;
@@ -54,50 +49,6 @@
 }
 .schedule-history-more {
   margin-top: 12px;
-}
-.saved-plan {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--dialog-radius);
-  background: var(--surface-raised);
-}
-.saved-plan-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.saved-plan-title h2 {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--font-size-body);
-  font-weight: 500;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.saved-plan-status {
-  flex-shrink: 0;
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
-  background: var(--fill);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body);
-  font-weight: 500;
-}
-.saved-plan-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-body);
-  line-height: 1.5;
-}
-.saved-plan-meta > :not(svg) ~ *::before {
-  content: '·';
-  margin-right: 8px;
 }
 .saved-plan-details {
   display: grid;
@@ -143,10 +94,6 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.saved-plan-note a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .saved-plan-footer {
   display: flex;
   flex-wrap: wrap;
@@ -170,9 +117,6 @@
   .tasks-page .secondary-heading-actions {
     margin-left: auto;
   }
-  .saved-plan {
-    padding: 16px;
-  }
 }
 .statement-summary {
   color: var(--color-text-tertiary);
@@ -188,26 +132,6 @@
   display: grid;
   gap: 16px;
   justify-items: start;
-}
-.statement-pop-positioner {
-  z-index: 60;
-}
-.statement-pop {
-  z-index: 60;
-  display: grid;
-  gap: 12px;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--card-radius);
-  background: var(--surface-overlay);
-  box-shadow: var(--shadow-menu);
-}
-.statement-pop small {
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-caption);
-  line-height: 1.5;
 }
 .statement-empty {
   color: var(--color-text-tertiary);

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { KeepOutList } from './keep-out-list';
-import { Switch } from '../ui/check-controls';
+import { Switch } from '../ui/switch';
 import { SettingRow } from '../ui/setting-row';
-import { Button, Input, Notice } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Notice } from '../ui/notice';
 import { api, errorMessage, post } from '../lib/api';
 import { usePageData } from '../hooks/use-page-data';
 
@@ -46,7 +48,7 @@ export function ChromeBrowserSettings() {
     return loadError ? (
       <section className="account-region">
         <Notice>{loadError}</Notice>
-        <Button variant="secondary" size="sm" onClick={() => void refresh()}>
+        <Button variant="secondary" onClick={() => void refresh()}>
           Try again
         </Button>
       </section>
@@ -160,7 +162,6 @@ export function ChromeBrowserSettings() {
             {data.connected ? (
               <Button
                 variant="secondary"
-                size="sm"
                 disabled={busy}
                 onClick={() => void save(() => post<ChromeBrowserStatus>(`${path}/disconnect`, {}))}
               >
@@ -169,7 +170,6 @@ export function ChromeBrowserSettings() {
             ) : (
               <Button
                 variant="secondary"
-                size="sm"
                 disabled={busy || !data.chromeInstalled}
                 onClick={() => void connect()}
               >
@@ -190,7 +190,6 @@ export function ChromeBrowserSettings() {
           <SettingRow label={`Active tab: ${data.activeTab.host || data.activeTab.url}`}>
             <Button
               variant="secondary"
-              size="sm"
               disabled={busy}
               onClick={() => void save(() => post<ChromeBrowserStatus>(`${path}/stop`, {}))}
             >
@@ -247,7 +246,6 @@ export function ChromeBrowserSettings() {
               />
               <Button
                 variant="secondary"
-                size="sm"
                 disabled={busy || !hostInput.trim()}
                 onClick={() => void addHost()}
               >

@@ -33,7 +33,7 @@ import {
 import type { Artifact } from '../../shared/contracts';
 import type { ImagePreview } from './attachment-images';
 import { FileGlyph } from './attachment-glyph';
-import { Button } from '../ui/ui';
+import { Button } from '../ui/button';
 import { CodeView, codeLanguage, formatJson } from './attachment-code';
 import {
   documentFrame,
@@ -43,7 +43,7 @@ import {
   sandboxedDocument,
 } from './attachment-frame';
 import { SlidesView } from './attachment-slides';
-import { Tabs } from '../ui/tabs';
+import { Tabs, TabsList, TabsPanel } from '../ui/tabs';
 
 type DataKind =
   | 'markdown'
@@ -210,7 +210,6 @@ function SheetView({
     addedCols: ReadonlyMap<number, number>,
   ): Promise<void>;
 }) {
-  const tabsId = useId();
   const [selected, setSelected] = useState(0);
   const [edits, setEdits] = useState<Map<string, string>>(() => new Map());
   const [addedRows, setAddedRows] = useState<Map<number, number>>(() => new Map());
@@ -428,11 +427,11 @@ function SheetView({
       {editable && (
         <div className="artifact-sheet-toolbar">
           <div className="artifact-sheet-toolbar-group">
-            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={addRow}>
+            <Button type="button" variant="ghost" disabled={saving} onClick={addRow}>
               <PlusIcon size="sm" />
               Row
             </Button>
-            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={addColumn}>
+            <Button type="button" variant="ghost" disabled={saving} onClick={addColumn}>
               <PlusIcon size="sm" />
               Column
             </Button>
@@ -444,16 +443,10 @@ function SheetView({
           </div>
           {dirtyCount > 0 && (
             <div className="artifact-sheet-toolbar-group">
-              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={discard}>
+              <Button type="button" variant="ghost" disabled={saving} onClick={discard}>
                 Discard
               </Button>
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                disabled={saving}
-                onClick={() => void save()}
-              >
+              <Button type="button" variant="default" disabled={saving} onClick={() => void save()}>
                 {saving ? 'Saving…' : 'Save version'}
               </Button>
             </div>
@@ -465,63 +458,36 @@ function SheetView({
           {saveError}
         </p>
       )}
-      {width ? (
-        <div
-          className="artifact-sheet-scroll"
-          id={`${tabsId}-content`}
-          role={multiple ? 'tabpanel' : 'region'}
-          aria-label={multiple ? undefined : sheet.name}
-          aria-labelledby={multiple ? `${tabsId}-${selected}` : undefined}
-          tabIndex={0}
-          data-artifact-scroll=""
-        >
-          <table>
-            <thead>
-              <tr>
-                <th aria-label="Row number" />
-                {colIndices.map((rawCol, index) => {
-                  const heading = headings[index];
-                  const canEdit = editable && sheet.header && !isCellReadOnly(0, rawCol);
-                  const activeCell = canEdit && editing?.row === 0 && editing.col === rawCol;
-                  const modified = sheet.header && edits.has(cellKey(selected, 0, rawCol));
-                  return (
-                    <th
-                      key={rawCol}
-                      scope="col"
-                      className={
-                        [
-                          numeric[index] ? 'is-number' : '',
-                          canEdit ? 'is-editable-cell' : '',
-                          activeCell ? 'is-editing' : '',
-                          modified ? 'is-modified' : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ') || undefined
-                      }
-                      onClick={canEdit && !activeCell ? () => startEdit(0, rawCol) : undefined}
-                    >
-                      {activeCell ? renderInput(editing, numeric[index]) : heading}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {rowIndices.map((rawRow) => (
-                <tr key={rawRow}>
-                  <th scope="row">{sheet.header ? rawRow : rawRow + 1}</th>
-                  {colIndices.map((rawCol, column) => {
-                    const value = cellValue(rawRow, rawCol);
-                    const canEdit = editable && !isCellReadOnly(rawRow, rawCol);
-                    const activeCell = editing?.row === rawRow && editing.col === rawCol;
-                    const modified = edits.has(cellKey(selected, rawRow, rawCol));
-                    const serverValue = sheet.rows[rawRow]?.[rawCol] ?? '';
-                    const cell = (
-                      <td
+      <Tabs
+        value={String(selected)}
+        onValueChange={(value) => {
+          setEditing(null);
+          setSelected(Number(value));
+        }}
+      >
+        {width ? (
+          <TabsPanel
+            value={String(selected)}
+            className="artifact-sheet-scroll"
+            {...(!multiple && { role: 'region', 'aria-label': sheet.name })}
+            data-artifact-scroll=""
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th aria-label="Row number" />
+                  {colIndices.map((rawCol, index) => {
+                    const heading = headings[index];
+                    const canEdit = editable && sheet.header && !isCellReadOnly(0, rawCol);
+                    const activeCell = canEdit && editing?.row === 0 && editing.col === rawCol;
+                    const modified = sheet.header && edits.has(cellKey(selected, 0, rawCol));
+                    return (
+                      <th
                         key={rawCol}
+                        scope="col"
                         className={
                           [
-                            numeric[column] ? 'is-number' : '',
+                            numeric[index] ? 'is-number' : '',
                             canEdit ? 'is-editable-cell' : '',
                             activeCell ? 'is-editing' : '',
                             modified ? 'is-modified' : '',
@@ -529,71 +495,94 @@ function SheetView({
                             .filter(Boolean)
                             .join(' ') || undefined
                         }
-                        onClick={
-                          canEdit && !activeCell
-                            ? (event) => {
-                                if ((event.target as HTMLElement).closest('a')) return;
-                                startEdit(rawRow, rawCol);
-                              }
-                            : undefined
-                        }
+                        onClick={canEdit && !activeCell ? () => startEdit(0, rawCol) : undefined}
                       >
-                        {activeCell ? (
-                          renderInput(editing, numeric[column])
-                        ) : modified ? (
-                          value
-                        ) : (
-                          <SpreadsheetCell value={serverValue} />
-                        )}
-                      </td>
-                    );
-                    return !activeCell && value.length > 40 ? (
-                      <Tooltip key={rawCol} content={value}>
-                        {cell}
-                      </Tooltip>
-                    ) : (
-                      cell
+                        {activeCell ? renderInput(editing, numeric[index]) : heading}
+                      </th>
                     );
                   })}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {total > rowIndices.length && (
-            <p className="artifact-sheet-limit">Showing the first {baseRows.length} rows.</p>
-          )}
-          {sheet.columns > baseWidth && (
-            <p className="artifact-sheet-limit">
-              Showing the first {baseWidth} of {sheet.columns} columns.
-            </p>
-          )}
-        </div>
-      ) : (
-        <div
-          className="artifact-empty"
-          id={`${tabsId}-content`}
-          role={multiple ? 'tabpanel' : undefined}
-          aria-labelledby={multiple ? `${tabsId}-${selected}` : undefined}
-          tabIndex={multiple ? 0 : undefined}
-        >
-          <span role="status">This sheet is empty.</span>
-        </div>
-      )}
-      {multiple && (
-        <Tabs
-          id={tabsId}
-          panelId={`${tabsId}-content`}
-          className="artifact-sheet-tabs"
-          size="compact"
-          label="Sheets"
-          value={String(selected)}
-          items={sheets.map((item, index) => ({ value: String(index), label: item.name }))}
-          onValueChange={(value) => {
-            setEditing(null);
-            setSelected(Number(value));
-          }}
-        />
-      )}
+              </thead>
+              <tbody>
+                {rowIndices.map((rawRow) => (
+                  <tr key={rawRow}>
+                    <th scope="row">{sheet.header ? rawRow : rawRow + 1}</th>
+                    {colIndices.map((rawCol, column) => {
+                      const value = cellValue(rawRow, rawCol);
+                      const canEdit = editable && !isCellReadOnly(rawRow, rawCol);
+                      const activeCell = editing?.row === rawRow && editing.col === rawCol;
+                      const modified = edits.has(cellKey(selected, rawRow, rawCol));
+                      const serverValue = sheet.rows[rawRow]?.[rawCol] ?? '';
+                      const cell = (
+                        <td
+                          key={rawCol}
+                          className={
+                            [
+                              numeric[column] ? 'is-number' : '',
+                              canEdit ? 'is-editable-cell' : '',
+                              activeCell ? 'is-editing' : '',
+                              modified ? 'is-modified' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
+                          onClick={
+                            canEdit && !activeCell
+                              ? (event) => {
+                                  if ((event.target as HTMLElement).closest('a')) return;
+                                  startEdit(rawRow, rawCol);
+                                }
+                              : undefined
+                          }
+                        >
+                          {activeCell ? (
+                            renderInput(editing, numeric[column])
+                          ) : modified ? (
+                            value
+                          ) : (
+                            <SpreadsheetCell value={serverValue} />
+                          )}
+                        </td>
+                      );
+                      return !activeCell && value.length > 40 ? (
+                        <Tooltip key={rawCol} content={value}>
+                          {cell}
+                        </Tooltip>
+                      ) : (
+                        cell
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {total > rowIndices.length && (
+              <p className="artifact-sheet-limit">Showing the first {baseRows.length} rows.</p>
+            )}
+            {sheet.columns > baseWidth && (
+              <p className="artifact-sheet-limit">
+                Showing the first {baseWidth} of {sheet.columns} columns.
+              </p>
+            )}
+          </TabsPanel>
+        ) : (
+          <TabsPanel
+            value={String(selected)}
+            className="artifact-empty"
+            {...(!multiple && { role: 'region', 'aria-label': sheet.name })}
+          >
+            <span role="status">This sheet is empty.</span>
+          </TabsPanel>
+        )}
+        {multiple && (
+          <TabsList
+            className="artifact-sheet-tabs"
+            size="sm"
+            label="Sheets"
+            items={sheets.map((item, index) => ({ value: String(index), label: item.name }))}
+          />
+        )}
+      </Tabs>
     </div>
   );
 }

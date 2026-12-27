@@ -1,4 +1,10 @@
-@import './ui/controls.css';
+@import './ui/focus.css';
+@import './ui/button.css';
+@import './ui/password-input.css';
+@import './ui/input.css';
+@import './ui/field.css';
+@import './ui/notice.css';
+@import './ui/text-link.css';
 :root {
   --font-sans: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
   --font-mono: ui-monospace, Menlo, 'Geist Mono', monospace;
@@ -16,6 +22,9 @@
 }
 * {
   box-sizing: border-box;
+}
+#root {
+  isolation: isolate;
 }
 body {
   margin: 0;
@@ -40,10 +49,6 @@ button {
 }
 button:disabled {
   cursor: not-allowed;
-}
-a {
-  color: inherit;
-  text-decoration: none;
 }
 :focus-visible {
   outline: 2px solid var(--ring);
@@ -73,104 +78,6 @@ pre {
 button svg,
 a svg {
   flex-shrink: 0;
-}
-.input {
-  min-width: 0;
-  width: 100%;
-  min-height: var(--input-height);
-  padding: 8px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--input-radius);
-  background: var(--input-background);
-  color: var(--color-text);
-  font-size: var(--font-size-body);
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
-}
-.input::placeholder {
-  color: var(--color-text-placeholder);
-}
-.input:hover:not(:disabled) {
-  border-color: var(--border-strong);
-}
-.input[aria-invalid='true'] {
-  border-color: var(--error);
-  box-shadow: 0 0 0 4px var(--error-soft);
-}
-.input:disabled {
-  opacity: 0.55;
-}
-@media (max-width: 640px) {
-  .input {
-    min-height: 44px;
-  }
-}
-.input[data-popup-open],
-.input:focus-visible {
-  border-color: var(--focus-border);
-  box-shadow: var(--focus-halo);
-  outline: none;
-}
-.field {
-  min-width: 0;
-  display: grid;
-  gap: 8px;
-}
-.field-label {
-  font-size: var(--font-size-body);
-  font-weight: 500;
-}
-.field-hint {
-  font-size: var(--font-size-body);
-  line-height: 1.6;
-  color: var(--color-text-tertiary);
-}
-.notice {
-  border-radius: var(--input-radius);
-  padding: 8px 16px;
-  font-size: var(--font-size-body);
-  line-height: 1.55;
-  margin: 8px 0;
-  overflow-wrap: anywhere;
-}
-.notice-error {
-  background: var(--error-soft);
-  color: var(--error);
-  border: 1px solid var(--border);
-}
-.notice-info {
-  color: var(--info);
-  background: var(--info-soft);
-  border: 1px solid var(--border);
-}
-.notice-success {
-  color: var(--success);
-  background: var(--success-soft);
-}
-.notice-dismissible {
-  position: relative;
-  padding-right: 48px;
-}
-.notice-dismiss {
-  position: absolute;
-  top: 50%;
-  right: 5px;
-  transform: translateY(-50%);
-}
-.notice-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-.notice a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 .server-access-page {
   display: grid;

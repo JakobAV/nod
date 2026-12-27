@@ -31,8 +31,6 @@
   top: 8px;
   right: 8px;
   z-index: 2;
-  width: 32px;
-  height: 32px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--surface-raised);
@@ -81,8 +79,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--link);
-  text-decoration: none;
 }
 .message-presentation a svg {
   flex: 0 0 auto;
@@ -320,9 +316,6 @@
   .presentation-sources summary:hover {
     color: var(--color-text);
     background: var(--fill-hover);
-  }
-  .message-presentation a:hover {
-    text-decoration: underline;
   }
   .diagram-node:hover {
     border-color: var(--accent);

@@ -38,8 +38,7 @@
   --accent: oklch(0.44 calc(var(--tone-c) * 0.85) var(--tone-h));
   --accent-soft: oklch(0.95 calc(var(--tone-c) * 0.25) var(--tone-h));
   --accent-border: oklch(0.86 calc(var(--tone-c) * 0.5) var(--tone-h));
-  --link: var(--accent);
-  --link-hover: oklch(0.34 calc(var(--tone-c) * 0.8) var(--tone-h));
+  --accent-hover: oklch(0.34 calc(var(--tone-c) * 0.8) var(--tone-h));
   --ring: var(--accent);
   --primary: oklch(var(--tone-l) var(--tone-c) var(--tone-h));
   --primary-hover: oklch(0.9 calc(var(--tone-c) * 0.5) var(--tone-h));
@@ -51,7 +50,7 @@
   --chart-1: var(--primary);
   --chart-3: var(--accent);
   --chart-5: var(--accent-border);
-  --chart-7: var(--link-hover);
+  --chart-7: var(--accent-hover);
   --chart-9: var(--chat-sent);
   --chart-line-1: var(--accent);
   --chart-line-3: color-mix(in srgb, var(--accent) 30%, var(--primary));
@@ -61,7 +60,7 @@
   --accent: oklch(0.83 calc(var(--tone-c) * 0.85) var(--tone-h));
   --accent-soft: oklch(0.32 calc(var(--tone-c) * 0.45) var(--tone-h));
   --accent-border: oklch(0.42 calc(var(--tone-c) * 0.6) var(--tone-h));
-  --link-hover: oklch(0.92 calc(var(--tone-c) * 0.45) var(--tone-h));
+  --accent-hover: oklch(0.92 calc(var(--tone-c) * 0.45) var(--tone-h));
   --chat-sent: oklch(0.34 calc(var(--tone-c) * 0.55) var(--tone-h));
 }
 
@@ -69,7 +68,7 @@
   --accent: oklch(0.29 0 0);
   --accent-soft: oklch(0.93 0 0);
   --accent-border: oklch(0.84 0 0);
-  --link-hover: var(--black);
+  --accent-hover: var(--black);
   --primary: oklch(0.29 0 0);
   --primary-hover: oklch(0.38 0 0);
   --primary-pressed: oklch(0.45 0 0);
@@ -84,7 +83,7 @@
   --accent: oklch(0.93 0 0);
   --accent-soft: oklch(0.33 0 0);
   --accent-border: oklch(0.45 0 0);
-  --link-hover: var(--white);
+  --accent-hover: var(--white);
   --primary: oklch(0.93 0 0);
   --primary-hover: oklch(0.85 0 0);
   --primary-pressed: oklch(0.8 0 0);
@@ -111,10 +110,12 @@
   --color-text-placeholder: var(--gray-60);
 }
 
-:where(:root:not([data-theme='dark']) [data-tone='ink']) .button-primary:hover:not(:disabled) {
+:where(:root:not([data-theme='dark']) [data-tone='ink'])
+  .button-primary:hover:not([data-disabled]) {
   background: var(--primary-hover);
 }
 
-:where(:root:not([data-theme='dark']) [data-tone='ink']) .button-primary:active:not(:disabled) {
+:where(:root:not([data-theme='dark']) [data-tone='ink'])
+  .button-primary:active:not([data-disabled]) {
   background: var(--primary-pressed);
 }

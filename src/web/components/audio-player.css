@@ -97,12 +97,6 @@
   cursor: pointer;
 }
 
-.audio-player-download.button {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-}
-
 .audio-player-rate:hover:not(:disabled),
 .audio-player-download.button:hover {
   background: var(--accent-soft);
@@ -142,8 +136,7 @@
 }
 
 @media (pointer: coarse) {
-  .audio-player-rate,
-  .audio-player-download.button {
+  .audio-player-rate {
     min-width: 44px;
     min-height: 44px;
   }

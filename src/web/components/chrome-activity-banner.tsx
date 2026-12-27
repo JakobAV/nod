@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '../ui/controls';
+import { Button } from '../ui/button';
 import { api, post } from '../lib/api';
 import type { ChromeBrowserStatus } from './chrome-browser-settings';
 
@@ -59,7 +59,7 @@ export function ChromeActivityBanner() {
           {status.profileName ? ` · ${status.profileName}` : ''}
         </p>
         <div className="desktop-update-toast-actions">
-          <Button type="button" size="sm" variant="secondary" disabled={stopping} onClick={stop}>
+          <Button type="button" variant="secondary" disabled={stopping} onClick={stop}>
             {stopping ? 'Stopping...' : 'Stop'}
           </Button>
         </div>

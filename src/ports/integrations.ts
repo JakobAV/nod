@@ -272,6 +272,25 @@ export class ScheduledAppReadError extends Error {
     this.outage = outage;
   }
 }
+export class ScheduledEmailError extends Error {
+  readonly unsent: boolean;
+  readonly outage: boolean;
+  constructor(reason: string, unsent: boolean, outage: boolean) {
+    super(
+      unsent
+        ? `The email was not sent. ${reason}`
+        : `The email may have reached its recipient, but Nod got no confirmation. Check the Sent folder before sending it again. ${reason}`,
+    );
+    this.unsent = unsent;
+    this.outage = outage;
+  }
+}
+export function sendsEmail(action: string) {
+  return /^(?:GMAIL|OUTLOOK)_(?:SEND|REPLY|FORWARD)_/.test(action);
+}
+export function refusedBeforeForwarding(code: unknown) {
+  return code === 'security_service_unavailable' || code === 'public_access_unavailable';
+}
 export function integrationResultSucceeded(action: string, value: unknown): boolean {
   if (!value || typeof value !== 'object') return true;
   if (action === 'CONNECTED_HTTP' && 'status' in value)

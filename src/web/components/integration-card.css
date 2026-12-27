@@ -61,19 +61,9 @@
   align-items: center;
   gap: 4px;
 }
-.integration-card-actions .button-icon {
-  width: 32px;
-  height: 32px;
-}
 @container (max-width: 400px) {
   .integration-card {
     gap: 12px;
     padding: 16px;
-  }
-}
-@media (pointer: coarse) {
-  .integration-card-actions .button {
-    min-width: 40px;
-    min-height: 40px;
   }
 }

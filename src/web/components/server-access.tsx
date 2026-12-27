@@ -2,7 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { EyeSlashIcon } from '../ui/core-icons';
 import { connectToServer, sessionStore } from '../lib/session';
 import { BrandMark } from './brand';
-import { Button, Field, Input, Notice } from '../ui/controls';
+import { Button } from '../ui/button';
+import { Field } from '../ui/field';
+import { Input } from '../ui/input';
+import { Notice } from '../ui/notice';
 
 export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> }) {
   const [key, setKey] = useState('');
@@ -49,13 +52,13 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
           />
         </Field>
         {error && <Notice>{error}</Notice>}
-        <Button type="submit" disabled={busy || !key.trim()}>
+        <Button type="submit" size="lg" disabled={busy || !key.trim()}>
           {busy ? 'Connecting…' : 'Connect'}
         </Button>
         <p className="server-access-note">
           Keep this token private. It gives full access to your assistant.{' '}
           <a
-            className="ob-link"
+            className="text-link"
             href="https://nod.n8n.io/docs/deploy/self-host/"
             target="_blank"
             rel="noreferrer"

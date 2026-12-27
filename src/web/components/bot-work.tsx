@@ -9,7 +9,8 @@ import { useDateFormat } from '../lib/date-format';
 import { newPlanPrompt, scheduleDate, scheduleLabel } from '../lib/schedules';
 import { schedulesPath } from '../lib/schedule-reconciliation';
 import { CalendarDotsIcon, CheckIcon, CaretRightIcon, ListChecksIcon } from '../ui/common-icons';
-import { Loading, Notice } from '../ui/ui';
+import { Loading } from '../ui/loading';
+import { Notice } from '../ui/notice';
 import './bot-work.css';
 
 export type WorkView =

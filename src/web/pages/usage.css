@@ -79,7 +79,7 @@
   font-size: var(--font-size-caption);
 }
 .usage-forecast.is-over {
-  color: var(--link);
+  color: var(--accent);
 }
 .usage-total {
   margin: 0;
@@ -176,11 +176,6 @@
 .usage-filter {
   color: var(--color-text-tertiary);
   font-size: var(--font-size-body);
-}
-.usage-filter button {
-  color: var(--color-text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 .vault-use.usage-row {
   grid-template-columns: minmax(0, 1fr) auto 20px;
@@ -281,19 +276,6 @@
   font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
 }
-.usage-log-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  font-size: var(--font-size-body);
-  cursor: pointer;
-}
-.usage-log-link:hover {
-  text-decoration: underline;
-}
-
 .usage-log-rows .workspace-command-line {
   grid-column: 2 / -1;
   height: 26px;

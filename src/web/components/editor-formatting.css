@@ -1,5 +1,4 @@
 .editor-formatting {
-  z-index: 300;
   max-width: calc(100vw - 24px);
   width: max-content;
   display: flex;

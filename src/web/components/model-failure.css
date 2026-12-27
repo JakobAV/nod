@@ -114,6 +114,6 @@
   text-decoration: none;
 }
 .chat-notice-link:is(:hover, :focus-visible) {
-  color: var(--link);
+  color: var(--color-text);
   text-decoration: underline;
 }

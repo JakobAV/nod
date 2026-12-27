@@ -3,7 +3,10 @@ import { CheckIcon, ArrowSquareOutIcon, CircleNotchIcon } from '../ui/icons';
 import { QRCodeSVG } from 'qrcode.react';
 import type { ChannelSetupSummary } from '../../shared/contracts';
 import { telegramState } from '../hooks/use-channel-settings';
-import { Button, Field, Input, Notice } from '../ui/ui';
+import { Button, ButtonLink } from '../ui/button';
+import { Field } from '../ui/field';
+import { Input } from '../ui/input';
+import { Notice } from '../ui/notice';
 import './telegram-setup.css';
 
 export function TelegramLink({
@@ -22,14 +25,16 @@ export function TelegramLink({
       </div>
       <div>
         <p>{children}</p>
-        <Button
+        <ButtonLink
           variant="outline"
-          size="sm"
-          render={<a data-telegram-primary href={url} target="_blank" rel="noopener noreferrer" />}
+          data-telegram-primary
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
         >
           Open Telegram
           <ArrowSquareOutIcon size="sm" />
-        </Button>
+        </ButtonLink>
       </div>
     </div>
   );
@@ -136,7 +141,6 @@ export function TelegramSetup({
                         Send <code>/newbot</code> and follow the instructions to create your bot.
                       </p>
                       <Button
-                        size="sm"
                         data-telegram-token-step
                         onClick={() => {
                           setTokenError('');
@@ -184,13 +188,12 @@ export function TelegramSetup({
                       </Field>
                       {tokenError && <p role="alert">{tokenError}</p>}
                       <div className="telegram-setup-actions">
-                        <Button type="submit" size="sm" disabled={disabled}>
+                        <Button type="submit" disabled={disabled}>
                           {busy ? 'Connecting…' : 'Connect bot'}
                         </Button>
                         <Button
                           type="button"
                           variant="ghost"
-                          size="sm"
                           disabled={busy}
                           onClick={() => {
                             setTokenError('');
@@ -207,12 +210,7 @@ export function TelegramSetup({
                       {state.needsDelivery ? (
                         <>
                           <p>Your bot is saved, but Nod could not start receiving messages.</p>
-                          <Button
-                            size="sm"
-                            data-telegram-primary
-                            disabled={disabled}
-                            onClick={onNewLink}
-                          >
+                          <Button data-telegram-primary disabled={disabled} onClick={onNewLink}>
                             {busy ? 'Connecting…' : 'Retry connection'}
                           </Button>
                         </>
@@ -229,7 +227,6 @@ export function TelegramSetup({
                               {pairingCommand && (
                                 <div data-analytics-private>
                                   <Button
-                                    size="sm"
                                     variant="ghost"
                                     disabled={disabled}
                                     onClick={async () => {
@@ -268,12 +265,7 @@ export function TelegramSetup({
                                   ? 'This code has expired. Get a new one, then press Start in Telegram.'
                                   : 'Get a code to open your bot and link your Telegram account.'}
                               </p>
-                              <Button
-                                size="sm"
-                                data-telegram-primary
-                                disabled={disabled}
-                                onClick={onNewLink}
-                              >
+                              <Button data-telegram-primary disabled={disabled} onClick={onNewLink}>
                                 {busy ? 'Creating code…' : 'Get a new code'}
                               </Button>
                             </>

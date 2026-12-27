@@ -47,8 +47,4 @@ export function focusMessage(messageId: string, botId?: string) {
 
 export const ChatBots = createContext<Bot[]>([]);
 
-export function toast(text: string) {
-  window.dispatchEvent(new CustomEvent('nod:toast', { detail: text }));
-}
-
 export const botsChanged = () => window.dispatchEvent(new Event('nod:bots-changed'));

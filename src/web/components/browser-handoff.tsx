@@ -14,7 +14,8 @@ import { browserFrames } from '../lib/browser-frames';
 import { analyticsForCurrentSession } from '../lib/analytics';
 import { isPrimaryModifier } from '../lib/navigation';
 import { BrandMark } from './brand';
-import { Button, Loading } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Loading } from '../ui/loading';
 
 const namedKeys = new Set([
   'Enter',
@@ -678,7 +679,7 @@ export function BrowserHandoff({
           (saved ? (
             <p role="status">Saved to Vault</p>
           ) : (
-            <Button variant="ghost" size="sm" disabled={saving} onClick={() => void saveLogin()}>
+            <Button variant="ghost" disabled={saving} onClick={() => void saveLogin()}>
               Save login to Vault
             </Button>
           ))}
@@ -698,7 +699,7 @@ export function BrowserHandoff({
   const sizeToggle = (
     <Button
       variant="ghost"
-      size="icon"
+      square
       onClick={() => void resize(!expanded)}
       disabled={busy}
       aria-label={expanded ? 'Shrink browser' : 'Enlarge browser'}
@@ -826,7 +827,7 @@ export function BrowserHandoff({
         <div className="browser-handoff-actions">
           <Button
             variant="ghost"
-            size="icon"
+            square
             onClick={() => void navigate('back')}
             disabled={!live || busy}
             aria-label="Back"
@@ -836,7 +837,7 @@ export function BrowserHandoff({
           </Button>
           <Button
             variant="ghost"
-            size="icon"
+            square
             onClick={() => void navigate('reload')}
             disabled={!live || busy}
             aria-label={loading === 'reload' ? 'Reloading' : 'Reload'}
@@ -847,7 +848,7 @@ export function BrowserHandoff({
           {touch && (
             <Button
               variant="ghost"
-              size="icon"
+              square
               onClick={showKeyboard}
               disabled={!live || busy}
               aria-label="Keyboard"

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button } from '../ui/ui';
-import { Switch } from '../ui/check-controls';
+import { Button } from '../ui/button';
+import { Switch } from '../ui/switch';
 import { SettingRow } from '../ui/setting-row';
 import { ActionCard } from '../components/action-card';
 import { IntegrationCard } from '../components/integration-card';
@@ -23,10 +23,8 @@ export function CardsPage() {
               logo={<ServiceLogo slug="gmail" size="md" />}
               footer={
                 <div className="action-card-actions">
-                  <Button variant="ghost" size="sm">
-                    Don’t send
-                  </Button>
-                  <Button size="sm">Send</Button>
+                  <Button variant="ghost">Don’t send</Button>
+                  <Button>Send</Button>
                 </div>
               }
             >
@@ -59,11 +57,7 @@ export function CardsPage() {
               name="Google Calendar"
               logo={<ServiceLogo slug="googlecalendar" size="lg" />}
               description="See and plan events on your calendar."
-              actions={
-                <Button variant="outline" size="sm">
-                  Connect
-                </Button>
-              }
+              actions={<Button variant="outline">Connect</Button>}
             />
           </Cell>
           <Cell label="Connected with badge and detail" wide>
@@ -78,11 +72,7 @@ export function CardsPage() {
                 </span>
               }
               detail="owner@example.com"
-              actions={
-                <Button variant="ghost" size="sm">
-                  Manage
-                </Button>
-              }
+              actions={<Button variant="ghost">Manage</Button>}
             />
           </Cell>
           <Cell label="Long name and description" wide>
@@ -101,41 +91,27 @@ export function CardsPage() {
           <ConnectRow
             logo={<ServiceLogo slug="googledrive" size="lg" />}
             name="Google Drive"
-            actions={
-              <Button variant="secondary" size="sm">
-                Connect
-              </Button>
-            }
+            actions={<Button variant="secondary">Connect</Button>}
           />
           <ConnectRow
             logo={<ServiceLogo slug="gmail" size="lg" />}
             name="Gmail"
             details={['owner@example.com', 'Connected 2 days ago']}
-            actions={
-              <Button variant="ghost" size="sm">
-                Disconnect
-              </Button>
-            }
+            actions={<Button variant="ghost">Disconnect</Button>}
           />
           <ConnectRow
             logo={<ServiceLogo slug="discord" size="lg" />}
             name="Discord"
             error="Discord refused the token: 401 invalid_grant."
-            actions={
-              <Button variant="secondary" size="sm">
-                Reconnect
-              </Button>
-            }
+            actions={<Button variant="secondary">Reconnect</Button>}
           />
           <ConnectRow
             logo={<ServiceLogo slug="googlecalendar" size="lg" />}
             name="Google Calendar"
             actions={
               <div className="connect-row-actions">
-                <Button variant="ghost" size="sm">
-                  Cancel
-                </Button>
-                <Button variant="secondary" size="sm" disabled>
+                <Button variant="ghost">Cancel</Button>
+                <Button variant="secondary" disabled>
                   Connecting…
                 </Button>
               </div>
@@ -148,9 +124,7 @@ export function CardsPage() {
         <div className="gallery-stack">
           <SettingRow label="Label only" />
           <SettingRow compact label="Compact" description="Keeps a small control beside the text.">
-            <Button variant="ghost" size="sm">
-              View
-            </Button>
+            <Button variant="ghost">View</Button>
           </SettingRow>
           <SettingRow label="Sounds" description="Play a sound when Nod finishes work.">
             <Switch aria-label="Sounds" checked={switchOn} onCheckedChange={setSwitchOn} />
@@ -168,9 +142,7 @@ export function CardsPage() {
             description="Couldn’t save: 500 database unavailable."
             descriptionRole="alert"
           >
-            <Button variant="outline" size="sm">
-              Retry
-            </Button>
+            <Button variant="outline">Retry</Button>
           </SettingRow>
         </div>
       </Section>

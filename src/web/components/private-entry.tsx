@@ -2,7 +2,7 @@ import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState 
 import { CheckIcon, XIcon } from '../ui/common-icons';
 import type { VaultListEntry } from '../../shared/contracts';
 import { pageDataCache } from '../lib/page-data-cache';
-import { Button } from '../ui/ui';
+import { Button } from '../ui/button';
 import './private-entry.css';
 
 const VaultItemForm = lazy(() =>
@@ -179,7 +179,7 @@ export function PrivateEntryWorkspace({
             }}
           >
             <div className="private-entry-toolbar">
-              <Button variant="ghost" size="icon" aria-label="Close private entry" onClick={close}>
+              <Button variant="ghost" square aria-label="Close private entry" onClick={close}>
                 <XIcon aria-hidden="true" />
               </Button>
             </div>

@@ -114,8 +114,6 @@ body:has(.artifact-drawer.is-overlay) .feedback-discovery-hint {
   }
 }
 .chat-report-button {
-  min-height: var(--chat-action-size);
-  padding-inline: 8px;
   color: var(--color-text-tertiary);
   font-weight: 400;
 }

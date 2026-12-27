@@ -21,7 +21,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--control-height-sm);
+  min-height: var(--size-control);
   padding: 4px 4px 4px 12px;
   border: 0;
   border-radius: var(--radius-full);
@@ -317,17 +317,6 @@
 .memory-import-actions > :last-child {
   flex: 1;
 }
-.memory-empty button,
-.memory-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
 .memory-import-prompt {
   display: grid;
   gap: 8px;
@@ -360,7 +349,7 @@
     display: none;
   }
   .memory-bar .button-ghost {
-    width: var(--control-height-sm);
+    width: var(--size-control);
     padding: 0;
   }
   .memory-row-meta:not(:has(.memory-unsure)) {
@@ -498,10 +487,7 @@ textarea.memory-skill-body {
 }
 .memory-source-link.button {
   justify-self: start;
-  min-height: 28px;
-  margin: -4px -8px;
-  padding: 4px 8px;
-  color: var(--link);
+  margin: -2px -8px;
 }
 .memory-history {
   display: grid;

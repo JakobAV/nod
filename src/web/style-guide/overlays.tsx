@@ -1,22 +1,20 @@
 import { useState } from 'react';
-import { Popover } from '@base-ui/react/popover';
+import { Button } from '../ui/button';
 import {
   AlertDialog,
   AlertDialogTrigger,
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
   DialogTrigger,
-  Field,
-  Input,
-  Notice,
-  PopoverPositioner,
-  PopoverRoot,
-} from '../ui/ui';
+} from '../ui/dialog';
+import { Field } from '../ui/field';
+import { Input } from '../ui/input';
+import { Notice } from '../ui/notice';
 import { Tooltip } from '../ui/tooltip';
-import { ActionMenu, ActionMenuItem } from '../ui/action-menu';
+import { Menu } from '@base-ui/react/menu';
+import { ActionMenu, ActionMenuItem, ActionMenuRadioItem } from '../ui/action-menu';
 import { DotsThreeIcon, PencilSimpleIcon, GearIcon } from '../ui/common-icons';
 import { Section, Grid, Cell } from './parts';
 
@@ -30,55 +28,37 @@ export function OverlaysPage() {
             <ActionMenu
               label="Task actions"
               trigger={
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" square>
                   <DotsThreeIcon />
                 </Button>
               }
             >
-              {(close) => (
-                <>
-                  <ActionMenuItem onClick={close}>Rename</ActionMenuItem>
-                  <ActionMenuItem onClick={close}>Duplicate</ActionMenuItem>
-                  <ActionMenuItem disabled>Share (unavailable)</ActionMenuItem>
-                  <ActionMenuItem destructive onClick={close}>
-                    Delete
-                  </ActionMenuItem>
-                </>
-              )}
+              <ActionMenuItem>Rename</ActionMenuItem>
+              <ActionMenuItem>Duplicate</ActionMenuItem>
+              <ActionMenuItem disabled>Share (unavailable)</ActionMenuItem>
+              <ActionMenuItem destructive>Delete</ActionMenuItem>
             </ActionMenu>
           </Cell>
           <Cell label="Checked items">
             <ActionMenu
               label="Sort"
               align="start"
-              trigger={
-                <Button variant="outline" size="sm">
-                  Sort: {menuChoice}
-                </Button>
-              }
+              trigger={<Button variant="outline">Sort: {menuChoice}</Button>}
             >
-              {(close) =>
-                ['newest', 'oldest', 'name'].map((choice) => (
-                  <ActionMenuItem
-                    key={choice}
-                    checked={menuChoice === choice}
-                    onClick={() => {
-                      setMenuChoice(choice);
-                      close();
-                    }}
-                  >
+              <Menu.RadioGroup value={menuChoice} onValueChange={setMenuChoice}>
+                {['newest', 'oldest', 'name'].map((choice) => (
+                  <ActionMenuRadioItem key={choice} value={choice}>
                     {choice}
-                  </ActionMenuItem>
-                ))
-              }
+                  </ActionMenuRadioItem>
+                ))}
+              </Menu.RadioGroup>
             </ActionMenu>
           </Cell>
           <Cell label="Disabled trigger">
             <ActionMenu
               label="Disabled menu"
-              disabled
               trigger={
-                <Button variant="outline" size="sm" disabled>
+                <Button variant="outline" disabled>
                   Menu
                 </Button>
               }
@@ -89,7 +69,7 @@ export function OverlaysPage() {
         </Grid>
       </Section>
 
-      <Section id="dialogs" source="ui.tsx · dialog.css">
+      <Section id="dialogs" source="dialog.tsx">
         <Grid>
           <Cell label="Dialog with form">
             <Dialog>
@@ -137,56 +117,33 @@ export function OverlaysPage() {
         </Grid>
       </Section>
 
-      <Section id="popovers" source="ui.tsx">
-        <Grid>
-          <Cell label="PopoverRoot + PopoverPositioner">
-            <PopoverRoot>
-              <Popover.Trigger render={<Button variant="outline" size="sm" />}>
-                Open popover
-              </Popover.Trigger>
-              <Popover.Portal>
-                <PopoverPositioner sideOffset={8}>
-                  <Popover.Popup className="statement-pop">
-                    <p>Popover content uses the statement popover surface.</p>
-                  </Popover.Popup>
-                </PopoverPositioner>
-              </Popover.Portal>
-            </PopoverRoot>
-          </Cell>
-        </Grid>
-      </Section>
-
       <Section id="tooltips" source="tooltip.tsx">
         <p className="gallery-note">Hover or focus each trigger.</p>
         <Grid>
           {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
             <Cell key={side} label={`side ${side}`}>
               <Tooltip content="Tooltip text" side={side}>
-                <Button variant="outline" size="sm">
-                  {side}
-                </Button>
+                <Button variant="outline">{side}</Button>
               </Tooltip>
             </Cell>
           ))}
           <Cell label="With detail">
             <Tooltip content="Settings" detail="Models, voice and privacy">
-              <Button variant="ghost" size="icon" aria-label="Settings">
+              <Button variant="ghost" square aria-label="Settings">
                 <GearIcon />
               </Button>
             </Tooltip>
           </Cell>
           <Cell label="With shortcut">
             <Tooltip content="New chat" shortcut="⌘⇧O">
-              <Button variant="ghost" size="icon" aria-label="New chat">
+              <Button variant="ghost" square aria-label="New chat">
                 <PencilSimpleIcon />
               </Button>
             </Tooltip>
           </Cell>
           <Cell label="No delay">
             <Tooltip content="Shows at once" delay={0}>
-              <Button variant="outline" size="sm">
-                Instant
-              </Button>
+              <Button variant="outline">Instant</Button>
             </Tooltip>
           </Cell>
         </Grid>

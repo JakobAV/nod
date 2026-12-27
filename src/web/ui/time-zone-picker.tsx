@@ -1,14 +1,5 @@
 import { SearchPicker } from './search-picker';
 
-const timeZoneLabels = {
-  choose: 'Choose time zone',
-  search: 'Search time zones',
-  placeholder: 'Search city or time zone',
-  clear: 'Clear time zone search',
-  list: 'Time zones',
-  empty: 'No time zones found.',
-};
-
 const zones = Intl.supportedValuesOf?.('timeZone') ?? [];
 
 export function TimeZonePicker({
@@ -18,6 +9,7 @@ export function TimeZonePicker({
   value: string;
   savedZone?: string;
   disabled?: boolean;
+  readOnly?: boolean;
   labelledBy: string;
   onChange(value: string): void;
 }) {
@@ -25,8 +17,12 @@ export function TimeZonePicker({
   return (
     <SearchPicker
       {...props}
-      options={choices.map((zone) => ({ value: zone, label: zone.replaceAll('_', ' ') }))}
-      labels={timeZoneLabels}
+      options={choices.map((zone) => ({
+        value: zone,
+        label: zone.replaceAll('_', ' '),
+        keywords: zone,
+      }))}
+      noun="time zones"
     />
   );
 }

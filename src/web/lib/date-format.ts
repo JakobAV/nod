@@ -260,16 +260,6 @@ export function formatClockTime(value: string, format = current) {
   );
 }
 
-export function formatClockPeriod(value: string, format = current) {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
-  if (!match) return '';
-  return (
-    formatter(format, clock(format), 'UTC')
-      .formatToParts(Date.UTC(2000, 0, 1, Number(match[1]), Number(match[2])))
-      .find((part) => part.type === 'dayPeriod')?.value ?? ''
-  );
-}
-
 export function formatCalendarDate(value: string, format = current) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
   if (!match) return value;

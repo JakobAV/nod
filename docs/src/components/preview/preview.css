@@ -403,7 +403,7 @@
   font-weight: 500;
 }
 
-.np .button-icon {
+.np .button-square {
   flex-shrink: 0;
   width: 32px;
   height: 32px;

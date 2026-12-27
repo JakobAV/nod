@@ -219,17 +219,6 @@
   accent-color: var(--accent);
 }
 
-.artifact-prose a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
-  text-underline-offset: 3px;
-}
-
-.artifact-prose a:hover {
-  text-decoration-color: currentColor;
-}
-
 .artifact-prose blockquote {
   margin: 16px 0;
   padding: 4px 0 4px 16px;
@@ -613,11 +602,6 @@
   box-shadow: var(--shadow-menu);
   transform: translateX(-50%);
   white-space: nowrap;
-}
-
-.artifact-zoom .button-sm {
-  min-height: 32px;
-  padding: 0 12px;
 }
 
 .artifact-zoom-fit {

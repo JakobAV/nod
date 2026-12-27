@@ -170,7 +170,7 @@
   box-shadow: var(--shadow-sm);
 }
 
-.n8n-canvas-controls .button:hover:not(:disabled) {
+.n8n-canvas-controls .button:hover:not([data-disabled]) {
   background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 

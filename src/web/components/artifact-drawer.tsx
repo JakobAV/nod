@@ -34,7 +34,8 @@ const Select = lazy(() => import('../ui/select'));
 const PdfPreview = lazy(() => import('./attachment-pdf'));
 import { FileActions, fileDrag, prepareFile } from './file-actions';
 import { apiResponse, errorMessage, responseError } from '../lib/api';
-import { Button, Toggle, ToggleGroup } from '../ui/ui';
+import { Button } from '../ui/button';
+import { SegmentedControl } from '../ui/segmented-control';
 import { Tooltip } from '../ui/tooltip';
 import { SharedMessageCard } from './shared-message-card';
 import { AudioPlayer, StickerPlayer } from './media-players';
@@ -42,6 +43,11 @@ import { analyticsForCurrentSession, observeAnalyticsView } from '../lib/analyti
 import { AttachmentVideo } from './attachment-video';
 import { usePresentations } from '../hooks/use-presentations';
 import './artifact-drawer.css';
+
+const viewModes = [
+  { value: 'preview', label: 'Preview', icon: <EyeIcon /> },
+  { value: 'code', label: 'Code', icon: <CodeIcon /> },
+] as const;
 
 const minimumWidth = 360;
 const minimumChat = 360;
@@ -507,6 +513,7 @@ export default function ArtifactDrawer({
               {items.length > 1 ? (
                 <Suspense fallback={<span>{current.name}</span>}>
                   <Select
+                    plain
                     className="artifact-drawer-picker"
                     aria-label="Choose a file"
                     title={current.name}
@@ -524,26 +531,19 @@ export default function ArtifactDrawer({
           </div>
           <div className="artifact-drawer-actions">
             {modes && (
-              <ToggleGroup
-                className="artifact-segmented"
+              <SegmentedControl
                 aria-label="View"
-                value={[mode]}
-                onValueChange={([value]) => value && setMode(value)}
-              >
-                {(['preview', 'code'] as const).map((value) => (
-                  <Tooltip content={value === 'preview' ? 'Preview' : 'Code'} key={value}>
-                    <Toggle value={value} aria-label={value === 'preview' ? 'Preview' : 'Code'}>
-                      {value === 'preview' ? <EyeIcon /> : <CodeIcon />}
-                    </Toggle>
-                  </Tooltip>
-                ))}
-              </ToggleGroup>
+                iconOnly
+                value={mode}
+                options={viewModes}
+                onValueChange={setMode}
+              />
             )}
             {items.length > 1 && (
               <div className="artifact-drawer-nav">
                 <Button
                   variant="ghost"
-                  size="icon"
+                  square
                   aria-label="Previous file"
                   title="Previous file"
                   shortcut="←"
@@ -557,7 +557,7 @@ export default function ArtifactDrawer({
                 </span>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  square
                   aria-label="Next file"
                   title="Next file"
                   shortcut="→"
@@ -571,7 +571,7 @@ export default function ArtifactDrawer({
             {copyable && (
               <Button
                 variant="ghost"
-                size="icon"
+                square
                 aria-label={copied ? 'Copied' : 'Copy contents'}
                 title={copied ? 'Copied' : 'Copy contents'}
                 onClick={() => void copy()}
@@ -583,7 +583,7 @@ export default function ArtifactDrawer({
             {dockable && (
               <Button
                 variant="ghost"
-                size="icon"
+                square
                 className="artifact-drawer-expand"
                 aria-label={expanded ? besideLabel : 'Full width'}
                 aria-pressed={expanded}
@@ -595,7 +595,7 @@ export default function ArtifactDrawer({
             )}
             <Button
               variant="ghost"
-              size="icon"
+              square
               aria-label="Close preview"
               title="Close"
               shortcut="Esc"

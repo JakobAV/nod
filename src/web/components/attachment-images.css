@@ -53,18 +53,9 @@
 }
 
 .attachment-video-toolbar > .button {
-  flex: none;
-  width: 32px;
-  height: 32px;
   border-radius: var(--radius-full);
   color: var(--color-text-tertiary);
   pointer-events: auto;
-}
-@media (pointer: coarse) {
-  .attachment-video-toolbar > .button {
-    width: 44px;
-    height: 44px;
-  }
 }
 
 .attachment-video-more {

@@ -21,15 +21,18 @@ export const pages = [
     title: 'Controls',
     sections: [
       ['buttons', 'Button'],
+      ['links', 'Text link'],
       ['inputs', 'Input and Field'],
       ['search', 'SearchField'],
       ['select', 'Select'],
       ['pickers', 'SearchPicker'],
       ['time', 'TimePicker'],
       ['inline-name', 'InlineName'],
-      ['checks', 'Switch and Checkbox'],
+      ['switch', 'Switch'],
+      ['checkbox', 'Checkbox'],
       ['tabs', 'Tabs'],
-      ['toggles', 'ToggleGroup'],
+      ['segmented', 'SegmentedControl'],
+      ['filters', 'FilterChips'],
     ],
   },
   {
@@ -38,7 +41,6 @@ export const pages = [
     sections: [
       ['menus', 'ActionMenu'],
       ['dialogs', 'Dialog and AlertDialog'],
-      ['popovers', 'Popover'],
       ['tooltips', 'Tooltip'],
     ],
   },

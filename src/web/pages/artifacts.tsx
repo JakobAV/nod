@@ -7,7 +7,8 @@ import {
 } from '../../shared/attachment-kind';
 import type { Artifact, ArtifactEntry, ArtifactVersion } from '../../shared/contracts';
 import type { Bot } from '../lib/bots';
-import { ActionMenu, ActionMenuItem } from '../ui/action-menu';
+import { Menu } from '@base-ui/react/menu';
+import { ActionMenu, ActionMenuItem, ActionMenuRadioItem } from '../ui/action-menu';
 import { useArtifactDrawer } from '../components/artifact-context';
 import { ArtifactWorkspace } from '../components/artifact-workspace';
 import { AttachTargets } from '../components/file-actions';
@@ -16,17 +17,14 @@ import { FileGlyph } from '../components/attachment-glyph';
 import type { ImagePreview } from '../components/attachment-images';
 import { DotsThreeIcon, GridFourIcon, ListBulletsIcon, FilterIcon, TrashIcon } from '../ui/icons';
 import { PageHeader } from '../components/page-title';
-import {
-  AlertDialog,
-  Button,
-  DialogContent,
-  DialogTitle,
-  Loading,
-  Notice,
-  SearchField,
-  Toggle,
-  ToggleGroup,
-} from '../ui/ui';
+import { Button } from '../ui/button';
+import { AlertDialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Loading } from '../ui/loading';
+import { Notice } from '../ui/notice';
+import { SearchField } from '../ui/search-field';
+import { Toggle } from '@base-ui/react/toggle';
+import { ToggleGroup } from '@base-ui/react/toggle-group';
+import { FilterChips } from '../ui/filter-chips';
 import { usePageData } from '../hooks/use-page-data';
 import { api, errorMessage } from '../lib/api';
 import { attachmentKind } from '../lib/attachment-kind';
@@ -45,6 +43,8 @@ const typeLabels: Record<ArtifactType, string> = {
   images: 'Images',
   files: 'Files',
 };
+const typeOptions = artifactTypes.map((value) => ({ value, label: typeLabels[value] }));
+
 function EmptyState({ children }: { children: string }) {
   return (
     <div className="artifacts-empty">
@@ -146,25 +146,16 @@ function ArtifactCards({
               </button>
               <ActionMenu
                 label={`Options for ${entry.title}`}
-                className="artifacts-card-menu"
                 trigger={
-                  <Button variant="ghost" size="icon" title="Options">
+                  <Button variant="ghost" square title="Options" className="artifacts-card-menu">
                     <DotsThreeIcon aria-hidden="true" />
                   </Button>
                 }
               >
-                {(close) => (
-                  <ActionMenuItem
-                    destructive
-                    onClick={() => {
-                      close();
-                      onDelete(entry);
-                    }}
-                  >
-                    <TrashIcon aria-hidden="true" />
-                    Delete
-                  </ActionMenuItem>
-                )}
+                <ActionMenuItem destructive onClick={() => onDelete(entry)}>
+                  <TrashIcon aria-hidden="true" />
+                  Delete
+                </ActionMenuItem>
               </ActionMenu>
             </div>
             {failed === entry.id && <Notice>This artifact could not be opened. Try again.</Notice>}
@@ -333,47 +324,34 @@ export function Artifacts({
         </PageHeader>
         <div className="content-page secondary-page artifacts-page">
           <div className="artifacts-toolbar">
-            <ToggleGroup
-              className="filter-chips artifacts-types"
-              aria-label="Show one type"
-              value={[type ?? 'all']}
-              onValueChange={([value]) => {
-                if (value) setType(value === 'all' ? null : (value as ArtifactType));
-              }}
-            >
-              <Toggle value="all" className="filter-chip">
-                All
-              </Toggle>
-              <span className="filter-chips-divider" aria-hidden="true" />
-              {artifactTypes.map((item) => (
-                <Toggle key={item} value={item} className="filter-chip">
-                  {typeLabels[item]}
-                </Toggle>
-              ))}
-            </ToggleGroup>
+            <FilterChips
+              className="artifacts-types"
+              label="Show one type"
+              value={type}
+              options={typeOptions}
+              onValueChange={setType}
+            />
             <ActionMenu
               label="Sort"
               trigger={
-                <Button variant="ghost" size="icon" title={`Sort: ${sortLabels[sort]}`}>
+                <Button variant="ghost" square title={`Sort: ${sortLabels[sort]}`}>
                   <FilterIcon />
                 </Button>
               }
             >
-              {(close) =>
-                artifactSorts.map((item) => (
-                  <ActionMenuItem
-                    key={item}
-                    checked={sort === item}
-                    onClick={() => {
-                      close();
-                      setSort(item);
-                      writeUiPreference('nod.artifacts-sort', item);
-                    }}
-                  >
+              <Menu.RadioGroup
+                value={sort}
+                onValueChange={(item: ArtifactSort) => {
+                  setSort(item);
+                  writeUiPreference('nod.artifacts-sort', item);
+                }}
+              >
+                {artifactSorts.map((item) => (
+                  <ActionMenuRadioItem key={item} value={item}>
                     {sortLabels[item]}
-                  </ActionMenuItem>
-                ))
-              }
+                  </ActionMenuRadioItem>
+                ))}
+              </Menu.RadioGroup>
             </ActionMenu>
             <span className="artifacts-toolbar-divider" aria-hidden="true" />
             <ToggleGroup

@@ -49,7 +49,7 @@ const semanticGroups = [
     'Backgrounds',
     /^--(surface-|composer-background|color-bg-|fill|scrim|image-overlay|selection|dot-grid|glass)/,
   ],
-  ['Text', /^--(color-text|placeholder|select-chevron|link|on-solid|image-foreground)/],
+  ['Text', /^--(color-text|placeholder|on-solid|image-foreground)/],
   ['Borders and focus', /^--(base$|border|accent-border|ring|focus-)/],
   ['Accent and primary', /^--(accent|primary|chat-sent)/],
   ['Controls', /^--(control|segment|input|switch)/],

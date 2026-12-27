@@ -129,12 +129,6 @@
   align-items: center;
   gap: 6px;
 }
-.meet-nods-actions .button-primary {
-  min-height: 48px;
-  padding: 14px 32px;
-  border-radius: var(--radius-full);
-  font-size: var(--font-size-body);
-}
 .meet-nods-actions .button-ghost {
   color: var(--color-text-tertiary);
 }

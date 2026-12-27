@@ -5,7 +5,7 @@ import { errorMessage } from '../lib/api';
 import { ChoiceBadge, ChoiceCopy } from './choice';
 import { WarningCircleIcon, ArrowDownIcon, CheckIcon, XIcon } from '../ui/common-icons';
 import { ServiceLogo } from './service-logo';
-import { Button } from '../ui/ui';
+import { Button } from '../ui/button';
 import './action-card.css';
 
 export function ActionCard({

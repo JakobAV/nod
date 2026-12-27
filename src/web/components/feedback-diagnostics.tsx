@@ -3,9 +3,9 @@ import { CaretDownIcon, CodeIcon, DownloadSimpleIcon } from '../ui/icons';
 import type { FeedbackReport } from '../../shared/feedback';
 import { parseFeedbackActivity } from '../../shared/feedback-activity';
 import { integrationMetadata } from '../../shared/integrations';
-import { Checkbox } from '../ui/check-controls';
-import { Button } from '../ui/ui';
-import { Tabs } from '../ui/tabs';
+import { Checkbox } from '../ui/checkbox';
+import { Button } from '../ui/button';
+import { Tabs, TabsList, TabsPanel } from '../ui/tabs';
 import './feedback-diagnostics.css';
 
 type ReportRecord = Record<string, unknown>;
@@ -263,7 +263,6 @@ export function FeedbackDiagnostics({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             className="feedback-diagnostics-review"
             disabled={!report && (loading || frozen)}
             onClick={onReview}
@@ -279,22 +278,10 @@ export function FeedbackDiagnostics({
       {included && error && (
         <div className="feedback-diagnostics-error" role="alert">
           <span>{error}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={loading || frozen}
-            onClick={onRefresh}
-          >
+          <Button type="button" variant="ghost" disabled={loading || frozen} onClick={onRefresh}>
             Try again
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={frozen}
-            onClick={onToggleIncluded}
-          >
+          <Button type="button" variant="ghost" disabled={frozen} onClick={onToggleIncluded}>
             Continue without report
           </Button>
         </div>
@@ -302,16 +289,12 @@ export function FeedbackDiagnostics({
       {included && preview && report && (
         <div id={previewId} className="feedback-diagnostics-preview">
           {data ? (
-            <>
-              <Tabs
-                id={previewId}
-                panelId={`${previewId}-content`}
+            <Tabs value={tab} onValueChange={setTab}>
+              <TabsList
                 className="feedback-diagnostics-tabs"
                 variant="underline"
                 label="Report sections"
-                value={tab}
                 items={reportTabs.map((value) => ({ value, label: value }))}
-                onValueChange={setTab}
               />
               {(unavailable || coverage?.redaction === 'unavailable') && (
                 <p className="feedback-diagnostics-snapshot">
@@ -320,14 +303,7 @@ export function FeedbackDiagnostics({
                     : 'Some diagnostics are unavailable.'}
                 </p>
               )}
-              <div
-                key={tab}
-                id={`${previewId}-content`}
-                className="feedback-diagnostics-content"
-                role="tabpanel"
-                aria-labelledby={`${previewId}-${tab}`}
-                tabIndex={0}
-              >
+              <TabsPanel key={tab} value={tab} className="feedback-diagnostics-content">
                 {tab === 'Chat' && (
                   <div className="feedback-diagnostics-messages">
                     {messages.map((message, index) => (
@@ -467,7 +443,7 @@ export function FeedbackDiagnostics({
                     )}
                   </div>
                 )}
-              </div>
+              </TabsPanel>
               <div className="feedback-diagnostics-footer">
                 <details className="feedback-diagnostics-full">
                   <summary>
@@ -480,7 +456,6 @@ export function FeedbackDiagnostics({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   className="feedback-diagnostics-download"
                   aria-label="Download report"
                   title="Download report"
@@ -489,7 +464,7 @@ export function FeedbackDiagnostics({
                   <DownloadSimpleIcon /> <span>Download</span>
                 </Button>
               </div>
-            </>
+            </Tabs>
           ) : (
             <p className="feedback-diagnostics-snapshot" role="alert">
               This report cannot be shared safely. Refresh it or continue without a report.

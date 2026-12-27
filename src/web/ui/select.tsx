@@ -1,11 +1,9 @@
-import * as React from 'react';
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { clsx as cn } from 'clsx';
-import { CheckIcon, CaretDownIcon } from './icons';
-import { useUnmountOnClose } from './unmount-on-close';
+import { CheckIcon, CaretDownIcon } from './common-icons';
+import type { Size } from './button';
 import { Tooltip } from './tooltip';
-
-const popoverCollisionAvoidance = { fallbackAxisSide: 'none' } as const;
+import './select.css';
 
 export interface SelectOption<Value extends string = string> {
   value: Value;
@@ -18,70 +16,61 @@ export default function Select<Value extends string>({
   onValueChange,
   placeholder,
   className,
+  size,
+  plain = false,
   title,
-  id,
   'aria-label': ariaLabel,
   ...props
 }: Omit<
   SelectPrimitive.Root.Props<Value>,
-  'items' | 'value' | 'onValueChange' | 'multiple' | 'children' | 'open' | 'onOpenChange'
+  'items' | 'value' | 'onValueChange' | 'multiple' | 'children'
 > & {
   options: readonly SelectOption<Value>[];
   value: Value | '';
   onValueChange(value: NoInfer<Value>): void;
   placeholder?: string;
   className?: string;
+  size?: Size;
+  plain?: boolean;
   title?: string;
   'aria-label'?: string;
 }) {
-  const [open, setOpen] = React.useState(false);
-  const actions = useUnmountOnClose(open);
   return (
     <SelectPrimitive.Root
       {...props}
       items={options}
-      value={value === '' ? null : value}
+      value={value || null}
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);
       }}
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) actions.current?.unmount();
-      }}
-      actionsRef={actions}
     >
       <Tooltip content={title}>
         <SelectPrimitive.Trigger
-          className={cn('select-trigger', className)}
-          id={id}
+          data-size={size}
+          className={cn('select-trigger', !plain && 'input', className)}
           aria-label={ariaLabel}
         >
           <SelectPrimitive.Value placeholder={placeholder} />
-          <CaretDownIcon size="xs" aria-hidden="true" />
+          <CaretDownIcon size="xs" />
         </SelectPrimitive.Trigger>
       </Tooltip>
       <SelectPrimitive.Portal>
         <SelectPrimitive.Positioner
-          className="action-menu-positioner"
           alignItemWithTrigger={false}
           align="start"
           sideOffset={6}
           collisionPadding={12}
-          collisionAvoidance={popoverCollisionAvoidance}
         >
           <SelectPrimitive.Popup className="menu action-menu-surface select-popup">
             {options.map((option) => (
               <SelectPrimitive.Item
                 key={option.value}
                 value={option.value}
-                className="menu-item action-menu-item select-option"
+                className="menu-item action-menu-item"
               >
-                <SelectPrimitive.ItemText className="select-option-label">
-                  {option.label}
-                </SelectPrimitive.ItemText>
-                <SelectPrimitive.ItemIndicator className="select-option-check">
-                  <CheckIcon aria-hidden="true" />
+                <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                <SelectPrimitive.ItemIndicator className="action-menu-check">
+                  <CheckIcon />
                 </SelectPrimitive.ItemIndicator>
               </SelectPrimitive.Item>
             ))}

@@ -1,0 +1,23 @@
+.checkbox {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border-active);
+  border-radius: 5px;
+  background: var(--input-background);
+  color: var(--color-text-inverse);
+  cursor: pointer;
+}
+.checkbox > span {
+  display: flex;
+}
+.checkbox[data-checked] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.checkbox[data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}

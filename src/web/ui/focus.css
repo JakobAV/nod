@@ -1,0 +1,8 @@
+:root[data-focus-input='pointer'] :focus-visible:not(input, textarea, [contenteditable='true']) {
+  outline: none;
+}
+:root[data-focus-input='pointer']
+  button.input:focus-visible:not([data-popup-open], [aria-invalid='true']) {
+  border-color: var(--border);
+  box-shadow: none;
+}

@@ -79,7 +79,7 @@ An approval isn't a general "go ahead". It binds one action with its exact argum
 
 - Changing a recipient, an amount or a payload needs new authority.
 - A saved claim makes sure an approved action can't run twice, even after a double tap or a crash. If Nod tries the same action again for that request, it gets the first result.
-- No action is retried automatically. If the outcome is unclear, Nod says so, and you check before anyone tries again.
+- No action is retried automatically, with one exception: a scheduled email that the service [refused to accept](/trust/outcomes/#tasks-and-actions-arent-retried) is sent once more. If the outcome is unclear, Nod says so, and you check before anyone tries again.
 
 [One use, one result →](/trust/outcomes/)
 

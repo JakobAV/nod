@@ -7,7 +7,7 @@ import {
 } from '../../shared/memory';
 import { clsx as cn } from 'clsx';
 import { CaretDownIcon } from '../ui/icons';
-import { Notice } from '../ui/ui';
+import { Notice } from '../ui/notice';
 
 const skillSource = (source: string) => (/^(~\/|https?:)/.test(source) ? `From ${source}` : source);
 

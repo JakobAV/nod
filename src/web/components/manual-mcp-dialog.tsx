@@ -1,16 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LinkIcon } from '../ui/icons';
 import { api, errorMessage } from '../lib/api';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  Field,
-  Input,
-  Notice,
-} from '../ui/ui';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Field } from '../ui/field';
+import { Input } from '../ui/input';
+import { Notice } from '../ui/notice';
 import Select from '../ui/select';
 import './app-discovery-dialog.css';
 
@@ -99,7 +94,6 @@ export function ManualMcpDialog({
           </Field>
           <Field label="Authentication">
             <Select
-              className="input"
               name="auth"
               options={authOptions}
               value={auth}

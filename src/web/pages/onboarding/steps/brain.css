@@ -327,7 +327,6 @@
   padding: 0;
 }
 .ob-brain-model .model-picker-trigger {
-  min-height: 36px;
   padding-inline: 12px 8px;
   border: 1px solid var(--border);
 }

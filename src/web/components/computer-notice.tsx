@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '../ui/controls';
+import { Button } from '../ui/button';
 import {
   chooseDesktopComputerFolder,
   desktopStatus,
@@ -59,14 +59,13 @@ export function ComputerNotice() {
         <p>Chat, your apps and schedules keep working.</p>
         {failed && <p role="alert">{failed}</p>}
         <div className="desktop-update-toast-actions">
-          <Button type="button" size="sm" disabled={busy} onClick={() => act(action)}>
+          <Button type="button" disabled={busy} onClick={() => act(action)}>
             {busy ? 'Please wait…' : label}
           </Button>
           {runtime.needsComputerReset && (
             <Button
               type="button"
               variant="secondary"
-              size="sm"
               disabled={busy}
               onClick={() => act(resetDesktopComputer)}
             >
@@ -76,7 +75,6 @@ export function ComputerNotice() {
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             disabled={busy}
             onClick={() => setDismissed(message)}
           >

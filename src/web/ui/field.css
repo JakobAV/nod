@@ -1,0 +1,14 @@
+.field {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.field-label {
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+.field-hint {
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+  color: var(--color-text-tertiary);
+}

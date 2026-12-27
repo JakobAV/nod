@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { FileTextIcon, MinusIcon, PlusIcon } from '../ui/icons';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
-import { Button, Toggle, ToggleGroup } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Toggle } from '@base-ui/react/toggle';
+import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { PreviewLoading } from './attachment-status';
 import './artifact-drawer.css';
 
@@ -254,7 +256,7 @@ export default function PdfPreview({
         <div className="artifact-empty" role="status">
           <FileTextIcon size="xl" aria-hidden="true" />
           <span>PDF preview unavailable</span>
-          <Button variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>
+          <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>
             Try again
           </Button>
         </div>
@@ -290,17 +292,17 @@ export default function PdfPreview({
               value={zoom === 1 ? [fit] : []}
               onValueChange={([value]) => fitTo(value ?? fit)}
             >
-              <Toggle value="page" render={<Button variant="ghost" size="sm" />}>
+              <Toggle value="page" render={<Button variant="ghost" />}>
                 Fit page
               </Toggle>
-              <Toggle value="width" render={<Button variant="ghost" size="sm" />}>
+              <Toggle value="width" render={<Button variant="ghost" />}>
                 Fit width
               </Toggle>
             </ToggleGroup>
             <span className="artifact-zoom-divider" aria-hidden="true" />
             <Button
               variant="ghost"
-              size="icon"
+              square
               aria-label="Zoom out"
               disabled={zoom <= 0.25}
               onClick={() => setZoom((value) => Math.max(0.25, value - 0.25))}
@@ -310,7 +312,7 @@ export default function PdfPreview({
             <span className="artifact-zoom-value">{Math.round(zoom * 100)}%</span>
             <Button
               variant="ghost"
-              size="icon"
+              square
               aria-label="Zoom in"
               disabled={zoom >= 4}
               onClick={() => setZoom((value) => Math.min(4, value + 0.25))}

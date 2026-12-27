@@ -47,7 +47,8 @@ import {
   useSyncExternalStore,
   type ComponentType,
 } from 'react';
-import { Button, Toggle, ToggleGroup } from '../ui/ui';
+import { Button } from '../ui/button';
+import { SegmentedControl } from '../ui/segmented-control';
 import { BrandMark } from '../components/brand';
 import { CardsPage } from './cards';
 import { ControlsPage } from './controls';
@@ -136,6 +137,11 @@ function useHash() {
   );
 }
 
+const themes = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
 const content: Record<Exclude<PageId, 'icons'>, ComponentType> = {
   foundations: FoundationsPage,
   controls: ControlsPage,
@@ -180,18 +186,13 @@ export function StyleGuide() {
           <BrandMark small />
           <strong>Nod style guide</strong>
         </div>
-        <ToggleGroup
+        <SegmentedControl
           aria-label="Theme"
-          className="settings-segmented gallery-theme"
-          value={[theme]}
-          onValueChange={([next]) => next && setTheme(next)}
-        >
-          {['light', 'dark'].map((value) => (
-            <Toggle key={value} value={value} render={<Button size="sm" variant="ghost" />}>
-              {value === 'light' ? 'Light' : 'Dark'}
-            </Toggle>
-          ))}
-        </ToggleGroup>
+          className="gallery-theme"
+          value={theme}
+          options={themes}
+          onValueChange={setTheme}
+        />
         <ol>
           {pages.map(({ id, title, sections }) => (
             <li key={id}>

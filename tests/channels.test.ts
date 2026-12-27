@@ -15,7 +15,11 @@ import { channelConnected } from '../src/server/phone-offer.ts';
 import { createCommunication } from '../src/server/communication.ts';
 import { locksTable } from '../src/server/locks.ts';
 import { createChatSdkTransport } from '../src/providers/chat-sdk/index.ts';
-import { MessagingAttachmentError, type MessagingTransport } from '../src/ports/messaging.ts';
+import {
+  MessagingAttachmentError,
+  MessagingRefusedError,
+  type MessagingTransport,
+} from '../src/ports/messaging.ts';
 import { telegramAttachments, telegramMessage } from '../src/providers/chat-sdk/telegram.ts';
 import {
   createWhatsAppLinkedTransport,
@@ -2519,7 +2523,15 @@ test('Telegram refusing a file still delivers the reply and passes on its reason
           );
           assert.equal(result.ids?.length, messages.length, method);
         } else {
-          await assert.rejects(post, /delivery was not confirmed/, method);
+          await assert.rejects(post, (error: unknown) => {
+            if (method !== 'sendPhoto' || status === 502)
+              return /delivery was not confirmed/.test(String(error));
+            assert.ok(error instanceof MessagingRefusedError);
+            assert.equal(error.message, `Bad Request: fixture refusal (HTTP ${status})`);
+            assert.equal(error.retryAfterMs, status === 429 ? 30_000 : undefined);
+            assert.deepEqual(error.sentIds, []);
+            return true;
+          });
           assert.deepEqual(notices, [], method);
           assert.ok(
             sent.every((call) => call.method !== 'sendMessage' || !call.text?.includes('in Nod')),

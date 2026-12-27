@@ -19,7 +19,6 @@
   overflow-wrap: anywhere;
 }
 .bug-report-card-link {
-  color: var(--link);
   font-size: var(--font-size-body);
   line-height: 20px;
 }

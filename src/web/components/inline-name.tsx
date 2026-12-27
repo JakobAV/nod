@@ -1,6 +1,8 @@
 import { Tooltip } from '../ui/tooltip';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Notice } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Notice } from '../ui/notice';
 import { errorMessage } from '../lib/api';
 import './inline-name.css';
 
@@ -77,16 +79,10 @@ export function InlineName({
         onFocus={(event) => event.currentTarget.select()}
         onChange={(event) => setDraft(event.target.value)}
       />
-      <Button size="sm" type="submit" disabled={busy || !draft.trim()}>
+      <Button type="submit" disabled={busy || !draft.trim()}>
         {busy ? 'Saving…' : 'Save'}
       </Button>
-      <Button
-        size="sm"
-        type="button"
-        variant="ghost"
-        disabled={busy}
-        onClick={() => setEditing(false)}
-      >
+      <Button type="button" variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
         Cancel
       </Button>
       {error && <Notice>{error}</Notice>}

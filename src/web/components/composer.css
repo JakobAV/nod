@@ -223,9 +223,9 @@
 }
 .stop-slot {
   display: inline-flex;
-  width: var(--chat-action-size);
-  min-width: var(--chat-action-size);
-  height: var(--chat-action-size);
+  width: var(--size-control);
+  min-width: var(--size-control);
+  height: var(--size-control);
 }
 .record-button {
   position: relative;

@@ -166,7 +166,7 @@
 .booking-review a {
   gap: 8px;
   min-height: 36px;
-  color: var(--color-text);
+  text-decoration: none;
 }
 .booking-rating {
   display: flex;
@@ -339,6 +339,10 @@
   }
 }
 @media (hover: hover) and (pointer: fine) {
+  .booking-review a:hover .booking-rating-source strong {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .message-presentation .booking-check:hover {
     border-color: var(--color-text-tertiary);
     text-decoration: none;

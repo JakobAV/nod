@@ -590,7 +590,7 @@ export const toolDefinitions = {
       scheduleCompleted: Type.Optional(
         Type.Literal(true, {
           description:
-            'Use with final when a fallback fulfills a schedule after a failed app read.',
+            'Use with final when a corrected email or another fallback fulfills a schedule after a failed app read or email.',
         }),
       ),
     }),

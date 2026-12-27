@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { ArrowCounterClockwiseIcon } from '../ui/common-icons';
+import { Button } from '../ui/button';
 import {
   AlertDialog,
   AlertDialogTrigger,
-  Button,
   DialogContent,
   DialogDescription,
   DialogTitle,
-  Notice,
-} from '../ui/ui';
+} from '../ui/dialog';
+import { Notice } from '../ui/notice';
 import { Tooltip } from '../ui/tooltip';
 import { errorMessage } from '../lib/api';
 
@@ -33,12 +33,7 @@ export function ResetChat({ onReset }: { onReset(): Promise<unknown> }) {
       <Tooltip content="Reset chat">
         <AlertDialogTrigger
           render={
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Reset chat"
-              onClick={() => setError('')}
-            />
+            <Button variant="ghost" square aria-label="Reset chat" onClick={() => setError('')} />
           }
         >
           <ArrowCounterClockwiseIcon size="nav" />

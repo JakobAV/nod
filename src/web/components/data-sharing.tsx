@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
+import { Button } from '../ui/button';
 import {
-  Button,
   Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
   DialogTrigger,
-} from '../ui/ui';
+} from '../ui/dialog';
 import './data-sharing.css';
 
 export const dataSharingDetailsUrl = 'https://nod.n8n.io/docs/trust/privacy/';

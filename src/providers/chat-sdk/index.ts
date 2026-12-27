@@ -15,7 +15,7 @@ import type {
 } from '../../ports/messaging.ts';
 import { telegramSecret, telegramUserId } from '../../ports/channel-settings.ts';
 import { logRepeatedFailure } from '../../ports/failure-log.ts';
-import { MessagingConnectionError } from '../../ports/messaging.ts';
+import { MessagingConnectionError, MessagingRefusedError } from '../../ports/messaging.ts';
 import {
   telegramAttachments,
   telegramMessage,
@@ -34,6 +34,7 @@ const logger = new ConsoleLogger('silent');
 const telegramFileBytes = 50 * 1024 * 1024;
 const whatsappImageBytes = 5 * 1024 * 1024;
 const telegramTextLimit = 3500;
+const telegramRetrySeconds = 30;
 const approveData = 'nod:approval:yes';
 const declineData = 'nod:approval:no';
 const interactionPrefix = 'nod:pick:';
@@ -77,6 +78,35 @@ function telegramRefusal(status: number, data: unknown) {
   return code >= 400 && code < 500 && ![401, 403, 404, 429].includes(code)
     ? body.description || `Telegram refused it with status ${code}.`
     : undefined;
+}
+
+interface TelegramRejection {
+  reason: string;
+  retryAfterMs?: number;
+}
+
+function telegramRejection(status: number, data: unknown): TelegramRejection | undefined {
+  const body = z
+    .object({
+      ok: z.literal(false),
+      error_code: z.number().int().optional(),
+      description: z.string().optional(),
+      parameters: z.object({ retry_after: z.number().nonnegative().optional() }).optional(),
+    })
+    .safeParse(data);
+  if (!body.success) return undefined;
+  const code = body.data.error_code ?? status;
+  if (code < 400 || code >= 500 || code === 408) return undefined;
+  return {
+    reason: `${shorten(body.data.description?.trim() || 'Telegram gave no reason', 200)} (HTTP ${code})`,
+    ...(code === 429
+      ? { retryAfterMs: (body.data.parameters?.retry_after ?? telegramRetrySeconds) * 1000 }
+      : {}),
+  };
+}
+
+function rejectionOf(cause: unknown) {
+  return (cause as { rejection?: TelegramRejection } | undefined)?.rejection;
 }
 
 class TelegramMarkdown extends TelegramFormatConverter {
@@ -137,7 +167,10 @@ class Telegram extends TelegramAdapter {
     try {
       return super.throwTelegramApiError(method, status, data);
     } catch (cause) {
-      throw Object.assign(cause as Error, { refusal: telegramRefusal(status, data) });
+      throw Object.assign(cause as Error, {
+        refusal: telegramRefusal(status, data),
+        rejection: telegramRejection(status, data),
+      });
     }
   }
 
@@ -1089,6 +1122,22 @@ export function createChatSdkTransport(
       )
         throw new Error('Channel is not configured.');
       const attachments = input.attachments ?? [];
+      const ids = [...(input.sentIds ?? [])];
+      const undelivered = (cause: unknown): never => {
+        const rejection = rejectionOf(cause);
+        if (!rejection) throw cause;
+        throw new MessagingRefusedError(
+          rejection.reason,
+          { retryAfterMs: rejection.retryAfterMs, sentIds: ids },
+          { cause },
+        );
+      };
+      const unconfirmed = (message: string, status: number, data: unknown) =>
+        undelivered(
+          Object.assign(new Error(message), {
+            rejection: ids.length ? undefined : telegramRejection(status, data),
+          }),
+        );
       await bot.initialize();
       const telegramParts =
         input.channelId === 'telegram' ? telegram!.chunks(input.text) : undefined;
@@ -1102,12 +1151,9 @@ export function createChatSdkTransport(
         input.threadId === telegram.encodeThreadId({ chatId: env.TELEGRAM_ALLOWED_USER_ID })
       ) {
         if (telegramParts.length === 1 && (await supportsApprovalButtons())) {
-          const id = await telegram.postApproval(
-            input.threadId,
-            telegramParts[0]!,
-            input.approval,
-            input.replyToMessageId,
-          );
+          const id = await telegram
+            .postApproval(input.threadId, telegramParts[0]!, input.approval, input.replyToMessageId)
+            .catch(undelivered);
           return { id, ids: [id], approvalButtons: true };
         }
         const last = telegramParts.length - 1;
@@ -1125,12 +1171,14 @@ export function createChatSdkTransport(
         input.threadId === telegram.encodeThreadId({ chatId: env.TELEGRAM_ALLOWED_USER_ID }) &&
         (await supportsApprovalButtons())
       ) {
-        const id = await telegram.postInteraction(
-          input.threadId,
-          telegramParts[0]!,
-          input.interaction,
-          input.replyToMessageId,
-        );
+        const id = await telegram
+          .postInteraction(
+            input.threadId,
+            telegramParts[0]!,
+            input.interaction,
+            input.replyToMessageId,
+          )
+          .catch(undelivered);
         return { id, ids: [id], approvalButtons: true };
       }
       const thread = bot.thread(input.threadId);
@@ -1154,8 +1202,7 @@ export function createChatSdkTransport(
         telegram!.fits(input.text, 1024)
           ? input.text
           : '';
-      let id = '';
-      const ids: string[] = [];
+      let id = ids[0] ?? '';
       const post = (message: Parameters<typeof thread.reply>[1]) =>
         input.replyToMessageId
           ? thread.reply(input.replyToMessageId, message)
@@ -1163,8 +1210,8 @@ export function createChatSdkTransport(
       const messages = telegramParts
         ? (caption ? [] : telegramParts).map((markdown) => ({ markdown }))
         : whatsapp!.chunks(input.text).map((raw) => ({ raw }));
-      for (const message of messages) {
-        const sent = await post(message);
+      for (const message of messages.slice(ids.length)) {
+        const sent = await post(message).catch(undelivered);
         id ||= sent.id;
         ids.push(sent.id);
       }
@@ -1182,7 +1229,7 @@ export function createChatSdkTransport(
       const sendCaption = async () => {
         if (caption)
           for (const part of telegram!.chunks(input.text)) {
-            const sent = await post({ markdown: part });
+            const sent = await post({ markdown: part }).catch(undelivered);
             id ||= sent.id;
             ids.push(sent.id);
           }
@@ -1227,11 +1274,10 @@ export function createChatSdkTransport(
             { method: 'POST', body, signal: AbortSignal.timeout(60_000), redirect: 'error' },
           );
           if (!response.ok) {
-            const refusal = telegramRefusal(
-              response.status,
-              await response.json().catch(() => undefined),
-            );
-            if (!refusal) throw new Error('Voice delivery was not confirmed.');
+            const data = await response.json().catch(() => undefined);
+            const refusal =
+              telegramRefusal(response.status, data) ??
+              unconfirmed('Voice delivery was not confirmed.', response.status, data);
             refusals.set(file, refusal);
             unsent.push(file);
             continue;
@@ -1358,11 +1404,10 @@ export function createChatSdkTransport(
               },
             );
             if (!response.ok) {
-              const refusal = telegramRefusal(
-                response.status,
-                await response.json().catch(() => undefined),
-              );
-              if (!refusal) throw new Error('Message delivery was not confirmed.');
+              const data = await response.json().catch(() => undefined);
+              const refusal =
+                telegramRefusal(response.status, data) ??
+                unconfirmed('Message delivery was not confirmed.', response.status, data);
               refusals.set(file, refusal);
               unsent.push(file);
               break;
@@ -1402,6 +1447,7 @@ export function createChatSdkTransport(
             ids.push(sent.id);
           },
           async (cause: { refusal?: string } | undefined) => {
+            if (!ids.length && !cause?.refusal && rejectionOf(cause)) undelivered(cause);
             if (caption) {
               if (!cause?.refusal) throw new Error('Media delivery was not confirmed.');
               await sendCaption();

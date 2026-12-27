@@ -40,10 +40,3 @@
   justify-content: space-between;
   gap: 12px;
 }
-.data-sharing-actions a {
-  color: var(--link);
-  font-size: var(--font-size-body);
-}
-.data-sharing-actions a:hover {
-  color: var(--link-hover);
-}

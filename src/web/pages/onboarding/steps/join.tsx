@@ -8,8 +8,8 @@ import {
 import { onboardingPersonProperties } from '../../../../shared/onboarding-analytics';
 import { ArrowUpRightIcon } from '../../../ui/icons';
 import { ServiceLogo } from '../../../components/service-logo';
-import { Checkbox } from '../../../ui/check-controls';
-import { Input } from '../../../ui/ui';
+import { Checkbox } from '../../../ui/checkbox';
+import { Input } from '../../../ui/input';
 import { api, errorMessage } from '../../../lib/api';
 import { analyticsForCurrentSession, captureAnalytics } from '../../../lib/analytics';
 import type { StepProps } from '..';
@@ -156,7 +156,7 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
                 {error.field === 'server' && (
                   <button
                     type="button"
-                    className="ob-join-retry"
+                    className="text-link ob-join-retry"
                     onClick={() => void advance(true)}
                   >
                     Try again

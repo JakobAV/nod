@@ -3775,7 +3775,7 @@ test('waiting scheduled runs open their pending question without starting anothe
       `button[aria-label$=" for ${schedule.title}"][aria-live="polite"]`,
     );
     assert.ok(button);
-    assert.equal(button.disabled, true);
+    assert.equal(button.getAttribute('aria-disabled'), 'true');
     await act(async () => button.click());
   }
   assert.deepEqual(mutations, expectedMutations);

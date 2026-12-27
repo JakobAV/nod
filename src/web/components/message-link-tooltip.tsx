@@ -2,10 +2,7 @@ import { useId, useRef, useState, type ComponentProps } from 'react';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { post } from '../lib/api';
 import { ArrowUpRightIcon } from '../ui/common-icons';
-import { useUnmountOnClose } from '../ui/unmount-on-close';
 import './message-link-tooltip.css';
-
-const collisionAvoidance = { fallbackAxisSide: 'none' } as const;
 
 function opened(url: string, source: 'text' | 'tooltip') {
   void post('/api/link-preview/opened', { url, source }).catch(() => undefined);
@@ -50,13 +47,11 @@ export function MessageLinkTooltip({ preview }: { preview: LinkPreview }) {
     trigger: null,
   });
   const card = useRef<HTMLDivElement>(null);
-  const actions = useUnmountOnClose(shown.open);
   return (
     <PreviewCard.Root
       handle={preview.handle}
       open={shown.open}
       triggerId={shown.trigger}
-      actionsRef={actions}
       onOpenChange={(open, details) => {
         const trigger = details.trigger?.id ?? shown.trigger;
         if (
@@ -67,20 +62,12 @@ export function MessageLinkTooltip({ preview }: { preview: LinkPreview }) {
         )
           document.getElementById(trigger)?.focus();
         setShown({ open, trigger });
-        if (!open) actions.current?.unmount();
       }}
     >
       {({ payload }) =>
         payload && (
           <PreviewCard.Portal>
-            <PreviewCard.Positioner
-              className="message-link-positioner"
-              side="top"
-              align="start"
-              sideOffset={6}
-              collisionPadding={8}
-              collisionAvoidance={collisionAvoidance}
-            >
+            <PreviewCard.Positioner side="top" align="start" sideOffset={6} collisionPadding={8}>
               <PreviewCard.Popup
                 ref={card}
                 id={preview.id}

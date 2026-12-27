@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { KeepOutList } from './keep-out-list';
-import { Switch } from '../ui/check-controls';
+import { Switch } from '../ui/switch';
 import { SettingRow } from '../ui/setting-row';
-import { Button, Notice } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Notice } from '../ui/notice';
 import { api, errorMessage, post } from '../lib/api';
 import { usePageData } from '../hooks/use-page-data';
 
@@ -39,7 +40,7 @@ export function ComputerUseSettings() {
     return loadError ? (
       <section className="account-region">
         <Notice>{loadError}</Notice>
-        <Button variant="secondary" size="sm" onClick={() => void refresh()}>
+        <Button variant="secondary" onClick={() => void refresh()}>
           Try again
         </Button>
       </section>
@@ -130,7 +131,6 @@ export function ComputerUseSettings() {
               ) : (
                 <Button
                   variant="secondary"
-                  size="sm"
                   disabled={busy}
                   onClick={() => void save(() => post<Status>(`${path}/permission`, { which }))}
                 >

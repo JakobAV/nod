@@ -7,7 +7,7 @@ import {
   retryDesktopUpdate,
   subscribeDesktopUpdateStatus,
 } from '../lib/desktop';
-import { Button } from '../ui/controls';
+import { Button, ButtonLink } from '../ui/button';
 import './desktop-update-toast.css';
 
 const DESKTOP_DOWNLOAD_URL = 'https://nod.n8n.io/docs/get-started/install-desktop/';
@@ -75,33 +75,26 @@ export function DesktopUpdateToast() {
         {failed && failed.key === activeKey && <p role="alert">{failed.message}</p>}
         <div className="desktop-update-toast-actions">
           <Button
-            size="sm"
             disabled={busy || status.checking}
             onClick={() => run('retry', () => retryDesktopUpdate(failure.id))}
           >
             {retrying || status.checking ? 'Please wait…' : 'Try again'}
           </Button>
-          <Button
-            size="sm"
+          <ButtonLink
             variant="outline"
-            render={
-              <a
-                href={DESKTOP_DOWNLOAD_URL}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(event) => {
-                  event.preventDefault();
-                  void downloadDesktopUpdate().catch((error) =>
-                    setFailed({ key: `failure:${failure.id}`, message: error.message }),
-                  );
-                }}
-              />
-            }
+            href={DESKTOP_DOWNLOAD_URL}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(event) => {
+              event.preventDefault();
+              void downloadDesktopUpdate().catch((error) =>
+                setFailed({ key: `failure:${failure.id}`, message: error.message }),
+              );
+            }}
           >
             Download manually
-          </Button>
+          </ButtonLink>
           <Button
-            size="sm"
             variant="outline"
             disabled={dismissing}
             onClick={() => run('dismiss', () => dismissDesktopUpdate(failure.id))}

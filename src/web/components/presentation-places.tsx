@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { mapLocationUrl, type Presentation } from '../../shared/presentation';
 import { ArrowSquareOutIcon } from '../ui/icons';
-import { Button, Toggle, ToggleGroup } from '../ui/ui';
+import { Button } from '../ui/button';
+import { SegmentedControl } from '../ui/segmented-control';
 import { Tooltip } from '../ui/tooltip';
 import './presentation-places.css';
 
 type PlacesVisual = Extract<Presentation, { type: 'map' }>;
+
+const placeViews = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'map', label: 'Map' },
+] as const;
 
 export function Places({ visual }: { visual: PlacesVisual }) {
   const [selected, setSelected] = useState(visual.places[0]!.id);
@@ -131,19 +137,14 @@ export function Places({ visual }: { visual: PlacesVisual }) {
         <span>
           {visual.places.length} {visual.places.length === 1 ? 'place' : 'places'}
         </span>
-        <ToggleGroup
+        <SegmentedControl
           className="places-view"
+          size="sm"
           aria-label="Location view"
-          value={[map ? 'map' : 'overview']}
-          onValueChange={([value]) => value && setMap(value === 'map')}
-        >
-          <Toggle value="overview" render={<Button variant="ghost" size="sm" />}>
-            Overview
-          </Toggle>
-          <Toggle value="map" render={<Button variant="ghost" size="sm" />}>
-            Map
-          </Toggle>
-        </ToggleGroup>
+          value={map ? 'map' : 'overview'}
+          options={placeViews}
+          onValueChange={(value) => setMap(value === 'map')}
+        />
       </div>
       <div className="places-layout">
         <div className="places-map">

@@ -66,21 +66,11 @@ body:has(.composer) .desktop-toasts {
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
-.desktop-update-toast-content p a {
-  color: var(--link);
-  text-decoration: underline;
-}
-.desktop-update-toast-content p a:hover {
-  color: var(--link-hover);
-}
 .desktop-update-toast-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
-}
-.desktop-update-card-positioner {
-  z-index: 400;
 }
 .desktop-update-card {
   width: min(320px, calc(100vw - 24px));
@@ -120,13 +110,6 @@ body:has(.composer) .desktop-toasts {
   border-top: 1px solid var(--border-light);
   font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
-}
-.desktop-update-card-foot a {
-  color: var(--link);
-  text-decoration: underline;
-}
-.desktop-update-card-foot a:hover {
-  color: var(--link-hover);
 }
 @media (max-width: 480px) {
   .desktop-toasts {

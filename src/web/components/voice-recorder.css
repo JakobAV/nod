@@ -55,10 +55,7 @@
 .voice-recorder-status svg {
   flex-shrink: 0;
 }
-.voice-recorder-actions > .button-icon {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
+.voice-recorder-actions > .button {
   color: var(--color-text-tertiary);
 }
 .voice-recorder-input {
@@ -121,11 +118,7 @@
   font-size: var(--font-size-caption);
   line-height: 1.5;
 }
-.microphone-setup-positioner {
-  z-index: 55;
-}
 .microphone-setup {
-  z-index: 55;
   width: min(280px, calc(100vw - 24px));
   padding: 12px;
   border: 1px solid var(--border);
@@ -153,7 +146,6 @@
   .recording-preview {
     grid-template-columns: 44px 32px minmax(0, 1fr);
   }
-  .voice-recorder-actions > .button-icon,
   .recording-preview .audio-player-play {
     width: 44px;
     height: 44px;

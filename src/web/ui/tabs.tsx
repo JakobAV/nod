@@ -1,58 +1,58 @@
+import type { ReactNode } from 'react';
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs';
-import type { ComponentProps, ReactNode } from 'react';
 import { clsx as cn } from 'clsx';
+import type { Size } from './button';
 import './tabs.css';
 
+export const TabsPanel = TabsPrimitive.Panel;
+
 export function Tabs<Value extends string>({
-  id,
-  panelId,
-  label,
-  items,
   value,
   onValueChange,
-  variant = 'pills',
-  size = 'default',
-  className,
-  ...props
-}: Omit<ComponentProps<'div'>, 'children'> & {
-  id: string;
-  panelId: string;
-  label: string;
-  items: readonly { value: Value; label: ReactNode; count?: number; disabled?: boolean }[];
+  children,
+}: {
   value: Value;
-  onValueChange(value: NoInfer<Value>): boolean | void;
+  onValueChange(value: NoInfer<Value>): void;
+  children: ReactNode;
+}) {
+  return (
+    <TabsPrimitive.Root className="tabs-root" value={value} onValueChange={onValueChange}>
+      {children}
+    </TabsPrimitive.Root>
+  );
+}
+
+export function TabsList({
+  label,
+  items,
+  variant = 'pills',
+  size,
+  className,
+}: {
+  label: string;
+  items: readonly { value: string; label: ReactNode; count?: number; disabled?: boolean }[];
   variant?: 'pills' | 'underline';
-  size?: 'default' | 'compact';
+  size?: Size;
   className?: string;
 }) {
   return (
-    <TabsPrimitive.Root
-      className="tabs-root"
-      value={value}
-      onValueChange={(next: Value, details) => {
-        if (onValueChange(next) === false) details.cancel();
-      }}
+    <TabsPrimitive.List
+      activateOnFocus
+      data-size={size}
+      className={cn('tabs', `tabs-${variant}`, className)}
+      aria-label={label}
     >
-      <TabsPrimitive.List
-        {...props}
-        activateOnFocus
-        className={cn('tabs', `tabs-${variant}`, size === 'compact' && 'tabs-compact', className)}
-        aria-label={label}
-      >
-        {items.map((item) => (
-          <TabsPrimitive.Tab
-            key={item.value}
-            id={`${id}-${item.value}`}
-            value={item.value}
-            disabled={item.disabled}
-            className="tabs-tab"
-            aria-controls={panelId}
-          >
-            {item.label}
-            {item.count !== undefined && <span className="tabs-count">{item.count}</span>}
-          </TabsPrimitive.Tab>
-        ))}
-      </TabsPrimitive.List>
-    </TabsPrimitive.Root>
+      {items.map((item) => (
+        <TabsPrimitive.Tab
+          key={item.value}
+          value={item.value}
+          disabled={item.disabled}
+          className="tabs-tab"
+        >
+          {item.label}
+          {item.count !== undefined && <span className="tabs-count">{item.count}</span>}
+        </TabsPrimitive.Tab>
+      ))}
+    </TabsPrimitive.List>
   );
 }

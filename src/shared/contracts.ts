@@ -442,7 +442,8 @@ export type ChannelBlockReason =
   | 'reply_window_closed'
   | 'message_changed'
   | 'presentation_unavailable'
-  | 'thread_changed';
+  | 'thread_changed'
+  | 'service_refused';
 export interface ScheduleRunDelivery {
   target: 'web' | ChannelProvider;
   result: 'sent' | 'blocked' | 'not_routed' | 'waiting' | 'not_confirmed' | 'nothing_sent';

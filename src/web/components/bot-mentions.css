@@ -1,6 +1,5 @@
 .bot-mention-list {
   position: fixed;
-  z-index: 200;
   width: min(300px, calc(100vw - 24px));
   max-height: min(280px, 40vh);
   overflow-y: auto;

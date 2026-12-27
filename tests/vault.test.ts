@@ -2892,7 +2892,7 @@ globalThis.fetch = (path, options) => path === '/api/feedback/' + discardedId
 root = createRoot(document.getElementById('root'));
 await act(async () => root.render(createElement(Fixture)));
 const footerDiscard = () => document.querySelector('.feedback-footer-actions button');
-const statusButton = () => document.querySelector('.feedback-form > .feedback-send-notice[role="alert"] > button.feedback-text-action');
+const statusButton = () => document.querySelector('.feedback-form > .feedback-send-notice[role="alert"] > button.text-link');
 const confirmDiscard = () => document.querySelector('.feedback-draft-actions button:last-child');
 const closeButton = () => document.querySelector('.feedback-dialog > .dialog-close');
 await settle(() => statusButton());

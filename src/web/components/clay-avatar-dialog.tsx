@@ -16,8 +16,13 @@ import {
 } from '../lib/clay-avatar';
 import { ClayAvatar } from './clay-avatar';
 import { PencilSimpleIcon } from '../ui/icons';
-import { Button, Dialog, DialogContent, DialogTitle, Notice } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Notice } from '../ui/notice';
+import { SegmentedControl } from '../ui/segmented-control';
 import './clay-avatar-dialog.css';
+
+const finishOptions = clayFinishes.map(({ id, label }) => ({ value: id, label }));
 
 function pickRandom<T>(list: readonly T[]): T {
   return list[Math.floor(Math.random() * list.length)]!;
@@ -211,25 +216,14 @@ export function ClayAvatarDialog({
 
               <fieldset className="clay-group">
                 <legend className="clay-group-label">Style</legend>
-                <div
-                  className="clay-segmented"
-                  role="radiogroup"
+                <SegmentedControl
+                  className="clay-finishes"
                   aria-label="Style"
                   aria-describedby="clay-style-hint"
-                >
-                  {clayFinishes.map((entry) => (
-                    <label key={entry.id} className="clay-segment">
-                      <input
-                        type="radio"
-                        name="clay-finish"
-                        value={entry.id}
-                        checked={finish === entry.id}
-                        onChange={() => setClayFinish(entry.id)}
-                      />
-                      <span>{entry.label}</span>
-                    </label>
-                  ))}
-                </div>
+                  value={finish}
+                  options={finishOptions}
+                  onValueChange={setClayFinish}
+                />
                 <span id="clay-style-hint" className="clay-group-hint">
                   Applies to every Nod on this computer.
                 </span>

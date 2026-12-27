@@ -223,12 +223,6 @@
 .model-key-note {
   margin: 0;
 }
-.model-key-note a,
-.model-sign-in a {
-  color: var(--color-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .model-sign-in > p {
   margin: 0 0 12px;
 }
@@ -480,12 +474,7 @@
   }
 }
 @media (pointer: coarse) {
-  .model-option,
-  .model-key-form .button,
-  .model-connect-methods .button,
-  .model-service .button,
-  .model-service-actions .button,
-  .model-picker-trigger {
+  .model-option {
     min-height: 44px;
   }
 }

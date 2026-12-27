@@ -14,7 +14,8 @@ import {
 import { useArtifactDrawer } from './artifact-context';
 import { useAnalyticsView } from '../hooks/use-analytics-view';
 import { captureAnalytics } from '../lib/analytics';
-import { Button, Notice } from '../ui/ui';
+import { Button } from '../ui/button';
+import { Notice } from '../ui/notice';
 import './message-presentation.css';
 
 export {
@@ -181,7 +182,7 @@ function PassCard({
           {issue.waiting && bot && (
             <>
               {' '}
-              <Button type="button" variant="ghost" size="sm" onClick={openBot}>
+              <Button type="button" variant="ghost" onClick={openBot}>
                 Open {bot.name}
               </Button>
             </>
@@ -245,7 +246,7 @@ export function MessagePresentation({
     messageId && visual.type !== 'image' ? (
       <Button
         variant="ghost"
-        size="icon"
+        square
         className="presentation-expand"
         aria-label={`Open ${visual.title}`}
         title="Open visual"

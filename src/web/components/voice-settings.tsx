@@ -19,16 +19,10 @@ import {
   type ConnectedVoiceProvider,
   type LocalVoiceStatus,
 } from './voice-picker';
-import {
-  AlertDialog,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  Notice,
-  Toggle,
-  ToggleGroup,
-} from '../ui/ui';
+import { Button } from '../ui/button';
+import { AlertDialog, Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Notice } from '../ui/notice';
+import { SegmentedControl } from '../ui/segmented-control';
 import './voice-settings.css';
 
 interface SpeechSettings {
@@ -42,6 +36,13 @@ interface SpeechSettings {
   local?: LocalVoiceStatus;
   localInput?: LocalVoiceStatus;
 }
+
+const replyOptions = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'voice', label: 'After audio' },
+  { value: 'always', label: 'Always' },
+  { value: 'never', label: 'Off' },
+] as const;
 
 export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): void }) {
   const {
@@ -345,20 +346,12 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
                   label: device.label || `Microphone ${index + 1}`,
                 })),
               ]}
-              labels={{
-                choose: 'Choose microphone',
-                search: 'Search microphones',
-                placeholder: 'Search microphones',
-                clear: 'Clear microphone search',
-                list: 'Microphones',
-                empty: 'No microphones found.',
-              }}
+              noun="microphones"
             />
           ) : (
             <Button
               type="button"
               variant="outline"
-              size="sm"
               className="voice-access-button"
               disabled={!recorder.supported || recorder.discovering}
               onClick={() =>
@@ -446,7 +439,6 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   onClick={() => prepareRequest.current?.abort()}
                 >
                   Cancel
@@ -455,33 +447,19 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
             </p>
           )}
           <SettingRow
-            className="voice-spoken-row"
             label="Spoken replies"
             labelId={`${id}-replies`}
             description="When Nod reads its replies aloud."
           >
-            <ToggleGroup
-              className="voice-reply-options"
+            <SegmentedControl
               aria-labelledby={`${id}-replies`}
-              value={[pendingReply ?? data.speechReply]}
+              value={pendingReply ?? data.speechReply}
+              options={replyOptions}
               disabled={saving}
-              onValueChange={([value]) => {
-                if (value && value !== data.speechReply) void save({ speechReply: value });
+              onValueChange={(speechReply) => {
+                if (speechReply !== data.speechReply) void save({ speechReply });
               }}
-            >
-              {(
-                [
-                  ['auto', 'Auto'],
-                  ['voice', 'After audio'],
-                  ['always', 'Always'],
-                  ['never', 'Off'],
-                ] as const
-              ).map(([value, label]) => (
-                <Toggle key={value} value={value}>
-                  {label}
-                </Toggle>
-              ))}
-            </ToggleGroup>
+            />
           </SettingRow>
         </>
       ) : (
@@ -495,7 +473,6 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
                 disabled={refreshing || catalogRefreshing}
                 onClick={() => void (loadError ? refresh() : refreshVoices())}
               >

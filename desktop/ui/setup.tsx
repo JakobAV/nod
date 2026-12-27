@@ -18,7 +18,10 @@ import {
 import '../../src/web/theme.css';
 import '../../src/web/ui/motion.css';
 import '../../src/web/components/setup-progress.css';
-import '../../src/web/ui/controls.css';
+import '../../src/web/ui/focus.css';
+import '../../src/web/ui/button.css';
+import '../../src/web/ui/password-input.css';
+import '../../src/web/ui/text-link.css';
 import '../../src/web/ui/dialog.css';
 import '../../src/web/components/data-sharing.css';
 import '../../src/web/pages/onboarding/onboarding.css';

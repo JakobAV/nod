@@ -282,7 +282,7 @@ button.choice-card-row[data-readonly] {
   }
 }
 @media (max-width: 640px), (any-pointer: coarse) {
-  :is(.action-card-actions .button, .choice-card-done, .choice-card-skip) {
+  :is(.choice-card-done, .choice-card-skip) {
     min-height: 44px;
   }
 }

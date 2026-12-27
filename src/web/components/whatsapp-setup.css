@@ -251,12 +251,6 @@
   text-align: center;
 }
 
-.whatsapp-setup-hint a,
-.whatsapp-setup-link {
-  color: var(--color-text);
-  font-size: var(--font-size-body);
-}
-
 .whatsapp-setup-footer {
   display: flex;
   gap: 8px;
@@ -334,16 +328,4 @@
 
 .whatsapp-number strong {
   font-weight: 500;
-}
-
-.whatsapp-number button,
-.whatsapp-setup-hint button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  font-weight: 500;
-  text-decoration: underline;
-  cursor: pointer;
 }

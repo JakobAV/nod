@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { TrashIcon } from '../ui/icons';
+import { Button } from '../ui/button';
 import {
   AlertDialog,
   AlertDialogTrigger,
-  Button,
   DialogContent,
   DialogDescription,
   DialogTitle,
-  Notice,
-} from '../ui/ui';
+} from '../ui/dialog';
+import { Notice } from '../ui/notice';
 import type { Schedule } from '../../shared/contracts';
 import { api, ApiError, errorMessage, requestAccountVersion } from '../lib/api';
 import { pageDataCache } from '../lib/page-data-cache';
@@ -125,7 +125,7 @@ export function DeletePlan({ id, title }: { id: string; title: string }) {
         render={
           <Button
             variant="ghost"
-            size="icon"
+            square
             aria-label={`Delete schedule ${title}`}
             title="Delete"
             onClick={() => !uncertain && setError('')}

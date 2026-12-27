@@ -53,9 +53,6 @@
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 24px;
-  height: 24px;
-  min-height: 24px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface-overlay);
@@ -135,11 +132,7 @@
   background: var(--color-bg-subtle);
 }
 .feedback-image-toolbar .button {
-  min-height: 30px;
-  padding: 4px 9px;
   gap: 6px;
-  font-size: var(--font-size-caption);
-  font-weight: 500;
 }
 .feedback-image-tools .button {
   color: var(--color-text-tertiary);
@@ -356,13 +349,6 @@
   align-items: center;
   gap: 4px;
   margin-right: auto;
-}
-.feedback-image-zoom .button {
-  min-width: 28px;
-  min-height: 28px;
-  height: 28px;
-  padding: 4px 7px;
-  font-size: var(--font-size-caption);
 }
 .feedback-image-zoom [data-pressed] {
   background: var(--fill-selected);

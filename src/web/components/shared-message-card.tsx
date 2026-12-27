@@ -5,7 +5,7 @@ import { textPreviewBytes } from '../lib/attachment-kind';
 import { apiBytes } from '../lib/api';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
-import { Button } from '../ui/ui';
+import { ButtonLink } from '../ui/button';
 
 export function SharedMessageCard({
   item,
@@ -118,15 +118,15 @@ export function SharedMessageCard({
       {content && 'contacts' in content && content.contacts.length > 3 && (
         <p>{content.contacts.length - 3} more contacts in the file</p>
       )}
-      <Button
+      <ButtonLink
         variant="ghost"
-        size="sm"
         className="shared-message-download"
-        render={<a href={item.url} download={item.name} />}
+        href={item.url}
+        download={item.name}
       >
         <DownloadSimpleIcon size="sm" aria-hidden="true" />
         {locationFile ? 'Location file' : 'Save contact'}
-      </Button>
+      </ButtonLink>
     </div>
   );
 }

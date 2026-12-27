@@ -3,8 +3,9 @@ import { QRCodeSVG } from 'qrcode.react';
 import type { ChannelLinkStatus, ChannelSetupSummary } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { CheckIcon, CircleNotchIcon } from '../ui/icons';
-import { Checkbox } from '../ui/check-controls';
-import { Button, Notice } from '../ui/ui';
+import { Checkbox } from '../ui/checkbox';
+import { Button } from '../ui/button';
+import { Notice } from '../ui/notice';
 import './whatsapp-setup.css';
 import './models.css';
 
@@ -325,7 +326,7 @@ export function WhatsAppSetup({
             </Button>
           </div>
           {onCloud && (
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCloud}>
+            <Button type="button" variant="ghost" disabled={busy} onClick={onCloud}>
               Use Meta Cloud API instead
             </Button>
           )}
@@ -425,7 +426,12 @@ export function WhatsAppSetup({
               {onPhone && !pairing && (
                 <span>
                   Not your own number?{' '}
-                  <button type="button" disabled={busy} onClick={() => void pairPhone()}>
+                  <button
+                    type="button"
+                    className="text-link"
+                    disabled={busy}
+                    onClick={() => void pairPhone()}
+                  >
                     Pair your phone
                   </button>
                 </span>
@@ -501,20 +507,30 @@ export function WhatsAppSetup({
               <br />
               {pairingExpired && (
                 <>
-                  <button type="button" disabled={busy} onClick={() => void pairPhone()}>
+                  <button
+                    type="button"
+                    className="text-link"
+                    disabled={busy}
+                    onClick={() => void pairPhone()}
+                  >
                     Get a new code
                   </button>
                   {' · '}
                 </>
               )}
-              <button type="button" onClick={() => setPairing(false)}>
+              <button type="button" className="text-link" onClick={() => setPairing(false)}>
                 Using your own number? Go back
               </button>
             </p>
           ) : (
             chatUrl &&
             (step === 'done' ? (
-              <a className="whatsapp-setup-link" href={chatUrl} target="_blank" rel="noreferrer">
+              <a
+                className="text-link whatsapp-setup-link"
+                href={chatUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
                 Open WhatsApp on your computer
               </a>
             ) : (
@@ -554,7 +570,6 @@ export function WhatsAppSetup({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
                     disabled={busy}
                     onClick={async () => setPhoneUrl(await onPhone())}
                   >

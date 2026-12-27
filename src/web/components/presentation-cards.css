@@ -1057,9 +1057,6 @@ button.card-contender {
   font-weight: 600;
   line-height: 1.25;
 }
-.card-contender .card-title a {
-  color: inherit;
-}
 .card-contender .card-sub {
   color: var(--color-text-tertiary);
   font-size: var(--font-size-caption);

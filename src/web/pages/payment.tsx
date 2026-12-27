@@ -4,7 +4,11 @@ import { api } from '../lib/api';
 import { originLabel } from '../lib/vault-name';
 import { returnToChat } from '../lib/navigation';
 import { subscribeAppEvents } from '../lib/app-events';
-import { Button, Field, Input, Loading, Notice } from '../ui/ui';
+import { Button, ButtonLink } from '../ui/button';
+import { Field } from '../ui/field';
+import { Input } from '../ui/input';
+import { Loading } from '../ui/loading';
+import { Notice } from '../ui/notice';
 import { BrandMark } from '../components/brand';
 
 type PrivateFormProps = {
@@ -36,22 +40,18 @@ function PrivateFormFrame({
 
 function BackToChat({ onClose }: { onClose?(): void }) {
   return (
-    <Button
+    <ButtonLink
       variant="outline"
-      render={
-        <a
-          href="/"
-          onClick={(event) => {
-            if (onClose) {
-              event.preventDefault();
-              onClose();
-            } else returnToChat(event);
-          }}
-        />
-      }
+      href="/"
+      onClick={(event) => {
+        if (onClose) {
+          event.preventDefault();
+          onClose();
+        } else returnToChat(event);
+      }}
     >
       Back to chat
-    </Button>
+    </ButtonLink>
   );
 }
 
@@ -218,7 +218,7 @@ function PaymentForm({ id, embedded, onClose }: PrivateFormProps) {
                 disabled={saving}
               />
             </Field>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" size="lg" disabled={saving}>
               Pay {request.amount}
             </Button>
           </form>

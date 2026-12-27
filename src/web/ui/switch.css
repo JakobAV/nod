@@ -1,0 +1,36 @@
+.switch {
+  display: flex;
+  flex-shrink: 0;
+  width: 40px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--switch-off);
+}
+.switch > span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--switch-thumb);
+  transition: transform 160ms ease;
+}
+.switch:not([data-checked]) > span {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.2),
+    0 0 0 0.5px rgb(0 0 0 / 0.08);
+}
+.switch[data-checked] {
+  background: color-mix(in oklab, var(--accent) var(--switch-on-accent), var(--primary));
+}
+.switch[data-checked] > span {
+  transform: translateX(16px);
+}
+.switch[data-disabled] {
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch > span {
+    transition: none;
+  }
+}
