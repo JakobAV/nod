@@ -13,13 +13,12 @@ import { ArrowUpRightIcon, CheckIcon, CopyIcon } from '../ui/icons';
 import type { AccountControls, AccountTab } from './account-menu';
 import { Switch } from '../ui/switch';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Notice } from '../ui/notice';
 import { DataSharing } from './data-sharing';
 import { SettingRow } from '../ui/setting-row';
-import Select, { type SelectOption } from '../ui/select';
+import { ToolOutputRetention } from './tool-output-retention';
 import { LocalFilesSettings } from './local-files-settings';
-import { ChromeBrowserSettings } from './chrome-browser-settings';
 import { ComputerUseSettings } from './computer-use-settings';
 import { ModelSettings } from './models';
 import { VoiceSettings } from './voice-settings';
@@ -41,7 +40,6 @@ import {
 import { guardNavigation, navigate } from '../lib/navigation';
 import { SettingsNav } from './settings-nav';
 import { captureAnalytics, type AnalyticsProperties } from '../lib/analytics';
-import type { ToolOutputRetentionDays } from '../../shared/account';
 import { errorMessage } from '../lib/api';
 
 import { isSettingsPage, settingsSections } from '../lib/settings-sections';
@@ -51,13 +49,6 @@ import '../pages/usage.css';
 
 const Usage = lazy(() => import('../pages/usage').then((m) => ({ default: m.Usage })));
 const Vault = lazy(() => import('../pages/vault').then((m) => ({ default: m.Vault })));
-
-const toolOutputRetentionChoices: readonly SelectOption<`${ToolOutputRetentionDays}`>[] = [
-  { value: '0', label: 'Never' },
-  { value: '7', label: '7 days' },
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
-];
 
 export function AccountSettings({
   account,
@@ -268,6 +259,7 @@ export function AccountSettings({
         }}
       >
         <DialogContent
+          bare
           className="account-settings settings-dialog"
           initialFocus={() => document.getElementById(`${id}-${selected.id}`)}
           finalFocus={false}
@@ -295,16 +287,15 @@ export function AccountSettings({
                   <h2 id={`${id}-general`} tabIndex={-1}>
                     General
                   </h2>
-                  <GeneralPreferences account={account} native={native} desktop={desktop} />
-                  {onReplayOnboarding && (
-                    <section className="account-region">
-                      <SettingRow label="Onboarding">
-                        <Button variant="secondary" onClick={() => requestExit(onReplayOnboarding)}>
-                          Replay onboarding
-                        </Button>
-                      </SettingRow>
-                    </section>
-                  )}
+                  <GeneralPreferences
+                    account={account}
+                    native={native}
+                    desktop={desktop}
+                    versionLabel={remoteDesktop ? 'Server version' : 'Version'}
+                    onReplayOnboarding={
+                      onReplayOnboarding && (() => requestExit(onReplayOnboarding))
+                    }
+                  />
                 </section>
                 <section
                   className="settings-category"
@@ -322,7 +313,8 @@ export function AccountSettings({
                       >
                         <Switch
                           checked={native.settings?.notifications ?? false}
-                          disabled={native.busy || !native.settings}
+                          disabled={!native.settings}
+                          readOnly={native.busy}
                           aria-label="Notifications"
                           onCheckedChange={(notifications) =>
                             void native.save({ notifications }).catch(() => {})
@@ -332,9 +324,8 @@ export function AccountSettings({
                       <SettingRow label="Play a sound">
                         <Switch
                           checked={native.settings?.notificationSound ?? false}
-                          disabled={
-                            native.busy || !native.settings || !native.settings.notifications
-                          }
+                          disabled={!native.settings?.notifications}
+                          readOnly={native.busy}
                           aria-label="Play a sound"
                           onCheckedChange={(notificationSound) =>
                             void native.save({ notificationSound }).catch(() => {})
@@ -406,11 +397,7 @@ export function AccountSettings({
                   aria-labelledby={`${id}-computer`}
                   hidden={section !== 'computer'}
                 >
-                  <h2 id={`${id}-computer`} tabIndex={-1}>
-                    Computer use
-                  </h2>
-                  <ComputerUseSettings />
-                  <ChromeBrowserSettings />
+                  <ComputerUseSettings hidden={section !== 'computer'} titleId={`${id}-computer`} />
                 </section>
                 {pagesVisited && (
                   <Suspense fallback={null}>
@@ -451,11 +438,11 @@ export function AccountSettings({
                   <section className="account-region">
                     <SettingRow
                       label="Share usage data"
-                      description="Share how you use Nod, including your onboarding answers and your email if you gave it, without your messages or screen recordings."
+                      description="Help improve Nod by sharing how you use the app, your onboarding answers, and your email if you gave it. Chat messages and screen recordings are excluded."
                     >
                       <Switch
                         checked={account.usageData}
-                        disabled={account.saving}
+                        readOnly={account.saving}
                         aria-label="Share usage data"
                         onCheckedChange={(usageData) => {
                           setPrivacyError('');
@@ -474,7 +461,7 @@ export function AccountSettings({
                       >
                         <Switch
                           checked={account.traces}
-                          disabled={account.saving}
+                          readOnly={account.saving}
                           aria-label="Share conversation traces"
                           onCheckedChange={(traces) => {
                             setPrivacyError('');
@@ -489,83 +476,59 @@ export function AccountSettings({
                   {account.analyticsId && (
                     <section className="account-region">
                       <SettingRow
-                        className="settings-analytics-id-row"
                         label={remoteDesktop ? 'Server Analytics ID' : 'Analytics ID'}
                         description={
                           <>
-                            Include this ID when you write to{' '}
-                            {desktop ? (
-                              <code>privacy@n8n.io</code>
-                            ) : (
-                              <a href="mailto:privacy@n8n.io">privacy@n8n.io</a>
-                            )}{' '}
-                            (and your email, if used) to delete your usage data or conversation
-                            traces.{' '}
+                            To request deletion of your usage data or conversation traces, send this
+                            ID, and your email if you shared it, to{' '}
+                            <a href="mailto:privacy@n8n.io">privacy@n8n.io</a>.{' '}
                             {remoteDesktop
                               ? 'Also include your Desktop Analytics ID (from Nod → Copy Desktop Analytics ID in the menu bar) to remove desktop app events.'
-                              : 'Removing local data erases this ID, so copy it first.'}
+                              : 'Copy your ID before clearing local data. Clearing it also removes your ID.'}
                           </>
                         }
                       >
-                        <div className="settings-analytics-id">
-                          <code>{account.analyticsId}</code>
-                          <Button
-                            variant="outline"
-                            onClick={() => {
-                              setPrivacyError('');
-                              const copy = navigator.clipboard?.writeText(account.analyticsId!);
-                              if (!copy) {
-                                setPrivacyError(
-                                  'Copy is not available here. Select the ID to copy it.',
-                                );
-                                return;
-                              }
-                              void copy.then(
-                                () => {
-                                  if (active.current) setAnalyticsIdCopied(true);
-                                },
-                                () => {
-                                  if (active.current)
-                                    setPrivacyError(
-                                      'Could not copy Analytics ID. Select the ID to copy it.',
-                                    );
-                                },
-                              );
-                            }}
-                          >
-                            {analyticsIdCopied ? (
-                              <CheckIcon size="sm" aria-hidden="true" />
-                            ) : (
-                              <CopyIcon size="sm" aria-hidden="true" />
-                            )}
-                            {analyticsIdCopied ? 'Copied' : 'Copy'}
-                          </Button>
-                        </div>
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setPrivacyError('');
+                            const id = account.analyticsId!;
+                            const copy = navigator.clipboard?.writeText(id);
+                            if (!copy) {
+                              setPrivacyError(`Copy is not available here. Your ID is ${id}`);
+                              return;
+                            }
+                            void copy.then(
+                              () => {
+                                if (active.current) setAnalyticsIdCopied(true);
+                              },
+                              (cause) => {
+                                if (active.current)
+                                  setPrivacyError(
+                                    `Could not copy your ID: ${errorMessage(cause)} Your ID is ${id}`,
+                                  );
+                              },
+                            );
+                          }}
+                        >
+                          {analyticsIdCopied ? (
+                            <CheckIcon size="sm" aria-hidden="true" />
+                          ) : (
+                            <CopyIcon size="sm" aria-hidden="true" />
+                          )}
+                          {analyticsIdCopied ? 'Copied' : 'Copy ID'}
+                        </Button>
                       </SettingRow>
                     </section>
                   )}
                   <LocalFilesSettings />
-                  <section className="account-region">
-                    <SettingRow
-                      label="Saved tool outputs"
-                      description="Permanently delete saved workspace tool outputs older than this, including existing ones right away. Conversations and memory are unaffected."
-                    >
-                      <Select
-                        options={toolOutputRetentionChoices}
-                        value={`${account.toolOutputRetentionDays ?? 0}`}
-                        disabled={account.saving}
-                        aria-label="Saved tool outputs"
-                        onValueChange={(value) => {
-                          setPrivacyError('');
-                          void account
-                            .onToolOutputRetention?.(Number(value) as ToolOutputRetentionDays)
-                            .catch((cause) => {
-                              if (active.current) setPrivacyError(errorMessage(cause));
-                            });
-                        }}
-                      />
-                    </SettingRow>
-                  </section>
+                  {account.onToolOutputRetention && (
+                    <ToolOutputRetention
+                      days={account.toolOutputRetentionDays ?? 0}
+                      disabled={account.saving}
+                      onSave={account.onToolOutputRetention}
+                    />
+                  )}
                   {desktopRuntimeAvailable() && (
                     <section className="account-region">
                       <SettingRow
@@ -664,7 +627,7 @@ export function AccountSettings({
                 ))}
               </dl>
               {error && <Notice>{error}</Notice>}
-              <div className="dialog-actions">
+              <DialogActions>
                 <Button
                   variant="ghost"
                   disabled={busy}
@@ -682,7 +645,7 @@ export function AccountSettings({
                 <Button disabled={busy} onClick={() => void saveAll(leaving)}>
                   {saving ? 'Saving…' : leaving ? 'Save and continue' : 'Save changes'}
                 </Button>
-              </div>
+              </DialogActions>
             </DialogContent>
           </Dialog>
         </DialogContent>

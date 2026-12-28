@@ -62,8 +62,6 @@ export function TaskChip({
         : task.status === 'done' && doneTarget
           ? 'See answer'
           : null;
-  const link = (taskId: string | null) =>
-    window.dispatchEvent(new CustomEvent('nod:hover-task', { detail: { taskId } }));
   const content = (
     <>
       {delegated && assigned && (
@@ -105,12 +103,7 @@ export function TaskChip({
       type="button"
       {...chip}
       aria-label={`${action}: ${delegated ? `${delegated.name} · ` : ''}${task.title}`}
-      onPointerEnter={() => inStack && link(task.id)}
-      onPointerLeave={() => link(null)}
-      onFocus={() => inStack && link(task.id)}
-      onBlur={() => link(null)}
       onClick={() => {
-        link(null);
         if (delegated && assigned && task.status === 'needs_you' && task.questionMessageId) {
           if (task.browserHandoff) return focusMessage(task.questionMessageId, assigned.id);
           const opened = !window.dispatchEvent(

@@ -290,7 +290,7 @@ export function createAgentBrowserComputer(options: {
   daemonCommand?: typeof existingDaemonCommand;
   privateNetwork?: boolean;
   onDiagnostic?(event: BrowserDiagnostic): void;
-}): Computer & { canCheckpoint(): boolean } {
+}): Computer {
   const browsers = new Map<string, BrowserState>();
   const targetKey = randomBytes(32);
   let refSequence = 0;
@@ -345,7 +345,6 @@ export function createAgentBrowserComputer(options: {
     Boolean(state.views?.size) ||
     (state.heldAt !== undefined && Date.now() - state.heldAt < holdMs);
   let disposed = false;
-  let activeCalls = 0;
   let allocationQueue: Promise<void> = Promise.resolve();
   const restarting = new Set<BrowserState>();
   async function diagnose<T>(phase: BrowserDiagnostic['phase'], operation: () => Promise<T>) {
@@ -386,16 +385,6 @@ export function createAgentBrowserComputer(options: {
       () => undefined,
     );
     return pending;
-  }
-  function tracked<Args extends unknown[], Result>(operation: (...args: Args) => Promise<Result>) {
-    return async (...args: Args): Promise<Result> => {
-      activeCalls += 1;
-      try {
-        return await operation(...args);
-      } finally {
-        activeCalls -= 1;
-      }
-    };
   }
   function assertNotDiscarded(id: string) {
     threadIdentity(id);
@@ -2857,29 +2846,23 @@ export function createAgentBrowserComputer(options: {
   }
 
   return {
-    canCheckpoint: () =>
-      !disposed &&
-      !activeCalls &&
-      [...browsers.values()].every(
-        (state) => !state.busy && !state.closing && !state.injecting && !holding(state),
-      ),
-    act: tracked(browserAction),
-    upload: tracked(upload),
-    download: tracked(download),
-    screenshot: tracked(getScreenshot),
-    control: tracked(control),
+    act: browserAction,
+    upload,
+    download,
+    screenshot: getScreenshot,
+    control,
     typedLogin,
     view,
     screenStatus: (id) => screenStatuses.get(threadIdentity(id)) ?? { state: 'unavailable' },
-    injectCredentials: tracked(injectCredentials),
-    fillCard: tracked(fillCard),
-    cardDestinations: tracked(cardDestinations),
-    checkoutImage: tracked(checkoutImage),
-    currentPage: tracked(currentPage),
-    hold: tracked(hold),
-    close: tracked(closeBrowser),
-    clear: tracked(clear),
-    discard: tracked(discard),
+    injectCredentials,
+    fillCard,
+    cardDestinations,
+    checkoutImage,
+    currentPage,
+    hold,
+    close: closeBrowser,
+    clear,
+    discard,
     dispose: async () => {
       disposed = true;
       const results = await Promise.allSettled([...browsers.keys()].map((id) => closeBrowser(id)));

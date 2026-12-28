@@ -4,18 +4,7 @@ import { iso, list, obj, str, words } from './app-kit.ts';
 import type { McpTool } from './mcp.ts';
 
 type Value = string | number | boolean | string[] | null;
-type Kind =
-  | 'title'
-  | 'rich_text'
-  | 'number'
-  | 'select'
-  | 'status'
-  | 'multi_select'
-  | 'date'
-  | 'checkbox'
-  | 'url'
-  | 'email'
-  | 'people';
+type Kind = 'title' | 'rich_text' | 'select' | 'status' | 'multi_select' | 'date';
 
 export interface NotionPage {
   id?: string;
@@ -132,10 +121,7 @@ export function notion(
       return value ? (String(value).includes('T') ? 1 : 0) : null;
     }
     const value = page.properties?.[column] ?? null;
-    const type = database.schema[column]?.type;
     if (value === null) return null;
-    if (type === 'checkbox') return value ? '__YES__' : '__NO__';
-    if (type === 'number') return Number(value);
     if (Array.isArray(value)) return JSON.stringify(value);
     return String(value);
   };
@@ -173,8 +159,7 @@ export function notion(
       database,
     )
       .map((column) => {
-        const type = database.schema[column]?.type;
-        return `  "${column}" ${type === 'number' || column.endsWith(':is_datetime') ? 'INTEGER' : 'TEXT'}`;
+        return `  "${column}" ${column.endsWith(':is_datetime') ? 'INTEGER' : 'TEXT'}`;
       })
       .join(',\n')}\n)\n</sqlite-table>\n</data-source>`;
   const fetchPage = (page: StoredPage) => {
@@ -199,13 +184,7 @@ export function notion(
     const schema = database.schema[name];
     if (!schema) throw new Error(`Property "${name}" does not exist in this data source.`);
     if (raw === null || raw === undefined) return null;
-    if (schema.type === 'number') {
-      const value = Number(raw);
-      if (Number.isNaN(value)) throw new Error(`Property "${name}" expects a number.`);
-      return value;
-    }
-    if (schema.type === 'checkbox') return raw === true || raw === '__YES__' || raw === 'true';
-    if (schema.type === 'multi_select' || schema.type === 'people') {
+    if (schema.type === 'multi_select') {
       if (Array.isArray(raw)) return raw.map(String);
       try {
         const parsed = JSON.parse(String(raw));
@@ -372,8 +351,6 @@ export function notion(
             case 'string_contains':
             case 'enum_contains':
               return text.toLowerCase().includes(String(wanted).toLowerCase());
-            case 'checkbox_is':
-              return (text === '__YES__') === Boolean(wanted);
             case 'date_is':
               return text.slice(0, 10) === String(wanted).slice(0, 10);
             case 'date_is_before':
@@ -384,8 +361,6 @@ export function notion(
               return Boolean(text) && text.slice(0, 10) <= String(wanted).slice(0, 10);
             case 'date_is_on_or_after':
               return Boolean(text) && text.slice(0, 10) >= String(wanted).slice(0, 10);
-            case 'number_equals':
-              return value !== null && value !== '' && Number(value) === Number(wanted);
             default:
               throw new Error(`Unsupported filter operator: ${filter.operator}`);
           }

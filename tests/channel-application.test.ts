@@ -140,7 +140,6 @@ test('speech previews reject unavailable voices, serialize generation and releas
       typeof createPreferencesStore
     >,
     speech: createSpeech({
-      id: 'fixture',
       configured: true,
       get defaultVoice() {
         return defaultVoice;
@@ -255,13 +254,11 @@ test('speech previews reject unavailable voices, serialize generation and releas
       let saved = { ...defaultPreferences };
       registerSpeechSettings(localApp, {
         speech: createSpeech({
-          id: 'local-fixture',
           configured: true,
           voices: speechVoices.filter((voice) => voice.engine === 'Local'),
           synthesize: async () => assert.fail('Preparing voices must not generate audio.'),
         }),
         preferences: {
-          validate: validatePreferences,
           get: async () => saved,
           update: async (change) => {
             assert.equal(ready, true);
@@ -320,7 +317,6 @@ test('input preparation reuses cloud transcription and preserves an explicit loc
   let fullPreparations = 0;
   registerSpeechSettings(app, {
     speech: createSpeech({
-      id: 'synthetic-cloud',
       configured: true,
       transcriptionConfigured: true,
       synthesize: async () => assert.fail('Input preparation must not synthesize audio.'),
@@ -1151,7 +1147,6 @@ test(
         await localChoice.localSpeech!.close();
         await localChoice.models!.close();
       }
-      speechFails = false;
       rejectedKeys.add('Bearer fixture-rejected');
       const reconnect = createDefaultAdapters({
         OPENAI_API_KEY: 'fixture-rejected',
@@ -1403,7 +1398,6 @@ test(
         },
       }),
       speech: {
-        id: 'fixture',
         configured: true,
         transcribe: async (_audio, _signal, report) => {
           voiceCalls++;

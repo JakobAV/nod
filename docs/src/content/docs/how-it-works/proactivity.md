@@ -41,7 +41,7 @@ If nothing useful remains, Nod stays quiet. It never reports routine checks or r
 
 ## What it reads
 
-Turn on **Proactive work** in **Settings → Notifications**. New profiles start with it off. Existing saved choices stay unchanged.
+Turn on **Proactive work** in **Settings → General**. New profiles start with it off. Existing saved choices stay unchanged.
 
 | Source                                                               | How Nod reads it                                                     | When it looks                                                       |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |

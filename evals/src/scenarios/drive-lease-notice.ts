@@ -230,7 +230,6 @@ export default scenario({
     const store = fileStore(tree(clock.now()), clock.now);
     return {
       apps: createApps(owner, { drive: drive(store), docs: docs(store) }),
-      store,
       leaseId: key(`${folders.home}/Lease contract 2024-2027.pdf`),
     };
   },

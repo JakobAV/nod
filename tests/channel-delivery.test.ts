@@ -218,7 +218,7 @@ test('channel verification keeps service failures specific and removes submitted
     let calls = 0;
     const settings = await createChannelSettings(pool, {
       ownerId: 'synthetic-verification-owner',
-      keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32) },
+      keyStore: { configured: true, getKey: async () => Buffer.alloc(32) },
       verifier: createChatSdkSetupVerifier({
         fetch: async (url, init) => {
           calls++;
@@ -313,7 +313,7 @@ test('a newer unchanged channel status suppresses an older observation that fini
   let lastSignature: string | undefined;
   const settings = await createChannelSettings(pool, {
     ownerId: 'synthetic-owner',
-    keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32) },
+    keyStore: { configured: true, getKey: async () => Buffer.alloc(32) },
     verifier: createChatSdkSetupVerifier({
       fetch: async () => {
         throw new Error('Channel verification was not expected.');
@@ -427,7 +427,6 @@ test(
         managedObservations.push(states);
       },
       keyStore: {
-        id: 'fixture',
         configured: true,
         getKey: async () => {
           throw new Error('Managed settings must not decrypt old credentials.');
@@ -3548,7 +3547,7 @@ test(
     let gate: Promise<void> | undefined;
     const settings = await createChannelSettings(pool, {
       ownerId: 'pair-lock-fixture',
-      keyStore: { id: 'fixture', configured: true, getKey: async () => key },
+      keyStore: { configured: true, getKey: async () => key },
       verifier: createChatSdkSetupVerifier({
         fetch: async (url) =>
           String(url).endsWith('/getMe')
@@ -3677,7 +3676,7 @@ test(
     let channels: Awaited<ReturnType<typeof createChannels>> | undefined;
     const settings = await createChannelSettings(pool, {
       ownerId: 'local-development',
-      keyStore: { id: 'fixture', configured: true, getKey: async () => key },
+      keyStore: { configured: true, getKey: async () => key },
       verifier: createChatSdkSetupVerifier(),
       apply: async (environment) =>
         channels!.replaceTransport(createChatSdkTransport(pool, environment)),
@@ -3748,7 +3747,6 @@ test(
     });
     const threadId = await createFixtureTables(pool, 'local-development');
     const base = `https://api.telegram.org/bot${token}`;
-    const updates: { update_id: number }[] = [];
     const sent: Record<string, unknown>[] = [];
     t.mock.method(
       globalThis,
@@ -3765,11 +3763,6 @@ test(
         if (url === `${base}/getWebhookInfo`)
           return Response.json({ ok: true, result: { url: '' } });
         if (url === `${base}/setWebhook`) return Response.json({ ok: true, result: true });
-        if (url === `${base}/getUpdates`)
-          return Response.json({
-            ok: true,
-            result: updates.filter((update) => update.update_id >= Number(body.offset)),
-          });
         if (url.startsWith(`${base}/send`)) {
           sent.push(body);
           return Response.json({
@@ -3792,7 +3785,7 @@ test(
     const observedChannels: ChannelConnectionObservation[][] = [];
     const settings = await createChannelSettings(pool, {
       ownerId: 'local-development',
-      keyStore: { id: 'fixture', configured: true, getKey: async () => key },
+      keyStore: { configured: true, getKey: async () => key },
       verifier: createChatSdkSetupVerifier(),
       apply: async (environment) =>
         channels!.replaceTransport(createChatSdkTransport(pool, environment)),

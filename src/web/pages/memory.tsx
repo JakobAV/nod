@@ -1,4 +1,3 @@
-import { focusMessage } from '../lib/bots';
 import {
   createContext,
   useCallback,
@@ -48,7 +47,7 @@ import {
 import { memoryImportPrompt, parseMemoryImport, type ImportedNote } from '../lib/memory-import';
 import { Switch } from '../ui/switch';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Field } from '../ui/field';
 import { Input, Textarea } from '../ui/input';
 import { Loading } from '../ui/loading';
@@ -517,7 +516,7 @@ function NoteDetail({
               {stageLabel[note.status]}
               {note.status !== 'stated' && (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={busy || mode !== 'view'}
                   onClick={() => void run(() => onChange({ confirm: true }))}
                 >
@@ -798,7 +797,7 @@ function SkillDetail({
         mode === 'view' && (
           <div className="memory-actions">
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() => {
                 setDescription(skill.description);
@@ -1019,7 +1018,17 @@ function ImportSkill({
           <div className="memory-form">
             <AddedSkillReview preview={preview} />
             {error && <Notice>{error}</Notice>}
-            <div className="memory-actions">
+            <DialogActions>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setPreview(null);
+                  setError('');
+                }}
+              >
+                Back
+              </Button>
               <Button
                 disabled={busy}
                 onClick={() =>
@@ -1044,17 +1053,7 @@ function ImportSkill({
               >
                 {preview.replaces ? 'Update skill' : 'Add skill'}
               </Button>
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => {
-                  setPreview(null);
-                  setError('');
-                }}
-              >
-                Back
-              </Button>
-            </div>
+            </DialogActions>
           </div>
         ) : (
           <form
@@ -1067,13 +1066,13 @@ function ImportSkill({
             {usable.length > 0 && (
               <Field label="Skills on this computer">
                 {usable.length > 8 && (
-                  <input
-                    className="input"
+                  <SearchField
                     type="search"
                     placeholder="Search"
                     aria-label="Search skills on this computer"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
+                    onClear={() => setQuery('')}
                   />
                 )}
                 <div
@@ -1089,7 +1088,7 @@ function ImportSkill({
                     <Button
                       key={skill.path}
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       className="memory-local-skill"
                       disabled={busy || skill.added}
                       onClick={() => review({ path: skill.path })}
@@ -1136,9 +1135,11 @@ function ImportSkill({
               />
             </Field>
             {error && <Notice>{error}</Notice>}
-            <Button type="submit" disabled={busy || !text.trim()}>
-              Review
-            </Button>
+            <DialogActions>
+              <Button type="submit" disabled={busy || !text.trim()}>
+                Review
+              </Button>
+            </DialogActions>
           </form>
         )}
       </DialogContent>
@@ -1205,12 +1206,14 @@ function AddSkill({
             />
           </Field>
           {error && <Notice>{error}</Notice>}
-          <Button
-            type="submit"
-            disabled={busy || !title.trim() || !description.trim() || !body.trim()}
-          >
-            Save skill
-          </Button>
+          <DialogActions>
+            <Button
+              type="submit"
+              disabled={busy || !title.trim() || !description.trim() || !body.trim()}
+            >
+              Save skill
+            </Button>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
@@ -1281,14 +1284,14 @@ function AddNote({
             />
           </Field>
           {error && <Notice>{error}</Notice>}
-          <div className="dialog-actions">
+          <DialogActions>
             <Button variant="ghost" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy || !text.trim()}>
               {busy ? 'Adding…' : 'Add note'}
             </Button>
-          </div>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
@@ -1395,11 +1398,11 @@ function ImportNotes({
           </p>
         )}
         {result ? (
-          <div className="memory-form">
+          <DialogActions>
             <Button autoFocus onClick={onFinish}>
               Continue using Nod
             </Button>
-          </div>
+          </DialogActions>
         ) : (
           <form className="memory-form" onSubmit={submit}>
             {reviewing ? (
@@ -1452,7 +1455,7 @@ function ImportNotes({
                   <Button
                     ref={copyButton}
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => void copy()}
                   >
                     {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
@@ -1472,7 +1475,7 @@ function ImportNotes({
             )}
             {error && <Notice>{error}</Notice>}
             {(reviewing || text.trim()) && (
-              <div className="memory-import-actions">
+              <DialogActions>
                 {reviewing && (
                   <Button
                     type="button"
@@ -1493,7 +1496,7 @@ function ImportNotes({
                       : 'Review notes'
                     : `${reviewing ? 'Import' : 'Review'} ${noteCount(kept.length)}`}
                 </Button>
-              </div>
+              </DialogActions>
             )}
           </form>
         )}
@@ -1593,7 +1596,6 @@ function ReviewCard({
 export function Memory({
   section = 'notes',
   onDone,
-  onDirtyChange,
   onOpenSource,
   onOpenSkills,
   importRequest = 0,
@@ -1602,7 +1604,6 @@ export function Memory({
 }: {
   section?: Section;
   onDone(): void;
-  onDirtyChange?(dirty: boolean): void;
   onOpenSource?(messageId: string, view: MemoryNavigationState, botId?: string): void;
   onOpenSkills?(): void;
   importRequest?: number;
@@ -1663,22 +1664,16 @@ export function Memory({
   });
   const locked = dirty || saving > 0;
   function openSource(messageId: string, botId?: string) {
-    if (onOpenSource)
-      onOpenSource(
-        messageId,
-        {
-          stage,
-          query,
-          selection: selectionRef.current ?? null,
-        },
-        botId,
-      );
-    else focusMessage(messageId, botId);
+    onOpenSource?.(
+      messageId,
+      {
+        stage,
+        query,
+        selection: selectionRef.current ?? null,
+      },
+      botId,
+    );
   }
-  useEffect(() => {
-    onDirtyChange?.(dirty || saving > 0 || exporting);
-    return () => onDirtyChange?.(false);
-  }, [dirty, saving, exporting, onDirtyChange]);
 
   async function send(path: string, method: string, body?: object) {
     const request = new AbortController();
@@ -2090,6 +2085,7 @@ export function Memory({
       aria-label={skillsSection ? 'Search skills' : 'Search memory'}
       disabled={locked}
       onChange={(event) => setQuery(event.target.value)}
+      onClear={() => setQuery('')}
     />
   );
   const inArchive = stage === 'archive';
@@ -2110,7 +2106,7 @@ export function Memory({
             >
               <Switch
                 checked={view.saving}
-                disabled={saving > 0}
+                readOnly={saving > 0}
                 aria-label="Save memories from chats"
                 onCheckedChange={(saving) => void setting({ saving })}
               />
@@ -2121,7 +2117,7 @@ export function Memory({
             >
               <Switch
                 checked={view.sensitive}
-                disabled={saving > 0}
+                readOnly={saving > 0}
                 aria-label="Include sensitive topics"
                 onCheckedChange={(sensitive) => void setting({ sensitive })}
               />
@@ -2270,23 +2266,19 @@ export function Memory({
   return (
     <BackLabel.Provider value={skillsSection ? 'Skills' : listTitle}>
       <div className="memory-panel" ref={panelRef} data-analytics-private>
-        {!skillsSection ? (
-          view ? (
-            notesScreen
-          ) : (
-            <>
-              <h2 id={headingId} tabIndex={-1} className="settings-page-title">
-                Memory
-              </h2>
-              {loadError && <Notice>Could not load your memory. {loadError}</Notice>}
-              {loading && <Loading label="Loading memory…" />}
-            </>
-          )
-        ) : !view ? (
-          <>
-            {loadError && <Notice>Could not load your skills. {loadError}</Notice>}
-            {loading && <Loading label="Loading skills…" />}
-          </>
+        {!view && !skillsSection && (
+          <h2 id={headingId} tabIndex={-1} className="settings-page-title">
+            Memory
+          </h2>
+        )}
+        {loadError && (
+          <Notice>
+            Could not load your {skillsSection ? 'skills' : 'memory'}. {loadError}
+          </Notice>
+        )}
+        {loading && <Loading label={skillsSection ? 'Loading skills…' : 'Loading memory…'} />}
+        {!view ? null : !skillsSection ? (
+          notesScreen
         ) : pageMode ? (
           detail
         ) : (

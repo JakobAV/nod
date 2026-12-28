@@ -1,10 +1,5 @@
 import { crc32 } from 'node:zlib';
 
-interface RasterImage {
-  bytes: Uint8Array;
-  mimeType: 'image/png' | 'image/jpeg' | 'image/webp';
-}
-
 const dimensions = (width: number, height: number) =>
   width > 0 && height > 0 && width <= 4096 && height <= 4096 && width * height <= 16000000;
 
@@ -219,7 +214,9 @@ function webp(value: Buffer) {
   return image;
 }
 
-export function rasterImageType(bytes: Uint8Array): RasterImage['mimeType'] | null {
+export function rasterImageType(
+  bytes: Uint8Array,
+): 'image/png' | 'image/jpeg' | 'image/webp' | null {
   const value = Buffer.from(bytes);
   if (png(value)) return 'image/png';
   if (jpeg(value)) return 'image/jpeg';

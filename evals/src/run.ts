@@ -128,20 +128,14 @@ export const slug = (value: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 40);
 
-export async function mergeRuns(options: {
-  root: string;
-  labels: string[];
-  label: string;
-  overwrite?: boolean;
-}) {
+export async function mergeRuns(options: { root: string; labels: string[]; label: string }) {
   const { root, labels, label } = options;
   if (!labels.length) throw new Error('Give at least one run label to merge.');
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(label))
     throw new Error('Labels must be simple file names.');
   const directory = join(root, label);
   const existing = await readdir(join(directory, 'attempts')).catch(() => [] as string[]);
-  if (existing.length && !options.overwrite)
-    throw new Error(`Run ${label} already exists. Choose another --label.`);
+  if (existing.length) throw new Error(`Run ${label} already exists. Choose another --label.`);
   const runs = await Promise.all(
     labels.map(async (name) => {
       const dir = join(root, name);
@@ -519,7 +513,6 @@ export async function runSuite(options: RunOptions) {
     const tasks = selected.flatMap((item) =>
       Array.from({ length: options.repeat }, (_, index) => ({ item, attempt: index + 1 })),
     );
-    const results: AttemptResult[] = [];
     let next = 0;
     let stopped = false;
     const accounting = createSpend();
@@ -606,7 +599,6 @@ export async function runSuite(options: RunOptions) {
           result = mergeAttemptCosts([...discarded, ...(result ? [result] : [])]);
           await writeFile(file, JSON.stringify(result, null, 2));
         }
-        results.push(result!);
         const mark = result!.status === 'pass' ? '✓' : result!.status === 'fail' ? '✗' : '~';
         const failed = result!.checks
           .filter((check) => !check.pass && check.required)
@@ -628,7 +620,7 @@ export async function runSuite(options: RunOptions) {
       directory,
       tasks.map((task) => `${task.item.id}.${task.attempt}`),
     );
-    results.splice(0, results.length, ...(await readAttempts(directory)));
+    const results = await readAttempts(directory);
 
     if (options.diagnose && results.some((item) => item.status === 'fail')) {
       console.log('Diagnosing failures...');

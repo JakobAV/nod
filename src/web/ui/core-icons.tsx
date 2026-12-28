@@ -46,6 +46,10 @@ export function nodIcon(path: string): IconComponent {
   });
 }
 
+export function nodFillIcon(path: string): IconComponent {
+  return svgIcon({ d: path, viewBox: '0 0 16 16', fill: 'currentColor' });
+}
+
 export function phosphorIcon(path: string): IconComponent {
   return svgIcon({ d: path, viewBox: '0 0 256 256', fill: 'currentColor' });
 }

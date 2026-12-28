@@ -5,7 +5,6 @@ import type { Artifact } from '../../shared/contracts';
 import type { Presentation } from '../../shared/presentation';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import { attachmentKind, previewableImage, vectorImage } from '../lib/attachment-kind';
-import { FileGlyph } from './attachment-glyph';
 import { useArtifactDrawer } from './artifact-context';
 import { StickerPlayer } from './media-players';
 import { AttachmentVideo } from './attachment-video';
@@ -34,20 +33,13 @@ function AttachmentThumbnail({ image }: { image: ImagePreview }) {
   const kind = attachmentKind(image.mimeType ?? 'image/png', image.name);
   if (kind === 'sticker') return <StickerPlayer item={image} />;
   if (kind === 'video' && image.source === 'sticker') return <StickerVideo item={image} />;
-  if (kind === 'image')
-    return (
-      <img
-        src={image.url}
-        alt=""
-        loading="lazy"
-        className={vectorImage(image.mimeType ?? '', image.name) ? 'is-vector' : undefined}
-      />
-    );
   return (
-    <span className="attachment-media-thumbnail" aria-hidden="true">
-      <FileGlyph name={image.name} mimeType={image.mimeType ?? ''} size="lg" />
-      <span className="attachment-document-name">{image.name}</span>
-    </span>
+    <img
+      src={image.url}
+      alt=""
+      loading="lazy"
+      className={vectorImage(image.mimeType ?? '', image.name) ? 'is-vector' : undefined}
+    />
   );
 }
 

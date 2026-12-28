@@ -13,7 +13,7 @@ import { NodAvatar, BotAvatar } from './bot-avatar';
 import { toast } from './bot-toast';
 import { ClayAvatarDialog } from './clay-avatar-dialog';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/dialog';
+import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Input, Textarea } from '../ui/input';
 import { Loading } from '../ui/loading';
 import { Notice } from '../ui/notice';
@@ -125,9 +125,11 @@ export function EditBotDialog({ bot, onClose }: { bot: Bot; onClose(): void }) {
             />
           </div>
           {error && <Notice kind="error">{error}</Notice>}
-          <Button type="submit" disabled={busy || !name.trim()}>
-            {busy ? 'Saving…' : 'Save'}
-          </Button>
+          <DialogActions>
+            <Button type="submit" disabled={busy || !name.trim()}>
+              {busy ? 'Saving…' : 'Save'}
+            </Button>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
@@ -272,8 +274,6 @@ function AvatarField({
   const available = useClayAvailable();
   const [menuOpen, setMenuOpen] = useState(false);
   const [clayOpen, setClayOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const customizing = useRef(false);
   const openMenu = () => {
     customizing.current = false;
@@ -282,16 +282,8 @@ function AvatarField({
   const customize = () => {
     customizing.current = true;
     setMenuOpen(false);
-    setError('');
     setClayOpen(true);
   };
-  useEffect(() => {
-    if (!available && clayOpen && !bot) {
-      setClayOpen(false);
-      openMenu();
-    }
-  }, [available, clayOpen, bot]);
-  const fallback = parseClayAvatar(avatar) ?? defaultBotClayAvatar;
   return (
     <span className="avatar-wrap">
       <Popover.Root
@@ -339,36 +331,7 @@ function AvatarField({
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
-      {bot
-        ? clayOpen && <EditBotDialog bot={bot} onClose={() => setClayOpen(false)} />
-        : available && (
-            <ClayAvatarDialog
-              open={clayOpen}
-              mode="edit"
-              title={`Edit ${name}`}
-              initialName={name}
-              canEditName={false}
-              avatar={avatar}
-              fallbackAvatar={fallback}
-              busy={busy}
-              error={error}
-              onClearError={() => setError('')}
-              onOpenChange={setClayOpen}
-              onSubmit={async ({ avatar: next }) => {
-                setBusy(true);
-                setError('');
-                try {
-                  await onPick(next);
-                  toast('Avatar updated');
-                  setClayOpen(false);
-                } catch (cause) {
-                  setError(errorMessage(cause));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            />
-          )}
+      {bot && clayOpen && <EditBotDialog bot={bot} onClose={() => setClayOpen(false)} />}
     </span>
   );
 }
@@ -460,9 +423,11 @@ export function CreateBotDialog({
             />
           </div>
           {error && <Notice kind="error">{error}</Notice>}
-          <Button type="submit" disabled={busy || !name.trim()}>
-            {busy ? 'Creating…' : 'Create'}
-          </Button>
+          <DialogActions>
+            <Button type="submit" disabled={busy || !name.trim()}>
+              {busy ? 'Creating…' : 'Create'}
+            </Button>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
@@ -570,7 +535,7 @@ function InstructionsDialog({ bot, onClose }: { bot: Bot; onClose(): void }) {
             rows={10}
             autoFocus
             aria-label="Instructions"
-            placeholder="Keep answers short. Always reply in English."
+            placeholder="For example, keep answers short and always reply in English"
             maxLength={botInstructionsLimit}
             disabled={busy}
             onChange={(event) => {
@@ -584,14 +549,14 @@ function InstructionsDialog({ bot, onClose }: { bot: Bot; onClose(): void }) {
             }}
           />
           {error && <Notice kind="error">{error}</Notice>}
-          <div className="instructions-dialog-actions">
+          <DialogActions>
             <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy || !changed}>
               {busy ? 'Saving…' : 'Save'}
             </Button>
-          </div>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
@@ -602,9 +567,9 @@ function RemoveBotLink({ bot }: { bot: Bot }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="panel-remove" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" className="panel-remove" onClick={() => setOpen(true)}>
         Remove {bot.name}
-      </button>
+      </Button>
       {open && <RemoveBotDialog bot={bot} onClose={() => setOpen(false)} />}
     </>
   );

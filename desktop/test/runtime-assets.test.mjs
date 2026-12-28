@@ -338,6 +338,7 @@ async function imageArchive(t, change = () => {}) {
     'manifest.json',
   ]);
   return {
+    file: archive,
     expected,
     read: (options = {}) =>
       imageIdentities(
@@ -372,6 +373,10 @@ test('server bundle rejects image substitution and corrupt archive identity meta
     manifest.push(manifest[0]);
   });
   await assert.rejects(duplicate.read(), /exactly once/);
+  const damaged = await imageArchive(t);
+  const bytes = await readFile(damaged.file);
+  await writeFile(damaged.file, bytes.subarray(0, -8));
+  await assert.rejects(damaged.read(), { code: 'Z_BUF_ERROR' });
 });
 
 test('server release refuses unapproved, public, branch and source-mismatched uploads', async (t) => {
@@ -5136,7 +5141,7 @@ test('native runtime can stop after the streaming runtime pack is removed', asyn
   const source = await readFile(new URL('../runtime/index.mjs', import.meta.url), 'utf8');
   const stop = runInNewContext(
     `${source.slice(source.indexOf('function computerHome('), source.indexOf('export async function preloadRuntimeImages('))}
-    ${source.slice(source.indexOf('async function stopComputer('))}; stopComputer`,
+    ${source.slice(source.indexOf('export async function stopRuntime(')).replace('export ', '')}; stopRuntime`,
     {
       process: { platform: 'darwin' },
       resolve,
@@ -5213,7 +5218,7 @@ test('a failed computer start stops a computer that may be running, and quit ret
   const wrapper = source
     .slice(
       source.indexOf('export function prepareRuntime('),
-      source.indexOf('async function stopComputer('),
+      source.indexOf('export async function stopRuntime('),
     )
     .replaceAll('export ', '');
   for (const terminal of ['before-start', 'stopped', 'cleanup-failed']) {
@@ -5238,7 +5243,7 @@ test('a failed computer start stops a computer that may be running, and quit ret
         progress.step = 'start';
         throw startupError;
       },
-      stopComputer: async () => {
+      stopRuntime: async () => {
         stops++;
         if (terminal === 'cleanup-failed' && stops === 1) throw cleanupError;
       },
@@ -6320,7 +6325,7 @@ test('runtime fingerprints cover the locked packages and every source the images
   }
   for (const path of [
     'src/server/index.ts',
-    'src/web/pages/chat.tsx',
+    'src/web/pages/chat/index.tsx',
     '.github/workflows/desktop-release.yml',
     'patches/libsignal@6.0.0.patch',
     'desktop/scripts/runtime-inputs.mjs',

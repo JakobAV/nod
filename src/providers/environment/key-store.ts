@@ -10,7 +10,6 @@ export function parseCredentialKey(value: string) {
 
 export function createEnvironmentKeyStore(value?: string): CredentialKeyStore {
   return {
-    id: 'environment',
     configured: Boolean(value),
     async getKey() {
       if (!value) throw new Error('The credential key is not configured.');

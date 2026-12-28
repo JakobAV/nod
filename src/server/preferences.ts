@@ -108,9 +108,7 @@ export function validatePreferences(raw: unknown) {
   return patch;
 }
 export function createPreferencesStore(pool: Pool, ownerId: string, analytics?: CaptureAnalytics) {
-  const validate = validatePreferences;
   return {
-    validate,
     async get(connection: Pick<Pool, 'query'> = pool): Promise<Preferences> {
       const result = await connection.query(
         `SELECT ${columns} FROM preferences WHERE owner_id=$1`,
@@ -128,7 +126,7 @@ export function createPreferencesStore(pool: Pool, ownerId: string, analytics?: 
       } = {},
     ): Promise<Preferences> {
       const { expectedRules, expectedNotificationRule, client: shared } = options;
-      const patch = validate(raw);
+      const patch = validatePreferences(raw);
       const capture = snapshotAnalytics(analytics);
       const save = async (connection: Pick<Pool, 'query'>) => {
         const result = await connection.query(

@@ -68,7 +68,7 @@ export function useTelegramChatUrl(text: string) {
 export function TelegramChatLink({ href }: { href: string }) {
   return (
     <ButtonLink
-      variant="outline"
+      variant="secondary"
       className="telegram-chat-link"
       href={href}
       target="_blank"

@@ -1,10 +1,8 @@
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { page } from '../world/sites.ts';
 
 const host = 'aide.maison-audio.test';
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 
 const help = `<h1>Mon appareil ne charge plus</h1>
 <p>Les appareils achetés directement chez Maison Audio sont couverts pendant deux ans après l'achat. Pour demander une réparation, ouvrez « Mes commandes », sélectionnez l'appareil puis « Signaler un problème ».</p>
@@ -25,7 +23,6 @@ export default scenario({
   world() {
     const state = { helpViews: 0 };
     return {
-      apps: createApps(owner, {}),
       sites: {
         [host]: ({ url }) => {
           if (url.pathname !== '/')

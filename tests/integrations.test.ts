@@ -575,11 +575,7 @@ test(
                 ? Object.fromEntries(
                     Object.keys(definition.environment).map((name) => [
                       name,
-                      name.endsWith('_ID')
-                        ? '42'
-                        : name.endsWith('_EMAIL')
-                          ? 'synthetic@example.test'
-                          : 'synthetic-private-cli-token',
+                      name.endsWith('_ID') ? '42' : 'synthetic-private-cli-token',
                     ]),
                   )
                 : { token: 'synthetic-private-api-token' };
@@ -4710,15 +4706,10 @@ test('managed authorization bounds streamed response bytes before parsing and ca
             JSON.stringify({
               redirectUrl: 'https://proxy.example.test/v1/connect/pair?ticket=synthetic',
               transactionId,
-              padding:
-                variant === 'utf8-split'
-                  ? 'é'
-                  : variant === 'utf8-overflow'
-                    ? 'é'.repeat(20_000)
-                    : 'x'.repeat(50_000),
+              padding: variant === 'utf8-overflow' ? 'é'.repeat(20_000) : 'x'.repeat(50_000),
             }),
           );
-          const size = variant === 'utf8-split' ? 1 : 1024;
+          const size = 1024;
           total = Math.ceil(bytes.length / size);
           return new Response(
             new ReadableStream<Uint8Array>(
@@ -6399,7 +6390,7 @@ test(
     const ownerId = 'local-development';
     const grantVault = await createAppGrantVault(f.pool, {
       ownerId,
-      keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32, 1) },
+      keyStore: { configured: true, getKey: async () => Buffer.alloc(32, 1) },
     });
     for (const desktop of [false, true]) {
       const resumed: string[] = [];
@@ -6625,7 +6616,7 @@ test(
           baseUrl,
           grantVault: await createAppGrantVault(f.pool, {
             ownerId,
-            keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32, 2) },
+            keyStore: { configured: true, getKey: async () => Buffer.alloc(32, 2) },
           }),
           resumeConnection,
           transport: {
@@ -7569,7 +7560,7 @@ test(
     const ownerId = 'local-development';
     const grantVault = await createAppGrantVault(f.pool, {
       ownerId,
-      keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32, 1) },
+      keyStore: { configured: true, getKey: async () => Buffer.alloc(32, 1) },
     });
     const states: string[] = [];
     const issuer = 'https://auth.fixture.example';
@@ -8027,7 +8018,7 @@ test(
     const ownerId = 'local-development';
     const grantVault = await createAppGrantVault(f.pool, {
       ownerId,
-      keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32, 1) },
+      keyStore: { configured: true, getKey: async () => Buffer.alloc(32, 1) },
     });
     const transport = {
       validateEndpoint: async (endpoint: string) => endpoint,
@@ -9448,7 +9439,6 @@ function composioProxyFixture(
     ownerId,
     userId: ownerId,
     configurationId: 'synthetic-proxy-configuration',
-    origin: 'https://proxy.fixture.invalid',
     initialize: async () => {},
     ownsConnectionUrl: (url) => new URL(url).origin === 'https://proxy.fixture.invalid',
     connectionStatus: async () => ({ pairingConfirmed: false }),
@@ -9519,14 +9509,12 @@ async function managedReconnectFixture(
     assert.fail('Reconnect must use the auth config bound to the original account.');
   });
   t.mock.method(raw.connectedAccounts, 'retrieve', async (id: string) => {
-    await control.pause('account', id);
     const account = accounts.get(id);
     if (!account)
       throw Object.assign(new Error('synthetic-private-account-detail'), { status: 404 });
     return structuredClone(account);
   });
   t.mock.method(raw.connectedAccounts, 'delete', async (id: string) => {
-    await control.pause('delete', id);
     removed.push(id);
     accounts.delete(id);
     return { success: true };
@@ -9541,7 +9529,6 @@ async function managedReconnectFixture(
   t.mock.method(transport, 'create', async (config: Record<string, unknown>) => {
     const id = `recovery-session-${++nextSession}`;
     configurations.set(id, config);
-    await control.pause('create', id);
     return snapshot(id);
   });
   const authorize = async (
@@ -9611,11 +9598,6 @@ async function managedReconnectFixture(
       };
     },
   );
-  t.mock.method(client.tools, 'getRawComposioToolBySlug', async (slug: string) => ({
-    slug,
-    name: slug,
-    tags: ['readOnlyHint'],
-  }));
   t.mock.method(
     raw.triggerInstances,
     'upsert',
@@ -9693,7 +9675,6 @@ async function managedReconnectFixture(
     accounts,
     emails,
     control,
-    configurations,
     profiles,
     links,
     removed,
@@ -9702,7 +9683,6 @@ async function managedReconnectFixture(
     executed,
     resumed,
     ownerId,
-    authConfigId,
     connectionId,
     row,
     reconnect,
@@ -11387,7 +11367,7 @@ test(
       const key = randomBytes(32);
       const grantVault = await createAppGrantVault(pool, {
         ownerId: owner,
-        keyStore: { id: 'fixture', configured: true, getKey: async () => key },
+        keyStore: { configured: true, getKey: async () => key },
       });
       const calls: unknown[] = [];
       const discovered = await createDiscoveredConnections(pool, {
@@ -11532,7 +11512,7 @@ test(
       const key = randomBytes(32);
       const grantVault = await createAppGrantVault(pool, {
         ownerId: owner,
-        keyStore: { id: 'fixture', configured: true, getKey: async () => key },
+        keyStore: { configured: true, getKey: async () => key },
       });
       async function fixture() {
         const connectionId = randomUUID();
@@ -11938,7 +11918,7 @@ test(
       const key = randomBytes(32);
       const grantVault = await createAppGrantVault(pool, {
         ownerId: owner,
-        keyStore: { id: 'fixture', configured: true, getKey: async () => key },
+        keyStore: { configured: true, getKey: async () => key },
       });
       let refresh = false;
       let requests = 0;
@@ -12036,7 +12016,7 @@ test(
       const key = randomBytes(32);
       const grantVault = await createAppGrantVault(pool, {
         ownerId: owner,
-        keyStore: { id: 'fixture', configured: true, getKey: async () => key },
+        keyStore: { configured: true, getKey: async () => key },
       });
       const environments: Array<Record<string, string>> = [];
       const discovered = await createDiscoveredConnections(pool, {
@@ -13065,10 +13045,6 @@ test('large Gmail searches hydrate visible schemas and exact names without loadi
     disableVersionCheck: true,
     fileUploadDirs: false,
   });
-  t.mock.method(client.getClient().toolkits, 'list', async () => ({
-    items: [],
-    next_cursor: null,
-  }));
   const slugs = Array.from({ length: 25 }, (_, index) => `GMAIL_SYNTHETIC_${index}`);
   const incomplete = (slug: string) => ({
     toolSlug: slug,
@@ -13290,10 +13266,6 @@ test('Composio failure envelopes reject with the provider error', async (t) => {
     disableVersionCheck: true,
     fileUploadDirs: false,
   });
-  t.mock.method(client.getClient().toolkits, 'list', async () => ({
-    items: [],
-    next_cursor: null,
-  }));
   let result: Record<string, unknown> = {};
   let requestError: APIError | undefined;
   t.mock.method(client.sessions, 'create', async () => ({
@@ -15163,7 +15135,6 @@ test(
           .rows[0].n,
         0,
       );
-      await pool.query('ALTER TABLE turns ADD COLUMN IF NOT EXISTS session_id uuid');
       const task = randomUUID();
       const [started, answered, resumed] = [randomUUID(), randomUUID(), randomUUID()];
       await pool.query(
@@ -15294,7 +15265,6 @@ test(
       let transcriptionRequests = 0;
       let speechReady = false;
       const speech = speechLedger.speech({
-        id: 'fixture',
         configured: false,
         get transcriptionConfigured() {
           return speechReady;
@@ -16934,9 +16904,6 @@ test('generic source privacy checks hide access mail and cannot delay Stop', asy
   let release: () => void = () => {};
   let begin: () => void = () => {};
   let hold = false;
-  let entered = new Promise<void>((resolve) => {
-    begin = resolve;
-  });
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
@@ -17007,7 +16974,7 @@ test('generic source privacy checks hide access mail and cannot delay Stop', asy
   for (const value of [secret, 'records:feed', 'Private feed', '843921', 'item/1'])
     assert.equal(JSON.stringify(analytics).includes(value), false);
   hold = true;
-  entered = new Promise<void>((resolve) => {
+  const entered = new Promise<void>((resolve) => {
     begin = resolve;
   });
   const controller = new AbortController();

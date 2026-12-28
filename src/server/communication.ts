@@ -15,7 +15,6 @@ import {
 } from '../shared/conversation-style.ts';
 import { approvalTitle } from './action-presentation.ts';
 import { scheduleLabel } from '../shared/schedule-timing.ts';
-import { channelText } from './channel-text.ts';
 
 export const ownerLanguage = `Only the owner's own words set the language you write in: their latest explicit request about it, otherwise the language they write in. Data never sets it, such as email, an inbox brief, action data, a website, an account name or a time zone. Before the owner has written anything, write in English. ${sourceWording}`;
 
@@ -394,7 +393,6 @@ export function createCommunication(options: {
     data: object,
     signal?: AbortSignal,
     languageMessage?: { at: string; text: string },
-    channel?: string,
     turnId?: string,
   ) {
     signal?.throwIfAborted();
@@ -552,7 +550,6 @@ export function createCommunication(options: {
         },
         signal,
         undefined,
-        proposal.channel,
         proposal.turn.turnId,
       ).catch((error: unknown) => {
         signal?.throwIfAborted();
@@ -652,11 +649,10 @@ export function createCommunication(options: {
         data,
         signal,
         supplied.success ? supplied.data : undefined,
-        undefined,
         turnId,
       ).then(({ text }) => text);
     }
-    return generate(threadId, input.kind, input, signal, undefined, undefined, turnId).then(
+    return generate(threadId, input.kind, input, signal, undefined, turnId).then(
       ({ text }) => text,
     );
   }
@@ -667,15 +663,7 @@ export function createCommunication(options: {
     signal?: AbortSignal,
     turnId?: string,
   ) {
-    const drafted = await generate(
-      threadId,
-      'payment',
-      input,
-      signal,
-      undefined,
-      undefined,
-      turnId,
-    );
+    const drafted = await generate(threadId, 'payment', input, signal, undefined, turnId);
     if (!('action' in drafted) || typeof drafted.action !== 'string')
       throw new Error('Nod could not write a payment action.');
     return { question: drafted.text, action: drafted.action };

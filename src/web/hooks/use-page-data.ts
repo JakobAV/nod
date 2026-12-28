@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { pageDataCache } from '../lib/page-data-cache';
 
 export function usePageData<T>(path: string) {
@@ -13,13 +13,6 @@ export function usePageData<T>(path: string) {
     (change: (current: T | null) => T | null) => pageDataCache.update(path, change),
     [path],
   );
-  useEffect(() => {
-    const focus = () => void refresh();
-    window.addEventListener('focus', focus);
-    return () => {
-      window.removeEventListener('focus', focus);
-    };
-  }, [refresh]);
   return { ...data, refresh, update };
 }
 

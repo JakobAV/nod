@@ -20,7 +20,6 @@ rpmbuild -bb \
   --define "nod_rpm $root/desktop/rpm" \
   --define "nod_flatpak $root/desktop/flatpak" \
   --define "nod_assets $root/desktop/assets" \
-  --define "nod_payload ${NOD_RPM_PAYLOAD:-w19.zstdio}" \
   "$root/desktop/rpm/nod.spec"
 rm -rf "$output/build"
 mv "$output"/x86_64/*.rpm "$output/nod-linux-x64.rpm"

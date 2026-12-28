@@ -42,9 +42,7 @@ button {
   padding: 10px 20px;
   color: inherit;
   background: var(--fill);
-  font: inherit;
   font-weight: 500;
-  cursor: pointer;
 }
 .recovery-actions button:hover:not(:disabled) {
   background: var(--fill-hover);

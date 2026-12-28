@@ -10,12 +10,12 @@ export { redactSecretText, secretField, secretTextSpans } from '../shared/secret
 const payloadDefault = 16_384;
 const hidden = '[redacted]';
 
-function secretText(secrets: string[], minimumSecretLength = 8) {
+function secretText(secrets: string[]) {
   const values = [
     ...new Set(
       secrets
         .flatMap((value) => (typeof value === 'string' ? [value, value.trim()] : []))
-        .filter((value) => value.length >= minimumSecretLength),
+        .filter((value) => value.length >= 8),
     ),
   ].sort((a, b) => b.length - a.length);
   const secretVariants = [...new Set(values.flatMap((value) => [value, encodeURIComponent(value)]))]
@@ -37,11 +37,11 @@ function secretText(secrets: string[], minimumSecretLength = 8) {
 
 function compileRedactor(
   secrets: string[] = [],
-  limits: { string?: number; payload?: number; minimumSecretLength?: number } = {},
+  limits: { string?: number; payload?: number } = {},
 ) {
   const stringLimit = Math.min(64_000, Math.max(100, limits.string ?? 8000));
   const payloadLimit = Math.min(160_000, Math.max(1000, limits.payload ?? payloadDefault));
-  const text = secretText(secrets, limits.minimumSecretLength);
+  const text = secretText(secrets);
   return function redact(value: unknown): unknown {
     let nodes = 0;
     let fragments = 0;

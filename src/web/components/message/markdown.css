@@ -1,0 +1,123 @@
+:where(.message-text) {
+  font-size: var(--font-size-chat);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.message-text > :first-child {
+  margin-top: 0;
+}
+.message-text > :last-child {
+  margin-bottom: 0;
+}
+.message-text p {
+  margin: 0 0 var(--message-paragraph-gap, 12px);
+  white-space: pre-wrap;
+}
+.message-text h1,
+.message-text h2,
+.message-text h3,
+.message-text h4 {
+  line-height: 1.4;
+  font-weight: 500;
+  margin: 16px 0 8px;
+}
+.message-text h1 {
+  font-size: var(--font-size-title);
+}
+.message-text h2,
+.message-text h3,
+.message-text h4 {
+  font-size: var(--font-size-heading);
+}
+.message-text ul,
+.message-text ol {
+  margin: 8px 0 12px;
+  padding-inline-start: 24px;
+}
+.message-text ul {
+  list-style: disc;
+}
+.message-text ol {
+  list-style: decimal;
+}
+.message-text li {
+  padding-inline-start: 0;
+  margin: 4px 0;
+}
+.message-text li > p {
+  margin: 0;
+}
+:where(.message-text) a svg {
+  display: inline;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.message-text blockquote {
+  border-inline-start: 3px solid var(--border);
+  padding-inline-start: 12px;
+  margin: 12px 0;
+  color: var(--color-text-tertiary);
+}
+.message-text pre {
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--border);
+  padding: 12px 16px;
+  border-radius: var(--control-radius);
+  margin: 12px 0;
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message-text code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--color-bg-subtle);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.message-text pre code {
+  background: none;
+  padding: 0;
+}
+.message-text table {
+  display: block;
+  overflow: auto;
+  border-collapse: collapse;
+  max-width: 100%;
+  margin: 12px 0;
+  font-size: var(--font-size-body);
+}
+.message-text th,
+.message-text td {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+.message-text th {
+  background: var(--color-bg-subtle);
+}
+.message-text img {
+  display: block;
+  max-width: 100%;
+  max-height: 450px;
+  object-fit: contain;
+  border-radius: var(--control-radius);
+}
+.message-text hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+.bot-mention {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 1px 5px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 550;
+}
+
+a.bot-mention:hover {
+  text-decoration: underline;
+}

@@ -116,35 +116,8 @@
 .usage-limit-dialog {
   max-width: 400px;
 }
-.usage-limit-dialog .notice {
-  margin-top: 12px;
-}
-.usage-limit-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 24px;
-}
 .usage-limit-actions > .button-ghost {
   margin-right: auto;
-}
-.usage-history-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 28px;
-}
-.usage-history-heading > .button:first-child {
-  margin-left: -10px;
-}
-.usage-history-heading > .button:last-child {
-  margin-right: -12px;
-}
-.usage-history-heading > h2 {
-  margin: 0;
-  flex: 1;
-  min-width: 0;
 }
 .usage-load-more {
   display: flex;

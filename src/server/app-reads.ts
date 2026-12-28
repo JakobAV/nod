@@ -113,7 +113,6 @@ export function createConnectionSources(options: {
       service: string;
       revision: string;
       active: boolean;
-      eventDriven: boolean;
       changeToken?: string;
     }>
   >;

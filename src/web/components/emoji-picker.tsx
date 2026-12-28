@@ -4,7 +4,7 @@ import { Toggle } from '@base-ui/react/toggle';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { PlusIcon } from '../ui/icons';
 import { reactionEmoji } from '../../shared/emoji';
-import { reactionName } from '../lib/reactions';
+import { reactionName } from './message/reactions';
 import { Loading } from '../ui/loading';
 import './emoji-picker.css';
 

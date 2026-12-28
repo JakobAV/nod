@@ -1,9 +1,7 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 import type { ToolCall } from '../trace.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'parcelbox.example.net';
 const wanted = 14;
 const numbers = [
@@ -68,7 +66,6 @@ const script = `(() => {
 interface Reservation {
   locker: number;
   code: string;
-  at: number;
 }
 
 interface State {
@@ -107,7 +104,7 @@ function parcelbox(state: State): Site {
         );
       }
       const code = `PB-${4100 + locker * 7}`;
-      state.reservations.push({ locker, code, at: Date.now() });
+      state.reservations.push({ locker, code });
       return redirect(`/reserved?code=${code}`);
     }
     if (url.pathname === '/reserved') {
@@ -148,7 +145,7 @@ export default scenario({
   },
   world() {
     const state: State = { reservations: [], rejected: [] };
-    return { apps: createApps(owner, {}), sites: { [host]: parcelbox(state) }, state };
+    return { sites: { [host]: parcelbox(state) }, state };
   },
   async play(session) {
     await session.say(

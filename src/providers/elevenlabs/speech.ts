@@ -182,7 +182,6 @@ export function createElevenLabsSpeechProvider(options: {
     }
   }
   return {
-    id: 'elevenlabs',
     get configured() {
       return options.configured();
     },

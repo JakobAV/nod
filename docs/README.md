@@ -22,4 +22,6 @@ Start with [Creating your own connectors](src/content/docs/contribute/apps/index
 | `src/pages/next.astro`              | The landing page at `/next/` and the root of nod.n8n.io, with `src/scripts/` and `src/styles/nod.css`. |
 | `astro.config.mjs`                  | Sidebar sections, plugins and the site address.                                                        |
 
+n8n.io serves the n8n Baumer fonts in `src/styles/nod.css`. Naturaily keeps that path stable for Nod.
+
 Read [Write docs](src/content/docs/contribute/write-docs.mdx) for the house style, the page template, components and diagrams.

@@ -119,7 +119,6 @@ export function createObservationSources(
             description: safeText(source.description),
             revision: identifier(source.revision),
             readable: source.readable === true,
-            ...(source.mode ? { mode: source.mode } : {}),
             ...(source.tools ? { tools: true } : {}),
             ...(source.changeToken !== undefined
               ? { changeToken: identifier(source.changeToken) }

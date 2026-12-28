@@ -173,7 +173,7 @@ import {
 import { localArtifacts } from './artifacts.ts';
 import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
 import { channelReplyBot, createChannels } from './channels.ts';
-import { channelConnected, createPhoneOffer } from './phone-offer.ts';
+import { createPhoneOffer } from './phone-offer.ts';
 import { createSleepNotice } from './sleep-notice.ts';
 import { createChannelSettings, managedChannelEnvironment } from './channel-settings.ts';
 import { createChannelMedia } from './channel-media.ts';
@@ -240,7 +240,6 @@ import {
   startThreadWorkers,
   stopSignal,
   abortTurns,
-  stopThread,
   stopThreadWorkers,
   sweepTurns,
   turnStreamedReply,
@@ -298,7 +297,6 @@ export interface ApplicationAdapters {
   trustModel?: 'selected' | 'llm' | 'decision';
   trustDecisions?: DecisionModel;
   trustCurator?: MemoryCurator;
-  messaging?: MessagingTransport;
   linkPreviews?: LinkPreviewProvider;
   flights?: FlightSearch;
   feedback?: FeedbackDelivery;
@@ -3682,56 +3680,52 @@ async function initializeApplication(
   push.registerRoutes(app);
   let channelSettings: Awaited<ReturnType<typeof createChannelSettings>> | undefined;
   let lastChannelObservation: { consentVersion: number; signature: string } | undefined;
-  if (options.channels !== false && (adapters.messaging || adapters.messagingSetup)) {
+  if (options.channels !== false && adapters.messagingSetup) {
     const setup = adapters.messagingSetup;
-    if (setup) {
-      channelSettings = await createChannelSettings(pool, {
-        ownerId,
-        keyStore: adapters.keyStore,
-        verifier: setup.verifier,
-        managed: setup.managed,
-        linkStatus: async () => {
-          if (!channels) throw new Error('Messaging is not ready.');
-          return channels.pairing();
-        },
-        unlink: async () => {
-          await channels?.unlink();
-        },
-        cancelPairing: async (pairingId, restart) =>
-          (await channels?.cancelPairing(pairingId, restart)) ?? false,
-        apply: async (environment) => {
-          if (!channels) throw new Error('Messaging is not ready.');
-          await channels.replaceTransport(await setup.create(environment));
-        },
-        observed: () => {
-          const consent = analytics.consent(ownerId);
-          return (states) => {
-            if (
-              !consent.enabled ||
-              consent.signal.aborted ||
-              consent.version !== analytics.consent(ownerId).version
-            )
-              return;
-            const signature = JSON.stringify(states);
-            if (
-              lastChannelObservation?.consentVersion === consent.version &&
-              lastChannelObservation.signature === signature
-            )
-              return;
-            for (const properties of states)
-              captureAnalytics(
-                { event: 'channel_connection_observed', properties },
-                { consentRevision: consent.revision },
-              );
-            lastChannelObservation = { consentVersion: consent.version, signature };
-          };
-        },
-      });
-      channelSettings.registerRoutes(app);
-    }
-    const messaging = setup
-      ? await setup.create(await channelSettings!.environment())
-      : adapters.messaging!;
+    channelSettings = await createChannelSettings(pool, {
+      ownerId,
+      keyStore: adapters.keyStore,
+      verifier: setup.verifier,
+      managed: setup.managed,
+      linkStatus: async () => {
+        if (!channels) throw new Error('Messaging is not ready.');
+        return channels.pairing();
+      },
+      unlink: async () => {
+        await channels?.unlink();
+      },
+      cancelPairing: async (pairingId, restart) =>
+        (await channels?.cancelPairing(pairingId, restart)) ?? false,
+      apply: async (environment) => {
+        if (!channels) throw new Error('Messaging is not ready.');
+        await channels.replaceTransport(await setup.create(environment));
+      },
+      observed: () => {
+        const consent = analytics.consent(ownerId);
+        return (states) => {
+          if (
+            !consent.enabled ||
+            consent.signal.aborted ||
+            consent.version !== analytics.consent(ownerId).version
+          )
+            return;
+          const signature = JSON.stringify(states);
+          if (
+            lastChannelObservation?.consentVersion === consent.version &&
+            lastChannelObservation.signature === signature
+          )
+            return;
+          for (const properties of states)
+            captureAnalytics(
+              { event: 'channel_connection_observed', properties },
+              { consentRevision: consent.revision },
+            );
+          lastChannelObservation = { consentVersion: consent.version, signature };
+        };
+      },
+    });
+    channelSettings.registerRoutes(app);
+    const messaging = await setup.create(await channelSettings.environment());
     const relayBot = (channel: string, id?: string, client: Pick<typeof pool, 'query'> = pool) =>
       channelReplyBot(client, ownerId, channel, id);
     channels = await createChannels(pool, {
@@ -3743,7 +3737,7 @@ async function initializeApplication(
       modelConfigured: () => adapters.model.configured,
       verificationPending: async (channel) => (await chatVerification.pending(channel)).length > 0,
       attributeMediaUsage: ledger.attributeMediaUsage,
-      ...(channelSettings ? { pair: channelSettings.pair } : {}),
+      pair: channelSettings.pair,
       transport: messaging,
       isRetirableScheduleConfirmation: approvals.isRetirableScheduleConfirmation,
       classifyRetiredReply: (reply, expired) =>
@@ -3864,14 +3858,12 @@ async function initializeApplication(
         ).turnId,
     });
     channels.registerRoutes(app);
-    await channelSettings?.recover();
-    if (channelSettings) {
-      const settings = channelSettings;
-      observeChannels = async () => {
-        await settings.status().catch(() => {});
-      };
-      void observeChannels();
-    }
+    await channelSettings.recover();
+    const settings = channelSettings;
+    observeChannels = async () => {
+      await settings.status().catch(() => {});
+    };
+    void observeChannels();
   }
   if (options.workers !== false) {
     await personal.startWorkers();
@@ -3942,14 +3934,11 @@ async function initializeApplication(
   });
   return {
     app,
-    runtime,
     personal,
     memory,
     triage,
     proactivity,
     integrations,
-    vault,
     channels,
-    channelSettings,
   };
 }

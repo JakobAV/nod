@@ -15,6 +15,12 @@
   width: 100%;
   resize: vertical;
   min-height: 80px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  padding: 10px 12px;
+  color: var(--color-text);
+  background: var(--surface-raised);
+  font: inherit;
 }
 
 .startup-feedback-choice,
@@ -38,15 +44,6 @@
 .startup-feedback[aria-busy='true'] > .dialog-close {
   pointer-events: none;
   opacity: 0.5;
-}
-
-.startup-feedback textarea {
-  border: 1px solid var(--border);
-  border-radius: var(--control-radius);
-  padding: 10px 12px;
-  color: var(--color-text);
-  background: var(--surface-raised);
-  font: inherit;
 }
 
 #startup-feedback-report {

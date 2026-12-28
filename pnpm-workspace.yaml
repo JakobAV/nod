@@ -4,19 +4,29 @@ overrides:
   adm-zip@0.5.18: 0.6.1
   '@fastify/proxy-addr@<5.1.3': 5.1.3
   '@hono/node-server@<2.1.3': 2.1.6
-  glob@<14.0.2: 14.0.2
-  minimatch@<11.0.1: 11.0.1
+  cross-spawn@<7.1.2: 7.1.2
+  css-select@<7.0.0: 7.0.0
+  css-what@<8.1.0: 8.1.0
+  domutils@<4.1.2: 4.1.2
+  glob@<14.0.9: 14.0.9
+  hast-util-raw@<9.2.2: 9.2.2
+  htmlparser2@<10.1.0: 10.1.0
+  linkedom@<0.18.15: 0.18.15
+  minimatch@<11.0.22: 11.0.22
+  semver@<7.8.6: 7.8.6
+  ws@<8.23.4: 8.23.4
   qs@<6.16.1: 6.16.1
   raw-body@<4.0.0: 4.0.0
   re2js@<2.8.7: 2.8.7
   body-parser@2.3.0: 2.4.0
-  dompurify@3.4.16: 3.4.17
+  dompurify@<3.5.2: 3.5.2
   fast-uri@3.1.8: 3.1.9
   fast-uri@4.2.1: 4.2.3
   ip-address@10.7.2: 10.7.4
-  hono@4.13.9: 4.13.16
+  hono@<4.13.28: 4.13.28
   '@pedrobef/vozz@0.3.0>@huggingface/transformers': '-'
   '@huggingface/transformers@4.3.2>onnxruntime-web': '-'
+  parse5@<8.1.1: 8.1.1
   pino@9.14.0: 10.1.1
   '@earendil-works/pi-coding-agent>undici': 8.12.4
   set-cookie-parser@<2.7.3: 2.7.3

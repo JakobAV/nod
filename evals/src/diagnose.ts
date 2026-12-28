@@ -27,7 +27,7 @@ Decide:
 - turningPoint: the moment that decided it (a tool call, a message, a decision), quoted briefly.
 - fix: one sentence on what to change in the assistant (prompt, tool or runtime) if blame is agent, otherwise what to change in the evaluation.
 Be skeptical of blaming the agent: if a reasonable user would have been satisfied, say so and blame the scenario.
-Return only JSON: {"category":"...","blame":"...","rootCause":"...","turningPoint":"...","fix":"...","confidence":0.0}`;
+Return only JSON: {"category":"...","blame":"...","rootCause":"...","turningPoint":"...","fix":"..."}`;
 
 export function formatMountedCapabilities(world: Pick<World, 'desktop' | 'localFiles' | 'apps'>) {
   const apps = [
@@ -56,7 +56,6 @@ async function diagnose(llm: Llm, attempt: AttemptResult): Promise<Diagnosis | u
         rootCause: String(parsed.rootCause ?? '').slice(0, 400),
         turningPoint: String(parsed.turningPoint ?? '').slice(0, 400),
         fix: String(parsed.fix ?? '').slice(0, 400),
-        confidence: Math.max(0, Math.min(1, Number(parsed.confidence) || 0)),
       };
   }
   return undefined;

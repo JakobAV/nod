@@ -15,9 +15,9 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
   backdrop-filter: blur(3px);
 }
 .dialog-content {
-  --dialog-viewport-height: calc(100dvh - var(--desktop-titlebar-height, 0px));
+  --dialog-viewport-height: calc(100dvh - 2 * var(--desktop-titlebar-height, 0px));
   position: fixed;
-  top: calc(50% + var(--desktop-titlebar-height, 0px) / 2);
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(490px, calc(100vw - 32px));
@@ -32,41 +32,50 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
 .dialog-content:focus-visible {
   outline: none;
 }
-.dialog-content > h2 {
+:is(.dialog-content > h2, .dialog-heading h2) {
   font-size: var(--font-size-title);
   font-weight: 500;
-  margin-bottom: 8px;
 }
 .dialog-content > p {
   font-size: var(--font-size-body);
   line-height: 1.7;
   color: var(--color-text-tertiary);
-  margin-bottom: 24px;
 }
 .dialog-content :where(h2, p) {
   margin: 0;
+}
+.dialog-content:not(.dialog-bare) > *,
+.dialog-content:not(.dialog-bare) > form > * {
+  margin-block: 0;
+}
+.dialog-content:not(.dialog-bare) > * + * {
+  margin-top: 24px;
+}
+.dialog-content:not(.dialog-bare) > h2 + p {
+  margin-top: 8px;
+}
+.dialog-content > p > span {
+  display: block;
+  margin-top: 8px;
+}
+.dialog-content:not(.dialog-bare) > :is(.sr-only + *, .dialog-close) {
+  margin-top: 0;
+}
+.dialog-content:not(.dialog-bare) > form {
+  display: grid;
+  gap: 16px;
+}
+.dialog-content:not(.dialog-bare) > form > .dialog-actions {
+  margin-top: 8px;
 }
 .dialog-close {
   position: absolute;
   right: 14px;
   top: 14px;
 }
-.dialog-heading {
-  margin-bottom: 24px;
-}
-.dialog-heading h2 {
-  font-size: var(--font-size-title);
-  font-weight: 500;
-}
-.dialog-heading p {
-  font-size: var(--font-size-body);
-  line-height: 1.7;
-  color: var(--color-text-tertiary);
-  margin-top: 8px;
-}
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 8px;
 }

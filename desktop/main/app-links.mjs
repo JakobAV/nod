@@ -14,7 +14,6 @@ export function appWindowPath(pathname, pages) {
     appOpenPath(`nod://open${pathname}`, pages) !== null ||
     [
       '/onboarding',
-      '/you',
       '/memory',
       '/trust',
       '/browser',

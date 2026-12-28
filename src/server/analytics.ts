@@ -31,11 +31,7 @@ function safeTraceIds(ids?: TraceIds): TraceIds | undefined {
 }
 
 export interface AnalyticsDelivery {
-  uuid?: string;
-  timestamp?: Date;
-  appVersion?: string;
   consentRevision?: string;
-  runId?: string;
 }
 export type CaptureAnalytics = {
   (event: AnalyticsEvent, delivery?: AnalyticsDelivery): void;
@@ -269,9 +265,7 @@ export async function createAnalytics(options: {
         context.consent.version !== current.version)
     )
       return;
-    const runId = independent ? undefined : (delivery.runId ?? run?.id);
-    if (runId !== undefined && !z.uuid().safeParse(runId).success) return;
-    if (run && delivery.runId !== undefined && delivery.runId !== run.id) return;
+    const runId = independent ? undefined : run?.id;
     if (delivery.consentRevision !== undefined && delivery.consentRevision !== current.revision)
       return;
     const parsed = analyticsEvent.safeParse(event);
@@ -298,7 +292,6 @@ export async function createAnalytics(options: {
         data.properties = { ...properties, ...run.model };
       }
     }
-    const version = analyticsVersion.safeParse(delivery.appVersion ?? appVersion).data;
     const kind = parsed.data.event;
     const generation = kind === '$ai_generation';
     const child = generation || kind === '$ai_span';
@@ -312,8 +305,6 @@ export async function createAnalytics(options: {
     try {
       options.provider?.capture(
         {
-          ...(delivery.uuid ? { uuid: delivery.uuid } : {}),
-          ...(delivery.timestamp ? { timestamp: delivery.timestamp } : {}),
           ...(current.revision !== undefined ? { consentRevision: current.revision } : {}),
           distinctId: config.distinctId,
           event: parsed.data.event,
@@ -321,7 +312,7 @@ export async function createAnalytics(options: {
             analytics_schema: posthogConfig.schemaVersion,
             environment: options.environment,
             capture_source: 'server',
-            ...(version ? { app_version: version } : {}),
+            ...(appVersion ? { app_version: appVersion } : {}),
             ...(runId ? { run_id: runId } : {}),
             ...(context?.traceIds ?? {}),
             ...(run?.work ??
@@ -480,9 +471,6 @@ export async function createAnalytics(options: {
     currentRun(owner: string) {
       const run = runs.getStore();
       return run?.owner === owner ? run : undefined;
-    },
-    async permitted(owner: string) {
-      return consent(owner).enabled;
     },
     capture,
     subscribe(owner: string, listener: (enabled: boolean) => void) {

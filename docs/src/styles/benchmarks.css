@@ -164,7 +164,6 @@ html:has(.benchmark-report) main h1#_top {
 
   .benchmark-report .benchmark-highlights {
     grid-template-columns: 1fr;
-    gap: 1.5rem;
   }
 
   .benchmark-highlights > div {

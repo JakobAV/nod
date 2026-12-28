@@ -1,3 +1,11 @@
+@keyframes startup-unghost {
+  from {
+    opacity: 0.4;
+  }
+}
+.shell-entering .sidebar {
+  animation: startup-unghost 0.4s ease-out backwards;
+}
 .sidebar-rail {
   width: 86px;
   padding-right: 8px;

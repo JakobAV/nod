@@ -18,7 +18,7 @@ import type { ImagePreview } from '../components/attachment-images';
 import { DotsThreeIcon, GridFourIcon, ListBulletsIcon, FilterIcon, TrashIcon } from '../ui/icons';
 import { PageHeader } from '../components/page-title';
 import { Button } from '../ui/button';
-import { AlertDialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { AlertDialog, DialogActions, DialogContent, DialogTitle } from '../ui/dialog';
 import { Loading } from '../ui/loading';
 import { Notice } from '../ui/notice';
 import { SearchField } from '../ui/search-field';
@@ -320,6 +320,7 @@ export function Artifacts({
             placeholder="Search"
             aria-label="Search by title"
             onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery('')}
           />
         </PageHeader>
         <div className="content-page secondary-page artifacts-page">
@@ -376,7 +377,7 @@ export function Artifacts({
             {error ? (
               <>
                 <Notice>Your artifacts could not be loaded.</Notice>
-                <Button variant="outline" onClick={() => void refresh()}>
+                <Button variant="secondary" onClick={() => void refresh()}>
                   Try again
                 </Button>
               </>
@@ -406,7 +407,7 @@ export function Artifacts({
                 {olderFailed && <Notice>Older artifacts could not be loaded.</Notice>}
                 {next && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     disabled={loadingOlder}
                     onClick={() => void loadOlder()}
                   >
@@ -431,14 +432,14 @@ export function Artifacts({
             cannot be undone.
           </p>
           {deleteError && <Notice>{deleteError}</Notice>}
-          <div className="dialog-actions">
+          <DialogActions>
             <Button variant="ghost" disabled={busy} onClick={() => setDeleting(null)}>
               Cancel
             </Button>
             <Button variant="destructive" disabled={busy} onClick={() => void remove()}>
               Delete
             </Button>
-          </div>
+          </DialogActions>
         </DialogContent>
       </AlertDialog>
     </ArtifactWorkspace>

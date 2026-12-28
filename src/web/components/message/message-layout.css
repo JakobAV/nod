@@ -1,0 +1,52 @@
+.message {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  width: 100%;
+  scroll-margin-top: 24px;
+}
+.message-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+.message-user .message-content {
+  align-items: flex-end;
+}
+.message-row {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: inherit;
+  gap: 2px;
+  width: 100%;
+}
+.message-row[hidden] {
+  display: none;
+}
+.message-bubble {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.message-body {
+  --message-background: var(--color-bg-subtle);
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--chat-bubble-padding);
+  border-radius: var(--chat-radius);
+  background: var(--message-background);
+  color: var(--color-text);
+  overflow-x: auto;
+}
+.message-user .message-body {
+  --message-background: var(--chat-sent);
+  color: var(--chat-sent-foreground);
+}

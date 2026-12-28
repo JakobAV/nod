@@ -27,7 +27,7 @@
   outline: none;
 }
 .editor-link-panel input:focus {
-  box-shadow: 0 0 0 1px var(--ring);
+  box-shadow: 0 0 0 1px var(--border-active);
   padding: 0 5px;
 }
 .editor-apply-link {

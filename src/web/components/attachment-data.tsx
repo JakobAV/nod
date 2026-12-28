@@ -85,7 +85,6 @@ const numberLike = /^[-+(]?[$€£¥]?\s?\d[\d,.\s]*%?\)?(?:\s?[$€£¥]|\s?[A-
 import { PreviewLoading, PreviewUnavailable } from './attachment-status';
 import './artifact-preview.css';
 import './artifact-drawer.css';
-export { PreviewLoading, PreviewUnavailable };
 
 function SpreadsheetLink({ href }: { href: string }) {
   const url = new URL(href);
@@ -446,7 +445,7 @@ function SheetView({
               <Button type="button" variant="ghost" disabled={saving} onClick={discard}>
                 Discard
               </Button>
-              <Button type="button" variant="default" disabled={saving} onClick={() => void save()}>
+              <Button type="button" disabled={saving} onClick={() => void save()}>
                 {saving ? 'Saving…' : 'Save version'}
               </Button>
             </div>

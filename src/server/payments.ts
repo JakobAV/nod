@@ -246,7 +246,6 @@ export async function createPayments(
         },
       },
     );
-    return message;
   }
 
   function spent(row: Pick<Row, 'amount_minor' | 'currency'>) {

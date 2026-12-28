@@ -45,50 +45,6 @@ paths = [
 description = "Exact evidence fingerprints verified against their frozen source or synthetic inputs."
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['^docs/testing/composio\-proxy/cp03\.v2\.inputs\.json$']
-regexTarget = "line"
-regexes = [
-    '''^\s*"src/providers/environment/key\-store\.ts":\s*"f24292271eeb16e17fa57da9d16990ad318eee5ed4a6b4c29b8077df819ba951",?$''',
-]
-
-[[allowlists]]
-description = "Exact evidence fingerprints verified against their frozen source or synthetic inputs."
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = ['^docs/testing/composio\-proxy/cp03\.v2\.results\.json$']
-regexTarget = "line"
-regexes = [
-    '''^\s*"projectKeySha256":\s*"6442d4beb807e9c95ccbea7f14a7c7ce7bcddda33d813d4a778eaf2fffc378d5",?$''',
-    '''^\s*"projectKeySha256":\s*"848838a37e984d8edb9d1aad6bc37f695fe1bcb4049ebedfc38c78ac21b86069",?$''',
-    '''^\s*"projectKeySha256":\s*"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",?$''',
-    '''^\s*"src/providers/environment/key\-store\.ts":\s*"f24292271eeb16e17fa57da9d16990ad318eee5ed4a6b4c29b8077df819ba951",?$''',
-]
-
-[[allowlists]]
-description = "Exact evidence fingerprints verified against their frozen source or synthetic inputs."
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = ['^docs/testing/composio\-proxy/cp06\.v2\.source\.json$', '^docs/testing/composio\-proxy/cp06\.v2\.upgrade\.a02\.source\.json$']
-regexTarget = "line"
-regexes = [
-    '''^\s*"src/ports/authentication\.ts":\s*"2f6feab7b0847067c3af41229a996ec242a93f0fe3bd87f812f2fe9882ee1175",?$''',
-    '''^\s*"src/ports/key\-store\.ts":\s*"e1b800eae51c32ffef383037b7fddc0bee3c97356a5f7be720aaba12be44e8ee",?$''',
-    '''^\s*"src/providers/agent\-browser/credentials\.ts":\s*"aff8daf6fc8c3e8cadc755ac53f37d7b3ec75e5c48eb7fa8d54bf1a37e3bb26f",?$''',
-    '''^\s*"src/providers/direct/oauth\.ts":\s*"84970091831a4b19fa588f566665f8f1f8a2c14dc668a561dc0b8a35767b473b",?$''',
-    '''^\s*"src/providers/discovered/oauth\.ts":\s*"887bfc4822489b739be1445d52f7daffdf807e3d0e123d068a99d8acf1dfb38d",?$''',
-    '''^\s*"src/providers/environment/key\-store\.ts":\s*"f24292271eeb16e17fa57da9d16990ad318eee5ed4a6b4c29b8077df819ba951",?$''',
-    '''^\s*"src/providers/keychain/key\-store\.ts":\s*"a813733dc16eddabe5a01f89aa5b9ac4624b784ff99646b2c21f8b008f1685f9",?$''',
-    '''^\s*"src/server/access\.ts":\s*"6f6d94d83f62136a8e00e800b4be92f563869a80ee3d395269c87be23364a3ba",?$''',
-    '''^\s*"src/server/deployment\-auth\.ts":\s*"47ac9efbcc61e8d161c6eab59494713c8316594ae966ae6da29e9074afa6f910",?$''',
-    '''^\s*"src/server/runtime\-auth\.ts":\s*"a7770609f860dc0a3a97d5a14f690ff0b57b823e152dfbc98e65527b79ebd7f6",?$''',
-    '''^\s*"src/web/lib/api\.ts":\s*"9e0300aaf3ba676535b80e411bada4b68cb8c08fee7aca63c5f0691e0004ce76",?$''',
-    '''^\s*"src/web/pages/credentials\.tsx":\s*"e01957c1f8e1e5789ccff151a47191350fea62bc17ef45bee3e999bdc781fe7e",?$''',
-]
-
-[[allowlists]]
-description = "Exact evidence fingerprints verified against their frozen source or synthetic inputs."
-targetRules = ["generic-api-key"]
-condition = "AND"
 paths = ['^docs/research/apps\-acceptance\-b8e489cb\.json$']
 regexTarget = "line"
 regexes = [
@@ -106,14 +62,6 @@ regexes = [
     '''^\s*"src/web/lib/api\.ts":\s*"59cb0ecc6d058ab7b9f9dd3f9a99b965836eef8aa6ed145f5687ab75199c3324",?$''',
     '''^\s*"src/web/pages/credentials\.tsx":\s*"e01957c1f8e1e5789ccff151a47191350fea62bc17ef45bee3e999bdc781fe7e",?$''',
 ]
-
-[[allowlists]]
-description = "The exact property reference in the frozen CP04 runner is source code, not a credential."
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = ['^docs/testing/composio-proxy/cp04\.v1\.results\.json$']
-regexTarget = "match"
-regexes = ['^s3key: executedAttachment\.s3key $']
 
 [[allowlists]]
 description = "Chrome Manifest V3 extension public key (SPKI RSA public key) fixes the unpacked extension ID for native messaging."

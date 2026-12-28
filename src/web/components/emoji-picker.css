@@ -1,7 +1,6 @@
 .chat-reaction-strip {
   display: flex;
   align-items: center;
-  gap: 0;
   width: 100%;
 }
 

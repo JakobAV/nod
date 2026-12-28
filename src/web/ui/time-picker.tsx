@@ -4,6 +4,7 @@ import { Button } from './button';
 import { CheckIcon, CaretDownIcon } from './common-icons';
 import { Field } from './field';
 import { formatClockTime, usesTwelveHourClock, type DateFormat } from '../lib/date-format';
+import './select.css';
 import './time-picker.css';
 
 const quarterHours = Array.from(
@@ -99,12 +100,15 @@ export function TimePicker({
         </Combobox.InputGroup>
         <Combobox.Portal>
           <Combobox.Positioner sideOffset={6} collisionPadding={12}>
-            <Combobox.Popup className="menu action-menu-surface time-picker-popup">
-              <Combobox.List>
+            <Combobox.Popup className="menu select-popup time-picker-popup">
+              <Combobox.List className="select-list">
                 {(time: string) => (
-                  <Combobox.Item key={time} value={time} className="menu-item action-menu-item">
+                  <Combobox.Item key={time} value={time} className="menu-item select-item">
                     {formatClockTime(time, format)}
-                    <Combobox.ItemIndicator className="action-menu-check" render={<CheckIcon />} />
+                    <Combobox.ItemIndicator
+                      className="select-check"
+                      render={<CheckIcon size="sm" />}
+                    />
                   </Combobox.Item>
                 )}
               </Combobox.List>

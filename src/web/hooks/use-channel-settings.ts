@@ -208,7 +208,6 @@ export function useChannelSettings({
   return {
     data,
     settings,
-    telegram,
     error,
     setError,
     loadError,

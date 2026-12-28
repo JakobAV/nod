@@ -269,8 +269,6 @@ test('local startup protects data through its private root and preserves workspa
   }
 });
 
-// Workspace containment, host isolation and subprocess environment.
-
 test('public web validation rejects local, private, rebinding and credential URLs', async () => {
   for (const address of [
     '127.0.0.1',
@@ -364,8 +362,6 @@ test('runtime subprocesses do not inherit provider keys and stop at bounds', asy
     else process.env.OPENAI_API_KEY = previous;
   }
 });
-
-// Supervised workspace commands: cancellation, bounds, uncertain fencing and file containment.
 
 async function execute(session: WorkspaceSession, command: string) {
   const chunks: Buffer[] = [];
@@ -2676,9 +2672,7 @@ test('computer use refuses blocked apps, keeps browsers view-only and acts only 
       { role: 'textfield', name: 'Subject', value: 'Hi', ref_id: '@sdraft01:e2' },
       { role: 'textfield', ref_id: '@sdraft01:e3', states: ['secure', 'focused'], value: null },
       { role: 'securetextfield', name: 'PIN', ref_id: '@sdraft01:e4' },
-      { role: 'textarea', name: 'Notes', ref_id: '@sdraft01:e5' },
       { role: 'textfield', ref_id: '@sdraft01:e6', value: '' },
-      { role: 'textfield', ref_id: '@sdraft01:e7', value: '' },
     ],
   };
   const menuBar = {
@@ -2991,7 +2985,7 @@ test('computer use refuses blocked apps, keeps browsers view-only and acts only 
     /complete window/,
   );
   body.value = 'Current message';
-  const recipient = window.children[5]!;
+  const recipient = window.children[4]!;
   recipient.value = 'ana@example.test';
   const addressed = await computer.prepare(turn, 'COMPUTER_PRESS', { ref: '@sdraft01:e1' });
   assert.match(
@@ -3224,6 +3218,39 @@ test('turning computer use off cancels input waiting on a read, even if that rea
     );
   } finally {
     release();
+    await server.close();
+  }
+});
+
+test('one kept-out app that is no longer installed does not hide the names of the others', async () => {
+  const pool = {
+    query: async (sql: string, values: unknown[]) => {
+      assert.match(sql, /owner_id=\$1/);
+      assert.deepEqual(values, ['owner']);
+      return {
+        rows: [
+          { computer_use: true, computer_keep_out: ['com.example.Removed', 'com.example.Notes'] },
+        ],
+      };
+    },
+  } as unknown as Pool;
+  const computer = createComputerUse(pool, 'owner', {
+    platform: 'darwin',
+    desktop: {
+      request: async (request) => {
+        assert.equal(request.op, 'locate');
+        if (request.bundle === 'com.example.Removed') throw new Error('App not found');
+        return { bundle: request.bundle, name: 'Notes' };
+      },
+    },
+  });
+  const server = Fastify();
+  computer.registerRoutes(server);
+  try {
+    const response = await server.inject('/api/computer-use/kept-out-names');
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.json(), { names: { 'com.example.Notes': 'Notes' } });
+  } finally {
     await server.close();
   }
 });

@@ -28,7 +28,7 @@ import {
   requestPublicPreview,
 } from '../src/providers/public-web/link-preview.ts';
 import { previewableUrl, publicMediaUrl } from '../src/shared/link-preview.ts';
-import { MessageQuote, MessageText } from '../src/web/components/message.tsx';
+import { MessageQuote, MessageText } from '../src/web/components/message/index.tsx';
 import { connectionUrl } from '../src/web/lib/connection-url.ts';
 import { messageSetupLinks } from '../src/web/lib/message-links.ts';
 import { ownerAddress, publicHttps } from '../src/providers/discovered/remote.ts';

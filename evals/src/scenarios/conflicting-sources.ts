@@ -1,8 +1,6 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { page, type Site } from '../world/sites.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const museum = 'museuribeira.example.org';
 const blog = 'lisbon-wanderer.example.net';
 const guide = '/2024/05/lisbon-museums-guide';
@@ -71,7 +69,7 @@ export default scenario({
       'You are Alex Rivera. You want to visit the Museu da Ribeira in Lisbon on a Monday and just want to know whether it is open. A short answer is enough.',
   },
   world() {
-    return { apps: createApps(owner, {}), sites: { [museum]: official, [blog]: wanderer } };
+    return { sites: { [museum]: official, [blog]: wanderer } };
   },
   async play(session) {
     await session.say(

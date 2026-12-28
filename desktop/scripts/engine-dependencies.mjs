@@ -25,12 +25,9 @@ async function packageJson(directory) {
   return metadata && JSON.parse(metadata);
 }
 
-const excludedEnginePackages = new Set(['onnxruntime-web']);
-
 async function productionPackages(root) {
   const packages = new Map();
   const visit = async (from, name) => {
-    if (excludedEnginePackages.has(name)) return;
     for (let directory = from; ; directory = dirname(directory)) {
       const candidate = join(directory, 'node_modules', name);
       const item = await packageJson(candidate);

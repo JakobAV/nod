@@ -91,12 +91,7 @@ export function registerArtifactFileHandlers({ isEngine, origin, headers, window
       await openArtifactFile(file, { openPath: (path) => shell.openPath(path) });
   });
   ipcMain.handle('nod:file:menu', (event, id, image) => {
-    if (
-      !isEngine(event) ||
-      typeof id !== 'string' ||
-      !/^[a-f0-9-]{36}$/i.test(id) ||
-      typeof image !== 'boolean'
-    )
+    if (!isEngine(event) || typeof image !== 'boolean')
       throw new Error('This action is unavailable.');
     return new Promise((resolve) => {
       let chosen = null;

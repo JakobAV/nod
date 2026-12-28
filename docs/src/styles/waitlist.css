@@ -26,7 +26,7 @@
   --font: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
+  :root {
     --bg: #191919;
     --fg: #fafafa;
     --fg-2: #d6d6d6;
@@ -44,24 +44,6 @@
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
     color-scheme: dark;
   }
-}
-:root[data-theme='dark'] {
-  --bg: #191919;
-  --fg: #fafafa;
-  --fg-2: #d6d6d6;
-  --muted: #bfbfbf;
-  --bubble: #2a2a2a;
-  --surface: #212121;
-  --line: #353535;
-  --sent: #5a0026;
-  --sent-fg: #fafafa;
-  --deep: #ff91ac;
-  --deep-hover: #ffbcca;
-  --tint: #44001b;
-  --error: #ffacb9;
-  --typing: #a4a4a4;
-  --shadow: 0 6px 24px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
-  color-scheme: dark;
 }
 @font-face {
   font-family: 'Inter Variable';
@@ -545,8 +527,8 @@ button.avatar {
 .consent {
   display: flex;
   align-items: flex-start;
+  justify-content: center;
   gap: 10px;
-  margin: 0 -10px;
   padding: 8px 10px;
   border-radius: 14px;
   color: var(--fg-2);
@@ -587,10 +569,6 @@ button.avatar {
   margin: 2px 0 0;
   accent-color: var(--deep);
   cursor: pointer;
-}
-.dock .consent {
-  justify-content: center;
-  margin: 0;
 }
 .error {
   margin: 0;

@@ -640,16 +640,13 @@ test(
   },
 );
 
-// Checkpoint quiescence
-
-function syntheticComputer(): Computer & { canCheckpoint?: () => boolean } {
+function syntheticComputer(): Computer {
   return {
     ...fakeComputer({
       act: async () => ({ text: 'Synthetic page', url: 'https://example.test/' }),
       injectCredentials: async () => ({ status: 'submitted' }),
       currentPage: async () => ({ origin: 'https://example.test', url: 'https://example.test/' }),
     }),
-    canCheckpoint: () => true,
   };
 }
 
@@ -777,109 +774,14 @@ for (const kind of ['login', 'card'] as const)
     }
   });
 
-test('quiesce refuses a pending request without aborting or querying its browser', async () => {
-  const entered = deferred();
-  const release = deferred();
-  const computer = syntheticComputer();
-  let checks = 0;
-  let disposals = 0;
-  let aborted = false;
-  computer.canCheckpoint = () => {
-    checks++;
-    return true;
-  };
-  computer.act = async (_id, _input, signal) => {
-    signal?.addEventListener('abort', () => {
-      aborted = true;
-    });
-    entered.resolve();
-    await release.promise;
-    return { text: 'Finished', url: 'https://example.test/' };
-  };
-  computer.dispose = async () => {
-    disposals++;
-  };
-  const f = await workerFixture(() => computer);
-  const active = f.request({ method: 'act', threadId: 'task', input: { action: 'snapshot' } });
-  try {
-    await entered.promise;
-    assert.equal(result(await f.request({ method: 'quiesce' })), false);
-    assert.equal(checks, 0);
-    assert.equal(disposals, 0);
-    assert.equal(aborted, false);
-    release.resolve();
-    result(await active);
-    assert.equal(result(await f.request({ method: 'quiesce' })), true);
-    assert.equal(disposals, 1);
-  } finally {
-    release.resolve();
-    await active;
-    await f.close();
-  }
-});
-
-async function browserFixture() {
-  const directory = await mkdtemp('/tmp/sk-checkpoint-browser-');
-  const browser = stagedLoginBrowser();
-  let before = async (_command: string[]) => {};
-  const computer = createBrowserFixture({
-    dataRoot: directory,
-    run: async (executable, args, options) => {
-      const owned = ownerBrowserCommand(args);
-      if (owned) return owned;
-      await before(args.slice(args.indexOf('--idle-timeout') + 2));
-      return browser.run(executable, args, options);
-    },
-  });
-  return {
-    computer,
-    open: () => computer.act('task', { action: 'open', url: 'https://1.1.1.1/login' }),
-    before(value: typeof before) {
-      before = value;
-    },
-    async close() {
-      before = async () => {};
-      await computer.dispose();
-      await rm(directory, { recursive: true, force: true });
-    },
-  };
-}
-
-test('checkpoint status blocks credential injection until the private call finishes', async () => {
-  const f = await browserFixture();
-  const entered = deferred();
-  const release = deferred();
-  try {
-    await f.open();
-    const selector = '#account';
-    f.before(async (command) => {
-      if (command[0] === 'focus') {
-        entered.resolve();
-        await release.promise;
-      }
-    });
-    const injecting = f.computer.injectCredentials({
-      threadId: 'task',
-      origin: 'https://1.1.1.1',
-      kind: 'identifier',
-      username: 'synthetic@example.test',
-      usernameSelector: selector,
-    });
-    assert.equal(f.computer.canCheckpoint(), false);
-    await entered.promise;
-    assert.equal(f.computer.canCheckpoint(), false);
-    release.resolve();
-    assert.deepEqual(await injecting, { status: 'submitted' });
-    assert.equal(f.computer.canCheckpoint(), true);
-  } finally {
-    release.resolve();
-    await f.close();
-  }
-});
-
 // Daemon transport fences and credential feedback
 
-async function transportFixture() {
+async function transportFixture(
+  options: Pick<
+    Parameters<typeof createAgentBrowserComputer>[0],
+    'maxLiveSessions' | 'evictIdleMs'
+  > = {},
+) {
   const directory = await mkdtemp('/tmp/sk-transport-');
   const pages = stagedLoginBrowser();
   const actions: string[] = [];
@@ -935,6 +837,7 @@ async function transportFixture() {
     server.listen(join(directory, `${browserSessionId('fixture')}.sock`), resolve),
   );
   const computer = createAgentBrowserComputer({
+    ...options,
     dataRoot: directory,
     headless: true,
     onDiagnostic: (event) => diagnostics.push(event),
@@ -1997,7 +1900,7 @@ test('currentPage reports browser_not_open instead of an untyped error when no b
 });
 
 test('an aborted live handoff url poll does not kill or fence the browser', async () => {
-  const browser = await transportFixture();
+  const browser = await transportFixture({ maxLiveSessions: 1, evictIdleMs: 0 });
   const sockets = new Set<Socket>();
   const streamServer = createHttpServer();
   const urlPollStarted = deferred();
@@ -2054,16 +1957,20 @@ test('an aborted live handoff url poll does not kill or fence the browser', asyn
     assert.ok((await browser.computer.screenshot('fixture'))?.length);
     assert.equal(browser.computer.screenStatus!('fixture').state, 'live');
     releaseUrlPoll.resolve();
+    const openOther = () =>
+      browser.computer.act('other', { action: 'open', url: 'https://1.1.1.1/login' });
     const active = new AbortController();
     const stream = browser.computer.view('fixture', active.signal)[Symbol.asyncIterator]();
     try {
       assert.equal((await stream.next()).done, false);
-      assert.equal(browser.computer.canCheckpoint(), false);
+      await assert.rejects(openOther(), { code: 'browser_sessions_busy' });
+      assert.equal(browser.actions.includes('close'), false);
     } finally {
       active.abort();
       await stream.return?.();
     }
-    assert.equal(browser.computer.canCheckpoint(), true);
+    await openOther().catch(() => {});
+    assert.equal(browser.actions.includes('close'), true);
   } finally {
     releaseUrlPoll.resolve();
     for (const socket of sockets) socket.destroy();
@@ -6473,7 +6380,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { BrowserHandoff } = await import('./src/web/components/browser-handoff.tsx');
+      const { BrowserHandoff } = await import('./src/web/components/message/browser-handoff.tsx');
       const root = createRoot(document.querySelector('#root'));
       try {
         await act(async () => root.render(createElement(BrowserHandoff, { turnId: 'synthetic-turn' })));
@@ -7172,17 +7079,24 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await close();
         delaySave = true;
         failSave = true;
-        await act(async () => button('Always').click());
-        assert.equal(button('Always').getAttribute('aria-pressed'), 'true');
+        const replies = () => document.querySelector('[role="combobox"][aria-labelledby*="-replies"]');
+        const chooseReply = async label => {
+          await act(async () => replies().click());
+          const option = () => [...document.querySelectorAll('[role="option"]')].find(item => item.textContent.trim() === label);
+          await settle(option);
+          await act(async () => option().click());
+        };
+        await chooseReply('Always');
+        assert.equal(replies().textContent.trim(), 'Always');
         assert.equal(settings.speechReply, 'voice');
         await act(async () => saves.at(-1).complete());
         await settle(() => busy.at(-1) === false);
-        assert.equal(button('After audio').getAttribute('aria-pressed'), 'true');
+        assert.equal(replies().textContent.trim(), 'After audio');
         assert.equal(settings.speechReply, 'voice');
         assert.ok(document.body.textContent.includes('Synthetic preference failure'));
         failSave = false;
         delaySave = false;
-        await act(async () => button('Auto').click());
+        await chooseReply('Auto');
         await settle(() => settings.speechReply === 'auto' && busy.at(-1) === false);
         assert.deepEqual(writes.at(-1), { speechReply: 'auto' });
         await open();
@@ -7887,9 +7801,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, useState, StrictMode, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Composer } = await import('./src/web/components/composer.tsx');
-      const { MessageBubble } = await import('./src/web/components/message.tsx');
-      const { parseComposerMarkdown } = await import('./src/web/lib/composer-markdown.ts');
+      const { Composer } = await import('./src/web/components/composer/index.tsx');
+      const { MessageBubble } = await import('./src/web/components/message/index.tsx');
+      const { parseComposerMarkdown } = await import('./src/web/components/composer/markdown.ts');
       const { fileBytes } = await import('./src/shared/files.ts');
       const { ArtifactDrawerContext } = await import('./src/web/components/artifact-context.tsx');
       const { setRequestAccount } = await import('./src/web/lib/api.ts');
@@ -8009,8 +7923,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       renewable.push(artifact);
       let closed = false;
       try {
-        const { createChatEditor } = await import('./src/web/lib/composer-editor.ts');
-        const { showOpening } = await import('./src/web/lib/opening.ts');
+        const { createChatEditor } = await import('./src/web/components/composer/editor.ts');
+        const { showOpening } = await import('./src/web/components/composer/opening.ts');
         for (const key of ['other-owner.thread', 'owner.other-thread', 'owner.thread']) {
           const actions = { submit() {}, upload() {}, placeholder: () => '' };
           const editor = createChatEditor('Nod', parseComposerMarkdown('Synthetic draft'), actions);
@@ -8207,8 +8121,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           assert.equal(sends.at(-1).text.trimEnd(), sent);
         }
         const { Editor } = await import('@tiptap/core');
-        const { createComposerExtensions } = await import('./src/web/lib/composer-editor.ts');
-        const { composerMarkdown, composerDisplayMarkdown } = await import('./src/web/lib/composer-markdown.ts');
+        const { createComposerExtensions } = await import('./src/web/components/composer/editor.ts');
+        const { composerMarkdown, composerDisplayMarkdown } = await import('./src/web/components/composer/markdown.ts');
         const serializer = new Editor({ extensions: createComposerExtensions({ submit() {}, upload() {} }) });
         const { resolveMentions } = await import('./src/shared/bot-mentions.ts');
         const { ChatBots } = await import('./src/web/lib/bots.ts');
@@ -8657,12 +8571,18 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(microphoneRequests.length, 0);
         assert.ok(document.querySelector('[aria-label="Record an audio message"]'));
         await act(async () => new Promise((resolve) => setTimeout(resolve, 600)));
-        await act(async () => document.querySelector('.send-button').click());
+        assert.equal(document.querySelector('[aria-label="Send message"]'), null);
+        await click('Stop all work');
         assert.equal(workStops, 0);
         assert.equal(sends.length, 3);
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 600)));
         await click('Stop all work');
         assert.equal(workStops, 1);
-        assert.equal(document.querySelector('[aria-label="Send message"]').disabled, true);
+        await act(async () => replaceText('Synthetic follow-up'));
+        assert.equal(document.querySelector('[aria-label="Stop all work"]'), null);
+        await act(async () => replaceText(''));
+        await click('Stop all work');
+        assert.equal(workStops, 2);
         await act(async () => replaceText('Keep this synthetic draft'));
         assert.equal(document.querySelector('[aria-label="Stop all work"]'), null);
         assert.equal(document.querySelector('[aria-label="Send message"]').disabled, false);
@@ -9148,7 +9068,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await click('Discard recording');
         speechStatus = undefined;
         await act(async () => root.unmount());
-        const { Chat } = await import('./src/web/pages/chat.tsx');
+        const { Chat } = await import('./src/web/pages/chat/index.tsx');
         pageDataCache.clear();
         HTMLElement.prototype.scrollTo = () => {};
         HTMLElement.prototype.scrollIntoView = () => {};
@@ -9380,7 +9300,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       const ids = [
         '00000000-0000-4000-8000-000000000701',
         '00000000-0000-4000-8000-000000000702',
@@ -9588,7 +9508,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       let state = {
         threadId, turns: [], activity: [], tasks: [], verificationRequests: [],
         configuration: { llmReady: true }, messages: latest, hasEarlierMessages: true,
@@ -9760,7 +9680,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       const state = {
         threadId, turns: [], activity: [], tasks: [], verificationRequests: [],
         configuration: { llmReady: true }, hasEarlierMessages: false,
@@ -9877,7 +9797,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       let state = {
         threadId: '00000000-0000-4000-8000-000000000854',
         turns: [], activity: [], tasks: [], verificationRequests: [],
@@ -9989,7 +9909,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       let root = createRoot(document.getElementById('root'));
       const render = () => act(async () => root.render(createElement(Chat, {
         ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible,
@@ -10134,7 +10054,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       let state = {
         threadId: '00000000-0000-4000-8000-000000000990', turns: [], activity: [], tasks: [],
         verificationRequests: [], configuration: { llmReady: true }, messages: opened,
@@ -10417,7 +10337,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       let state = {
         threadId: '00000000-0000-4000-8000-000000000690', turns: [], activity: [], tasks: [],
         verificationRequests: [], configuration: { llmReady: true },
@@ -10534,7 +10454,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       let state = {
         threadId: '00000000-0000-4000-8000-000000000990', turns: [], activity: [], tasks: [],
         verificationRequests: [], configuration: { llmReady: true },
@@ -10637,7 +10557,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       let state = {
         threadId: '00000000-0000-4000-8000-000000000991', turns: [], activity: [], tasks: [],
         verificationRequests: [], configuration: { llmReady: true },
@@ -10759,7 +10679,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       let state = {
         threadId: '00000000-0000-4000-8000-000000000790', turns: [], activity: [], tasks: [],
         verificationRequests: [], configuration: { llmReady: true }, messages: latest,
@@ -10797,6 +10717,146 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       } finally {
         await act(async () => root.unmount());
         dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stdout + result.stderr);
+  });
+
+  test('a stalled page read releases the queued refresh and cannot replace its result', async () => {
+    const result = await runProcess(process.execPath, componentProcess, {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { mock } from 'node:test';
+      import { setImmediate } from 'node:timers/promises';
+      import { pageDataCache } from './src/web/lib/page-data-cache.ts';
+      globalThis.window = new EventTarget();
+      mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+      const reads = [];
+      globalThis.fetch = (_, { signal }) => new Promise(resolve => reads.push({ signal, resolve }));
+      const path = '/api/memory';
+      const snapshot = () => pageDataCache.getSnapshot(path);
+      const unsubscribe = pageDataCache.subscribe(path, () => {});
+      await setImmediate();
+      window.dispatchEvent(new Event('focus'));
+      pageDataCache.revalidateActive(path);
+      await setImmediate();
+      assert.equal(reads.length, 1);
+      mock.timers.tick(15_000);
+      await setImmediate();
+      assert.equal(reads[0].signal.aborted, true);
+      assert.equal(reads[0].signal.reason.name, 'TimeoutError');
+      assert.ok(snapshot().error);
+      assert.equal(snapshot().loading, false);
+      assert.equal(snapshot().refreshing, false);
+      mock.timers.tick(1);
+      await setImmediate();
+      assert.equal(reads.length, 2);
+      reads[1].resolve(Response.json({ notes: [] }));
+      await setImmediate();
+      reads[0].resolve(Response.json({ notes: [{ text: 'Stale synthetic note' }] }));
+      await setImmediate();
+      assert.deepEqual(snapshot().data, { notes: [] });
+      assert.equal(snapshot().error, '');
+      unsubscribe();
+      mock.timers.reset();
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stdout + result.stderr);
+  });
+
+  test('workspace shares reads on focus and rejects stale bot history across switches and resets', async () => {
+    const result = await runProcess(process.execPath, componentProcess, {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('<div id="root"></div>', {
+        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+      });
+      const { window } = dom;
+      Object.assign(globalThis, {
+        window, document: window.document, localStorage: window.localStorage,
+        IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: window.getComputedStyle.bind(window),
+        requestAnimationFrame: window.requestAnimationFrame.bind(window),
+        cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+      });
+      for (const name of ['Node', 'NodeFilter', 'Element', 'HTMLElement', 'HTMLInputElement',
+        'HTMLButtonElement', 'MutationObserver', 'Event', 'KeyboardEvent', 'CustomEvent', 'DOMParser'])
+        globalThis[name] = window[name];
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: window.navigator });
+      globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      HTMLElement.prototype.scrollTo = () => {};
+      HTMLElement.prototype.scrollIntoView = () => {};
+      const bot = { id: '00000000-0000-4000-8000-000000000910', name: 'Synthetic helper', avatar: '', status: 'idle' };
+      const path = '/bot/' + bot.id;
+      const prefs = [];
+      const reads = [];
+      globalThis.fetch = async (url, {signal}) => {
+        if (url === '/api/preferences') return new Promise(resolve => prefs.push({ resolve, signal }));
+        if (url === '/api/bots/' + bot.id + '/messages')
+          return new Promise(resolve => reads.push({ resolve, signal }));
+        if (url === '/api/schedules' || url === '/api/apps') return Response.json([]);
+        if (url === '/api/trust' || url === '/api/speech') return Response.json({});
+        throw new Error('Unexpected request: ' + url);
+      };
+      const { createElement, act } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { default: Workspace } = await import('./src/web/workspace.tsx');
+      await import('./src/web/pages/bot-chat.tsx');
+      const root = createRoot(document.getElementById('root'));
+      const settled = [];
+      const open = (route, threadId = 'thread', owner = 'owner') => act(async () => {
+        root.render(createElement(Workspace, {
+          path: route, session: { user: { id: owner }, capabilities: {} },
+          account: { botsIntroSeen: true }, appState: {
+            state: { threadId, bots: [bot], turns: [], messages: [], tasks: [], activity: [],
+              configuration: { llmReady: true } },
+            connected: true, streams: {}, refresh: async () => {},
+            persistBotStreams: (_, messages) => settled.push(messages[0]?.id),
+          },
+        }));
+      });
+      const complete = (read, id) => act(async () => read.resolve(Response.json({
+        messages: [{ id, text: 'Synthetic reply', role: 'assistant', attachments: [],
+          turnId: null, createdAt: '2026-11-19T12:00:00Z' }], hasMore: false,
+      })));
+      const focus = () => act(async () => window.dispatchEvent(new Event('focus')));
+      try {
+        await open(path);
+        assert.equal(prefs.length, 1);
+        await act(async () => prefs[0].resolve(Response.json({})));
+        await focus();
+        assert.equal(prefs.length, 2);
+        await focus();
+        assert.equal(prefs.length, 2);
+        assert.equal(prefs[1].signal.aborted, false);
+        await act(async () => prefs[1].resolve(Response.json({})));
+        await open('/');
+        await open(path);
+        assert.equal(reads.length, 2);
+        assert.equal(reads[0].signal.aborted, true);
+        await complete(reads[1], 'current');
+        await complete(reads[0], 'late');
+        assert.deepEqual(settled, ['current']);
+        await open('/');
+        await open(path);
+        assert.ok(document.querySelector('[data-message-id="current"]'));
+        assert.equal(document.querySelector('[data-message-id="late"]'), null);
+        await open(path, 'reset');
+        assert.equal(reads[2].signal.aborted, true);
+        assert.equal(document.querySelector('[data-message-id="current"]'), null);
+        await complete(reads.at(-1), 'reset-reply');
+        await complete(reads[2], 'pre-reset');
+        assert.deepEqual(settled, ['current', 'reset-reply']);
+        assert.ok(document.querySelector('[data-message-id="reset-reply"]'));
+        await open(path, 'reset', 'another-owner');
+        assert.equal(document.querySelector('[data-message-id="reset-reply"]'), null);
+      } finally {
+        await act(async () => root.unmount());
+        window.close();
       }
     `,
     });
@@ -10873,7 +10933,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { createRoot } = await import('react-dom/client');
       const { sessionStore } = await import('./src/web/lib/session.ts');
       const { useAppState } = await import('./src/web/hooks/use-app-state.ts');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       await sessionStore.refresh();
       let app;
       function Screen() {
@@ -11068,7 +11128,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       const root = createRoot(document.getElementById('root'));
       let state = {
         threadId: 'synthetic-thread', turns: [], activity: [], tasks: [],
@@ -11104,6 +11164,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
         const stop = document.querySelector('[aria-label="Stop all work"]');
         assert.ok(stop && !stop.disabled);
+        await act(async () => new Promise(resolve => setTimeout(resolve, 1050)));
         await act(async () => stop.click());
         assert.equal(stops, 1);
         const quiet = new Date(Date.now() - 150_000).toISOString();
@@ -11312,20 +11373,40 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await frames();
         assert.equal(settings().length, 8);
         assert.deepEqual([...document.querySelectorAll('.settings-category:not([hidden]) > h2')].map(heading => heading.textContent), ['Privacy & data']);
-        const retentionTrigger = document.querySelector('.settings-privacy [aria-label="Saved tool outputs"]');
-        assert.ok(retentionTrigger, 'Expected Saved tool outputs dropdown');
+        const retentionTrigger = document.querySelector('.settings-privacy [aria-label="Automatically delete tool outputs"]');
+        assert.ok(retentionTrigger, 'Expected Automatically delete tool outputs dropdown');
         assert.match(retentionTrigger.textContent ?? '', /Never/);
         await act(async () => retentionTrigger.click());
         await frames();
         const retentionOptions = [...document.querySelectorAll('[role="option"]')].map(el => el.textContent?.trim());
-        assert.deepEqual(retentionOptions, ['Never', '7 days', '30 days', '90 days']);
-        const thirtyDays = [...document.querySelectorAll('[role="option"]')].find(el => el.textContent?.trim() === '30 days');
+        assert.deepEqual(retentionOptions, ['Never', 'After 7 days', 'After 30 days', 'After 90 days']);
+        const thirtyDays = [...document.querySelectorAll('[role="option"]')].find(el => el.textContent?.trim() === 'After 30 days');
         assert.ok(thirtyDays);
         await act(async () => thirtyDays.click());
+        await frames();
+        assert.deepEqual(retentionUpdates, []);
+        const confirmRetention = document.querySelector('[role="alertdialog"] .button-destructive');
+        assert.ok(confirmRetention, 'Expected a confirmation before deleting existing outputs');
+        await act(async () => confirmRetention.click());
         await show('Privacy & data', true);
         await frames();
         assert.deepEqual(retentionUpdates, [30]);
-        assert.match(document.querySelector('.settings-privacy [aria-label="Saved tool outputs"]')?.textContent ?? '', /30 days/);
+        await act(async () => document.querySelector('.settings-privacy [aria-label="Automatically delete tool outputs"]').click());
+        await frames();
+        await act(async () => [...document.querySelectorAll('[role="option"]')].find(el => el.textContent?.trim() === 'After 90 days').click());
+        await frames();
+        assert.deepEqual(retentionUpdates, [30, 90]);
+        await show('Privacy & data', true);
+        await act(async () => document.querySelector('.settings-privacy [aria-label="Automatically delete tool outputs"]').click());
+        await frames();
+        await act(async () => [...document.querySelectorAll('[role="option"]')].find(el => el.textContent?.trim() === 'After 30 days').click());
+        await frames();
+        assert.deepEqual(retentionUpdates, [30, 90]);
+        await act(async () => document.querySelector('[role="alertdialog"] .button-destructive').click());
+        await show('Privacy & data', true);
+        await frames();
+        assert.deepEqual(retentionUpdates, [30, 90, 30]);
+        assert.match(document.querySelector('.settings-privacy [aria-label="Automatically delete tool outputs"]')?.textContent ?? '', /After 30 days/);
         const beforeDisabled = sent.length;
         consent(false);
         await show('Models');
@@ -11517,7 +11598,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       window.open = () => ({ closed: false, location: { href: '' }, close() { this.closed = true; } });
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       const { setRequestAccount } = await import('./src/web/lib/api.ts');
       const { setupLinkHash } = await import('./src/web/lib/connection-url.ts');
       const { configureAnalytics, setAnalyticsClient } = await import('./src/web/lib/analytics.ts');
@@ -11650,6 +11731,11 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => element.click());
         await settle();
       };
+      const chooseClock = async label => {
+        await click(document.querySelector('[role="combobox"][aria-labelledby$="-clock"]'));
+        await click([...document.querySelectorAll('[role="option"]')]
+          .find(option => option.textContent.trim() === label));
+      };
       const field = label => [...document.querySelectorAll('.account-quiet-times label')]
         .find(item => item.textContent === label)?.control;
       const time = label => field(label)?.value.replace(/\s+/g, ' ').toUpperCase();
@@ -11691,7 +11777,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await type('From', '21:35', 'Enter');
         await save();
         assert.equal(preferences.quietStart, '21:35');
-        await click(button('12-hour'));
+        await chooseClock('12-hour');
         assert.equal(preferences.hourCycle, 'h12');
         assert.equal(time('From'), '9:35 PM');
         assert.equal(time('Until'), '8:00 AM');
@@ -11739,9 +11825,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(time('From'), chosen);
         assert.notEqual(preferences.quietStart, '06:15');
         await paste('From', '22:00');
-        await click(button('24-hour'));
+        await chooseClock('24-hour');
         assert.equal(time('From'), '22:00');
-        await click(button('Automatic'));
+        await chooseClock('Automatic');
         assert.equal(time('Until'), '00:00');
         await replacePreferences({ locale: 'en-US' });
         assert.equal(time('From'), '10:00 PM');
@@ -11855,11 +11941,11 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(memory.notes[0].text, 'Synthetic original note');
         assert.equal(document.querySelector('.memory-detail textarea').value, 'Synthetic first edit');
         assert.ok(document.querySelector('.settings-save-bar button:not(:disabled)'));
-        await click(button('Replay onboarding'));
+        await click(button('Replay'));
         await click(button('Keep editing', document.querySelector('.settings-review-dialog')));
         assert.equal(replays, 0);
         assert.equal(document.querySelector('.memory-detail textarea').value, 'Synthetic first edit');
-        await click(button('Replay onboarding'));
+        await click(button('Replay'));
         failMemory = true;
         await click(button('Save and continue', document.querySelector('.settings-review-dialog')));
         assert.equal(replays, 0);
@@ -11972,7 +12058,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     assert.equal(result.exitCode, 0, result.stderr || result.stdout);
   });
 
-  test('SearchPicker selects empty-string options with keyboard navigation and filtering', async () => {
+  test('Select picks empty-string and multiple options with keyboard navigation and filtering', async () => {
     const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
       input: String.raw`
@@ -11991,9 +12077,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;
       window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-      const { createElement, act } = await import('react');
+      const { createElement, act, useState } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { SearchPicker } = await import('./src/web/ui/search-picker.tsx');
+      const { default: Select } = await import('./src/web/ui/select.tsx');
       const selected = [];
       const root = createRoot(document.getElementById('root'));
       const tick = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
@@ -12006,8 +12092,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           } else trigger().click();
         });
         await tick();
-        const input = document.querySelector('input[role="combobox"]');
-        assert.equal(document.activeElement, input);
+        const input = document.querySelector('input[aria-label="Search microphones"]');
+        assert.ok(document.activeElement === input);
         return input;
       };
       const key = (input, value) => act(async () => {
@@ -12019,11 +12105,11 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       });
       const activeOption = (input) => document.getElementById(input.getAttribute('aria-activedescendant'));
       try {
-        await act(async () => root.render(createElement(SearchPicker, {
+        await act(async () => root.render(createElement(Select, {
           value: 'mic-1',
-          onChange: (value) => selected.push(value),
+          onValueChange: (value) => selected.push(value),
           options: [{ value: '', label: 'System default' }, { value: 'mic-1', label: 'Studio microphone' }],
-          noun: 'microphones',
+          filter: 'microphones',
         })));
         let search = await open(true);
         await key(search, 'ArrowUp');
@@ -12031,8 +12117,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await key(search, 'Enter');
         await tick();
         assert.deepEqual(selected, ['']);
-        assert.equal(document.querySelector('input[role="combobox"]'), null);
-        assert.equal(document.activeElement, trigger());
+        assert.equal(trigger().getAttribute('aria-expanded'), 'false');
+        assert.ok(document.activeElement === trigger());
         search = await open();
         await key(search, 'ArrowUp');
         assert.equal(activeOption(search)?.textContent, 'System default');
@@ -12052,10 +12138,38 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(search.getAttribute('aria-activedescendant'), null);
         await key(search, 'ArrowDown');
         await key(search, 'Enter');
+        await key(search, 'Escape');
         await tick();
         assert.deepEqual(selected, ['', 'mic-1', '']);
-        assert.equal(document.querySelector('input[role="combobox"]'), null);
-        assert.equal(document.activeElement, trigger());
+        assert.equal(trigger().getAttribute('aria-expanded'), 'false');
+        assert.ok(document.activeElement === trigger());
+        const changes = [];
+        const Multiple = () => {
+          const [value, setValue] = useState(['mic-1', 'mic-2']);
+          return createElement(Select, {
+            multiple: true,
+            'aria-label': 'Microphones',
+            value,
+            onValueChange: (next) => { changes.push(next); setValue(next); },
+            options: ['Studio', 'Desk', 'Travel'].map((label, index) => ({ value: 'mic-' + (index + 1), label })),
+            filter: 'microphones',
+          });
+        };
+        await act(async () => root.render(createElement(Multiple, { key: 'multiple' })));
+        search = await open(true);
+        await input(search, 'Travel');
+        await key(search, 'Enter');
+        await tick();
+        assert.deepEqual(changes, [['mic-1', 'mic-2', 'mic-3']]);
+        assert.equal(trigger().getAttribute('aria-expanded'), 'true');
+        await input(search, 'Studio');
+        await key(search, 'Enter');
+        await tick();
+        assert.deepEqual(changes.at(-1), ['mic-2', 'mic-3']);
+        await key(search, 'Escape');
+        await tick();
+        assert.equal(trigger().getAttribute('aria-expanded'), 'false');
+        assert.ok(document.activeElement === trigger());
       } finally {
         await act(async () => root.unmount());
         dom.window.close();
@@ -12216,11 +12330,11 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
       const { Editor } = await import('@tiptap/core');
-      const { createComposerExtensions } = await import('./src/web/lib/composer-editor.ts');
-      const { composerMarkdown, composerDisplayMarkdown } = await import('./src/web/lib/composer-markdown.ts');
+      const { createComposerExtensions } = await import('./src/web/components/composer/editor.ts');
+      const { composerMarkdown, composerDisplayMarkdown } = await import('./src/web/components/composer/markdown.ts');
       const { resolveMentions } = await import('./src/shared/bot-mentions.ts');
       const { ChatBots } = await import('./src/web/lib/bots.ts');
-      const { MessageBubble } = await import('./src/web/components/message.tsx');
+      const { MessageBubble } = await import('./src/web/components/message/index.tsx');
       const seed = Number(process.env.MENTION_FUZZ_SEED ?? 0x5eed2365) >>> 0;
       function mulberry32(a) {
         return () => {
@@ -12476,12 +12590,12 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { createRoot } = await import('react-dom/client');
       const { Editor } = await import('@tiptap/core');
       const { EditorContent } = await import('@tiptap/react');
-      const { createComposerExtensions } = await import('./src/web/lib/composer-editor.ts');
-      const { composerMarkdown, composerDisplayMarkdown } = await import('./src/web/lib/composer-markdown.ts');
+      const { createComposerExtensions } = await import('./src/web/components/composer/editor.ts');
+      const { composerMarkdown, composerDisplayMarkdown } = await import('./src/web/components/composer/markdown.ts');
       const { resolveMentions } = await import('./src/shared/bot-mentions.ts');
       const { ChatBots } = await import('./src/web/lib/bots.ts');
-      const { MessageBubble } = await import('./src/web/components/message.tsx');
-      const { Composer } = await import('./src/web/components/composer.tsx');
+      const { MessageBubble } = await import('./src/web/components/message/index.tsx');
+      const { Composer } = await import('./src/web/components/composer/index.tsx');
       const scout = { id: crypto.randomUUID(), name: 'Scout', job: 'Research', avatar: '' };
       const penny = { id: crypto.randomUUID(), name: 'Penny', job: 'Finance', avatar: '' };
       const izmir = { id: crypto.randomUUID(), name: 'İzmir', job: 'Travel', avatar: '' };
@@ -12499,7 +12613,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         extensions: createComposerExtensions({ submit() {}, upload() {} }),
       });
       const LazyMentionPicker = lazy(() =>
-        import('./src/web/components/bot-mentions.tsx').then((m) => ({ default: m.MentionPicker })),
+        import('./src/web/components/composer/bot-mentions.tsx').then((m) => ({ default: m.MentionPicker })),
       );
       try {
         await act(async () => root.render(createElement(EditorContent, { editor })));
@@ -12794,7 +12908,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
       const { ChatBots } = await import('./src/web/lib/bots.ts');
-      const { Chat } = await import('./src/web/pages/chat.tsx');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
       const root = createRoot(document.getElementById('root'));
       const toolbar = document.getElementById('toolbar');
       const scout = { id: crypto.randomUUID(), name: 'Scout', job: 'Research', avatar: '' };

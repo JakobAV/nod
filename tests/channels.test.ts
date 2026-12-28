@@ -4226,7 +4226,6 @@ test('OpenRouter transcribes with its own current key, bounds responses, and rep
     },
   });
   const service = createSpeech({
-    id: 'fixture',
     configured: false,
     get transcriptionConfigured() {
       return provider.configured;
@@ -4745,7 +4744,6 @@ test(
     let speechConfigured = true;
     let transcript = '483729';
     const speech = createSpeech({
-      id: 'fixture',
       get configured() {
         return speechConfigured;
       },

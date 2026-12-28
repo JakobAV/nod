@@ -18,7 +18,6 @@ export interface ClayAvatarInstance {
   ): void;
   play(): void;
   pause(): void;
-  replay(): void;
   poke(): void;
   look(target: [number, number] | null): void;
   destroy(): void;
@@ -38,8 +37,6 @@ export function createAvatar(
 export function clayAvailable(): boolean;
 export function subscribeClayAvailability(listener: () => void): () => void;
 export const CHARACTER_OPTIONS: Array<{ id: string; label: string }>;
-export const NOD_CHARACTER: string;
-export const STATES: readonly ClayAvatarState[];
 export const FINISHES: Array<{ id: ClayFinish; label: string }>;
 export function finish(): ClayFinish;
 export function setFinish(next: ClayFinish): void;

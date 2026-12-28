@@ -269,9 +269,6 @@ export function createProactivity(options: {
     );
     ALTER TABLE proactive_issues ADD COLUMN IF NOT EXISTS pending_delivery text;
     ALTER TABLE proactive_sources ADD COLUMN IF NOT EXISTS claimed_turn uuid;
-    ALTER TABLE proactive_sources ADD COLUMN IF NOT EXISTS reads jsonb NOT NULL DEFAULT '[]';
-    ALTER TABLE proactive_sources ADD COLUMN IF NOT EXISTS reads_turn uuid;
-    ALTER TABLE proactive_sources ADD COLUMN IF NOT EXISTS quiet_checks integer NOT NULL DEFAULT 0;
     ALTER TABLE proactive_evidence ADD COLUMN IF NOT EXISTS screen_policy text;
     ALTER TABLE proactive_issues ADD COLUMN IF NOT EXISTS claimed_turn uuid;
     CREATE INDEX IF NOT EXISTS proactive_closures_source ON proactive_closures(owner_id,(primary_record->>'sourceId'));
@@ -410,7 +407,7 @@ export function createProactivity(options: {
       throw new Error('The monitoring rules changed. Start a new assessment.');
     if (prefs.proactivePaused) throw new Error('Proactive work is paused.');
     const descriptor = (await sourceCatalog(signal)).find(
-      (item) => item.id === input.sourceId && item.readable && item.mode !== 'classic',
+      (item) => item.id === input.sourceId && item.readable,
     );
     const sourceKey = JSON.stringify([input.sourceId, descriptor?.revision]);
     const previousFailure = failedSources.get(turn.turnId)?.get(sourceKey);
@@ -579,19 +576,6 @@ export function createProactivity(options: {
         scan_checkpoint=CASE WHEN proactive_sources.revision<>EXCLUDED.revision THEN NULL ELSE proactive_sources.scan_checkpoint END`,
         [ownerId, descriptor.id, descriptor.label, parsed.data.checkedAt, descriptor.revision],
       );
-      if (input.query || input.tool)
-        await client.query(
-          `UPDATE proactive_sources SET reads=CASE WHEN reads_turn=$3 THEN reads ELSE '[]'::jsonb END || jsonb_build_array($4::jsonb),reads_turn=$3
-          WHERE owner_id=$1 AND source_id=$2`,
-          [
-            ownerId,
-            descriptor.id,
-            turn.turnId,
-            JSON.stringify(
-              input.query ? { query: input.query } : { tool: input.tool, args: input.args ?? {} },
-            ),
-          ],
-        );
       if (!input.ids)
         await client.query(
           `UPDATE proactive_sources SET scan_checkpoint=${sourceCheckpoint},scan_turn_id=$3
@@ -1356,7 +1340,7 @@ export function createProactivity(options: {
     await client.query(
       `INSERT INTO proactive_sources(owner_id,source_id,label,status,revision,signal_version,next_poll,events)
       VALUES($1,$2,$3,'pending',$4,1,clock_timestamp(),CASE WHEN $5::text IS NULL THEN '[]'::jsonb ELSE jsonb_build_array(jsonb_build_object('signal',1,'summary',$5::text)) END)
-      ON CONFLICT(owner_id,source_id) DO UPDATE SET signal_version=proactive_sources.signal_version+1,next_poll=clock_timestamp(),quiet_checks=0,revision=EXCLUDED.revision,
+      ON CONFLICT(owner_id,source_id) DO UPDATE SET signal_version=proactive_sources.signal_version+1,next_poll=clock_timestamp(),revision=EXCLUDED.revision,
         events=(SELECT COALESCE(jsonb_agg(e ORDER BY i),'[]'::jsonb) FROM (
           SELECT e,i FROM jsonb_array_elements(
             CASE WHEN proactive_sources.revision=EXCLUDED.revision THEN proactive_sources.events ELSE '[]'::jsonb END ||
@@ -1500,7 +1484,6 @@ export function createProactivity(options: {
             previous?.scan_policy !== policy && (previous?.claimed_policy !== policy || pollDue);
           return (
             source.readable &&
-            source.mode !== 'classic' &&
             Boolean(
               source.changeToken !== undefined ||
               dirty ||
@@ -1607,7 +1590,6 @@ export function createProactivity(options: {
           sourceId: descriptor.id,
           label: descriptor.label,
           readable: descriptor.readable,
-          mode: descriptor.mode ?? 'prepare',
           status: prefs.proactivePaused
             ? 'paused'
             : saved?.revision === descriptor.revision &&

@@ -59,7 +59,7 @@ import { memoryObjectStore } from './fixtures/object-store.ts';
 import type { ProductAnalytics } from '../src/ports/analytics.ts';
 import { createAnalytics, snapshotAnalytics } from '../src/server/analytics.ts';
 import { accessCookie, accessKey } from '../src/server/access.ts';
-import { suggestedTaskStatus } from '../src/web/lib/chat-messages.ts';
+import { suggestedTaskStatus } from '../src/web/pages/chat/chat-messages.ts';
 import { moreIdeasLine } from '../src/shared/sender-apps.ts';
 
 test(
@@ -353,7 +353,7 @@ test(
     let executed = 0;
     const fixtureKey = randomBytes(32);
     const vault = await createVault(db.pool, {
-      keyStore: { id: 'fixture', configured: true, getKey: async () => fixtureKey },
+      keyStore: { configured: true, getKey: async () => fixtureKey },
       inject: async () => {},
     });
     const { createChatVerification } = await import('../src/server/chat-verification.ts');
@@ -370,7 +370,6 @@ test(
     let speechReady = true;
     let chatReady = true;
     const speech = createSpeech({
-      id: 'fixture',
       get configured() {
         return speechReady;
       },
@@ -8062,9 +8061,10 @@ test(
           await waitFor(settledThread);
           const run = dependencies.runTurn;
           const { getSchema } = await import('@tiptap/core');
-          const { createComposerExtensions } = await import('../src/web/lib/composer-editor.ts');
+          const { createComposerExtensions } =
+            await import('../src/web/components/composer/editor.ts');
           const { composerMarkdown, composerDisplayMarkdown } =
-            await import('../src/web/lib/composer-markdown.ts');
+            await import('../src/web/components/composer/markdown.ts');
           const schema = getSchema(createComposerExtensions({ submit() {}, upload() {} }));
           const botA = randomUUID();
           const archivedBot = randomUUID();
@@ -20145,17 +20145,6 @@ test(
       const staleResult = await store.selectInteraction(pool, staleId, ['opt-a']);
       assert.equal(staleResult.ok, false);
       assert.equal(staleResult.status, 'superseded');
-
-      const expiredId = await store.openInteraction(pool, {
-        threadId,
-        messageId: messageId3,
-        sessionId: taskId,
-        options: [{ id: 'opt-x', label: 'X' }],
-        validUntil: new Date(Date.now() - 1000),
-      });
-      const expiredResult = await store.selectInteraction(pool, expiredId, ['opt-x']);
-      assert.equal(expiredResult.ok, false);
-      assert.equal(expiredResult.code, 'expired');
 
       const waitingTurnId = randomUUID();
       await pool.query(

@@ -376,7 +376,6 @@ export function createLocalSpeechProvider(options: {
   }
 
   return {
-    id: 'local',
     voices,
     defaultVoice: 'local:af_heart',
     get configured() {

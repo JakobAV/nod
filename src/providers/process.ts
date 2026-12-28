@@ -73,14 +73,13 @@ export function runProcess(
       target.push(chunk);
     };
     const timer = options.timeoutMs === undefined ? undefined : setTimeout(stop, options.timeoutMs);
-    const abort = () => stop();
-    options.signal?.addEventListener('abort', abort, { once: true });
+    options.signal?.addEventListener('abort', stop, { once: true });
     child.stdout.on('data', (chunk: Buffer) => recordChunk(chunks, chunk));
     child.stderr.on('data', (chunk: Buffer) => recordChunk(errors, chunk));
     child.on('error', () => reject(new Error('The required runtime executable is unavailable.')));
     child.on('close', (code) => {
       clearTimeout(timer);
-      options.signal?.removeEventListener('abort', abort);
+      options.signal?.removeEventListener('abort', stop);
       if (options.signal?.aborted) return reject(new Error('Task cancelled.'));
       if (overflowed) return reject(new RuntimeOutputLimitError());
       if (stopped) return reject(new RuntimeTimeLimitError());

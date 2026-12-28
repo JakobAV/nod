@@ -142,53 +142,23 @@ button.panel-row-head {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.panel-row-head > .model-picker {
+  margin: 0 -12px 0 auto;
+}
 .panel-remove {
   align-self: center;
-  padding: 4px 8px;
-  border: 0;
-  background: none;
-  color: var(--color-text-tertiary);
-  font: inherit;
-  font-size: var(--font-size-body);
-  cursor: pointer;
-}
-.panel-remove:hover,
-.panel-remove:focus-visible {
-  color: var(--error);
 }
 .panel-row-icon {
   flex: none;
   color: var(--color-text-tertiary);
 }
-.instructions-dialog {
-  max-width: 520px;
-  padding: 24px;
-}
-.instructions-dialog form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 16px;
-}
 .instructions-dialog textarea {
   min-height: 200px;
   resize: vertical;
 }
-.instructions-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-}
 .new-bot-dialog {
   width: min(400px, calc(100vw - 32px));
   overflow: visible;
-}
-.new-bot-dialog form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 20px;
 }
 .new-bot-identity {
   display: flex;
@@ -197,9 +167,6 @@ button.panel-row-head {
 }
 .new-bot-identity .input {
   flex: 1;
-}
-.new-bot-dialog form > .button {
-  align-self: flex-end;
 }
 .dialog-overlay:has(+ .new-bot-dialog) {
   animation: bot-fade 200ms ease;
@@ -213,13 +180,13 @@ button.panel-row-head {
 .new-bot-dialog .notice {
   animation: bot-rise 200ms var(--ease-enter);
 }
-.new-bot-dialog form > .button {
+.new-bot-dialog .dialog-actions > .button {
   transition:
     transform 160ms var(--ease-enter),
     opacity 150ms ease,
     background-color 150ms ease;
 }
-.new-bot-dialog form > .button:active:not([data-disabled]) {
+.new-bot-dialog .dialog-actions > .button:active:not([data-disabled]) {
   transform: scale(0.97);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -229,7 +196,7 @@ button.panel-row-head {
   .new-bot-dialog[data-closed] {
     animation-name: new-bot-fade-out;
   }
-  .new-bot-dialog form > .button:active:not([data-disabled]) {
+  .new-bot-dialog .dialog-actions > .button:active:not([data-disabled]) {
     transform: none;
   }
 }

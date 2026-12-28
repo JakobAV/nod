@@ -8,7 +8,7 @@ import { AppConnectionDialog, type AppSignIn } from '../components/app-connectio
 import { AppDiscoveryDialog } from '../components/app-discovery-dialog';
 import { ManualMcpDialog } from '../components/manual-mcp-dialog';
 import { IntegrationCard } from '../components/integration-card';
-import { SearchPicker } from '../ui/search-picker';
+import Select from '../ui/select';
 import { Tabs, TabsList, TabsPanel } from '../ui/tabs';
 import { Tooltip } from '../ui/tooltip';
 import { PageHeader } from '../components/page-title';
@@ -30,7 +30,7 @@ import {
   appConnectionAnalytics,
   captureAnalytics,
 } from '../lib/analytics';
-import { Button } from '../ui/button';
+import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Loading } from '../ui/loading';
 import { Notice } from '../ui/notice';
@@ -588,7 +588,7 @@ export function Apps({
                   </Button>
                 ) : (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     className="app-connect"
                     data-connect-service={key}
                     aria-label={`Connect ${service.name}`}
@@ -631,7 +631,7 @@ export function Apps({
         />
         <Button
           ref={manualMcpTrigger}
-          variant="outline"
+          variant="secondary"
           onClick={(event) => openManualMcp(event.currentTarget)}
         >
           <PlusIcon aria-hidden="true" />
@@ -648,7 +648,7 @@ export function Apps({
             {connectedApp} connected.
             <div className="notice-actions">
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => {
                   captureAnalytics('app_connection_chat_requested');
                   navigate('/');
@@ -702,14 +702,17 @@ export function Apps({
                   { value: 'connected', label: 'Connected', count: connectedCount },
                 ]}
               />
-              <SearchPicker
+              <Select
                 multiple
-                triggerLabel="Categories"
+                plain
+                className={buttonVariants({ variant: 'ghost' })}
+                aria-label="Categories"
+                placeholder="Categories"
                 icon={<FilterIcon aria-hidden="true" />}
                 value={selectedCategories}
                 options={categories.map((value) => ({ value, label: categoryLabel(value) }))}
-                noun="categories"
-                onChange={(values) => {
+                filter="categories"
+                onValueChange={(values) => {
                   setSelectedCategories(values);
                   setVisibleCount(24);
                 }}
@@ -778,7 +781,7 @@ export function Apps({
                         : 'Reload the catalog to check for available apps.'}
                   </p>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     disabled={view === 'all' && !hasFilters && catalogRefreshing}
                     onClick={() => {
                       if (hasFilters) {
@@ -816,7 +819,7 @@ export function Apps({
                   description="Tell Nod what you use and get help setting it up."
                   actions={
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       onClick={() =>
                         onAsk(
                           query.trim()
@@ -851,7 +854,7 @@ export function Apps({
             </div>
             <div className="app-connect-actions">
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => {
                   const connection = channelChoice;
                   setChannelChoice(null);

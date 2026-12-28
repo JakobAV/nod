@@ -188,13 +188,6 @@ async function withSetupLock<T>(directory: string, action: () => Promise<T>): Pr
   }
 }
 
-export function prepareLocalDatabase(
-  directory: string,
-  environment: NodeJS.ProcessEnv = process.env,
-) {
-  return withSetupLock(directory, () => prepareDatabase(directory, environment));
-}
-
 export function withLocalDatabase<T>(
   directory: string,
   action: (database: LocalDatabase) => Promise<T>,

@@ -19,16 +19,12 @@
         background: #fafafa;
         color: #191919;
         --muted: #676767;
-        --surface: #fff;
-        --border: #e0e0e0;
         --focus: #87003c;
       }
       :root[data-theme='dark'] {
         background: #191919;
         color: #fafafa;
         --muted: #bfbfbf;
-        --surface: #242424;
-        --border: #353535;
         --focus: #ff91ac;
       }
       * {
@@ -40,7 +36,6 @@
         display: grid;
         place-items: center;
         padding: 16px;
-        font-feature-settings: 'liga' 1;
         font:
           16px/1.6 -apple-system,
           BlinkMacSystemFont,
@@ -89,7 +84,6 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
         min-height: 44px;
         padding: 10px 20px;
         border-radius: 999px;
@@ -98,15 +92,9 @@
         font-size: 14px;
         font-weight: 500;
         text-decoration: none;
-        border: 0;
-        font-family: inherit;
-        cursor: pointer;
       }
       .return:hover {
         background: #ffd0d9;
-      }
-      [hidden] {
-        display: none !important;
       }
       .return:focus-visible {
         outline: 2px solid var(--focus);

@@ -1,4 +1,4 @@
-import { SearchPicker } from './search-picker';
+import Select from './select';
 
 const zones = Intl.supportedValuesOf?.('timeZone') ?? [];
 
@@ -10,19 +10,19 @@ export function TimeZonePicker({
   savedZone?: string;
   disabled?: boolean;
   readOnly?: boolean;
-  labelledBy: string;
-  onChange(value: string): void;
+  'aria-labelledby'?: string;
+  onValueChange(value: string): void;
 }) {
   const choices = [...new Set([savedZone ?? props.value, props.value, 'UTC', ...zones])].sort();
   return (
-    <SearchPicker
+    <Select
       {...props}
       options={choices.map((zone) => ({
         value: zone,
         label: zone.replaceAll('_', ' '),
         keywords: zone,
       }))}
-      noun="time zones"
+      filter="time zones"
     />
   );
 }

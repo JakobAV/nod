@@ -4,7 +4,7 @@ import type { InstructionChange } from './owner-instructions.ts';
 import type { PoolClient } from 'pg';
 import type { FastifyInstance } from 'fastify';
 import { afterCommit, savepoint } from './transaction.ts';
-import { createPreferencesStore } from './preferences.ts';
+import { createPreferencesStore, validatePreferences } from './preferences.ts';
 import { controlInput, forgetInput, forgetReview, type MemoryService } from './memory.ts';
 import { turnChat } from './thread.ts';
 import type { LearnedSkills } from './learned-skills.ts';
@@ -151,7 +151,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
       return input;
     }
     if (action === 'notification_preferences_update') {
-      const input = changed(preferences.validate(args));
+      const input = changed(validatePreferences(args));
       if (input.localFilesEnabled !== undefined && !dependencies.localFilesAvailable)
         throw new Error('Local file access works only in the Nod desktop app.');
       return input;
@@ -457,21 +457,6 @@ export function createPersonalService(dependencies: PersonalDependencies) {
       changed(memory?.forgetArchived(request.body), 'forget'),
     );
     const skillName = (params: unknown) => (params as { name: string }).name;
-    app.get('/api/memory/skills/:name/history', async (request) => {
-      if (!learnedSkills) return { history: [] };
-      const name = skillName(request.params);
-      const loaded = await memory?.load();
-      const skill = loaded?.skills.find((item) => item.name === name);
-      if (!skill)
-        throw Object.assign(new Error('This skill is no longer in memory.'), { statusCode: 404 });
-      return {
-        name: skill.name,
-        version: skill.version ?? 1,
-        stale: Boolean(skill.stale),
-        overlayFor: skill.overlayFor ?? null,
-        history: skill.history ?? [],
-      };
-    });
     app.post('/api/memory/skills/:name/restore', (request) => {
       const { version } = z
         .object({ version: z.number().int().positive() })

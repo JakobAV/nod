@@ -1,4 +1,3 @@
-import type { Composio } from '@composio/core';
 import { parseFragment } from 'parse5';
 import { z } from 'zod';
 

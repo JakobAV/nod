@@ -200,20 +200,6 @@ async function build(source = '/Applications/Nod.app/Contents/Resources/engine')
     throw error;
   }
   if (installed) await rm(previous, { recursive: true });
-  await writeFile(
-    join(work, 'installed.json'),
-    JSON.stringify(
-      {
-        application,
-        source: configuration.nodBuild.source,
-        modified: configuration.nodBuild.modified,
-        runtime: release.id,
-        installedAt: new Date().toISOString(),
-      },
-      null,
-      2,
-    ),
-  );
   console.log(`Installed ${application}`);
 }
 

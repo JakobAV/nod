@@ -27,7 +27,9 @@ function resolveCss(fromRel, specifier) {
   if (!specifier.startsWith('.')) return null;
   const target = posix.normalize(posix.join(posix.dirname(fromRel), specifier));
   const abs = resolve(root, target);
-  return existsSync(abs) && statSync(abs).isFile() ? target : null;
+  if (!existsSync(abs) || !statSync(abs).isFile())
+    throw new Error(`${fromRel}: cannot find stylesheet ${specifier}.`);
+  return target;
 }
 
 function resolveCode(fromRel, specifier) {
@@ -361,18 +363,15 @@ function syncReachable(entry) {
   return { codeSeen, cssSeen: expandCss(cssStart), dynTargets };
 }
 
-const mainReach = syncReachable('src/web/main.tsx');
-const foundationCss = mainReach.cssSeen;
-
 const boundaryCache = new Map();
 function getBoundary(entry) {
   if (!boundaryCache.has(entry)) boundaryCache.set(entry, syncReachable(entry));
   return boundaryCache.get(entry);
 }
 
-const guaranteedCss = new Map();
-const queue = ['src/web/main.tsx'];
-guaranteedCss.set('src/web/main.tsx', new Set(foundationCss));
+const main = 'src/web/main.tsx';
+const guaranteedCss = new Map([[main, getBoundary(main).cssSeen]]);
+const queue = [main];
 
 while (queue.length) {
   const entry = queue.shift();
@@ -477,16 +476,13 @@ for (const [file, data] of cssData) {
 }
 
 for (const [selector, entries] of selectorDefs) {
-  const nonFoundation = entries
-    .filter((entry) => !foundationCss.has(entry.file))
-    .sort((a, b) => a.file.localeCompare(b.file));
-  if (nonFoundation.length < 2) continue;
+  if (entries.length < 2) continue;
   const conflictingFiles = new Set();
   const overlappingProps = new Set();
-  for (let a = 0; a < nonFoundation.length; a++) {
-    for (let b = a + 1; b < nonFoundation.length; b++) {
-      const left = nonFoundation[a];
-      const right = nonFoundation[b];
+  for (let a = 0; a < entries.length; a++) {
+    for (let b = a + 1; b < entries.length; b++) {
+      const left = entries[a];
+      const right = entries[b];
       if (expandCss([left.file]).has(right.file) || expandCss([right.file]).has(left.file)) {
         continue;
       }

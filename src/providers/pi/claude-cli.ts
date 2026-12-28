@@ -75,7 +75,6 @@ export const claudeCliCredentialSchema = z.object({
   type: z.literal('claude_cli'),
   accountId: z.string().min(1).max(1000),
   email: z.string().trim().max(320).optional(),
-  plan: z.string().trim().max(100).optional(),
   configDir: z.string().trim().max(2000).optional(),
   checkedAt: z.number().int().optional(),
 });
@@ -519,7 +518,6 @@ function planCredential(status: AuthStatus, configDir?: string): ClaudeCliCreden
     type: 'claude_cli',
     accountId: createHash('sha256').update(identity).digest('hex').slice(0, 32),
     ...(status.email ? { email: status.email } : {}),
-    ...(status.subscriptionType ? { plan: status.subscriptionType } : {}),
     ...(configDir ? { configDir } : {}),
     checkedAt: Date.now(),
   };

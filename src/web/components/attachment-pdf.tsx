@@ -256,7 +256,7 @@ export default function PdfPreview({
         <div className="artifact-empty" role="status">
           <FileTextIcon size="xl" aria-hidden="true" />
           <span>PDF preview unavailable</span>
-          <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+          <Button variant="secondary" onClick={() => setAttempt((value) => value + 1)}>
             Try again
           </Button>
         </div>

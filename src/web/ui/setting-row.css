@@ -35,6 +35,9 @@
   gap: 8px;
   max-width: 60%;
 }
+.setting-row-control .select-trigger {
+  width: auto;
+}
 .setting-row-control svg {
   flex: none;
 }

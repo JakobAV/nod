@@ -7,7 +7,7 @@ sidebar:
 
 Nod prepares useful work from your connected sources on its own and messages you when it's worth an interruption. That message is a nudge: what changed, what's ready and, when there's a next step, one short question that offers it, such as "Want me to send it?". The first nudge about a kind of thing also says, once, that Nod will keep flagging things like it. Nudges always appear in Nod, and also in the chat app you used last, Telegram or WhatsApp, if you've written from one. You answer in words, in Nod, Telegram or WhatsApp.
 
-Turn on **Proactive work** in **Settings → Notifications**. New profiles start with it off. Existing choices stay as saved.
+Turn on **Proactive work** in **Settings → General**. New profiles start with it off. Existing choices stay as saved.
 
 The ideas Nod may offer when you go quiet in your first week, or after you connect Gmail in that week, aren't nudges. They are described in your [first conversation](/get-started/first-conversation/#start-your-first-task), and they appear only in Nod's chat. They don't need Proactive work. Nod sends the quiet ones at most three times in your first week, never more than once a day. After you connect Gmail it may send one more, once the chat is quiet and only when it found something in your email to suggest.
 

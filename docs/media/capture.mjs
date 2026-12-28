@@ -166,12 +166,10 @@ try {
     await writeFile(`${output}/scene-${i}.png`, Buffer.from(screenshot.data, 'base64'));
   }
   await mkdir(`${output}/screens`, { recursive: true });
-  for (const [name, width, height, kind, theme, limit] of [
+  for (const [name, width, height, kind, theme] of [
     ['card-usage-light', 660, 495, 'usage-card', 'light'],
     ['card-usage-dark', 660, 495, 'usage-card', 'dark'],
-    ['usage-light', 1000, 680, 'usage', 'light'],
     ['vault-light', 1000, 680, 'vault', 'light'],
-    ['usage-task-limit', 1000, 680, 'usage-limit', 'light', true],
   ]) {
     await send('Emulation.setDeviceMetricsOverride', {
       width,
@@ -183,12 +181,6 @@ try {
       `document.documentElement.dataset.theme=${JSON.stringify(theme)}; window.renderMedia(0,${JSON.stringify(kind)})`,
     );
     await new Promise((resolve) => setTimeout(resolve, 500));
-    if (limit) {
-      await evaluate(
-        `Array.from(document.querySelectorAll('button')).find(button => button.textContent.includes('$5')).click()`,
-      );
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    }
     await evaluate('document.activeElement?.blur()');
     assert(
       !(await evaluate(
@@ -197,15 +189,9 @@ try {
       'A capture has an error state.',
     );
     assert(!(await evaluate('/otto/i.test(document.body.innerText)')), 'An old name remains.');
-    const clip = limit
-      ? await evaluate(
-          `(() => {const a=document.querySelector('.usage-sentence').getBoundingClientRect();const b=document.querySelector('.statement-pop').getBoundingClientRect();const x=Math.max(0,Math.min(a.x,b.x)-16),y=Math.max(0,Math.min(a.y,b.y)-16);return {x,y,width:Math.min(innerWidth-x,Math.max(a.right,b.right)-x+16),height:Math.max(a.bottom,b.bottom)-y+16,scale:1};})()`,
-        )
-      : undefined;
     const screenshot = await send('Page.captureScreenshot', {
       format: 'png',
       captureBeyondViewport: false,
-      ...(clip && { clip }),
     });
     await writeFile(`${output}/screens/${name}.png`, Buffer.from(screenshot.data, 'base64'));
   }

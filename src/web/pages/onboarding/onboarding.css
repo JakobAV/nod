@@ -53,7 +53,7 @@
 }
 .ob-dots > span[data-state='done'],
 .ob-dots > span[data-state='current'] {
-  background: var(--primary);
+  background: var(--brand);
 }
 .ob-dots > span[data-state='current'] {
   width: 24px;
@@ -83,17 +83,6 @@
 }
 .ob-screen {
   display: contents;
-}
-.ob-runtime {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: var(--ob-navigation-height);
-  padding: 16px 24px;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-body);
 }
 .ob-step {
   display: flex;
@@ -125,7 +114,6 @@
 }
 .ob-row {
   display: flex;
-  align-items: flex-end;
   gap: 12px;
 }
 .ob-avatar {
@@ -168,41 +156,6 @@
   top: 0;
   left: 0;
   pointer-events: none;
-}
-.ob-grow {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 280ms var(--ease-reveal);
-}
-.ob-grow[data-open='true'] {
-  grid-template-rows: 1fr;
-}
-.ob-grow > div {
-  min-height: 0;
-  overflow: hidden;
-}
-.ob-grow[data-open='true'] > div {
-  position: relative;
-  z-index: 1;
-  overflow: visible;
-}
-.ob-grow > div > .ob-bubble {
-  opacity: 0;
-  transform: scale(0.96);
-  transform-origin: bottom left;
-  transition:
-    opacity 200ms var(--ease-enter),
-    transform 280ms var(--ease-reveal);
-}
-.ob-grow[data-open='true'] > div > .ob-bubble {
-  opacity: 1;
-  transform: none;
-}
-.ob-grow[data-open='false'] > div > .ob-bubble {
-  transition-duration: 120ms;
-}
-.ob-grow[data-open='true'] ~ .ob-grow > div > .ob-bubble {
-  margin-top: 4px;
 }
 .ob-bubble {
   max-width: 640px;
@@ -264,14 +217,6 @@
   gap: 8px;
   margin-left: auto;
 }
-.ob-footer-summary {
-  margin-right: 12px;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-body);
-}
-.ob .ob-next {
-  min-width: 120px;
-}
 .ob-footer .ob-next {
   min-width: 144px;
 }
@@ -317,10 +262,6 @@
   .ob-footer .button {
     padding-inline: 10px;
   }
-  .ob-footer-summary {
-    margin-right: 0;
-    max-width: 100px;
-  }
   .ob-footer .ob-next {
     min-width: 112px;
   }
@@ -340,8 +281,7 @@
     transition-delay: 0ms !important;
   }
   .ob .ob-rise[data-show='false'],
-  .ob .ob-message-content[data-show='false'],
-  .ob .ob-grow > div > .ob-bubble {
+  .ob .ob-message-content[data-show='false'] {
     transform: none;
   }
 }

@@ -4,7 +4,7 @@ import { parsePasswordCsv, type ImportedLogin } from '../../shared/password-impo
 import { api, errorMessage } from '../lib/api';
 import { formatNumber } from '../lib/date-format';
 import { Button, buttonVariants } from '../ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Notice } from '../ui/notice';
 import './vault-details.css';
 
@@ -107,9 +107,11 @@ export function VaultImportDialog({
                 close(false);
               }}
             >
-              <Button type="submit" autoFocus>
-                Done
-              </Button>
+              <DialogActions>
+                <Button type="submit" autoFocus>
+                  Done
+                </Button>
+              </DialogActions>
             </form>
           </>
         ) : (
@@ -124,7 +126,7 @@ export function VaultImportDialog({
               }}
             >
               <label
-                className={buttonVariants({ variant: 'outline', className: 'vault-import-file' })}
+                className={buttonVariants({ variant: 'secondary', className: 'vault-import-file' })}
               >
                 {file ? file.name : 'Choose file'}
                 <input
@@ -147,9 +149,11 @@ export function VaultImportDialog({
                 </p>
               )}
               {error && <Notice>{error}</Notice>}
-              <Button type="submit" disabled={!file?.logins.length || busy}>
-                Import
-              </Button>
+              <DialogActions>
+                <Button type="submit" disabled={!file?.logins.length || busy}>
+                  Import
+                </Button>
+              </DialogActions>
             </form>
           </>
         )}

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { resolve } from 'node:path';
 import { z } from 'zod';
@@ -25,10 +25,6 @@ export function createScreenStore(root: string) {
   const path = (id: string) => resolve(root, `screen-${threadIdentity(id)}.png`);
   const metadata = (id: string) => resolve(root, `screen-${threadIdentity(id)}.json`);
   return {
-    path,
-    async clearImage(id: string) {
-      await rm(path(id), { force: true });
-    },
     async delete(id: string) {
       await Promise.all([rm(path(id), { force: true }), rm(metadata(id), { force: true })]);
     },

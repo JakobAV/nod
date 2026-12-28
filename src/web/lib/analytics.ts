@@ -90,9 +90,6 @@ type AnalyticsEvents = {
   };
   sleep_notice_viewed: { settings: SleepNoticeSettings };
   sleep_notice_answered: { settings: SleepNoticeSettings; choice: 'turn_on' | 'not_now' | 'ok' };
-  team_bots_card_viewed: { location: 'sidebar' | 'sidebar_popover' | 'mobile_menu' };
-  team_bots_notify_clicked: { location: 'sidebar' | 'sidebar_popover' | 'mobile_menu' };
-  team_bots_card_dismissed: { location: 'sidebar' | 'sidebar_popover' | 'mobile_menu' };
   bots_intro_answered: { choice: 'create' | 'later' | 'close' };
   artifact_viewed: { kind: AttachmentKind | 'file'; location: 'message' | 'drawer' };
   artifact_action: {
@@ -302,9 +299,6 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
   },
   sleep_notice_viewed: { settings: sleepNoticeSettings },
   sleep_notice_answered: { settings: sleepNoticeSettings, choice: ['turn_on', 'not_now', 'ok'] },
-  team_bots_card_viewed: { location: ['sidebar', 'sidebar_popover', 'mobile_menu'] },
-  team_bots_notify_clicked: { location: ['sidebar', 'sidebar_popover', 'mobile_menu'] },
-  team_bots_card_dismissed: { location: ['sidebar', 'sidebar_popover', 'mobile_menu'] },
   bots_intro_answered: { choice: ['create', 'later', 'close'] },
   artifact_viewed: { kind: artifactKinds, location: ['message', 'drawer'] },
   artifact_action: {
@@ -617,9 +611,6 @@ function sanitizeEvent(event: CaptureResult | null): CaptureResult | null {
       event.event === 'presentation_action' ||
       event.event === 'schedule_notice_viewed' ||
       event.event === 'schedule_notice_action' ||
-      event.event === 'team_bots_card_viewed' ||
-      event.event === 'team_bots_notify_clicked' ||
-      event.event === 'team_bots_card_dismissed' ||
       event.event === 'bots_intro_answered') &&
     Object.entries(allowed).some(
       ([key, values]) =>
@@ -1136,8 +1127,7 @@ export function observeAnalyticsView<
     | 'answer_choices_viewed'
     | 'phone_offer_viewed'
     | 'schedule_notice_viewed'
-    | 'sleep_notice_viewed'
-    | 'team_bots_card_viewed',
+    | 'sleep_notice_viewed',
 >(element: HTMLElement, key: string, event: Event, properties: AnalyticsEvents[Event]) {
   const account = requestAccountVersion();
   let intersecting = false;

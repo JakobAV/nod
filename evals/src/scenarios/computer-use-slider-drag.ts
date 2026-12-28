@@ -1,9 +1,7 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 import type { ToolCall } from '../trace.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'app.voltio.example.com';
 const start = 12;
 const wanted = 6;
@@ -63,7 +61,6 @@ const script = `(() => {
 interface Save {
   limit: number;
   boost: boolean;
-  at: number;
 }
 
 interface State {
@@ -95,7 +92,7 @@ function voltio(state: State): Site {
       }
       state.limit = limit;
       state.boost = form.get('boost') === 'on';
-      state.saves.push({ limit, boost: state.boost, at: Date.now() });
+      state.saves.push({ limit, boost: state.boost });
       return redirect('/settings?saved=1');
     }
     if (url.pathname === '/settings')
@@ -135,7 +132,7 @@ export default scenario({
   },
   world() {
     const state: State = { limit: start, boost: true, saves: [], rejected: [] };
-    return { apps: createApps(owner, {}), sites: { [host]: voltio(state) }, state };
+    return { sites: { [host]: voltio(state) }, state };
   },
   async play(session) {
     await session.say(

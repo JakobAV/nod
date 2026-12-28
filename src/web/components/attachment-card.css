@@ -87,6 +87,10 @@
   margin-bottom: 8px;
 }
 
+.attachment-cards:last-child {
+  margin-bottom: 0;
+}
+
 .attachment-card {
   position: relative;
   display: grid;
@@ -202,10 +206,7 @@
 
 .attachment-card-preview .attachment-pdf-page {
   display: block;
-  padding: 0;
   overflow: hidden;
-  border-radius: 0;
-  background: transparent;
 }
 
 .attachment-card-preview .attachment-pdf-loading {

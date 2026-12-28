@@ -82,22 +82,6 @@ export function createPostgresObjectStore(options: {
         if (result.rowCount !== 1) throw new ObjectStoreConflict();
         return version;
       }),
-    remove: (value, condition) =>
-      safe(async () => {
-        if (condition?.expectedVersion !== undefined) objectVersion(condition.expectedVersion);
-        const result =
-          condition?.expectedVersion !== undefined
-            ? await options.database.query(
-                'DELETE FROM private_objects WHERE owner_id=$1 AND object_key=$2 AND version=$3',
-                [options.ownerId, objectKey(value), condition.expectedVersion],
-              )
-            : await options.database.query(
-                'DELETE FROM private_objects WHERE owner_id=$1 AND object_key=$2',
-                [options.ownerId, objectKey(value)],
-              );
-        if (condition?.expectedVersion !== undefined && result.rowCount !== 1)
-          throw new ObjectStoreConflict();
-      }),
     forClient: (client) =>
       createPostgresObjectStore({ database: client, ownerId: options.ownerId }),
   };

@@ -3880,7 +3880,7 @@ test('adding a model key keeps the service reason and removes the key', async ()
     const service = createModelService({
       database: {} as pg.Pool,
       ownerId: 'fixture-add-key-owner',
-      keyStore: { id: 'fixture', configured: true, getKey: async () => secret },
+      keyStore: { configured: true, getKey: async () => secret },
       backend: createPiModelBackend({
         fetch: async () =>
           Response.json(
@@ -4093,7 +4093,6 @@ test('compatible model discovery retains HTTP failures and private values throug
     database,
     ownerId: 'synthetic-discovery-owner',
     keyStore: {
-      id: 'synthetic-discovery-key-store',
       configured: true,
       getKey: async () => Buffer.alloc(32),
     },
@@ -6137,7 +6136,6 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
       type: 'claude_cli',
       accountId: 'fixture-claude-account',
       email: 'fixture-claude@example.com',
-      plan: 'max',
       checkedAt: Date.now(),
     });
     for (
@@ -8395,7 +8393,7 @@ test('unread chat boundary crosses the badge cap and keeps equal-time visual rep
     mergeChatReadCursor,
     readChatReadCursor,
     writeChatReadCursor,
-  } = await import('../src/web/lib/chat-unread.ts');
+  } = await import('../src/web/pages/chat/chat-unread.ts');
   const messages: import('../src/shared/contracts.ts').Message[] = Array.from(
     { length: 245 },
     (_, index) => ({
@@ -9167,6 +9165,7 @@ test('browser notification settings recover a reset permission only after an exp
   assert.ok(control);
   assert.equal(control.getAttribute('aria-checked'), 'false');
   assert.equal(control.disabled, false);
+  assert.equal(control.getAttribute('aria-readonly'), null);
   assert.equal(f.permissionRequests(), 0);
   assert.equal(browserNotificationStatus(f.owner()).enabled, false);
   assert.equal(browserNotificationStatus(f.owner()).choice, 'disabled');
@@ -9184,24 +9183,26 @@ test('browser notification settings recover a reset permission only after an exp
   await f.act(async () => control.click());
   assert.equal(f.permissionRequests(), 1);
   assert.equal(control.getAttribute('aria-checked'), 'false');
-  assert.equal(control.disabled, true);
+  assert.equal(control.getAttribute('aria-readonly'), 'true');
   assert.equal(f.notifications.length, 1);
   await f.act(async () => f.window.dispatchEvent(new f.window.Event('focus')));
   assert.equal(f.permissionRequests(), 1);
-  assert.equal(control.disabled, true);
+  assert.equal(control.getAttribute('aria-readonly'), 'true');
   await f.act(async () => answer('default'));
   assert.equal(browserNotificationStatus(f.owner()).enabled, false);
   assert.equal(control.getAttribute('aria-checked'), 'false');
   assert.equal(control.disabled, false);
+  assert.equal(control.getAttribute('aria-readonly'), null);
   assert.ok(f.document.querySelector('[role="alert"]'));
   await f.act(async () => control.click());
   assert.equal(f.permissionRequests(), 2);
   assert.equal(control.getAttribute('aria-checked'), 'false');
-  assert.equal(control.disabled, true);
+  assert.equal(control.getAttribute('aria-readonly'), 'true');
   await f.act(async () => answer('granted'));
   assert.equal(browserNotificationStatus(f.owner()).enabled, true);
   assert.equal(control.getAttribute('aria-checked'), 'true');
   assert.equal(control.disabled, false);
+  assert.equal(control.getAttribute('aria-readonly'), null);
   assert.equal(f.notifications.length, 2);
   assert.equal(f.document.querySelector('[role="alert"]'), null);
   const testAction = [...f.document.querySelectorAll('button')].find(

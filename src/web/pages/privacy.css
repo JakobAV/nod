@@ -1,5 +1,5 @@
 .privacy-page {
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--desktop-titlebar-height, 0px));
   padding: 40px 48px 80px;
 }
 .privacy-header {

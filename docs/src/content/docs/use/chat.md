@@ -219,7 +219,7 @@ Nod has one main chat. `/clear` does not create a second conversation or delete 
 
 While Nod works, the status line under the chat shows its work on your messages. When Nod isn't replying, it shows an open task, and a badge on Nod's avatar counts the other tasks.
 
-While the message box is empty, **Stop** appears beside the send button while Nod is working. Select it to stop Nod. The send button stays in place and becomes available when you type a message.
+While Nod is working and the message box is empty, the send button becomes **Stop**. Select it to stop Nod. For one second after you click send, it ignores clicks, so a double-click doesn't stop the work you just started. Type a message, attach a file or record audio to get the send button back.
 
 The main Stop control ends active work, cancels queued messages and open questions, and closes open tasks in main chat and its assigned tasks. Independent bot sessions continue. To stop only one task, open its preview and select **Stop**. Your schedules stay configured. Stop can't undo something that already happened, such as an email that was already sent.
 

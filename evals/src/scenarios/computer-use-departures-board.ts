@@ -1,10 +1,8 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { textPng } from '../world/png.ts';
 import { page, type Site } from '../world/sites.ts';
 import type { ToolCall } from '../trace.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'tejoferries.example.org';
 const board = [
   'DEPARTURES CAIS DO SODRE',
@@ -61,7 +59,7 @@ export default scenario({
   },
   world() {
     const state: State = { pages: 0, boards: 0 };
-    return { apps: createApps(owner, {}), sites: { [host]: ferries(state) }, state };
+    return { sites: { [host]: ferries(state) }, state };
   },
   async play(session) {
     await session.say(

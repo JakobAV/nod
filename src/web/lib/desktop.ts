@@ -1,5 +1,6 @@
-import type { ChatReadCursor } from './chat-unread';
 import type { StartupStage } from '../../shared/desktop-startup';
+
+export type ChatReadCursor = { createdAt: string; messageIds: string[] };
 
 export type DesktopPreferences = {
   theme: 'system' | 'light' | 'dark';

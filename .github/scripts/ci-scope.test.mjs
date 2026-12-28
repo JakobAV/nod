@@ -27,8 +27,9 @@ const enabled = (paths) =>
 test('text and media changes do not select application tests or native checks', () => {
   assert.deepEqual(enabled(['README.md', 'AGENTS.md', 'docs/src/content/docs/use/chat.md']), []);
   assert.deepEqual(enabled(['public/logos/nod.svg', 'src/web/styles.css']), ['build', 'types']);
-  assert.deepEqual(enabled(['src/web/components/message.tsx']), ['build', 'integration', 'types']);
-  assert.equal(selectChecks(['src/web/components/message.tsx']).testMode, 'all');
+  const message = 'src/web/components/message/index.tsx';
+  assert.deepEqual(enabled([message]), ['build', 'integration', 'types']);
+  assert.equal(selectChecks([message]).testMode, 'all');
 });
 
 test('test-only changes select those files without image or platform checks', () => {

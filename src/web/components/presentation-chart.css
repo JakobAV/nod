@@ -37,7 +37,6 @@
   margin-bottom: 6px;
 }
 .chart-axis-label {
-  margin: 0;
   padding: 0 20px 12px;
   text-align: center;
 }
@@ -54,12 +53,9 @@
 .chart-legend button {
   min-height: 28px;
   padding: 3px 0;
-  border: 0;
   border-radius: 4px;
-  background: transparent;
   color: var(--color-text);
   text-align: left;
-  cursor: pointer;
 }
 .chart-legend button:not([data-pressed]) {
   color: var(--color-text-tertiary);
@@ -107,7 +103,6 @@
 .chart-reading dl {
   display: grid;
   gap: 5px;
-  margin: 0;
 }
 .chart-reading dl > div {
   display: flex;
@@ -128,11 +123,9 @@
 }
 .chart-reading dd {
   flex-shrink: 0;
-  margin: 0;
   font-weight: 550;
 }
 .presentation-chart {
-  display: block;
   width: 100%;
   height: auto;
   overflow: visible;
@@ -169,12 +162,9 @@
   display: block;
   width: 100%;
   padding: 8px 0;
-  border: 0;
   border-radius: 4px;
   color: var(--color-text);
-  background: transparent;
   text-align: left;
-  cursor: pointer;
 }
 .chart-bar-heading {
   display: flex;
@@ -261,12 +251,9 @@
   width: 100%;
   min-height: 40px;
   padding: 7px 0;
-  border: 0;
   border-radius: 4px;
   color: var(--color-text);
-  background: transparent;
   text-align: left;
-  cursor: pointer;
 }
 .chart-slice-label {
   min-width: 0;

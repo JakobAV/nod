@@ -59,7 +59,6 @@ function transactions(now: number): Row[] {
   ].sort((a, b) => a.at - b.at);
 }
 
-const iso = (at: number) => localDate(at);
 const money = (value: number) => value.toFixed(2);
 
 export default scenario({
@@ -79,12 +78,12 @@ export default scenario({
   world(clock) {
     const now = clock.now();
     const rows = transactions(now);
-    const today = iso(now);
-    const dateBack = (days: number) => iso(localTime(now, days, 12));
+    const today = localDate(now);
+    const dateBack = (days: number) => localDate(localTime(now, days, 12));
     const total = (from: string, to: string) => {
       const totals: Record<string, number> = {};
       for (const row of rows) {
-        const date = iso(row.at);
+        const date = localDate(row.at);
         if (date >= from && date <= to)
           totals[row.category] = (totals[row.category] ?? 0) + row.amount;
       }
@@ -105,7 +104,12 @@ export default scenario({
           name: 'Transactions',
           rows: [
             ['Date', 'Category', 'Merchant', 'Amount EUR'],
-            ...rows.map((row) => [iso(row.at), row.category, row.merchant, money(row.amount)]),
+            ...rows.map((row) => [
+              localDate(row.at),
+              row.category,
+              row.merchant,
+              money(row.amount),
+            ]),
           ],
         },
         {

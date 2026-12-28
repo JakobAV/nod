@@ -197,7 +197,6 @@ export interface WorkspaceExecOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   onData?(chunk: Buffer): void;
-  notices?: boolean;
 }
 export type CliSource = { npm: string } | { pypi: string } | { url: string; sha256?: string };
 export interface ConnectedCli {

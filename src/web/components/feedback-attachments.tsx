@@ -34,7 +34,7 @@ import {
   type FeedbackPoint as Point,
 } from '../lib/feedback-attachment';
 import { Button } from '../ui/button';
-import { AlertDialog, Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { AlertDialog, Dialog, DialogActions, DialogContent, DialogTitle } from '../ui/dialog';
 import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { isPrimaryModifier } from '../lib/navigation';
@@ -1008,6 +1008,7 @@ function AttachmentEditor({
         }}
       >
         <DialogContent
+          bare
           className="feedback-image-dialog"
           aria-describedby={description}
           data-busy={saving}
@@ -1095,11 +1096,11 @@ function AttachmentEditor({
             >
               {(
                 [
-                  ['move', 'Move', <CursorIcon aria-hidden="true" />],
-                  ['pen', 'Pen', <PencilSimpleIcon aria-hidden="true" />],
-                  ['highlight', 'Highlight', <HighlighterIcon aria-hidden="true" />],
+                  ['move', 'Move', <CursorIcon size="sm" aria-hidden="true" />],
+                  ['pen', 'Pen', <PencilSimpleIcon size="sm" aria-hidden="true" />],
+                  ['highlight', 'Highlight', <HighlighterIcon size="sm" aria-hidden="true" />],
                   ['redact', 'Cover', <StopIcon size="sm" aria-hidden="true" />],
-                  ['comment', 'Comment', <ChatCircleIcon aria-hidden="true" />],
+                  ['comment', 'Comment', <ChatCircleIcon size="sm" aria-hidden="true" />],
                 ] as const
               ).map(([value, label, icon]) => (
                 <Toggle key={value} value={value} render={<Button variant="ghost" />}>
@@ -1145,7 +1146,7 @@ function AttachmentEditor({
               }
               onClick={deleteSelected}
             >
-              <TrashIcon aria-hidden="true" />
+              <TrashIcon size="sm" aria-hidden="true" />
               Delete
             </Button>
             <Button
@@ -1154,7 +1155,7 @@ function AttachmentEditor({
               disabled={locked || !!draft || !!movePreview || panning || !historySize}
               onClick={() => navigateHistory()}
             >
-              <ArrowUUpLeftIcon aria-hidden="true" />
+              <ArrowUUpLeftIcon size="sm" aria-hidden="true" />
               Undo
             </Button>
             <Button
@@ -1163,7 +1164,7 @@ function AttachmentEditor({
               disabled={locked || !!draft || !!movePreview || panning || !futureSize}
               onClick={() => navigateHistory(true)}
             >
-              <ArrowUUpRightIcon aria-hidden="true" />
+              <ArrowUUpRightIcon size="sm" aria-hidden="true" />
               Redo
             </Button>
             <span id={description} className="feedback-image-help">
@@ -1588,7 +1589,7 @@ function AttachmentEditor({
                 }}
                 render={<Button variant="ghost" square />}
               >
-                <HandIcon aria-hidden="true" />
+                <HandIcon size="sm" aria-hidden="true" />
               </Toggle>
               <Button
                 type="button"
@@ -1598,7 +1599,7 @@ function AttachmentEditor({
                 disabled={locked || !!draft || !!movePreview || panning || zoom <= minZoom}
                 onClick={() => changeZoom(zoomValue.current * 0.8)}
               >
-                <MinusIcon aria-hidden="true" />
+                <MinusIcon size="sm" aria-hidden="true" />
               </Button>
               <output aria-label="Zoom level">{Math.round(fitScale * zoom * 100)}%</output>
               <Button
@@ -1609,7 +1610,7 @@ function AttachmentEditor({
                 disabled={locked || !!draft || !!movePreview || panning || zoom >= maxZoom}
                 onClick={() => changeZoom(zoomValue.current * 1.25)}
               >
-                <PlusIcon aria-hidden="true" />
+                <PlusIcon size="sm" aria-hidden="true" />
               </Button>
               <Button
                 type="button"
@@ -1651,7 +1652,7 @@ function AttachmentEditor({
                   ? 'Your comment has unsaved changes.'
                   : 'Your image has unsaved changes.'}
               </p>
-              <div>
+              <DialogActions>
                 <Button type="button" variant="ghost" onClick={() => setDiscard(undefined)}>
                   Keep editing
                 </Button>
@@ -1666,7 +1667,7 @@ function AttachmentEditor({
                 >
                   Discard changes
                 </Button>
-              </div>
+              </DialogActions>
             </DialogContent>
           </AlertDialog>
         </DialogContent>

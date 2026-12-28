@@ -1,5 +1,5 @@
 export const botEmojis = ['🧾', '🔭', '🍳', '🗓️', '✈️', '🏡', '🎓', '💪', '🧩'] as const;
-export const botNames = [
+const botNames = [
   'Scout',
   'Penny',
   'Atlas',

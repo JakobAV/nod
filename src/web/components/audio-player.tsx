@@ -171,7 +171,6 @@ export function AudioControls({
       </Tooltip>
       <Slider.Root
         className="audio-player-track"
-        data-waveform-ready={Boolean(peaks)}
         value={Math.min(current, duration)}
         max={duration || 1}
         step={0.1}

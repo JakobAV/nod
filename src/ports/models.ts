@@ -17,7 +17,6 @@ export type ModelCredential =
       type: 'claude_cli';
       accountId: string;
       email?: string;
-      plan?: string;
       configDir?: string;
       checkedAt?: number;
     }

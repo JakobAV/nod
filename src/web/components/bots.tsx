@@ -343,12 +343,7 @@ export function BotNav({
                           )}
                         </ContextMenu.Trigger>
                       </Tooltip>
-                      <ActionMenuPopup
-                        label={`${bot.name} options`}
-                        className="action-menu-compact"
-                        align="start"
-                        sideOffset={0}
-                      >
+                      <ActionMenuPopup label={`${bot.name} options`} align="start" sideOffset={0}>
                         <ActionMenuItem onClick={() => setEditing(bot)}>Edit nod</ActionMenuItem>
                         <ActionMenuItem destructive onClick={() => setRemoving(bot)}>
                           Remove {bot.name}

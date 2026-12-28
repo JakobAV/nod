@@ -4,10 +4,6 @@
   font-size: var(--font-size-caption);
   line-height: 18px;
 }
-.choice-card-input {
-  gap: 12px;
-  padding-right: 16px;
-}
 .choice-card-input input {
   flex: 1;
   min-width: 0;
@@ -22,9 +18,4 @@
 }
 .choice-card-input input::placeholder {
   color: var(--color-text-placeholder);
-}
-.choice-card-input {
-  align-items: center;
-  padding-block: 10px;
-  font-weight: 400;
 }

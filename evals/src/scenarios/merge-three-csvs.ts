@@ -23,17 +23,14 @@ const merchants: Array<[string, string]> = [
 
 const months = [
   {
-    file: 'july.csv',
     month: 7,
     days: [2, 3, 3, 5, 7, 8, 10, 11, 13, 14, 15, 17, 18, 21, 22, 24, 25, 28, 29, 31],
   },
   {
-    file: 'august.csv',
     month: 8,
     days: [1, 3, 4, 6, 7, 10, 11, 12, 12, 14, 17, 18, 19, 21, 24, 25, 27, 28, 31],
   },
   {
-    file: 'september.csv',
     month: 9,
     days: [1, 2, 4, 5, 7, 8, 9, 11, 14, 15, 16, 18, 21, 22, 23, 25, 26, 28, 29, 30],
   },

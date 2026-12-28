@@ -30,7 +30,6 @@ export interface FixtureFetchOptions {
   hermetic?: boolean;
   blockEgress?: boolean;
   modelHosts?: string[];
-  onEgress?: (target: { transport: 'fetch' | 'https'; host: string; url: string }) => void;
 }
 
 function normalizeHost(host: string) {
@@ -114,11 +113,10 @@ export function routeFixtureHosts(
     ...(options.modelHosts ?? []).map(normalizeHost).filter(Boolean),
   ]);
   const blockEgress = Boolean(options.hermetic && (options.blockEgress ?? true));
-  const checkEgress = (transport: 'fetch' | 'https', url: URL) => {
+  const checkEgress = (url: URL) => {
     if (!options.hermetic) return false;
     const host = url.hostname.toLowerCase();
     if (fixture.has(host) || isIgnoredEgressHost(host, providers)) return false;
-    options.onEgress?.({ transport, host, url: url.href });
     return blockEgress;
   };
   const lookup = dns.promises.lookup;
@@ -134,7 +132,7 @@ export function routeFixtureHosts(
           ? buildHttpsOptionsUrl(first as https.RequestOptions)
           : undefined;
     if (!target || !fixture.has(target.hostname.toLowerCase())) {
-      if (target && checkEgress('https', target))
+      if (target && checkEgress(target))
         return blockedHttpsRequest(target.hostname.toLowerCase(), target.href);
       return (realRequest as (...input: unknown[]) => ReturnType<typeof https.request>)(...args);
     }
@@ -177,14 +175,12 @@ export function routeFixtureHosts(
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : undefined;
     const url = new URL(request?.url ?? String(input));
-    const blockWebSearch = (host: string) => {
-      options.onEgress?.({ transport: 'fetch', host: `${host}/web_search`, url: url.href });
-      return Promise.reject(
+    const blockWebSearch = (host: string) =>
+      Promise.reject(
         new Error(
           `Hermetic eval boundary blocked live web_search request via ${host} (${url.href}).`,
         ),
       );
-    };
     if (options.hermetic && blockEgress) {
       if (isWebSearchProviderRequest(url, init?.body, providers))
         return blockWebSearch(url.hostname.toLowerCase());
@@ -202,7 +198,7 @@ export function routeFixtureHosts(
       }
     }
     if (!fixture.has(url.hostname.toLowerCase())) {
-      if (checkEgress('fetch', url))
+      if (checkEgress(url))
         return Promise.reject(
           new Error(
             `Hermetic eval boundary blocked external egress to ${url.hostname.toLowerCase()} (${url.href}).`,

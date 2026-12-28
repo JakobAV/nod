@@ -1,19 +1,13 @@
 .action-menu-surface {
-  width: 268px;
+  width: max-content;
+  min-width: 120px;
   padding: 6px;
   border-radius: 16px;
-  max-width: min(calc(100vw - 24px), var(--available-width, 100vw));
+  max-width: min(280px, calc(100vw - 24px), var(--available-width, 100vw));
   max-height: min(360px, var(--available-height, calc(100dvh - 24px)));
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-app-region: no-drag;
-}
-.action-menu-surface.select-popup {
-  width: max-content;
-  min-width: var(--anchor-width);
-}
-.action-menu-compact {
-  width: 194px;
 }
 .action-menu-item {
   gap: 8px;
@@ -41,21 +35,13 @@
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-.action-menu-item[aria-checked='true'] {
-  background: var(--fill-selected);
-  color: var(--accent);
-}
-.action-menu-item[aria-checked='true'] > svg {
-  color: var(--accent);
-}
 .action-menu-check {
   display: flex;
   flex: none;
   margin-left: auto;
-  color: var(--accent);
 }
 .action-menu-item[data-destructive] {
-  color: var(--destructive);
+  color: var(--destructive-text);
 }
 .action-menu-item[data-destructive] > svg {
   color: inherit;

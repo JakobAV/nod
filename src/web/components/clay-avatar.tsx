@@ -6,6 +6,7 @@ import {
   type ClayAvatarInstance,
   type ClayAvatarState,
 } from '../lib/clay-avatar';
+import './clay-avatar.css';
 
 export function ClayAvatar({
   config,

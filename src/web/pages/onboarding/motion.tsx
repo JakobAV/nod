@@ -11,40 +11,33 @@ export type RevealStep = { wait?: number; typing?: number };
 
 export function useReveal(
   sequence: readonly RevealStep[],
-  { enabled = true, open = false }: { enabled?: boolean; open?: boolean } = {},
+  { enabled = true }: { enabled?: boolean } = {},
 ) {
   const total = sequence.length;
-  const opening = open && Boolean(sequence[0]?.typing && !sequence[0]?.wait);
   const [state, setState] = useState(() => ({
     revealed: enabled && !prefersReducedMotion() ? 0 : total,
-    typing: enabled && opening && !prefersReducedMotion(),
-    played: false,
+    typing: false,
   }));
-  const [run, setRun] = useState(0);
   const pending = useRef<number[]>([]);
   const signature = sequence.map((step) => `${step.wait ?? 0}:${step.typing ?? 0}`).join();
   useEffect(() => {
-    if (prefersReducedMotion() || (!enabled && !run)) {
-      setState({ revealed: total, typing: false, played: false });
+    if (prefersReducedMotion() || !enabled) {
+      setState({ revealed: total, typing: false });
       return;
     }
-    setState({ revealed: 0, typing: opening, played: true });
+    setState({ revealed: 0, typing: false });
     const timers: number[] = (pending.current = []);
     let at = 0;
     sequence.forEach((step, index) => {
       at += step.wait ?? 0;
       if (step.typing) {
-        timers.push(
-          window.setTimeout(() => setState({ revealed: index, typing: true, played: true }), at),
-        );
+        timers.push(window.setTimeout(() => setState({ revealed: index, typing: true }), at));
         at += step.typing;
       }
-      timers.push(
-        window.setTimeout(() => setState({ revealed: index + 1, typing: false, played: true }), at),
-      );
+      timers.push(window.setTimeout(() => setState({ revealed: index + 1, typing: false }), at));
     });
     return () => timers.forEach(clearTimeout);
-  }, [enabled, run, signature]);
+  }, [enabled, signature]);
   const done = state.revealed >= total;
   const skip = () => {
     pending.current.forEach(clearTimeout);
@@ -64,8 +57,6 @@ export function useReveal(
     revealed: state.revealed,
     typing: state.typing,
     done,
-    played: state.played,
-    replay: () => setRun((value) => value + 1),
     skip,
   };
 }
@@ -90,14 +81,6 @@ function Typing({ on = true }: { on?: boolean }) {
   );
 }
 
-function Grow({ open, children }: { open: boolean; children: ReactNode }) {
-  return (
-    <div className="ob-grow" data-open={open} aria-hidden={!open} inert={!open}>
-      <div>{children}</div>
-    </div>
-  );
-}
-
 function NodFace({ thinking }: { thinking: boolean }) {
   const clay = useClayAvailable();
   if (!clay) return <BrandMark />;
@@ -113,22 +96,18 @@ function NodFace({ thinking }: { thinking: boolean }) {
 
 function NodRow({
   thinking = false,
-  avatar,
   children,
   className,
 }: {
   thinking?: boolean;
-  avatar?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <div className={cn('ob-row', className)}>
-      {avatar ?? (
-        <span className="ob-avatar">
-          <NodFace thinking={thinking} />
-        </span>
-      )}
+      <span className="ob-avatar">
+        <NodFace thinking={thinking} />
+      </span>
       <div className="ob-stack">{children}</div>
     </div>
   );
@@ -138,49 +117,29 @@ export function Messages({
   items,
   revealed = items.length,
   typing = false,
-  avatar,
   className,
-  conversation = false,
 }: {
   items: ReactNode[];
   revealed?: number;
   typing?: boolean;
-  avatar?: ReactNode;
   className?: string;
-  conversation?: boolean;
 }) {
   return (
-    <NodRow
-      thinking={typing}
-      avatar={avatar}
-      className={cn(!conversation && 'ob-intro', className)}
-    >
-      {items.map((item, index) =>
-        conversation ? (
-          <Grow key={index} open={index < revealed}>
+    <NodRow thinking={typing} className={cn('ob-intro', className)}>
+      {items.map((item, index) => (
+        <div key={index} className="ob-message">
+          <div
+            className="ob-message-content"
+            data-show={index < revealed}
+            aria-hidden={index >= revealed}
+            inert={index >= revealed}
+          >
             {item}
-          </Grow>
-        ) : (
-          <div key={index} className="ob-message">
-            <div
-              className="ob-message-content"
-              data-show={index < revealed}
-              aria-hidden={index >= revealed}
-              inert={index >= revealed}
-            >
-              {item}
-            </div>
-            <Typing on={typing && index === revealed} />
           </div>
-        ),
-      )}
-      {conversation ? (
-        <Grow open={typing}>
-          <Typing />
-        </Grow>
-      ) : (
-        typing && !items.length && <Typing />
-      )}
+          <Typing on={typing && index === revealed} />
+        </div>
+      ))}
+      {typing && !items.length && <Typing />}
     </NodRow>
   );
 }
@@ -195,7 +154,6 @@ export function Footer({
   nextLabel = 'Continue',
   nextDisabled = false,
   busy = false,
-  summary,
 }: {
   show?: boolean;
   onBack?(): void;
@@ -206,7 +164,6 @@ export function Footer({
   nextLabel?: ReactNode;
   nextDisabled?: boolean;
   busy?: boolean;
-  summary?: ReactNode;
 }) {
   return (
     <div className="ob-footer">
@@ -216,14 +173,18 @@ export function Footer({
         </Button>
       )}
       <div className="ob-footer-end">
-        {summary && <div className="ob-footer-summary">{summary}</div>}
         {onSkip && (
           <Button variant="ghost" onClick={onSkip} disabled={!show || busy}>
             {skipLabel}
           </Button>
         )}
         {onNext && (
-          <Button className="ob-next" onClick={onNext} disabled={!show || nextDisabled || busy}>
+          <Button
+            variant="brand"
+            className="ob-next"
+            onClick={onNext}
+            disabled={!show || nextDisabled || busy}
+          >
             {nextLabel}
           </Button>
         )}

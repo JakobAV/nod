@@ -68,7 +68,7 @@ export default function MeetNods({ onDone, onCreate }: { onDone(): void; onCreat
   };
   return (
     <Dialog open onOpenChange={(open) => !open && answer('close')}>
-      <DialogContent className="meet-nods">
+      <DialogContent bare className="meet-nods">
         <Parade />
         <div className="meet-nods-body">
           <div className="meet-nods-head">
@@ -92,7 +92,9 @@ export default function MeetNods({ onDone, onCreate }: { onDone(): void; onCreat
             ))}
           </ul>
           <div className="meet-nods-actions" data-size="lg">
-            <Button onClick={() => answer('create')}>Create a new Nod</Button>
+            <Button variant="brand" onClick={() => answer('create')}>
+              Create a new Nod
+            </Button>
             <Button variant="ghost" onClick={() => answer('later')}>
               Maybe later
             </Button>

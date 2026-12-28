@@ -216,7 +216,6 @@ if (process.env.WORKSPACE_CONTAINER) {
       ]);
     }
     await run(wsl, ['--status']);
-    receipt.wslFailure = true;
     console.log('Checking that setup replaces a half-installed computer.');
     const distribution = `nod-${createHash('sha256').update(resolve(profile).toLowerCase()).digest('hex').slice(0, 12)}`;
     const elsewhere = join(installation, 'synthetic-other-drive');
@@ -322,7 +321,6 @@ if (process.env.WORKSPACE_CONTAINER) {
         }),
         new RegExp(`${distribution}\\s+Running`),
       );
-      receipt.halfInstalled = true;
       const saved = JSON.parse(await readFile(join(profile, 'desktop-runtime/state.json'), 'utf8'));
       assert.equal(dirname(saved.computerPath), elsewhere);
       assert.ok((await stat(join(saved.computerPath, 'ext4.vhdx'))).size);
@@ -336,9 +334,7 @@ if (process.env.WORKSPACE_CONTAINER) {
         }),
         new RegExp(otherDistribution),
       );
-      receipt.occupiedLocation = true;
       await assert.rejects(stat(join(profile, 'desktop-runtime/wsl')), { code: 'ENOENT' });
-      receipt.chosenFolder = true;
       await run(
         join(engine, 'windows-runtime/bin/docker.exe'),
         [
@@ -414,7 +410,6 @@ if (process.env.WORKSPACE_CONTAINER) {
         /Windows application and browser verified\./,
       );
       receipt.reopened = true;
-      receipt.reattached = true;
       console.log('Checking that data from an earlier version moves out of the private computer.');
       const docker = (args, env = {}) =>
         run(join(engine, 'windows-runtime/bin/docker.exe'), args, {
@@ -533,7 +528,6 @@ if (process.env.WORKSPACE_CONTAINER) {
       await database.close();
       database = await openDatabase({ dataRoot: profile, resourcesPath: engine });
       assert.equal(database.pendingMove, false);
-      receipt.upgraded = true;
     } finally {
       await run(system('WindowsPowerShell/v1.0/powershell.exe'), [
         '-NoProfile',

@@ -23,7 +23,6 @@ export interface Diagnosis {
   blame: 'agent' | 'scenario' | 'mock' | 'harness';
   turningPoint: string;
   fix: string;
-  confidence: number;
 }
 
 export interface AttemptResult {

@@ -75,3 +75,8 @@ button.task-chip:is(:hover, :focus-visible) {
     transition: none;
   }
 }
+@container (max-width: 520px) {
+  button.task-chip .task-chip-title {
+    display: none;
+  }
+}

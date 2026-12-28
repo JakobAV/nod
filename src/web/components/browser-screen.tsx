@@ -136,7 +136,7 @@ export function BrowserScreen({
               </Button>
             )}
             {capturePaused && (
-              <Button variant="outline" onClick={() => setCaptureAttempt((value) => value + 1)}>
+              <Button variant="secondary" onClick={() => setCaptureAttempt((value) => value + 1)}>
                 Retry view
               </Button>
             )}

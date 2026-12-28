@@ -558,7 +558,3 @@ export function docs(store: FileStore) {
   ];
   return { tools, files };
 }
-
-export function folderNamed(store: { files: StoredFile[] }, name: string) {
-  return store.files.find((file) => file.mimeType === folderType && file.name === name);
-}

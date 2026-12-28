@@ -371,15 +371,13 @@ export function createSettingsStore(path, encryption, platform = process.platfor
         }
         if (input.computerDirectory !== undefined) {
           if (
-            input.computerDirectory !== null &&
-            (typeof input.computerDirectory !== 'string' ||
-              input.computerDirectory.length > 4096 ||
-              !isAbsolute(input.computerDirectory) ||
-              resolve(input.computerDirectory) !== input.computerDirectory)
+            typeof input.computerDirectory !== 'string' ||
+            input.computerDirectory.length > 4096 ||
+            !isAbsolute(input.computerDirectory) ||
+            resolve(input.computerDirectory) !== input.computerDirectory
           )
             throw new Error('Choose a valid private-computer storage folder.');
-          if (input.computerDirectory === null) delete value.computerDirectory;
-          else value.computerDirectory = input.computerDirectory;
+          value.computerDirectory = input.computerDirectory;
         }
         if (input.welcome !== undefined) {
           if (

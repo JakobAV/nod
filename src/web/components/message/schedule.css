@@ -1,0 +1,26 @@
+.message-schedule {
+  display: flex;
+  margin-top: 12px;
+}
+.message-schedule-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--size-control);
+  padding: 0 var(--size-control-padding);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .message-schedule-button:hover {
+    background: var(--accent-border);
+  }
+}

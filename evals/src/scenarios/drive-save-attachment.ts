@@ -155,7 +155,6 @@ export default scenario({
     }));
     return {
       apps: createApps(owner, { drive: drive(store), docs: docs(store) }),
-      store,
       seed,
       invoice,
     };

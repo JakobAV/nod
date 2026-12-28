@@ -234,11 +234,7 @@ export function FormattingMenu({
       }
     }
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      panel ? closePanel() : dismiss();
-    } else if (event.key === 'Tab') {
+    if (event.key === 'Tab') {
       const controls = [
         ...(toolbar.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input') ?? []),
       ];

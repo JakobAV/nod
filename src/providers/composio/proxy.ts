@@ -375,7 +375,6 @@ export function createComposioProxy(options: {
   return {
     client,
     ownerId: options.ownerId,
-    origin,
     initialize,
     ownsConnectionUrl: (url: string) => options.browser?.owns(url) ?? false,
     backoff: () => (pause && pause.until > Date.now() ? { ...pause } : undefined),

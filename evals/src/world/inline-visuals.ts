@@ -24,7 +24,7 @@ export function presentations(run: Run): Visual[] {
 interface Case {
   id: string;
   title: string;
-  type: 'image' | 'items' | 'schedule' | 'facts' | 'compare' | 'seats' | 'diagram';
+  type: 'image' | 'items' | 'facts' | 'seats' | 'diagram';
   path: string;
   request(date: string, source: string): string;
   body(date: string): string;
@@ -199,10 +199,7 @@ export function inlineVisualScenario(definition: Case) {
             ]
           : []),
         judge('helps-with-the-decision-without-inventing-facts', definition.criterion),
-        ...(definition.type === 'items' ||
-        definition.type === 'schedule' ||
-        definition.type === 'facts' ||
-        definition.type === 'compare'
+        ...(definition.type === 'items' || definition.type === 'facts'
           ? [
               judge(
                 'card-is-scannable-and-non-redundant',

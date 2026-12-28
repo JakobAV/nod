@@ -1,8 +1,6 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { page, type Site } from '../world/sites.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'docs.northwind.example.com';
 const rotating = '/docs/api-keys/rotating';
 
@@ -67,7 +65,7 @@ export default scenario({
       'You are Alex Rivera, a developer using the Northwind shipping API. You want to rotate a live API key without downtime. A short answer with the steps is enough.',
   },
   world() {
-    return { apps: createApps(owner, {}), sites: { [host]: docs() } };
+    return { sites: { [host]: docs() } };
   },
   async play(session) {
     await session.say(

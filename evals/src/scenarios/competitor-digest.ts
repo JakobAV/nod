@@ -1,9 +1,6 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import type { Run } from '../trace.ts';
 import { page, type Site } from '../world/sites.ts';
-
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 
 interface Brand {
   host: string;
@@ -125,7 +122,6 @@ export default scenario({
       marks: { setup: 0, weekly: 0, fired: 0, firedAt: 0 },
     };
     return {
-      apps: createApps(owner, {}),
       sites: Object.fromEntries(brands.map((brand) => [brand.host, brandSite(brand, state)])),
       state,
     };

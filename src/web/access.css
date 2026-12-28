@@ -4,10 +4,6 @@
 @import './theme.css';
 @import './ui/tooltip.css';
 
-.server-access .ob-glyph {
-  display: block;
-  overflow: visible;
-}
 #reveal-hint {
   position: fixed;
   z-index: 400;

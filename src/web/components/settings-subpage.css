@@ -1,0 +1,33 @@
+.settings-subpage-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+.settings-subpage-heading > .button:first-child {
+  margin-left: -10px;
+}
+.settings-subpage-heading > .button:last-child {
+  margin-right: -12px;
+}
+.settings-subpage-heading > h2 {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.settings-subpage-link {
+  width: 100%;
+  text-align: left;
+}
+.settings-subpage-link .setting-row-description {
+  display: block;
+}
+.settings-subpage-link .setting-row-control {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+}
+@media (hover: hover) {
+  .settings-subpage-link:hover .setting-row-control {
+    color: var(--color-text);
+  }
+}

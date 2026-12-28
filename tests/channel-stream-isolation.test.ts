@@ -14,7 +14,6 @@ import {
   persistedStreams,
   streamReducer,
   streamsForChat,
-  type StreamAction,
 } from '../src/web/lib/streams.ts';
 import { accessCookie, accessKey } from '../src/server/access.ts';
 
@@ -48,8 +47,6 @@ test(
     bots.registerRoutes(app);
     const controller = new AbortController();
     const wire: Array<Record<string, unknown>> = [];
-    const visible: string[] = [];
-    let streamState = initialStreamState;
     let read: Promise<void> | undefined;
     const waitFor = async (condition: () => boolean | Promise<boolean>) => {
       for (let attempt = 0; attempt < 500; attempt++) {
@@ -125,10 +122,6 @@ test(
             if (!frame.startsWith('data: ')) continue;
             const event = JSON.parse(frame.slice(6)) as Record<string, unknown>;
             wire.push(event);
-            if (event.type === 'delta') {
-              streamState = streamReducer(streamState, event as StreamAction);
-              visible.push(...Object.values(streamState.active).map((stream) => stream.text));
-            }
           }
         }
       })().catch((error) => {

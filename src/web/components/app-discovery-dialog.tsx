@@ -8,7 +8,7 @@ import { connectionUrl } from '../lib/connection-url';
 import { appConnectionAnalytics, takeAppConnectionAnalytics } from '../lib/analytics';
 import { desktopLinksAvailable, desktopRuntimeAvailable, openConnection } from '../lib/desktop';
 import { Button, ButtonLink } from '../ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Field } from '../ui/field';
 import { Input } from '../ui/input';
 import { Loading } from '../ui/loading';
@@ -610,16 +610,20 @@ export function AppDiscoveryDialog({
                   />
                 </Field>
               </details>
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Connecting…' : `Connect ${discovery.name}`}
-              </Button>
+              <DialogActions>
+                <Button type="submit" disabled={saving}>
+                  {saving ? 'Connecting…' : `Connect ${discovery.name}`}
+                </Button>
+              </DialogActions>
             </form>
           ) : oauth ? (
             <form onSubmit={(event) => void authorize(event)} autoComplete="off">
               {registration}
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Opening sign-in…' : `Continue to ${discovery.name}`}
-              </Button>
+              <DialogActions>
+                <Button type="submit" disabled={saving}>
+                  {saving ? 'Opening sign-in…' : `Continue to ${discovery.name}`}
+                </Button>
+              </DialogActions>
             </form>
           ) : (
             <form onSubmit={(event) => void save(event)} autoComplete="off">
@@ -657,18 +661,21 @@ export function AppDiscoveryDialog({
                   </Field>
                 );
               })}
-              <Button
-                type="submit"
-                disabled={
-                  saving || paths.some((path) => path.kind === 'http' && !readCheckUrl(path))
-                }
-              >
-                {saving
-                  ? paths.length > 0 && paths.every((path) => path.kind === 'cli' && !path.testArgv)
-                    ? 'Saving…'
-                    : 'Checking…'
-                  : 'Connect account'}
-              </Button>
+              <DialogActions>
+                <Button
+                  type="submit"
+                  disabled={
+                    saving || paths.some((path) => path.kind === 'http' && !readCheckUrl(path))
+                  }
+                >
+                  {saving
+                    ? paths.length > 0 &&
+                      paths.every((path) => path.kind === 'cli' && !path.testArgv)
+                      ? 'Saving…'
+                      : 'Checking…'
+                    : 'Connect account'}
+                </Button>
+              </DialogActions>
             </form>
           ))}
       </DialogContent>

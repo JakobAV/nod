@@ -70,8 +70,6 @@ import type { WorkspaceCommandRecord } from '../src/shared/execution.ts';
 import { Type } from '@sinclair/typebox';
 import { fakeComputer, fakeWorkspace, fakeExecution } from './runtime-fixtures.ts';
 
-// Pi sessions: credential pause and resume, native tools only via the sandbox.
-
 const sandbox = {
   workspace: {
     path: '/workspace/fixture',
@@ -2690,8 +2688,6 @@ test('Pi sessions use native tools on the sandbox workspace plus Nod tools', asy
   }
 });
 
-// Local Pi sessions: rebase, dangling tool calls, restore.
-
 async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), 'nod-local-pi-'));
   return {
@@ -2797,8 +2793,6 @@ test('real Pi saves its user message and tool call before a side effect and reco
     await f.close();
   }
 });
-
-// Sandbox: native tools never touch the host and receive no host environment.
 
 const timeoutShim = `#!/usr/bin/perl
 my $verbose = $ARGV[0] eq '--verbose' ? shift : '';
@@ -3039,8 +3033,6 @@ test('the owner command stream records exit status and output without known secr
   assert.equal(JSON.stringify(records).includes('synthetic-'), false);
   assert.deepEqual(unredacted, []);
 });
-
-// Runtime: one active turn, stop and shutdown drain.
 
 function context(directory: string): RuntimeContext {
   return {
@@ -8610,7 +8602,7 @@ test('Pi stops failed or aborted summaries without a second request', async (t) 
               return stream;
             }
             stream.push(
-              summarizing && failure !== 'aborted'
+              summarizing
                 ? {
                     type: 'error',
                     reason: 'error',
@@ -8623,21 +8615,15 @@ test('Pi stops failed or aborted summaries without a second request', async (t) 
                           : '413 request_too_large: tokens per minute (TPM): Limit 6000, Requested 12000',
                     },
                   }
-                : summarizing
-                  ? {
-                      type: 'done',
-                      reason: 'length',
-                      message: { ...message, stopReason: 'length' },
-                    }
-                  : {
-                      type: 'error',
-                      reason: 'error',
-                      error: {
-                        ...message,
-                        stopReason: 'error',
-                        errorMessage: 'Context length exceeded: Synthetic request.',
-                      },
+                : {
+                    type: 'error',
+                    reason: 'error',
+                    error: {
+                      ...message,
+                      stopReason: 'error',
+                      errorMessage: 'Context length exceeded: Synthetic request.',
                     },
+                  },
             );
             return stream;
           };
@@ -17344,7 +17330,6 @@ const rl = readline.createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   if (!line.trim()) return;
   const row = JSON.parse(line);
-  if (row.type === 'control_request') { emit({ type: 'control_response', response: { subtype: 'initialize', response: { claude_code_version: '2.1.336', models: [{ value: 'sonnet', resolvedModel: 'claude-sonnet-5-5', displayName: 'Sonnet 5.5' }] } } }); process.exit(0); }
   if (row.type === 'user' && row.shouldQuery === false) { frames.push(row.message); emit({ type: 'result', subtype: 'success', num_turns: 0 }); return; }
   if (row.type === 'assistant') { frames.push(row.message); return; }
   if (row.type === 'user') queried = row.message;
@@ -17650,7 +17635,6 @@ test(
     const credential = await existing.result;
     assert.equal(credential.type, 'claude_cli');
     assert.equal(credential.type === 'claude_cli' && credential.email, 'fixture@example.com');
-    assert.equal(credential.type === 'claude_cli' && credential.plan, 'max');
     const reconnectMarker = join(directory, 'reconnect-marker');
     process.env.FAKE_CLAUDE_MARKER = reconnectMarker;
     const connected = await claudeSignIn({ signal: controller.signal });

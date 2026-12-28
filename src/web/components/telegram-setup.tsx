@@ -26,7 +26,7 @@ export function TelegramLink({
       <div>
         <p>{children}</p>
         <ButtonLink
-          variant="outline"
+          variant="secondary"
           data-telegram-primary
           href={url}
           target="_blank"

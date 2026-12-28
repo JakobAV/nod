@@ -12,7 +12,7 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   min-height: var(--size-control);
   padding: 0 var(--size-control-padding);
   border: 0;
@@ -43,20 +43,10 @@
   cursor: default;
 }
 .tabs-count {
-  min-width: 20px;
-  padding: 0 4px;
-  border-radius: var(--radius-full);
-  background: var(--fill);
   color: var(--color-text-tertiary);
   font-size: var(--font-size-caption);
-  font-weight: 500;
-  line-height: 20px;
-  text-align: center;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-}
-.tabs-tab[data-active] .tabs-count {
-  background: var(--surface-raised);
-  color: var(--accent);
 }
 .tabs-underline {
   align-items: stretch;

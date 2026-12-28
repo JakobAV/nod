@@ -79,7 +79,6 @@
   color: var(--color-text);
   background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
-  cursor: pointer;
   font-size: var(--font-size-caption);
   font-weight: 550;
   transition:
@@ -95,8 +94,8 @@
 }
 .place-pin[aria-pressed='true'] {
   border-color: var(--accent-border);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--brand);
+  color: var(--brand-foreground);
   z-index: 1;
 }
 .place-pin:focus-visible {

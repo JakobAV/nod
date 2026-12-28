@@ -3,11 +3,11 @@ import type { AccountPreferences } from '../../shared/account';
 import type { SpeechVoice } from '../../shared/speech';
 import { useModels } from '../hooks/use-models';
 import { usePageData } from '../hooks/use-page-data';
-import { useVoiceRecorder } from '../hooks/use-voice-recorder';
+import { useVoiceRecorder } from './composer/use-voice-recorder';
 import { api, apiResponse, errorMessage, responseError } from '../lib/api';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { savePreferences } from '../lib/preferences';
-import { SearchPicker } from '../ui/search-picker';
+import Select from '../ui/select';
 import { SettingRow } from '../ui/setting-row';
 import { useSettingsDraft } from './settings-drafts';
 import { VoiceConnections } from './voice-connections';
@@ -20,9 +20,8 @@ import {
   type LocalVoiceStatus,
 } from './voice-picker';
 import { Button } from '../ui/button';
-import { AlertDialog, Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { AlertDialog, Dialog, DialogActions, DialogContent, DialogTitle } from '../ui/dialog';
 import { Notice } from '../ui/notice';
-import { SegmentedControl } from '../ui/segmented-control';
 import './voice-settings.css';
 
 interface SpeechSettings {
@@ -334,11 +333,10 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
       >
         <div className="voice-microphone-control">
           {access ? (
-            <SearchPicker
-              className="voice-microphone-picker"
-              labelledBy={`${id}-microphone`}
+            <Select
+              aria-labelledby={`${id}-microphone`}
               value={recorder.microphoneId}
-              onChange={recorder.selectMicrophone}
+              onValueChange={recorder.selectMicrophone}
               options={[
                 { value: '', label: 'System default' },
                 ...recorder.microphones.map((device, index) => ({
@@ -346,13 +344,12 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
                   label: device.label || `Microphone ${index + 1}`,
                 })),
               ]}
-              noun="microphones"
+              filter="microphones"
             />
           ) : (
             <Button
               type="button"
-              variant="outline"
-              className="voice-access-button"
+              variant="secondary"
               disabled={!recorder.supported || recorder.discovering}
               onClick={() =>
                 permission === 'denied'
@@ -387,7 +384,6 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
               <VoicePicker
                 voices={voices}
                 value={data.speechVoice}
-                defaultVoice={data.defaultVoice}
                 open={pickerOpen}
                 disabled={saving || connectionBusy}
                 labelledBy={`${id}-voice`}
@@ -451,7 +447,7 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
             labelId={`${id}-replies`}
             description="When Nod reads its replies aloud."
           >
-            <SegmentedControl
+            <Select
               aria-labelledby={`${id}-replies`}
               value={pendingReply ?? data.speechReply}
               options={replyOptions}
@@ -530,7 +526,7 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
         <DialogContent>
           <DialogTitle>Discard connection details?</DialogTitle>
           <p className="field-hint">These details haven’t been saved.</p>
-          <div className="dialog-actions">
+          <DialogActions>
             <Button type="button" variant="secondary" onClick={() => setDiscardConnection(false)}>
               Keep editing
             </Button>
@@ -543,7 +539,7 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
             >
               Discard
             </Button>
-          </div>
+          </DialogActions>
         </DialogContent>
       </AlertDialog>
       <Dialog open={permissionHelp} onOpenChange={setPermissionHelp}>
@@ -556,9 +552,9 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
                 : 'Allow microphone access for Nod in your device’s privacy settings.'
               : 'Allow Microphone in this site’s browser permissions, then return here.'}
           </p>
-          <div className="dialog-actions">
+          <DialogActions>
             <Button onClick={() => setPermissionHelp(false)}>Done</Button>
-          </div>
+          </DialogActions>
         </DialogContent>
       </Dialog>
     </section>

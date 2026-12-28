@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { NumberField } from '@base-ui/react/number-field';
-import {
-  ArrowLeftIcon,
-  CaretRightIcon,
-  DownloadSimpleIcon,
-  CircleNotchIcon,
-  PencilSimpleIcon,
-} from '../ui/icons';
+import { CaretRightIcon, DownloadSimpleIcon, CircleNotchIcon, PencilSimpleIcon } from '../ui/icons';
 import {
   becauseText,
   type TrustEntry,
@@ -34,9 +28,17 @@ import {
 } from '../lib/date-format';
 import { SettingRow } from '../ui/setting-row';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../ui/dialog';
+import {
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from '../ui/dialog';
 import { Loading } from '../ui/loading';
 import { Notice } from '../ui/notice';
+import { SubpageHeading } from '../components/settings-subpage';
 import { VaultUse } from '../components/vault-activity';
 import { money } from '../lib/money';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
@@ -245,7 +247,7 @@ function LimitForm({
           </NumberField.Root>
         </div>
         {error && <Notice>{error}</Notice>}
-        <div className="usage-limit-actions">
+        <DialogActions className="usage-limit-actions">
           {optional && saved !== null && (
             <Button type="button" variant="ghost" disabled={busy} onClick={() => void save(null)}>
               Remove limit
@@ -257,7 +259,7 @@ function LimitForm({
           <Button type="submit" disabled={busy}>
             {busy ? 'Saving…' : 'Save'}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </>
   );
@@ -895,19 +897,13 @@ export function Usage({ hidden = false, titleId }: { hidden?: boolean; titleId?:
   return (
     <div ref={page} hidden={hidden}>
       {history ? (
-        <header className="usage-history-heading">
-          <Button
-            type="button"
-            variant="ghost"
-            square
-            aria-label="Back to Usage"
-            onClick={() => navigate('/usage')}
-          >
-            <ArrowLeftIcon aria-hidden="true" />
-          </Button>
-          <h2 ref={title} className="settings-page-title" id={titleId} tabIndex={-1}>
-            Spending history
-          </h2>
+        <SubpageHeading
+          title="Spending history"
+          titleId={titleId}
+          titleRef={title}
+          parent="Usage"
+          parentPath="/usage"
+        >
           <Button
             variant="ghost"
             onClick={() =>
@@ -920,7 +916,7 @@ export function Usage({ hidden = false, titleId }: { hidden?: boolean; titleId?:
             <DownloadSimpleIcon aria-hidden="true" />
             Export
           </Button>
-        </header>
+        </SubpageHeading>
       ) : (
         <h2 className="settings-page-title" id={titleId} tabIndex={-1}>
           Usage

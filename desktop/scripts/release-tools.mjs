@@ -218,7 +218,6 @@ export async function verifyIdentity(configuration) {
   if (configuration.certificateSha256 !== configuration.expectedCertificate)
     throw new Error('The signing certificate does not match its expected public fingerprint.');
   configuration.certificatePem = certificate.toString();
-  return signingMetadata(configuration);
 }
 
 export function signingMetadata(configuration) {
@@ -376,7 +375,6 @@ export async function signRuntimeTools(assets, configuration) {
     ]);
     await verifySignature(file, configuration, { executable: true });
   }
-  return files;
 }
 
 export async function signApplication(application, electronVersion, configuration) {

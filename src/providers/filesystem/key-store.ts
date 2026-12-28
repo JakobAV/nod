@@ -102,7 +102,6 @@ export function createFilesystemKeyStore(options: {
     return read();
   }
   return {
-    id: 'filesystem',
     configured: true,
     getKey() {
       pending ??= load().finally(() => {

@@ -55,7 +55,8 @@ export function LocalFilesSettings() {
       >
         <Switch
           checked={preferences?.localFilesEnabled ?? false}
-          disabled={busy || !preferences}
+          disabled={!preferences}
+          readOnly={busy}
           aria-label="Local file access"
           onCheckedChange={(enabled) => void setEnabled(enabled)}
         />

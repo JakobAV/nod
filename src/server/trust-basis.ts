@@ -81,12 +81,11 @@ export function trustDecision(
     result(answer: unknown): unknown {
       if (!answer || typeof answer !== 'object') return undefined;
       const value = (answer as { trust?: unknown }).trust;
-      const details = 'probability' in answer ? { decision: answer } : {};
-      if (value === 'ask') return { run: false, ...details };
-      if (value === 'read' && read) return { run: true, because: 'read', ...details };
-      if (value === 'rule' && words.userRules) return { run: false, rule: true, ...details };
+      if (value === 'ask') return { run: false };
+      if (value === 'read' && read) return { run: true, because: 'read' };
+      if (value === 'rule' && words.userRules) return { run: false, rule: true };
       const quote = typeof value === 'string' ? sources.get(value) : undefined;
-      return quote ? { run: true, because: quote, source: value, ...details } : undefined;
+      return quote ? { run: true, because: quote, source: value } : undefined;
     },
   };
 }

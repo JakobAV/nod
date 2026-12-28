@@ -1,6 +1,6 @@
 .dialog-content.meet-nods {
   width: min(520px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
+  max-height: calc(var(--dialog-viewport-height) - 32px);
   padding: 0;
   overflow: auto;
   border-radius: 28px;

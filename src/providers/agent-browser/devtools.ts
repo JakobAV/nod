@@ -851,9 +851,6 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
       );
     },
     target: controlTarget,
-    async controls(query: ControlQuery) {
-      return (await controlTarget(query))?.controls ?? [];
-    },
     async submits(query: ControlQuery, enter: boolean) {
       const target = await locate(query, true);
       if (target) return formOf(target, enter);

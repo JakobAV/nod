@@ -1,0 +1,140 @@
+.thinking {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+  padding: 8px 0;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.working-details {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.working-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-chat);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.working-line:not([hidden]) {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 0;
+}
+.working-text .live-line-current {
+  background: linear-gradient(
+    100deg,
+    var(--color-text-tertiary) 20%,
+    var(--color-text) 45%,
+    var(--color-text-tertiary) 70%
+  );
+  background-size: 240% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: working-shine 2.4s linear infinite;
+}
+.working-task {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 28px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.working-task:is(:hover, :focus-visible) .working-task-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.working-task[data-needs] .working-task-title {
+  color: var(--accent);
+}
+.working-avatar {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.working-avatar:has(.working-badge) {
+  margin-right: 6px;
+}
+.working-badge {
+  position: absolute;
+  right: -8px;
+  bottom: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-bg-inverse);
+  box-shadow: 0 0 0 2px var(--surface-base);
+  color: var(--color-text-inverse);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+  cursor: pointer;
+  transition: scale 0.15s ease;
+  animation: working-badge-in 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.working-badge:is(:hover, [aria-expanded='true']) {
+  scale: 1.12;
+}
+.working-badge[data-needs] {
+  background: var(--accent);
+}
+@keyframes working-badge-in {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.working-receipt {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+}
+.thinking[hidden] {
+  display: none;
+}
+@keyframes working-shine {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working-badge {
+    animation: none;
+  }
+  .working-text .live-line-current {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}

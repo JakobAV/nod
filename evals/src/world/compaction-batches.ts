@@ -62,8 +62,3 @@ export function denseBlock(options: {
   }
   return lines.join('\n');
 }
-
-export const compactionCheck = (minimum = 5) => ({
-  id: 'hit-at-least-five-compactions',
-  minimum,
-});

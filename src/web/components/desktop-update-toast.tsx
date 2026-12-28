@@ -81,7 +81,7 @@ export function DesktopUpdateToast() {
             {retrying || status.checking ? 'Please wait…' : 'Try again'}
           </Button>
           <ButtonLink
-            variant="outline"
+            variant="secondary"
             href={DESKTOP_DOWNLOAD_URL}
             target="_blank"
             rel="noreferrer"
@@ -95,7 +95,7 @@ export function DesktopUpdateToast() {
             Download manually
           </ButtonLink>
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={dismissing}
             onClick={() => run('dismiss', () => dismissDesktopUpdate(failure.id))}
           >

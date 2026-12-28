@@ -47,11 +47,6 @@ export async function createFixtureProxy(
   const tls = { key: await readFile(key), cert: certificate };
   const secure = new Set<ReturnType<typeof createHttpsServer>>();
   const sockets = new Set<Socket>();
-  const blocked: FixtureProxyBlocked[] = [];
-  const recordBlocked = (entry: FixtureProxyBlocked) => {
-    blocked.push(entry);
-    onBlocked?.(entry);
-  };
   const track = (socket: Socket) => {
     sockets.add(socket);
     socket.once('close', () => sockets.delete(socket));
@@ -77,7 +72,7 @@ export async function createFixtureProxy(
             target = new URL(request.url).host;
           } catch {}
         }
-        recordBlocked({ method: 'HTTP', target, browser });
+        onBlocked?.({ method: 'HTTP', target, browser });
         return void response.writeHead(403).end();
       }
       const forward = httpRequest(
@@ -100,7 +95,7 @@ export async function createFixtureProxy(
         return;
       }
       if (hermetic) {
-        recordBlocked({ method: 'CONNECT', target: String(request.url || '').trim(), browser });
+        onBlocked?.({ method: 'CONNECT', target: String(request.url || '').trim(), browser });
         return socket.destroy();
       }
       const forward = httpRequest(upstream, {
@@ -144,7 +139,6 @@ export async function createFixtureProxy(
     return ready;
   }
   return {
-    blocked,
     run: (async (command, args, options) => {
       const values = [...args];
       const proxyIndex = values.indexOf('--proxy');

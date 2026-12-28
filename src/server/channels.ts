@@ -763,7 +763,7 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
           ).rows[0];
           if (!row || (current && current.id !== row.thread_id) || !active()) return 'unavailable';
           const option = row.options?.[input.optionIndex];
-          if (!option) return 'unavailable';
+          if (!option || !options.acceptInteraction) return 'unavailable';
           const outcome = await cardInteractions.selectInteraction(client, input.interactionId, [
             option.id,
           ]);
@@ -773,29 +773,16 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
             const channel = conversationChannel(identity);
             const sourceId = `interaction:${input.interactionId}:${option.id}`;
             const messageId = randomUUID();
-            const turnId = options.acceptInteraction
-              ? await options.acceptInteraction(client, {
-                  threadId: row.thread_id,
-                  sourceId,
-                  channel,
-                  messageId,
-                  replyToMessageId: outcome.interaction.messageId,
-                  text,
-                  choiceIds: outcome.selected.map((opt) => opt.id),
-                  stopSignal: stop,
-                })
-              : await options.submit(
-                  text,
-                  sourceId,
-                  client,
-                  channel,
-                  messageId,
-                  undefined,
-                  outcome.interaction.messageId,
-                  undefined,
-                  undefined,
-                  stop,
-                );
+            const turnId = await options.acceptInteraction(client, {
+              threadId: row.thread_id,
+              sourceId,
+              channel,
+              messageId,
+              replyToMessageId: outcome.interaction.messageId,
+              text,
+              choiceIds: outcome.selected.map((opt) => opt.id),
+              stopSignal: stop,
+            });
             await client.query(
               `INSERT INTO channel_inbox(source_id,provider,account_id,sender_id,thread_id,text,received_at,message_id,state,turn_id,owner_id,channel,conversation_thread_id)
                VALUES($1,$2,$3,$4,$5,$6,now(),$7,'submitted',$8,$9,$10,$11) ON CONFLICT(source_id) DO NOTHING`,

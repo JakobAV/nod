@@ -127,7 +127,6 @@ test(
           workspace: fakeWorkspace(),
           integrations: createIntegrationFixture(`http://localhost:${port}`).provider,
           speech: {
-            id: 'fixture',
             configured: false,
             synthesize: async () => ({
               bytes: Buffer.alloc(0),
@@ -135,7 +134,7 @@ test(
               fileName: 'unused.mp3',
             }),
           },
-          keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32, 7) },
+          keyStore: { configured: true, getKey: async () => Buffer.alloc(32, 7) },
           model: { provider: 'anthropic', name: 'claude-opus-5-5', configured: true },
         },
         { channels: false, heartbeat: false },

@@ -323,7 +323,7 @@ export function TaskNeedsYou({
             aria-label={`Reply to ${speaker}`}
             disabled={sending}
           />
-          <Button type="submit" variant="default" disabled={sending || !reply.trim()}>
+          <Button type="submit" disabled={sending || !reply.trim()}>
             {sending ? 'Sending…' : 'Send'}
           </Button>
         </form>

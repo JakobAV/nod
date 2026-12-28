@@ -1,0 +1,65 @@
+.credential-page {
+  min-height: calc(100dvh - var(--desktop-titlebar-height, 0px));
+  background: var(--color-bg-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(24px, 6dvh, 48px) 16px 40px;
+}
+.credential-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-bottom: 24px;
+  font-size: var(--font-size-display);
+  font-weight: 500;
+  letter-spacing: -1px;
+}
+.credential-card {
+  width: min(440px, 100%);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: var(--shadow-composer);
+}
+.credential-page > .credential-card {
+  margin-block: auto;
+}
+.credential-card h1 {
+  font-size: var(--font-size-display);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.credential-embedded .credential-card {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.credential-embedded .credential-card h1 {
+  font-size: var(--font-size-title);
+}
+.credential-embedded .credential-card:focus {
+  outline: none;
+}
+.credential-payment {
+  display: grid;
+  gap: 20px;
+}
+.credential-payment p {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+  line-height: 1.65;
+}
+@media (max-width: 540px) {
+  .credential-page {
+    padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .credential-brand {
+    margin-bottom: 16px;
+  }
+}

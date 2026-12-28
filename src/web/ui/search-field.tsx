@@ -8,12 +8,12 @@ export function SearchField({
   className,
   onClear,
   ...props
-}: ComponentProps<typeof Input> & { onClear?(): void }) {
+}: ComponentProps<typeof Input> & { onClear(): void }) {
   return (
     <div className={cn('search-field', className)}>
       <MagnifyingGlassIcon size="nav" />
       <Input {...props} />
-      {onClear && props.value ? (
+      {props.value && !props.disabled ? (
         <Button
           type="button"
           variant="ghost"
@@ -25,7 +25,7 @@ export function SearchField({
             onClear();
           }}
         >
-          <XIcon />
+          <XIcon size="sm" />
         </Button>
       ) : null}
     </div>

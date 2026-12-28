@@ -68,7 +68,7 @@
   line-height: 1.6;
 }
 .feedback-diagnostics-message[data-role='user'] {
-  border-left-color: var(--primary);
+  border-left-color: var(--brand);
 }
 .feedback-diagnostics-message strong {
   display: block;

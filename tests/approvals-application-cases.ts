@@ -36,7 +36,7 @@ import { transaction } from '../src/server/transaction.ts';
 import { createChannels } from '../src/server/channels.ts';
 import type { AppState, Task } from '../src/shared/contracts.ts';
 import { modelPricingSignature, type WorkUsageResponse } from '../src/shared/models.ts';
-import { mergeMessages } from '../src/web/lib/chat-messages.ts';
+import { mergeMessages } from '../src/web/pages/chat/chat-messages.ts';
 import { ApprovalCard, ApprovalChoiceCard } from '../src/web/components/action-card.tsx';
 
 function syntheticConfirmation(input: Record<string, unknown>) {
@@ -257,7 +257,7 @@ export const approvalCases = inParts(
       database: pool,
       ownerId,
       origin: `http://localhost:${port}`,
-      keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32, 7) },
+      keyStore: { configured: true, getKey: async () => Buffer.alloc(32, 7) },
       backend: createPiModelBackend({
         fetch: async (input) => {
           assert.equal(String(input), 'https://api.openai.com/v1/models');
@@ -844,7 +844,6 @@ export const approvalCases = inParts(
           },
         ],
         speech: {
-          id: 'fixture',
           configured: false,
           synthesize: async () => ({
             bytes: Buffer.alloc(0),
@@ -852,7 +851,7 @@ export const approvalCases = inParts(
             fileName: 'unused.mp3',
           }),
         },
-        keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32, 7) },
+        keyStore: { configured: true, getKey: async () => Buffer.alloc(32, 7) },
         model: { provider: 'fixture', name: 'fixture', configured: true },
         decisions: createDecisionModel({
           resolve: async () =>
@@ -5984,7 +5983,6 @@ export const approvalCases = inParts(
             const grants = await createAppGrantVault(pool, {
               ownerId,
               keyStore: {
-                id: 'fixture',
                 configured: true,
                 getKey: async () => Buffer.alloc(32, 7),
               },

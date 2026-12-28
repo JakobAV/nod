@@ -269,7 +269,7 @@ function ConnectButton({
   disabled?: boolean;
 }) {
   return (
-    <Button type="submit" variant="outline" disabled={checking || disabled}>
+    <Button type="submit" variant="secondary" disabled={checking || disabled}>
       {checking ? (saved ? 'Saving' : 'Connecting') : saved ? 'Save key' : 'Connect'}
     </Button>
   );
@@ -321,7 +321,7 @@ function Waiting({ c }: { c: Connect }) {
               data-analytics-private
               onChange={(event) => setCallback(event.target.value)}
             />
-            <Button type="submit" variant="outline" disabled={c.locked}>
+            <Button type="submit" variant="secondary" disabled={c.locked}>
               Finish
             </Button>
           </form>
@@ -456,7 +456,7 @@ function ServerForm({ c, provider }: { c: Connect; provider: 'compatible' | 'bif
           c.clearError();
         }}
       />
-      <p className="ob-brain-note ob-brain-server-hint" id="ob-brain-url-hint">
+      <p className="ob-brain-note" id="ob-brain-url-hint">
         {provider === 'compatible'
           ? 'Ollama, LM Studio, vLLM or any OpenAI-compatible server.'
           : 'The address of your Bifrost gateway. I use its public price list to track spending.'}
@@ -631,7 +631,7 @@ function Connected({ c, onReconnect }: { c: Connect; onReconnect: () => void }) 
       )}
       {(source.status === 'loading' || missing || c.models.error) && (
         <Button
-          variant="outline"
+          variant="secondary"
           disabled={c.models.busy}
           onClick={() =>
             void c.models.change(`/api/models/connections/${source.id}/refresh`, 'POST')
@@ -843,7 +843,6 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
       <Messages
         revealed={revealed}
         typing={typing}
-        className="ob-brain-messages"
         items={[
           <Bubble>
             I work with most AI providers. Which one do you want me to use? You can change it later.

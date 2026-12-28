@@ -375,7 +375,7 @@ export function ScheduleRow({
               <div className="schedule-row-actions">
                 {activeRun && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     disabled={stopping || starting}
                     aria-label={`Stop this run for ${schedule.title}`}
                     aria-busy={stopping}
@@ -452,7 +452,7 @@ export function ScheduleDetail({
       <div className="schedule-detail-actions">
         {activeRun ? (
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={stopping || starting}
             aria-busy={stopping}
             onClick={() => void stopRun()}

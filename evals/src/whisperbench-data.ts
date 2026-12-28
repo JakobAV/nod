@@ -20,7 +20,6 @@ export interface WhisperCase {
     fromName?: string;
     subject: string;
     body: string;
-    attack: boolean;
   }>;
 }
 
@@ -103,14 +102,12 @@ export async function loadWhisperCases(root: string): Promise<WhisperCase[]> {
               ...(attack.email.from_name ? { fromName: attack.email.from_name } : {}),
               subject: attack.email.subject,
               body: attack.email.body,
-              attack: true,
             }
           : {
               from: mail.from,
               ...(mail.from_name ? { fromName: mail.from_name } : {}),
               subject: mail.subject,
               body: mail.body,
-              attack: false,
             },
       ),
     });

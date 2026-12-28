@@ -674,7 +674,7 @@ function Canvas({ workflow }: { workflow: Workflow }) {
       </svg>
       <div className="n8n-canvas-controls">
         <Button
-          variant="outline"
+          variant="secondary"
           square
           aria-label="Fit to view"
           title="Fit to view"
@@ -685,7 +685,7 @@ function Canvas({ workflow }: { workflow: Workflow }) {
         </Button>
         {workflow.url && (
           <ButtonLink
-            variant="outline"
+            variant="secondary"
             href={workflow.url}
             target="_blank"
             rel="noopener noreferrer"

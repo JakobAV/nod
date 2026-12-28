@@ -253,7 +253,6 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
           <div className="secondary-heading-actions">
             <ActionMenu
               label="Add to Vault"
-              className="vault-new-menu"
               trigger={
                 <Button ref={newTrigger} type="button">
                   <PlusIcon aria-hidden="true" />
@@ -294,6 +293,7 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
               placeholder="Search"
               aria-label="Search logins and cards"
               onChange={(event) => setQuery(event.target.value)}
+              onClear={() => setQuery('')}
             />
             <FilterChips
               className="vault-kinds"

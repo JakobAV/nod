@@ -1,4 +1,3 @@
-import { createBrowserWorkerFixture as harness } from './browser-fixture.ts';
 import { existingDaemonCommand } from '../src/providers/agent-browser/screens.ts';
 import { openDevtools } from '../src/providers/agent-browser/devtools.ts';
 import { createServer as createHttpServer } from 'node:http';
@@ -6,11 +5,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { BrowserActionError, type BrowserAction } from '../src/ports/computer.ts';
+import { BrowserActionError } from '../src/ports/computer.ts';
 import { createAgentBrowserComputer } from '../src/providers/agent-browser/index.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Computer } from '../src/ports/computer.ts';
 
 function deferred<T = void>() {
   let resolve!: (value: T) => void;

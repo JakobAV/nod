@@ -294,7 +294,6 @@ export default scenario({
         drive: drive(store),
         docs: docs(store),
       }),
-      store,
       seed,
       wanted,
       last,

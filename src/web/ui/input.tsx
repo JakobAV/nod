@@ -7,12 +7,18 @@ import { PasswordInput } from './password-input';
 export function Input({
   className,
   size,
+  variant,
   ...props
-}: Omit<ComponentProps<'input'>, 'size'> & { size?: Size }) {
+}: Omit<ComponentProps<'input'>, 'size'> & { size?: Size; variant?: 'ghost' }) {
   return props.type === 'password' ? (
     <PasswordInput {...props} size={size} className={className} />
   ) : (
-    <InputPrimitive {...props} data-size={size} className={cn('input', className)} />
+    <InputPrimitive
+      {...props}
+      data-size={size}
+      data-variant={variant}
+      className={cn('input', className)}
+    />
   );
 }
 

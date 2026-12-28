@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { LinkIcon } from '../ui/icons';
 import { api, errorMessage } from '../lib/api';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Field } from '../ui/field';
 import { Input } from '../ui/input';
 import { Notice } from '../ui/notice';
@@ -63,15 +62,8 @@ export function ManualMcpDialog({
         aria-busy={saving}
         finalFocus={() => (continuing.current ? false : (returnFocus() ?? false))}
       >
-        <div className="app-discovery-heading">
-          <span className="app-discovery-logo">
-            <LinkIcon size="lg" aria-hidden="true" />
-          </span>
-          <div>
-            <DialogTitle>Connect an MCP server</DialogTitle>
-            <DialogDescription>Add a server to use its tools in Nod.</DialogDescription>
-          </div>
-        </div>
+        <DialogTitle>Connect an MCP server</DialogTitle>
+        <DialogDescription>Add a server to use its tools in Nod.</DialogDescription>
         <form onSubmit={(event) => void submit(event)} autoComplete="off">
           <Field label="Name">
             <Input
@@ -102,9 +94,11 @@ export function ManualMcpDialog({
             />
           </Field>
           {error && <Notice>{error}</Notice>}
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Checking server…' : 'Continue'}
-          </Button>
+          <DialogActions>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Checking server…' : 'Continue'}
+            </Button>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>

@@ -1,0 +1,59 @@
+.message-text .setup-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  margin: 10px 0 0;
+}
+.setup-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  color: var(--accent);
+  background: var(--surface-raised);
+  font-family: inherit;
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms;
+}
+.setup-link:hover {
+  background: var(--accent-soft);
+}
+.setup-link:focus-visible {
+  outline-offset: 2px;
+}
+.message-text .setup-group :is(svg, img) {
+  flex: none;
+  margin: 0;
+  border-radius: 0;
+}
+.setup-app-card {
+  display: flex;
+  align-items: center;
+  width: min(100%, 500px);
+  max-width: 100%;
+  padding: 12px 14px;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+}
+.setup-app-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setup-app-action {
+  flex: none;
+}

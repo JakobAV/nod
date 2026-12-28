@@ -8,14 +8,12 @@
   flex: none;
   width: 148px;
   height: 104px;
-  min-width: 0;
 }
 .feedback-thumbnail {
   position: relative;
   display: block;
   width: 100%;
   height: 100%;
-  padding: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 9px;
@@ -23,7 +21,6 @@
   cursor: zoom-in;
 }
 .feedback-thumbnail img {
-  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -59,7 +56,6 @@
   color: var(--color-text-tertiary);
 }
 .feedback-document {
-  box-sizing: border-box;
   display: grid;
   align-content: center;
   justify-items: start;
@@ -108,7 +104,6 @@
   padding: 20px 24px 14px;
 }
 .feedback-image-heading h2 {
-  margin: 0;
   padding-right: 32px;
   font-size: var(--font-size-title);
   font-weight: 500;
@@ -184,8 +179,6 @@
   position: relative;
   width: 100%;
   height: 100%;
-  min-width: 0;
-  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
@@ -197,10 +190,6 @@
 }
 .feedback-image-area canvas {
   position: absolute;
-  display: block;
-  flex: none;
-  max-width: none;
-  max-height: none;
   touch-action: none;
   user-select: none;
   cursor: crosshair;
@@ -244,11 +233,8 @@
   position: absolute;
   width: 24px;
   height: 24px;
-  padding: 0;
   transform: translate(-50%, -50%);
-  border: 0;
   border-radius: 50%;
-  background: transparent;
   touch-action: none;
   pointer-events: auto;
 }
@@ -274,9 +260,7 @@
 }
 .feedback-image-note {
   position: absolute;
-  padding: 0;
   border: 1px solid transparent;
-  background: transparent;
   touch-action: none;
   user-select: none;
   cursor: text;
@@ -291,9 +275,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  box-sizing: border-box;
-  width: min(288px, 100%);
-  max-height: 100%;
   padding: 12px;
   overflow: auto;
   border: 1px solid var(--border);
@@ -307,7 +288,6 @@
   font-weight: 500;
 }
 .feedback-comment-editor textarea {
-  box-sizing: border-box;
   flex: none;
   width: 100%;
   min-height: 80px;
@@ -317,12 +297,10 @@
   border-radius: 6px;
   background: var(--color-bg-subtle);
   color: var(--color-text);
-  font: inherit;
   font-size: var(--font-size-body);
   line-height: 1.5;
 }
 .feedback-comment-editor > p {
-  margin: 0;
   color: var(--error);
   font-size: var(--font-size-caption);
   line-height: 1.4;
@@ -376,20 +354,8 @@
 .feedback-image-discard {
   width: min(380px, calc(100vw - 32px));
 }
-.feedback-image-discard h2 {
-  margin: 0;
+.feedback-image-discard > h2 {
   padding-right: 24px;
-  font-size: var(--font-size-title);
-}
-.feedback-image-discard p {
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-body);
-}
-.feedback-image-discard > div {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 @media (hover: none) {
   .feedback-thumbnail-edit {

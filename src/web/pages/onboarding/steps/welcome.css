@@ -52,9 +52,6 @@
   .ob-welcome {
     padding: 16px 24px 24px;
   }
-  .ob-welcome-content {
-    gap: 28px;
-  }
   .ob-welcome-wordmark {
     gap: 12px;
     letter-spacing: -1.5px;
@@ -111,12 +108,6 @@
   from {
     opacity: 0;
     transform: translateY(8px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ob-welcome-point {
-    animation: none;
   }
 }
 

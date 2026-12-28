@@ -2,19 +2,16 @@
 .account-region + .notice + .account-region {
   margin-top: 36px;
 }
-.account-region:not(:has(> h3, > .settings-subheading))
-  + .account-region:not(:has(> h3, > .settings-subheading)) {
+.account-region:not(:has(> h3)) + .account-region:not(:has(> h3)) {
   margin-top: 0;
   border-top: 1px solid var(--border);
 }
-.account-region > h3,
-.settings-subheading {
+.account-region > h3 {
   margin: 0 0 4px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
-.account-region > h3,
-.settings-subheading > h3 {
+.account-region > h3 {
   font-size: var(--font-size-heading);
   font-weight: 550;
   line-height: 1.5;

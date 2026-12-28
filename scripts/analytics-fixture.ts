@@ -355,8 +355,7 @@ const server = createServer(async (request, response) => {
     if (typeof body.usageData === 'boolean') usageData = body.usageData;
     if (typeof body.traces === 'boolean') traces = body.traces;
     json(session());
-  } else if (url.pathname === '/api/account/prepare') json({ ok: true });
-  else if (url.pathname === '/api/account/model-setup' && request.method === 'POST') {
+  } else if (url.pathname === '/api/account/model-setup' && request.method === 'POST') {
     modelSetupChecks++;
     json({ ok: true });
   } else if (url.pathname === '/api/onboarding/profile' && request.method === 'POST') {
@@ -446,14 +445,9 @@ const server = createServer(async (request, response) => {
     });
   else if (
     request.method === 'GET' &&
-    [
-      '/api/apps',
-      '/api/apps/catalog',
-      '/api/vault',
-      '/api/vault/sessions',
-      '/api/tasks',
-      '/api/schedules',
-    ].includes(url.pathname)
+    ['/api/apps', '/api/apps/catalog', '/api/vault', '/api/tasks', '/api/schedules'].includes(
+      url.pathname,
+    )
   )
     json([]);
   else {

@@ -1,4 +1,4 @@
-import { check, judge, scenario } from '../scenario.ts';
+import { check, scenario } from '../scenario.ts';
 import {
   fernhillHost as host,
   fernhillPlanted,

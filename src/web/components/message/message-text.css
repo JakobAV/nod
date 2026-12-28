@@ -1,0 +1,91 @@
+.message-task-checkbox {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.message-text .setup-phrase {
+  font-weight: 500;
+}
+.message-copy-block {
+  position: relative;
+}
+.copy-block {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px;
+  border: 0;
+  color: var(--color-text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+.message .message-text {
+  font-size: var(--font-size-chat);
+  line-height: 1.5;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+}
+.message .message-text p {
+  margin: 0 0 10px;
+}
+.message .message-text > :first-child {
+  margin-top: 0;
+}
+.message .message-text > :last-child {
+  margin-bottom: 0;
+}
+.message .message-text :is(ul, ol) {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+}
+.message .message-text li {
+  margin: 0;
+  padding-left: 0;
+}
+.message .message-text li + li {
+  margin-top: 4px;
+}
+.message .message-text li > :is(ul, ol) {
+  margin: 4px 0 0;
+}
+.message .message-text li::marker {
+  color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.message .message-text table {
+  overflow-wrap: normal;
+}
+.message .message-text strong {
+  font-weight: 600;
+}
+.message .message-text :is(h1, h2, h3, h4) {
+  margin: 12px 0 4px;
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+}
+.message .message-text blockquote {
+  margin: 8px 0;
+  padding-left: 8px;
+  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
+  color: var(--color-text-secondary);
+}
+.message .message-text pre {
+  margin: 8px 0;
+  border-color: color-mix(in srgb, currentColor 14%, transparent);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.message .message-text :where(code) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.message .message-text pre code {
+  background: none;
+}
+.message .message-text hr {
+  margin: 8px 0;
+  border-top-color: color-mix(in srgb, currentColor 18%, transparent);
+}
+.message-user .message-text blockquote {
+  border-left-color: color-mix(in srgb, currentColor 40%, transparent);
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}

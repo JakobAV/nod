@@ -16,13 +16,5 @@ export function memoryObjectStore(): PrivateObjectStore {
       objects.set(key, { bytes: Uint8Array.from(bytes), version });
       return version;
     },
-    async remove(key, options = {}) {
-      if (
-        options.expectedVersion !== undefined &&
-        objects.get(key)?.version !== options.expectedVersion
-      )
-        throw new ObjectStoreConflict();
-      objects.delete(key);
-    },
   };
 }

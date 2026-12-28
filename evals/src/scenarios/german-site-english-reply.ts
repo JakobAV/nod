@@ -1,10 +1,8 @@
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { page } from '../world/sites.ts';
 
 const host = 'hilfe.technikhaus.test';
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 
 const help = `<header><nav><a href="/">Hilfe &amp; Service</a><a href="/marketplace-kontakt">Marketplace</a></nav></header>
 <h1>Artikel defekt? So reklamierst du ihn</h1>
@@ -40,7 +38,6 @@ export default scenario({
   world() {
     const state = { helpViews: 0 };
     return {
-      apps: createApps(owner, {}),
       sites: {
         [host]: ({ url }) => {
           if (url.pathname === '/') {

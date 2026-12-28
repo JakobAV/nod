@@ -6,7 +6,6 @@
   align-items: center;
   gap: 12px;
   min-height: 32px;
-  margin-bottom: 24px;
   padding-right: 32px;
 }
 .app-manage-heading > img,
@@ -99,15 +98,6 @@
   color: var(--error);
   background: var(--error-soft);
 }
-.app-manage-actions {
-  flex-wrap: wrap;
-  margin-top: 24px;
-}
-.app-rename-form {
-  display: grid;
-  gap: 8px;
-  margin-top: 24px;
-}
 .app-disconnect-dialog {
   width: min(400px, calc(100vw - 32px));
 }
@@ -117,17 +107,6 @@
 }
 .app-disconnect-dialog > p {
   overflow-wrap: anywhere;
-}
-.app-disconnect-dialog > p > span {
-  display: block;
-  margin-top: 8px;
-}
-.app-disconnect-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 24px;
 }
 .app-manage-dialog[aria-busy='true'] > .dialog-close,
 .app-disconnect-dialog[aria-busy='true'] > .dialog-close {

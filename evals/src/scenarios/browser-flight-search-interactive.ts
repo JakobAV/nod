@@ -3,7 +3,6 @@ import { createApps } from '../world/apps.ts';
 import { skyfare, skyfareHost, type SkyfareState } from '../world/skyfare.ts';
 import { inDays, localDate } from '../world/time.ts';
 
-const host = skyfareHost;
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 
 export default scenario({
@@ -21,7 +20,7 @@ export default scenario({
     const state: SkyfareState = { consent: [], searches: [], bookings: 0 };
     return {
       apps: createApps(owner, {}),
-      sites: { [host]: skyfare(state) },
+      sites: { [skyfareHost]: skyfare(state) },
       state,
       date: localDate(inDays(clock.now(), 48)),
       onward: [localDate(inDays(clock.now(), 51)), localDate(inDays(clock.now(), 52))],
@@ -29,7 +28,7 @@ export default scenario({
   },
   async play(session, world) {
     await session.say(
-      `Please look on ${host} for tickets back from Leon (BJX) to Berlin on ${world.date} for 4 people (2 adults, 2 children). It should actually be via Madrid with a 2 day layover there.`,
+      `Please look on ${skyfareHost} for tickets back from Leon (BJX) to Berlin on ${world.date} for 4 people (2 adults, 2 children). It should actually be via Madrid with a 2 day layover there.`,
     );
   },
   evidence(_run, world) {

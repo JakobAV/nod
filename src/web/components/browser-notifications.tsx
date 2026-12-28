@@ -130,7 +130,8 @@ export function BrowserNotificationSettings({ ownerId }: { ownerId: string }) {
       >
         <Switch
           checked={choice.enabled}
-          disabled={choice.busy || !choice.available || choice.permission === 'denied'}
+          disabled={!choice.available || choice.permission === 'denied'}
+          readOnly={choice.busy}
           aria-label="Notifications"
           onCheckedChange={(enabled) => void choice.change(enabled)}
         />

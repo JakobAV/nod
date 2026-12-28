@@ -583,8 +583,8 @@ async function serve() {
       }),
       integrations: integration.provider,
       scheduledReadRetryDelayMs: () => 50,
-      speech: { id: 'disabled', configured: false, synthesize: unavailable },
-      keyStore: { id: 'scripted', configured: true, getKey: async () => key },
+      speech: { configured: false, synthesize: unavailable },
+      keyStore: { configured: true, getKey: async () => key },
       model: { provider: 'openai', name: 'scripted', configured: true },
       ...(process.env.NOD_E2E_CHECKER === '1' ? { onboardingCurator: checker } : {}),
       ...(process.env.NOD_E2E_MEMORY === '1' ? { memoryCurator: memory } : {}),
@@ -776,7 +776,6 @@ export async function startNod(
       await boot();
     },
     close,
-    directory,
     async violations(expected: { failed?: number } = {}) {
       const problems: string[] = [];
       const stuck = await query<{ id: string; status: string }>(

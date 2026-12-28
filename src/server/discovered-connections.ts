@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { bundledApps, appAccessPath, type BundledApp } from './app-catalog.ts';
-import { appRequestUrl, appRequestHeaders } from './app-requests.ts';
+import { appRequestUrl, appRequestHeaders as headers } from './app-requests.ts';
 import { appEnvironmentNameSchema, appDefinitionSchema } from '../shared/app-definitions.ts';
 import { httpsDomain } from '../shared/managed-callback.ts';
 import { appAccessSchema } from './app-access.ts';
@@ -109,13 +109,6 @@ export class DiscoveredConnectionError extends Error {
 
 function error(message: string, statusCode = 400) {
   return new DiscoveredConnectionError(message, statusCode);
-}
-
-function headers(
-  path: Extract<AccessPath, { kind: 'http' | 'mcp' }>,
-  token: string,
-): Record<string, string> {
-  return appRequestHeaders(path, token);
 }
 
 function credentialVariants(token: string) {

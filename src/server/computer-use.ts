@@ -1041,6 +1041,18 @@ export function createComputerUse(
 
   function registerRoutes(app: FastifyInstance) {
     app.get('/api/computer-use', status);
+    app.get('/api/computer-use/kept-out-names', async () => {
+      const names: Record<string, string> = {};
+      if (!desktop) return { names };
+      const signal = AbortSignal.timeout(5_000);
+      for (const bundle of (await settings()).keptOut) {
+        const found = await desktop
+          .request({ op: 'locate', bundle }, signal)
+          .catch(() => undefined);
+        if (typeof found?.name === 'string') names[bundle] = found.name;
+      }
+      return { names };
+    });
     app.patch('/api/computer-use', async (request, reply) => {
       if (!desktop) return reply.code(503).send({ error: unavailable().message });
       const input = z.object({ enabled: z.boolean() }).strict().safeParse(request.body);
@@ -1095,5 +1107,3 @@ export function createComputerUse(
     registerRoutes,
   };
 }
-
-export type ComputerUse = ReturnType<typeof createComputerUse>;

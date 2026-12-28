@@ -14,8 +14,8 @@
   padding-inline: 36px;
   border-radius: var(--radius-full);
 }
-.search-field:has(> .button) > input[type='search']::-webkit-search-cancel-button,
-.search-field:has(> .button) > input[type='search']::-webkit-search-decoration {
+.search-field > input::-webkit-search-cancel-button,
+.search-field > input::-webkit-search-decoration {
   -webkit-appearance: none;
 }
 .search-field > .button {

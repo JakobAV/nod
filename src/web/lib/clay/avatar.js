@@ -1,7 +1,6 @@
-import { Rig, STATES, restPose, ticker } from './rig.js';
-import { CHARACTERS, NOD_CHARACTER } from './catalog.js';
+import { Rig, restPose, ticker } from './rig.js';
+import { CHARACTERS } from './catalog.js';
 
-export { STATES, NOD_CHARACTER };
 export { FINISHES, finish, setFinish, onFinish } from './finish.js';
 
 const FAILED_KEY = 'nod.paper.failed.1';
@@ -214,12 +213,6 @@ export function createAvatar(host, config, opts = {}) {
       rest(true);
       if (!hovered) rig.steady(true);
       settle();
-    },
-    replay() {
-      rig.setState(rig.state);
-    },
-    still(pose) {
-      renderer.render(pose, 0);
     },
     poke() {
       rig.poke();

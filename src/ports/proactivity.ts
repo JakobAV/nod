@@ -6,7 +6,6 @@ export interface ObservationSource {
   readable: boolean;
   pollIntervalMs?: number;
   changeToken?: string;
-  mode?: 'prepare' | 'classic';
   tools?: boolean;
 }
 

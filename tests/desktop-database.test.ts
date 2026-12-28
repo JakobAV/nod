@@ -19,7 +19,6 @@ const { moveDatabase, openDatabase } = (await import(
     source: string;
     target: string;
     schema(section: string): Promise<string>;
-    signal?: AbortSignal;
     space?(bytes: number): Promise<void>;
   }): Promise<void>;
   openDatabase(options: { dataRoot: string; resourcesPath: string }): Promise<HostDatabase>;

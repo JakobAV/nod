@@ -8,7 +8,7 @@ import { useSettingsDraft } from './settings-drafts';
 import { navigate } from '../lib/navigation';
 import type { ModelConnection } from '../../shared/models';
 import { Button } from '../ui/button';
-import { AlertDialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { AlertDialog, DialogActions, DialogContent, DialogTitle } from '../ui/dialog';
 import { Field } from '../ui/field';
 import { Input } from '../ui/input';
 import { Notice } from '../ui/notice';
@@ -197,7 +197,7 @@ export function VoiceConnections({
                 )}
                 <Button
                   type="button"
-                  variant={provider === 'openrouter' ? 'ghost' : 'outline'}
+                  variant={provider === 'openrouter' ? 'ghost' : 'secondary'}
                   disabled={disabled || busy || Boolean(key.trim())}
                   onClick={() => addKey(provider)}
                 >
@@ -240,7 +240,7 @@ export function VoiceConnections({
                           connection.status === 'reconnect' && (
                             <Button
                               type="button"
-                              variant="outline"
+                              variant="secondary"
                               disabled={disabled || busy || Boolean(key.trim())}
                               onClick={() => void flow.connect('openrouter', connection.id)}
                             >
@@ -345,7 +345,7 @@ export function VoiceConnections({
                 <div className="voice-connect-actions">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     disabled={disabled || flow.pending || models.busy}
                     onClick={flow.reopen}
                   >
@@ -429,7 +429,7 @@ export function VoiceConnections({
             Voices and models using this connection will need another account.
           </p>
           {models.error && <Notice>{models.error}</Notice>}
-          <div className="dialog-actions">
+          <DialogActions>
             <Button
               type="button"
               variant="ghost"
@@ -456,7 +456,7 @@ export function VoiceConnections({
             >
               Disconnect
             </Button>
-          </div>
+          </DialogActions>
         </DialogContent>
       </AlertDialog>
     </div>

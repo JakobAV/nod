@@ -39,6 +39,10 @@ Messages and schedule fires become turns in PostgreSQL with a `thread-drain` job
 
 The web client reads saved chat state after a server update. A new update during a read queues one more read. It does not cancel the active read, so frequent updates cannot keep saved replies or approval cards from appearing. A read stops after 15 seconds and shows a timeout error. A queued read can then run. A conversation reset or account change still blocks old replies.
 
+When the window regains focus, components that use the same page data share one request. If a read is already in progress, they wait for it. After 15 seconds, Nod cancels a stalled read, reports the timeout and runs any queued refresh.
+
+When you return to a bot chat, Nod shows the last messages it loaded while it checks for newer ones. Leaving the chat cancels the pending read. Resetting the conversation or changing accounts clears the saved view.
+
 ## Main ideas
 
 <CardGrid>

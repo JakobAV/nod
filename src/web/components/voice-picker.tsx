@@ -93,7 +93,6 @@ export function VoiceSample({
 export function VoicePicker({
   voices,
   value,
-  defaultVoice,
   open,
   disabled,
   labelledBy,
@@ -116,7 +115,6 @@ export function VoicePicker({
 }: {
   voices: readonly SpeechVoice[];
   value: string | null;
-  defaultVoice?: string;
   open: boolean;
   disabled: boolean;
   labelledBy: string;
@@ -140,7 +138,7 @@ export function VoicePicker({
   const [query, setQuery] = useState('');
   const id = useId();
   const search = useRef<HTMLInputElement>(null);
-  const selected = voices.find((voice) => voice.id === (value ?? defaultVoice));
+  const selected = voices.find((voice) => voice.id === value);
   const words = query.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim().split(/\s+/);
   const matchesText = (text: string) =>
     words.every((word) =>
@@ -177,7 +175,7 @@ export function VoicePicker({
         render={
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             className="voice-picker-trigger"
             focusableWhenDisabled
           />
@@ -213,6 +211,7 @@ export function VoicePicker({
       <ActionMenuPopup role="dialog" label="Choose voice" className="voice-choice-menu">
         <SearchField
           ref={search}
+          variant="ghost"
           aria-label="Search voices"
           placeholder="Search voices or languages"
           value={query}

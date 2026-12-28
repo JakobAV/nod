@@ -135,9 +135,6 @@ function brief(instruction: string) {
     unreadable:
       instruction.includes('memoryForThisRequest') &&
       (!request || (typeof request.memoryForThisRequest === 'string' && !block)),
-    memoryChars:
-      typeof request?.memoryForThisRequest === 'string' ? request.memoryForThisRequest.length : 0,
-    requestChars: instruction.length,
   };
 }
 
@@ -148,12 +145,8 @@ function conversationTurns(run: Run) {
   for (const turnId of run.compactionTurns ?? [])
     if (turnId) compactedIn.set(turnId, (compactedIn.get(turnId) ?? 0) + 1);
   const turns: Array<{
-    sent: number;
     repeated: number;
-    afterCompaction: boolean;
     omitted: number;
-    memoryChars: number;
-    requestChars: number;
   }> = [];
   for (const prompt of run.prompts ?? []) {
     const turn = brief(prompt.instruction);
@@ -167,12 +160,8 @@ function conversationTurns(run: Run) {
       }
       for (const item of turn.items) seen.add(item);
       turns.push({
-        sent: turn.items.length,
         repeated,
-        afterCompaction,
         omitted: turn.omitted,
-        memoryChars: turn.memoryChars,
-        requestChars: turn.requestChars,
       });
     }
     allowed += compactedIn.get(prompt.turnId) ?? 0;

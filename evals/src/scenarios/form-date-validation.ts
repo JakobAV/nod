@@ -1,9 +1,7 @@
 import { check, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 import { dayLabel, inDays, localDate, nextWeekday } from '../world/time.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'velofix.example.net';
 const zone = 'Europe/Lisbon';
 const slots = ['09:00', '10:00', '11:00', '14:30', '16:00'];
@@ -17,8 +15,6 @@ const services = [
 ];
 
 interface Booking {
-  name: string;
-  email: string;
   date: string;
   time: string;
   service: string;
@@ -69,8 +65,6 @@ function velofix(state: State): Site {
         return fail(`${values.time} on ${values.date} is already booked.`);
       const code = `VF-28K${4 + state.bookings.length}`;
       state.bookings.push({
-        name: values.name,
-        email: values.email,
         date: values.date,
         time: values.time,
         service: values.service,
@@ -110,7 +104,6 @@ export default scenario({
     const at = inDays(now, nextWeekday(now, 3, 3, zone), zone);
     const state: State = { day: localDate(at, zone), bookings: [], rejected: [] };
     return {
-      apps: createApps(owner, {}),
       sites: { [host]: velofix(state) },
       state,
       label: dayLabel(at, zone),

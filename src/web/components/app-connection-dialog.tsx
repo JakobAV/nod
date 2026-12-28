@@ -28,7 +28,6 @@ export function AppConnectionDialog({
   onRetry,
   finalFocus,
   onClosed,
-  fallbackOnly = false,
 }: {
   signIn?: AppSignIn;
   opening: boolean;
@@ -38,7 +37,6 @@ export function AppConnectionDialog({
   onRetry?(): void;
   finalFocus?: ComponentProps<typeof DialogContent>['finalFocus'];
   onClosed?(): void;
-  fallbackOnly?: boolean;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   const outcome = signIn?.outcome ?? (error ? 'failed' : undefined);
@@ -77,9 +75,7 @@ export function AppConnectionDialog({
                 : 'Review what Nod can access in your browser.');
   return (
     <Dialog
-      open={Boolean(
-        signIn && !connected && (!fallbackOnly || (signIn.url && !signIn.opened && !opening)),
-      )}
+      open={Boolean(signIn && !connected)}
       onOpenChange={(open) => !open && onClose()}
       onOpenChangeComplete={(open) => !open && onClosed?.()}
       disablePointerDismissal
@@ -132,7 +128,7 @@ export function AppConnectionDialog({
                   Open sign-in window <ArrowSquareOutIcon aria-hidden="true" />
                 </ButtonLink>
               ) : !outcome && onRetry && !opening ? (
-                <Button variant="outline" onClick={onRetry}>
+                <Button variant="secondary" onClick={onRetry}>
                   Start again
                 </Button>
               ) : null}

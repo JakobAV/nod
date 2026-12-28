@@ -7,7 +7,6 @@
   justify-content: stretch;
   gap: 12px;
   margin: 24px 0 32px;
-  overflow-wrap: anywhere;
 }
 .prepared-work-time {
   color: var(--color-text-tertiary);

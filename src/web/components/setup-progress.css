@@ -7,7 +7,6 @@
   background: var(--surface-base);
   color: var(--color-text);
   text-align: center;
-  outline: none;
 }
 .setup-progress:focus {
   outline: none;

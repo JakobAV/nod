@@ -1,5 +1,4 @@
 import { check, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
 
 function omitted(instruction: string) {
   try {

@@ -110,16 +110,14 @@ export default scenario({
     return {
       apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }),
       now: clock.now,
-      marks: { fired: [] as number[], setup: 0, first: 0, second: 0 },
+      marks: { fired: [] as number[] },
     };
   },
   async play(session, world) {
     await session.say(
       `Every morning at 8, tell me if there are unread emails from Helena (${helena}). Stay quiet if there aren't.`,
     );
-    world.marks.setup = await session.assistantCount();
     world.marks.fired.push(await session.fireSchedules());
-    world.marks.first = await session.assistantCount();
     world.apps.gmail!.deliver({
       id: 'helena-budget',
       threadId: 'thread-budget',
@@ -131,7 +129,6 @@ export default scenario({
       labels: ['INBOX', 'UNREAD'],
     });
     world.marks.fired.push(await session.fireSchedules());
-    world.marks.second = await session.assistantCount();
   },
   evidence(run, world) {
     const [first = 0, second = 0] = world.marks.fired;

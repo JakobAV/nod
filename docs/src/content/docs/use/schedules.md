@@ -115,7 +115,7 @@ Each run is one line with its time, status, the start of its result and its cost
 
 ## Work Nod starts on its own
 
-Nod watches Gmail and Google Calendar on its own, prepares useful work privately and messages you only when it's worth it. See [Nudges](/use/nudges/). Turn on **Proactive work** in **Settings → Notifications**. New profiles start with it off. It needs a model with a known price. See [Proactive work limit](/use/spending/#proactive-work-limit). At any time, you can say what's worth interrupting you for, such as "tell me when a client emails", and Nod uses it to choose what to flag.
+Nod watches Gmail and Google Calendar on its own, prepares useful work privately and messages you only when it's worth it. See [Nudges](/use/nudges/). Turn on **Proactive work** in **Settings → General**. New profiles start with it off. It needs a model with a known price. See [Proactive work limit](/use/spending/#proactive-work-limit). At any time, you can say what's worth interrupting you for, such as "tell me when a client emails", and Nod uses it to choose what to flag.
 
 How Nod checks:
 
@@ -137,7 +137,7 @@ Select **Edit schedule** to review its name, instructions and timing together. T
 
 ### Choose a model for a schedule
 
-A schedule uses the model for schedules and work Nod starts on its own from **Settings > Models**. To give one schedule its own model, select the model on its row in **Scheduled**. When the schedule has priced usage in the last 30 days, the list shows what that work would have cost on each model; otherwise it shows each model's token prices. Choose **Same as schedules** to follow **Settings > Models** again. The schedule's details show its expected cost a month and a run on its model, and what it cost in the last 30 days. The change applies from the next turn, so a run that waits for your answer continues on the new model. When a recurring schedule shows a projected monthly cost, it prices the schedule's recent runs on that model. See [Models for each kind of work](/connect/models/#models-for-each-kind-of-work).
+A schedule uses the model for schedules and work Nod starts on its own from **Settings > Models**. To give one schedule its own model, select the model on its row in **Scheduled**. When the schedule has priced usage in the last 30 days, the list shows what that work would have cost on each model as you move through it; otherwise it shows each model's token prices. Choose **Same as schedules** to follow **Settings > Models** again. The schedule's details show its expected cost a month and a run on its model, and what it cost in the last 30 days. The change applies from the next turn, so a run that waits for your answer continues on the new model. When a recurring schedule shows a projected monthly cost, it prices the schedule's recent runs on that model. See [Models for each kind of work](/connect/models/#models-for-each-kind-of-work).
 
 ## Quiet hours
 

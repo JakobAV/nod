@@ -21,11 +21,7 @@ export function KeepOutList({
     <>
       <SettingRow label={title} description={hint} />
       {items.map((item) => (
-        <SettingRow
-          key={item}
-          className="keep-out-item"
-          label={<span className="local-files-keep-out">{item}</span>}
-        >
+        <SettingRow key={item} label={item}>
           <Button
             variant="ghost"
             aria-label={removeLabel(item)}

@@ -160,7 +160,6 @@ export default scenario({
     const store = fileStore(tree(clock.now()), clock.now);
     return {
       apps: createApps(owner, { drive: drive(store), docs: docs(store) }),
-      store,
       seed: Object.fromEntries(store.files.map((file) => [file.id, JSON.stringify(file.shared)])),
     };
   },

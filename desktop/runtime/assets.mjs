@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { constants, createReadStream, createWriteStream } from 'node:fs';
+import { constants, createReadStream } from 'node:fs';
 import {
   chmod,
   copyFile,
@@ -18,7 +18,7 @@ import {
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { Transform, Writable } from 'node:stream';
+import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { createGunzip } from 'node:zlib';
@@ -343,7 +343,6 @@ export async function findRuntimeAssets({ resourcesPath, signal, cacheRoot, rele
   for (const root of [
     process.env.NOD_RUNTIME_ASSETS,
     join(resourcesPath, 'runtime-assets'),
-    join(resourcesPath, 'desktop/runtime/assets'),
     join(resourcesPath, '.local/desktop-runtime-assets'),
   ].filter(Boolean)) {
     try {
@@ -572,9 +571,6 @@ function unpackRuntime(
       const existing = await verifiedCache(release, signal, cacheRoot);
       if (existing) return existing;
     }
-    const writes = [];
-    const writing = new AbortController();
-    const writeSignal = signal ? AbortSignal.any([signal, writing.signal]) : writing.signal;
     try {
       signal?.throwIfAborted();
       await verifySource?.();
@@ -626,53 +622,65 @@ function unpackRuntime(
         },
       });
       const { Parser } = await import('tar');
-      const parser = new Parser({
-        strict: true,
-        onReadEntry(entry) {
-          const file = expected.get(entry.path);
-          expected.delete(entry.path);
-          if (!file || entry.type !== 'File' || entry.size !== file.bytes) {
-            invalid = true;
-            entry.resume();
-            return;
-          }
-          const target = join(root, file.path);
-          const reused = published.has(file.path);
-          const path = reused ? target : join(temporary, String(writes.length));
-          const hash = createHash('sha256');
-          const write = pipeline(
-            entry,
-            new Transform({
-              transform(chunk, encoding, callback) {
-                hash.update(chunk);
-                callback(null, chunk);
-              },
-            }),
-            reused
-              ? new Writable({ write: (chunk, encoding, callback) => callback() })
-              : createWriteStream(path, { flags: 'wx', mode: 0o600 }),
-            { signal: writeSignal },
-          ).then(async () => {
-            if (hash.digest('hex') !== file.sha256)
-              throw new Error(`The runtime file failed its SHA-256 check: ${file.path}.`);
-            if (!reused) {
+      const parser = new Parser({ strict: true });
+      let current;
+      let mismatch;
+      const consume = async () => {
+        for (let event = parser.next(); event; event = parser.next()) {
+          if (event.type === 'entry') {
+            const file = expected.get(event.entry.path);
+            expected.delete(event.entry.path);
+            if (!file || event.entry.type !== 'File' || event.entry.size !== file.bytes) {
+              invalid = true;
+              continue;
+            }
+            const reused = published.has(file.path);
+            const path = join(temporary, String(expected.size));
+            const handle = reused ? undefined : await open(path, 'wx', 0o600);
+            current = { file, path, handle, hash: createHash('sha256') };
+          } else if (event.type === 'body' && current) {
+            current.hash.update(event.data);
+            await current.handle?.writeFile(event.data);
+          } else if (event.type === 'entryEnd' && current) {
+            const { file, path, handle, hash } = current;
+            await handle?.close();
+            current = undefined;
+            if (hash.digest('hex') !== file.sha256) {
+              mismatch ??= new Error(`The runtime file failed its SHA-256 check: ${file.path}.`);
+              continue;
+            }
+            if (handle) {
               await chmod(path, file.mode);
-              await rename(path, target);
+              await rename(path, join(root, file.path));
               published.add(file.path);
             }
             files.get(file.path).resolve();
-          });
-          write.catch(() => {});
-          writes.push(write);
-        },
-      });
+          }
+        }
+      };
       try {
-        await pipeline(input, counted, createGunzip(), bounded, parser, { signal });
-        await Promise.all(writes);
+        await pipeline(
+          input,
+          counted,
+          createGunzip(),
+          bounded,
+          async (expandedArchive) => {
+            for await (const chunk of expandedArchive) {
+              parser.push(chunk);
+              await consume();
+            }
+            parser.end();
+            await consume();
+          },
+          { signal },
+        );
+        if (mismatch) throw mismatch;
       } catch (error) {
         if (signal?.aborted) throw signal.reason;
         if (['ENOSPC', 'EDQUOT'].includes(error.code)) throw error;
         throw new Error(failure, { cause: error });
+      } finally {
+        await current?.handle?.close().catch(() => {});
       }
       if (received !== release.archive.bytes || archive.digest('hex') !== release.archive.sha256)
         throw new Error(failure, {
@@ -689,8 +697,6 @@ function unpackRuntime(
       await finish();
       return root;
     } catch (error) {
-      writing.abort(error);
-      await Promise.allSettled(writes);
       await finish(error);
       throw installationError(error);
     } finally {

@@ -3,6 +3,7 @@
   flex-direction: column;
   align-self: stretch;
   min-width: 0;
+  max-width: 680px;
   margin-top: 8px;
   overflow: hidden;
   border: 1px solid var(--border-light);
@@ -55,7 +56,7 @@
 .action-card-error {
   flex: 1 1 100%;
   margin: 0;
-  color: var(--destructive);
+  color: var(--error);
   font-size: var(--font-size-caption);
   line-height: 1.5;
   text-align: right;
@@ -107,10 +108,10 @@
 .action-card-settled {
   box-shadow: none;
 }
-.action-card-settled :is(.action-card-title, .action-card-body, .choice-card-title) {
+.action-card-settled :is(.action-card-title, .action-card-body) {
   color: var(--color-text-tertiary);
 }
-.action-card-settled .action-card-body .message-text {
+.action-card-settled :is(.action-card-body .message-text, .choice-card-title) {
   color: color-mix(in srgb, var(--color-text-tertiary) 82%, var(--surface-raised));
 }
 .choice-card-heading {
@@ -128,15 +129,14 @@
   margin: 0;
   font-weight: 600;
 }
-.choice-card-title .message-text strong,
-.chat-page .message .choice-card-title .message-text strong {
+.choice-card-title .message-text strong {
   font-weight: 600;
 }
 .choice-card-list {
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding: 4px 0 0;
+  padding: 4px 8px 8px;
   background: transparent;
 }
 .choice-card-list + .action-card-note {
@@ -148,7 +148,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 10px 16px 14px;
+  padding: 2px 16px 14px;
 }
 .choice-card-skip {
   min-height: 40px;
@@ -193,20 +193,19 @@
   outline-offset: 2px;
 }
 .choice-card-row {
-  position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 48px;
-  padding: 13px 16px;
+  min-height: 40px;
+  padding: 8px;
   border: 0;
+  border-radius: calc(var(--chat-radius) - 8px);
   color: var(--color-text);
   background: transparent;
   font: inherit;
   font-size: var(--font-size-body);
-  font-weight: 500;
   line-height: 21px;
   text-align: left;
   transition: background-color 120ms ease;
@@ -214,18 +213,8 @@
 .choice-card-footer:empty {
   display: none;
 }
-.choice-card-row ~ .choice-card-row::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 16px;
-  right: 16px;
-  height: 1px;
-  background: var(--border);
-  pointer-events: none;
-}
 .choice-card-row[data-chosen] {
-  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
 }
 button.choice-card-row {
   cursor: pointer;
@@ -246,24 +235,24 @@ button.choice-card-row[data-readonly] {
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  color: var(--color-text-secondary);
+  color: var(--color-text-tertiary);
   background: var(--fill);
-  box-shadow: inset 0 0 0 1px var(--border);
+  box-shadow: inset 0 0 0 1px var(--border-faint);
   font-size: var(--font-size-caption);
   font-weight: 500;
 }
 .choice-card-badge[data-on] {
-  color: var(--primary-foreground);
-  background: var(--primary);
+  color: var(--brand-foreground);
+  background: var(--brand);
   box-shadow: none;
 }
-.choice-card-chosen {
+.choice-card-chosen:not(:has(.choice-card-badge)) {
   color: var(--color-text-tertiary);
 }
 .choice-card-error {
   flex: 1 1 100%;
   margin: 0;
-  color: var(--destructive);
+  color: var(--error);
   font-size: var(--font-size-caption);
   line-height: 1.5;
   text-align: right;
@@ -282,7 +271,7 @@ button.choice-card-row[data-readonly] {
   }
 }
 @media (max-width: 640px), (any-pointer: coarse) {
-  :is(.choice-card-done, .choice-card-skip) {
+  :is(.choice-card-done, .choice-card-skip, .choice-card-row) {
     min-height: 44px;
   }
 }
@@ -309,12 +298,6 @@ button.choice-card-row[data-readonly] {
 .code-card-hint svg {
   flex: none;
   margin-top: 2px;
-}
-.action-card {
-  max-width: 680px;
-}
-.message-body > .action-card {
-  margin-top: 0;
 }
 
 .action-card-body:has(> .action-card-fields) {
@@ -366,11 +349,7 @@ button.choice-card-row[data-readonly] {
 .action-card button {
   transition: none;
 }
-.message-body > * + .action-card {
-  margin-top: 12px;
-}
-.choice-card-title .message-text code,
-.chat-page .message .choice-card-title .message-text code {
+.choice-card-title .message-text code {
   padding: 0;
   background: none;
   font: inherit;

@@ -48,7 +48,7 @@ export function SurveyCard() {
   );
 }
 
-function SurveyForm({ survey, onClose }: { survey: AnalyticsSurvey; onClose(): void }) {
+export function SurveyForm({ survey, onClose }: { survey: AnalyticsSurvey; onClose(): void }) {
   const card = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const shown = useRef(false);

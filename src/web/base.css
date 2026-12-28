@@ -17,35 +17,17 @@
   --page-top: 24px;
   --shell-heading-height: 44px;
   font-optical-sizing: auto;
-  font-feature-settings: 'liga' 1;
   -webkit-font-smoothing: antialiased;
-}
-* {
-  box-sizing: border-box;
 }
 #root {
   isolation: isolate;
 }
 body {
-  margin: 0;
   min-width: 320px;
   font-size: var(--font-size-body);
 }
-button,
-input,
-textarea {
-  font: inherit;
-}
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
-}
 button {
   cursor: pointer;
-  transition:
-    background 140ms,
-    color 140ms,
-    border-color 140ms;
 }
 button:disabled {
   cursor: not-allowed;
@@ -59,21 +41,11 @@ button:disabled {
 }
 h1,
 h2,
-h3,
-p {
-  margin: 0;
-}
-h1,
-h2,
 h3 {
   text-wrap: balance;
 }
 p {
   text-wrap: pretty;
-}
-code,
-pre {
-  font-family: var(--font-mono);
 }
 button svg,
 a svg {

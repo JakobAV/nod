@@ -58,7 +58,7 @@ export function ActionMenuRadioItem({
     <Menu.RadioItem closeOnClick {...props} className={cn('menu-item action-menu-item', className)}>
       {children}
       <Menu.RadioItemIndicator className="action-menu-check">
-        <CheckIcon />
+        <CheckIcon size="nav" />
       </Menu.RadioItemIndicator>
     </Menu.RadioItem>
   );

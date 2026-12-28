@@ -9,7 +9,7 @@
 .clay-dialog-form {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  height: min(720px, calc(100dvh - 48px));
+  height: min(720px, calc(var(--dialog-viewport-height) - 48px));
 }
 
 .clay-dialog-head {
@@ -38,17 +38,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 28px;
   padding: 32px 24px;
+  overflow-y: auto;
+  scrollbar-width: thin;
   border-radius: 16px;
   background: var(--color-bg-subtle);
-}
-
-.clay-dialog-name {
-  font-size: var(--font-size-heading);
-  font-weight: 600;
-  color: var(--color-text);
 }
 
 .clay-dialog-name-field {
@@ -97,7 +93,7 @@
 
 .clay-dialog-name-input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--border-active);
   background: var(--surface-raised);
 }
 
@@ -267,6 +263,7 @@
   }
   .clay-dialog-preview {
     padding: 16px;
+    overflow-y: visible;
   }
   .clay-dialog-options {
     overflow-y: visible;

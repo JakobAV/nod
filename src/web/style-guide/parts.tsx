@@ -1,76 +1,6 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
-export const pages = [
-  {
-    id: 'foundations',
-    title: 'Foundations',
-    sections: [
-      ['tokens', 'Colour tokens'],
-      ['surfaces', 'Surfaces'],
-      ['fills', 'Fills'],
-      ['borders', 'Borders'],
-      ['text-sizes', 'Text sizes'],
-      ['brand', 'Brand and motion'],
-      ['avatars', 'Avatars'],
-      ['logos', 'ServiceLogo and FileGlyph'],
-    ],
-  },
-  { id: 'icons', title: 'Icons', sections: [] },
-  {
-    id: 'controls',
-    title: 'Controls',
-    sections: [
-      ['buttons', 'Button'],
-      ['links', 'Text link'],
-      ['inputs', 'Input and Field'],
-      ['search', 'SearchField'],
-      ['select', 'Select'],
-      ['pickers', 'SearchPicker'],
-      ['time', 'TimePicker'],
-      ['inline-name', 'InlineName'],
-      ['switch', 'Switch'],
-      ['checkbox', 'Checkbox'],
-      ['tabs', 'Tabs'],
-      ['segmented', 'SegmentedControl'],
-      ['filters', 'FilterChips'],
-    ],
-  },
-  {
-    id: 'overlays',
-    title: 'Overlays',
-    sections: [
-      ['menus', 'ActionMenu'],
-      ['dialogs', 'Dialog and AlertDialog'],
-      ['tooltips', 'Tooltip'],
-    ],
-  },
-  {
-    id: 'feedback',
-    title: 'Feedback',
-    sections: [
-      ['notices', 'Notice'],
-      ['desktop-toast', 'Desktop toast'],
-      ['status', 'Status marks'],
-      ['loading', 'Loading and Skeleton'],
-      ['setup-progress', 'SetupProgress'],
-    ],
-  },
-  {
-    id: 'cards',
-    title: 'Cards and rows',
-    sections: [
-      ['action-card', 'ActionCard'],
-      ['integration', 'IntegrationCard'],
-      ['connect-row', 'ConnectRow'],
-      ['setting-row', 'SettingRow'],
-    ],
-  },
-] as const;
-
-export type PageId = (typeof pages)[number]['id'];
-type SectionId = (typeof pages)[number]['sections'][number][0];
-
-const titles = new Map(pages.flatMap<readonly [string, string]>((page) => page.sections));
+export const controlSizes = ['sm', 'md', 'lg'] as const;
 
 type State = 'default' | 'hover' | 'focus' | 'active' | 'disabled';
 export const stateClass: Record<State, string | undefined> = {
@@ -82,21 +12,11 @@ export const stateClass: Record<State, string | undefined> = {
 };
 const interactiveStates: State[] = ['default', 'hover', 'focus', 'active', 'disabled'];
 
-export function Section({
-  id,
-  source,
-  children,
-}: {
-  id: SectionId;
-  source: string;
-  children: ReactNode;
-}) {
+export function Section({ title, children }: { title?: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <section id={id} className="gallery-section" aria-labelledby={`${id}-title`}>
-      <header className="gallery-section-header">
-        <h2 id={`${id}-title`}>{titles.get(id)}</h2>
-        <code>{source}</code>
-      </header>
+    <section className="gallery-section" aria-labelledby={title && id}>
+      {title && <h2 id={id}>{title}</h2>}
       {children}
     </section>
   );

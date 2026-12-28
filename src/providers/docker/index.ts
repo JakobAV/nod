@@ -232,7 +232,6 @@ type CommandInput = {
   timeoutMs?: number;
   maxBytes?: number;
   onData?(chunk: Buffer): void;
-  session?: boolean;
   bot?: BotAccount;
 };
 type CommandResult = { stdout: Buffer; stderr: Buffer; exitCode: number };
@@ -531,7 +530,7 @@ export function createCommandWorkspace(options: {
         path,
         instructions: options.instructions,
         available,
-        async exec(script, { input: stdin, signal, timeoutMs = 600_000, onData, notices } = {}) {
+        async exec(script, { input: stdin, signal, timeoutMs = 600_000, onData } = {}) {
           if (bot) await prepare();
           const result = await command(
             id,
@@ -548,7 +547,6 @@ export function createCommandWorkspace(options: {
               signal: signal ? AbortSignal.any([signal, input.signal]) : input.signal,
               timeoutMs: Math.max(1000, timeoutMs),
               onData: onData ?? (() => {}),
-              session: notices,
               ...(bot ? { bot } : {}),
             },
           );

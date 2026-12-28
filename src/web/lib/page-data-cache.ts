@@ -26,6 +26,12 @@ function createPageDataCache(
   refreshIntervalMs = 2000,
 ) {
   const entries = new Map<string, Entry>();
+  let activePaths = 0;
+  function refreshActive() {
+    for (const [path, value] of entries) {
+      if (value.listeners.size) void refresh(path);
+    }
+  }
   function entry(path: string) {
     let value = entries.get(path);
     if (!value) {
@@ -71,15 +77,25 @@ function createPageDataCache(
       loading: value.snapshot.data === null,
       refreshing: true,
     });
-    const pending = Promise.resolve()
-      .then(() => fetcher(path, controller.signal))
+    const { signal } = controller;
+    const deadline = setTimeout(() => {
+      controller.abort(
+        new DOMException('The page request timed out after 15 seconds.', 'TimeoutError'),
+      );
+    }, 15_000);
+    const pending = Promise.race([
+      Promise.resolve().then(() => fetcher(path, signal)),
+      new Promise<never>((_, reject) => {
+        signal.onabort = () => reject(signal.reason);
+      }),
+    ])
       .then((data) => {
-        if (generation !== value.generation || controller.signal.aborted) return;
+        if (generation !== value.generation || signal.aborted) return;
         value.fetchedAt = Date.now();
         publish(value, { data, error: '', loading: false, refreshing: false });
       })
       .catch((cause) => {
-        if (generation !== value.generation || controller.signal.aborted) return;
+        if (generation !== value.generation) return;
         publish(value, {
           ...value.snapshot,
           error: errorMessage(cause),
@@ -89,6 +105,8 @@ function createPageDataCache(
         });
       })
       .finally(() => {
+        clearTimeout(deadline);
+        signal.onabort = null;
         if (generation !== value.generation) return;
         value.pending = undefined;
         value.controller = undefined;
@@ -114,11 +132,15 @@ function createPageDataCache(
       expirePrefetch(value);
       const prefetched = !value.visited && !value.snapshot.error && value.fetchedAt !== undefined;
       value.visited = true;
-      if (!value.listeners.size && !prefetched) void refresh(path);
+      if (!value.listeners.size) {
+        if (++activePaths === 1) window.addEventListener('focus', refreshActive);
+        if (!prefetched) void refresh(path);
+      }
       value.listeners.add(listener);
       return () => {
-        value.listeners.delete(listener);
+        if (!value.listeners.delete(listener)) return;
         if (!value.listeners.size) {
+          if (--activePaths === 0) window.removeEventListener('focus', refreshActive);
           clearTimeout(value.timer);
           value.timer = undefined;
         }

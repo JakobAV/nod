@@ -113,7 +113,6 @@ export interface ProactivityView {
     sourceId: string;
     label: string;
     readable: boolean;
-    mode?: 'prepare' | 'classic';
     status: 'pending' | 'ready' | 'partial' | 'unavailable' | 'blocked' | 'paused';
   }>;
 }

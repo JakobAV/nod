@@ -6,16 +6,13 @@ import { uploadedAvatarPattern } from './bot-profile.ts';
 
 export {
   avatarUpload,
-  botEmojis,
   botGreetingLimit,
   botInstructionsLimit,
   botJobLimit,
   botName,
   botNameLimit,
-  botNames,
   botOpenSources,
   type BotOpenSource,
-  pickBotName,
 } from './bot-profile.ts';
 
 export const botAvatarSchema = z.union([

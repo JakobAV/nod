@@ -61,7 +61,7 @@ export function Privacy() {
         ) : failed ? (
           <div className="privacy-unavailable">
             <Notice>The privacy notice could not be loaded.</Notice>
-            <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+            <Button variant="secondary" onClick={() => setAttempt((value) => value + 1)}>
               Try again
             </Button>
           </div>

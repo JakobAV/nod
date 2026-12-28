@@ -4,8 +4,6 @@ export interface ProductAnalytics {
       distinctId: string;
       event: string;
       properties: Record<string, string | number | boolean | string[] | null>;
-      uuid?: string;
-      timestamp?: Date;
       consentRevision?: string;
     },
     signal: AbortSignal,

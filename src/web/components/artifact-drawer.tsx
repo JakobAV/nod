@@ -310,22 +310,6 @@ export default function ArtifactDrawer({
       theme.disconnect();
     };
   }, []);
-  useEffect(() => {
-    const element = root.current;
-    if (!element) return;
-    const publish = () =>
-      document.documentElement.style.setProperty(
-        '--artifact-drawer-space',
-        `${element.offsetWidth}px`,
-      );
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-      document.documentElement.style.removeProperty('--artifact-drawer-space');
-    };
-  }, []);
   useLayoutEffect(() => {
     const focused = document.activeElement;
     if (
@@ -505,7 +489,7 @@ export default function ArtifactDrawer({
               onPointerEnter={() => !current.presentation && prepareFile(current)}
               onDragStart={(event) => !current.presentation && fileDrag(event, current)}
             >
-              <FileGlyph name={current.name} mimeType={current.mimeType ?? ''} />
+              <FileGlyph name={current.name} mimeType={current.mimeType ?? ''} size="sm" />
             </span>
           </Tooltip>
           <div className="artifact-drawer-title">
@@ -513,6 +497,7 @@ export default function ArtifactDrawer({
               {items.length > 1 ? (
                 <Suspense fallback={<span>{current.name}</span>}>
                   <Select
+                    filter="files"
                     plain
                     className="artifact-drawer-picker"
                     aria-label="Choose a file"

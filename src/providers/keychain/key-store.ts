@@ -59,7 +59,6 @@ export function createKeychainKeyStore(
     }
   }
   return {
-    id: 'keychain',
     configured: platform === 'darwin',
     getKey() {
       pending ??= load().finally(() => {

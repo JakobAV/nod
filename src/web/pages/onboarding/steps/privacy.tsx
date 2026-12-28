@@ -71,6 +71,7 @@ export function Privacy({ arrived, onNext, onBack, nextLabel, traces, usageShare
               Not now
             </Button>
             <Button
+              variant="brand"
               disabled={saving !== null}
               aria-busy={saving === true}
               onClick={() => void choose(true)}
@@ -79,7 +80,9 @@ export function Privacy({ arrived, onNext, onBack, nextLabel, traces, usageShare
             </Button>
           </>
         ) : (
-          <Button onClick={onNext}>{nextLabel ?? 'Continue'}</Button>
+          <Button variant="brand" onClick={onNext}>
+            {nextLabel ?? 'Continue'}
+          </Button>
         )}
         {error && (
           <p className="ob-choices-error" role="alert" data-analytics-private>

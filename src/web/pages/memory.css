@@ -23,13 +23,10 @@
   gap: 8px;
   min-height: var(--size-control);
   padding: 4px 4px 4px 12px;
-  border: 0;
   border-radius: var(--radius-full);
-  background: transparent;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-body);
   white-space: nowrap;
-  cursor: pointer;
 }
 .memory-stage:hover {
   background: var(--fill-hover);
@@ -41,7 +38,7 @@
   font-weight: 500;
 }
 .memory-stage:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .memory-stage-count {
@@ -91,13 +88,10 @@
   width: 100%;
   min-height: 40px;
   padding: 8px 16px 8px 12px;
-  border: 0;
   border-radius: var(--radius-full);
-  background: transparent;
   color: var(--color-text);
   font-size: var(--font-size-body);
   text-align: left;
-  cursor: pointer;
 }
 .memory-row:hover {
   background: var(--fill-hover);
@@ -106,7 +100,7 @@
   background: var(--fill-selected);
 }
 .memory-row:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 .memory-row.is-plain {
@@ -206,7 +200,6 @@
 .memory-source {
   display: grid;
   gap: 4px;
-  margin: 0;
 }
 .memory-source blockquote {
   padding-left: 12px;
@@ -218,9 +211,7 @@
   overflow-wrap: anywhere;
 }
 .memory-source figcaption {
-  padding-left: 14px;
   color: var(--color-text-tertiary);
-  font-size: var(--font-size-body);
 }
 .memory-actions {
   display: flex;
@@ -233,10 +224,8 @@
   gap: 16px;
 }
 .memory-form textarea {
-  width: 100%;
   min-height: 88px;
   padding: 12px 16px;
-  resize: vertical;
   line-height: 1.5;
 }
 .memory-confirm {
@@ -247,9 +236,6 @@
 
 .memory-dialog {
   width: min(480px, calc(100vw - 32px));
-}
-.memory-dialog > h2 {
-  margin-bottom: 20px;
 }
 .memory-short-input {
   width: min(220px, 100%);
@@ -263,11 +249,6 @@
   padding: 8px 0;
   overflow-y: auto;
   mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent);
-}
-.memory-import-review ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .memory-import-review h3 {
   padding: 8px 12px 4px;
@@ -310,13 +291,6 @@
   color: var(--color-text-tertiary);
   text-decoration: line-through;
 }
-.memory-import-actions {
-  display: flex;
-  gap: 8px;
-}
-.memory-import-actions > :last-child {
-  flex: 1;
-}
 .memory-import-prompt {
   display: grid;
   gap: 8px;
@@ -329,7 +303,6 @@
 .memory-import-prompt pre {
   justify-self: stretch;
   max-height: 120px;
-  margin: 0;
   padding-bottom: 24px;
   overflow-y: auto;
   mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
@@ -362,12 +335,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
-.memory-skill-more {
-  justify-self: start;
-  margin-top: -8px;
-}
 .memory-skill-body {
-  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--color-text-secondary);
@@ -405,9 +373,7 @@
   gap: 6px;
   max-height: min(160px, 20dvh);
   margin: 6px 0 0;
-  padding: 0;
   overflow-y: auto;
-  list-style: none;
 }
 .memory-local-broken li span {
   color: var(--color-text);
@@ -466,7 +432,6 @@ textarea.memory-skill-body {
 }
 .memory-facts dd {
   min-width: 0;
-  margin: 0;
   overflow-wrap: anywhere;
 }
 .memory-facts .memory-text {
@@ -549,7 +514,6 @@ textarea.memory-skill-body {
   transform: rotate(180deg);
 }
 .memory-skill-code {
-  margin: 0;
   max-height: min(320px, 40dvh);
   overflow: auto;
   padding: 10px 12px;
@@ -596,15 +560,10 @@ textarea.memory-skill-body {
   overflow-wrap: anywhere;
 }
 .memory-skill-quote .memory-skill-more {
-  margin: 0;
   padding: 2px 0;
   min-height: 24px;
-  border: 0;
-  background: none;
   color: var(--color-text-tertiary);
-  font: inherit;
   font-size: var(--font-size-body);
-  cursor: pointer;
 }
 .memory-skill-quote .memory-skill-more:hover {
   color: var(--color-text);
@@ -714,7 +673,7 @@ textarea.memory-skill-body {
   font-size: var(--font-size-caption);
 }
 .memory-forget.button {
-  color: var(--destructive);
+  color: var(--destructive-text);
 }
 .memory-archive-link {
   display: grid;
@@ -736,6 +695,6 @@ textarea.memory-skill-body {
   background: var(--fill-hover);
 }
 .memory-archive-link:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }

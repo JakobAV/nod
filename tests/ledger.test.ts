@@ -301,7 +301,6 @@ test(
                   });
               } else {
                 const wrapped = ledger.speech({
-                  id: 'fixture',
                   configured: true,
                   async synthesize(_text, _signal, report) {
                     complete(report);

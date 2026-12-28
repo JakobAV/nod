@@ -5,20 +5,15 @@ import '../components/desktop-update-toast.css';
 import '../components/integration-card.css';
 import '../components/account-settings.css';
 import '../ui/time-picker.css';
-import '../pages/chat.css';
 import '../components/answer-choices.css';
 import '../components/artifact-drawer.css';
 import '../components/bot-avatar.css';
-import '../components/bot-mentions.css';
 import '../components/bot-settings.css';
 import '../components/bot-work.css';
 import '../components/brand.css';
 import '../components/bug-report-card.css';
-import '../components/chat-search.css';
-import '../components/chat-tools.css';
 import '../components/choice.css';
 import '../components/clay-avatar-dialog.css';
-import '../components/composer.css';
 import '../components/desktop-update-button.css';
 import '../components/feedback-diagnostics.css';
 import '../components/feedback-discovery.css';
@@ -26,37 +21,23 @@ import '../components/inline-name.css';
 import '../components/live-line.css';
 import '../components/media-players.css';
 import '../components/meet-nods.css';
-import '../components/message-actions.css';
-import '../components/message-link-tooltip.css';
 import '../components/message-presentation.css';
-import '../components/message.css';
 import '../components/model-choices.css';
+import '../components/page-title.css';
 import '../components/recording-seek.css';
 import '../components/schedule-ideas.css';
 import '../components/service-logo.css';
+import '../components/settings-subpage.css';
 import '../components/sidebar.css';
 import '../components/task-mark.css';
 import '../components/task-stack.css';
-import '../components/voice-recorder.css';
 import '../components/work-dialog.css';
 import '../pages/tasks.css';
-import {
-  useEffect,
-  useLayoutEffect,
-  useState,
-  useSyncExternalStore,
-  type ComponentType,
-} from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '../ui/button';
 import { SegmentedControl } from '../ui/segmented-control';
 import { BrandMark } from '../components/brand';
-import { CardsPage } from './cards';
-import { ControlsPage } from './controls';
-import { FeedbackPage } from './feedback';
-import { FoundationsPage } from './foundations';
-import { IconsPage } from './icons';
-import { OverlaysPage } from './overlays';
-import { pages, type PageId } from './parts';
+import { groups, pages } from './pages';
 
 const pseudoStates = {
   hover: 'pseudo-hover',
@@ -142,43 +123,18 @@ const themes = [
   { value: 'dark', label: 'Dark' },
 ];
 
-const content: Record<Exclude<PageId, 'icons'>, ComponentType> = {
-  foundations: FoundationsPage,
-  controls: ControlsPage,
-  overlays: OverlaysPage,
-  feedback: FeedbackPage,
-  cards: CardsPage,
-};
-
-function GuidePage({ id, title }: { id: Exclude<PageId, 'icons'>; title: string }) {
-  const Content = content[id];
-  return (
-    <main className="gallery-main">
-      <header className="gallery-intro">
-        <h1>{title}</h1>
-      </header>
-      <Content />
-    </main>
-  );
-}
-
 export function StyleGuide() {
   usePseudoStates();
   const hash = useHash();
-  const page =
-    pages.find(
-      ({ id, sections }) => id === hash || sections.some(([section]) => section === hash),
-    ) ?? pages[0];
+  const { id, title, ownHeader, Page } = pages.find((page) => page.id === hash) ?? pages[0];
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
   useLayoutEffect(() => {
-    const section = hash === page.id ? null : document.getElementById(hash);
-    if (section) section.scrollIntoView();
-    else window.scrollTo(0, 0);
-  }, [hash, page.id]);
+    window.scrollTo(0, 0);
+  }, [id]);
   return (
     <div className="gallery">
       <nav className="gallery-nav" aria-label="Style guide">
@@ -193,29 +149,28 @@ export function StyleGuide() {
           options={themes}
           onValueChange={setTheme}
         />
-        <ol>
-          {pages.map(({ id, title, sections }) => (
-            <li key={id}>
-              <a href={`#${id}`} aria-current={id === page.id ? 'page' : undefined}>
-                {title}
-              </a>
-              {sections.length > 0 && (
-                <ol>
-                  {sections.map(([section, label]) => (
-                    <li key={section}>
-                      <a href={`#${section}`}>{label}</a>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </li>
-          ))}
-        </ol>
+        {groups.map((group) => (
+          <section key={group.title} aria-label={group.title}>
+            <h2>{group.title}</h2>
+            <ul>
+              {group.pages.map((page) => (
+                <li key={page.id}>
+                  <a href={`#${page.id}`} aria-current={page.id === id ? 'page' : undefined}>
+                    {page.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </nav>
-      {page.id === 'icons' ? (
-        <IconsPage />
+      {ownHeader ? (
+        <Page />
       ) : (
-        <GuidePage key={page.id} id={page.id} title={page.title} />
+        <main key={id} className="gallery-main">
+          <h1 className="gallery-title">{title}</h1>
+          <Page />
+        </main>
       )}
     </div>
   );

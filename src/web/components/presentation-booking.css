@@ -4,7 +4,6 @@
   gap: 12px;
 }
 .booking-summary {
-  position: relative;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -36,7 +35,6 @@
   min-width: 0;
 }
 .booking-name h4 {
-  margin: 0;
   font-size: var(--font-size-heading);
   font-weight: 600;
   text-wrap: balance;
@@ -74,7 +72,6 @@
   position: relative;
 }
 .booking-photos {
-  position: relative;
   flex: 0 0 104px;
   width: 104px;
   min-width: 0;
@@ -86,16 +83,13 @@
   width: 100%;
   height: 104px;
   overflow: hidden;
-  border: 0;
   border-radius: 12px;
-  padding: 0;
   background: var(--color-bg-strong);
 }
 .booking-photo {
   cursor: zoom-in;
 }
 .booking-photo img {
-  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -144,10 +138,8 @@
   padding: 2px;
   border: 2px solid transparent;
   border-radius: 8px;
-  background: transparent;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-caption);
-  cursor: pointer;
 }
 .booking-photo-picker button[data-pressed] {
   border-color: var(--accent);
@@ -198,7 +190,6 @@
   color: var(--color-text-tertiary);
 }
 .booking-review-summary {
-  margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
   line-height: 1.5;
@@ -209,7 +200,6 @@
   min-width: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 20px;
-  margin: 0;
 }
 .booking-facts > div {
   display: grid;
@@ -223,26 +213,17 @@
   font-size: var(--font-size-caption);
 }
 .booking-facts dd {
-  margin: 0;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-}
-.booking-notes {
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 .booking-notes ul {
   display: grid;
   gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
   line-height: 1.5;
 }
 .booking-actions {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -257,9 +238,6 @@
   min-width: 0;
 }
 .message-presentation .booking-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--border);
@@ -268,12 +246,10 @@
   color: var(--color-text);
   font-size: var(--font-size-body);
   font-weight: 500;
-  text-decoration: none;
   transition: border-color 200ms ease;
 }
 .message-presentation .booking-check:focus-visible {
   border-color: var(--color-text-tertiary);
-  text-decoration: none;
 }
 .booking-more {
   display: inline-flex;
@@ -281,13 +257,9 @@
   gap: 4px;
   min-height: 32px;
   padding: 0 10px;
-  border: 0;
   border-radius: var(--radius-full);
-  background: none;
   color: var(--color-text-tertiary);
-  font: inherit;
   font-size: var(--font-size-body);
-  cursor: pointer;
 }
 .booking-more:focus-visible {
   background: var(--fill-hover);
@@ -301,10 +273,6 @@
   gap: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
-}
-.booking-details .booking-notes {
-  padding-top: 0;
-  border-top: 0;
 }
 @container (min-width: 840px) {
   .booking-venues.is-comparison {
@@ -353,7 +321,6 @@
   }
   .booking-photo-picker button:hover {
     background: var(--fill-hover);
-    text-decoration: none;
   }
   .booking-photo > span {
     opacity: 0;

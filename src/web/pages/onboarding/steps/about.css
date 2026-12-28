@@ -17,9 +17,7 @@
   border-radius: var(--radius-full);
   background: var(--surface-raised);
   color: var(--color-text);
-  font: inherit;
   font-size: var(--font-size-body);
-  cursor: pointer;
   transition:
     border-color 120ms ease,
     box-shadow 120ms ease;
@@ -28,7 +26,7 @@
   border-color: var(--border-strong);
 }
 .ob-chip:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .ob-chip[aria-pressed='true'] {
@@ -40,7 +38,6 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
   width: 18px;
   height: 18px;
   border: 1.5px solid var(--border-active);
@@ -70,7 +67,6 @@
   border: 0;
   background: transparent;
   color: var(--color-text);
-  font: inherit;
   font-size: var(--font-size-body);
   outline: none;
 }
@@ -88,14 +84,13 @@
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-tertiary);
-  cursor: pointer;
 }
 .ob-chip-action:hover {
   background: var(--fill-hover);
 }
 .ob-chip-action:focus-visible,
 .ob-reply-edit:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .ob-reply {

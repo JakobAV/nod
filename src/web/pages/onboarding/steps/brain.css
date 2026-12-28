@@ -1,5 +1,4 @@
 .ob-brain {
-  margin-top: 0;
   margin-bottom: auto;
 }
 .ob-brain-status {
@@ -85,7 +84,7 @@
   cursor: pointer;
 }
 .ob-brain-fallback > summary:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .ob-brain-fallback > p,
@@ -168,10 +167,8 @@
   border-radius: var(--menu-item-radius);
   background: transparent;
   color: var(--color-text);
-  font: inherit;
   font-weight: 500;
   text-align: left;
-  cursor: pointer;
   transition: none;
 }
 .ob-brain-provider:hover:not(:disabled) {
@@ -181,7 +178,7 @@
   cursor: default;
 }
 .ob-brain-provider:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 .ob-brain-provider-name {
@@ -257,13 +254,12 @@
   border-radius: var(--control-radius);
   background: transparent;
   color: var(--color-text);
-  cursor: pointer;
 }
 .ob-brain-back:hover:not(:disabled) {
   background: var(--fill-hover);
 }
 .ob-brain-back:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .ob-brain-back:disabled {
@@ -295,9 +291,6 @@
     opacity: 0;
     transform: translateY(4px);
   }
-}
-.ob-brain-server-hint {
-  margin-bottom: 8px;
 }
 .ob-brain-connected {
   display: grid;
@@ -339,9 +332,6 @@
   justify-items: start;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ob-brain-page {
-    transition: opacity 150ms var(--ease-enter);
-  }
   @starting-style {
     .ob-brain-page {
       opacity: 0;

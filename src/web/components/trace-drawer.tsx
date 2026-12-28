@@ -25,23 +25,19 @@ type Block = {
   name?: string;
   id?: string;
   arguments?: unknown;
-  mimeType?: string;
 };
 type TraceMessage = {
   role: string;
   content?: string | Block[];
   toolName?: string;
-  toolCallId?: string;
   isError?: boolean;
   [key: string]: unknown;
 };
 type TraceTool = { name: string; description: string; parameters: unknown };
-export type TraceCall = {
+type TraceCall = {
   id: string;
   source: string;
   task?: string;
-  turnId: string;
-  runId?: string;
   parentRunId?: string;
   provider: string;
   model: string;
@@ -55,27 +51,20 @@ export type TraceCall = {
     inputTokens: number;
     outputTokens: number;
     cacheReadTokens: number;
-    cacheWriteTokens: number;
     costUsd: number | null;
   };
   stopReason: string;
-  requestKind?: string;
   error?: string;
 };
 type TraceStep = {
   id: string;
   type: string;
   summary: string;
-  detail: string | null;
-  runId: string | null;
   createdAt: string;
 };
 type TurnTrace = {
   turn: {
     id: string;
-    source: string;
-    status: string;
-    prompt: string;
     createdAt: string;
     startedAt: string | null;
     finishedAt: string | null;
@@ -468,16 +457,6 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
       window.removeEventListener('nod:trace', updated);
     };
   }, [current, load]);
-  useEffect(() => {
-    const open = (event: Event) => {
-      const turn = (event as CustomEvent<{ turnId: string }>).detail?.turnId;
-      if (!turn) return;
-      setFollow(turn === recent[0]?.id);
-      setTurnId(turn);
-    };
-    window.addEventListener('nod:open-trace', open);
-    return () => window.removeEventListener('nod:open-trace', open);
-  }, [recent]);
   const shown = trace && trace.turn.id === current ? trace : undefined;
   const selected =
     shown?.calls.find((call) => call.id === selectedId) ??
@@ -647,6 +626,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
           <div className="artifact-drawer-title">
             <h2>Trace</h2>
             <Select
+              filter="turns"
               plain
               className="trace-turn-picker"
               aria-label="Turn"

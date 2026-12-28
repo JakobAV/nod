@@ -339,7 +339,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         process.env.GITHUB_EVENT_NAME === 'pull_request' &&
         (paths === null ||
           paths.some((path) =>
-            /^(desktop\/(main|preload|ui|runtime)\/|desktop\/scripts\/(check-windows-startup|windows-avatar-window|windows-responsiveness|build-windows)\.|src\/web\/(lib\/clay\/|components\/chat-(search|tools)\.|pages\/chat\.|app\.tsx$)|\.github\/workflows\/ci\.yml$)/.test(
+            /^(desktop\/(main|preload|ui|runtime)\/|desktop\/scripts\/(check-windows-startup|windows-avatar-window|windows-responsiveness|build-windows)\.|src\/web\/(lib\/clay\/|pages\/chat\/|app\.tsx$)|\.github\/workflows\/ci\.yml$)/.test(
               path,
             ),
           )),

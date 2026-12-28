@@ -1,8 +1,7 @@
 %global debug_package %{nil}
 %global __strip /bin/true
 %global __os_install_post %{nil}
-%{!?nod_payload:%global nod_payload w19.zstdio}
-%global _binary_payload %{nod_payload}
+%global _binary_payload w19.zstdio
 %global _build_id_links none
 
 Name:           nod

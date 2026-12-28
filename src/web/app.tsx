@@ -318,11 +318,10 @@ function AuthenticatedApp({
   const account: AccountControls = {
     user: session.user!,
     analyticsId: session.analyticsId,
+    appVersion: session.analytics?.appVersion,
     theme: session.settings!.theme,
     usageData: session.settings!.usageData,
     traces: session.capabilities.traces ? session.settings!.traces : undefined,
-    teamBotsNotified: session.settings!.teamBotsNotified,
-    teamBotsDismissed: session.settings!.teamBotsDismissed,
     botsIntroSeen: session.settings!.botsIntroSeen,
     toolOutputRetentionDays: session.settings!.toolOutputRetentionDays ?? 0,
     saving,
@@ -330,8 +329,6 @@ function AuthenticatedApp({
     onTheme: (theme) => onAccountUpdate({ theme }),
     onUsageData: (usageData) => onAccountUpdate({ usageData }),
     onTraces: (traces) => onAccountUpdate({ traces }),
-    onTeamBotsNotify: () => onAccountUpdate({ teamBotsNotified: true }),
-    onTeamBotsDismiss: () => onAccountUpdate({ teamBotsDismissed: true }),
     onBotsIntroSeen: () => onAccountUpdate({ botsIntroSeen: true }),
     onToolOutputRetention: (toolOutputRetentionDays) =>
       onAccountUpdate({ toolOutputRetentionDays }),
@@ -343,7 +340,7 @@ function AuthenticatedApp({
       {!allowed ? (
         <main className="empty-state">
           <h1>This page isn’t here.</h1>
-          <Button variant="outline" onClick={() => navigate('/')}>
+          <Button variant="secondary" onClick={() => navigate('/')}>
             Back to chat
           </Button>
         </main>
@@ -538,7 +535,7 @@ function AccountApp({
           <div className="notice-actions">
             {path !== '/' && (
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => {
                   window.history.replaceState(null, '', '/');
                   setPath('/');
@@ -548,7 +545,7 @@ function AccountApp({
                 Back to chat
               </Button>
             )}
-            <Button variant="outline" onClick={() => void sessionState.refresh()}>
+            <Button variant="secondary" onClick={() => void sessionState.refresh()}>
               Try again
             </Button>
           </div>
@@ -559,7 +556,7 @@ function AccountApp({
     return (
       <main className="initial-loading">
         <Notice>{sessionState.error || 'Nod could not be opened.'}</Notice>
-        <Button variant="outline" onClick={() => void sessionState.refresh()}>
+        <Button variant="secondary" onClick={() => void sessionState.refresh()}>
           Try again
         </Button>
       </main>

@@ -49,7 +49,7 @@ const whatsappInput = z
   })
   .strict();
 
-function publicWebhook(value: string | undefined, provider: string, expected?: string) {
+function publicWebhook(value: string | undefined, provider: string) {
   if (!value) return undefined;
   const url = new URL(value);
   if (
@@ -61,10 +61,7 @@ function publicWebhook(value: string | undefined, provider: string, expected?: s
     isIP(url.hostname.replace(/^\[|\]$/g, '')) ||
     !url.hostname.includes('.') ||
     /(^|\.)(localhost|local|internal|test|invalid)$/.test(url.hostname) ||
-    (expected
-      ? url.href !== expected ||
-        !new RegExp(`^/api/webhooks/${provider}/[A-Za-z0-9_-]{32,256}$`).test(url.pathname)
-      : url.pathname !== `/api/webhooks/${provider}`)
+    url.pathname !== `/api/webhooks/${provider}`
   )
     throw new ChannelSetupFailure('invalid_input');
   return url.href;
@@ -84,20 +81,9 @@ function unreachable(error: unknown) {
 export function createChatSdkSetupVerifier(
   options: {
     fetch?: typeof fetch;
-    webhookUrl?: (provider: 'telegram' | 'whatsapp') => string;
   } = {},
 ): ChannelSetupVerifier {
   const request = options.fetch ?? fetch;
-  function endpoint(value: string | undefined, provider: 'telegram' | 'whatsapp') {
-    const expected = options.webhookUrl?.(provider);
-    if (expected && value && new URL(value).href !== new URL(expected).href)
-      throw new ChannelSetupFailure('invalid_input');
-    return publicWebhook(
-      expected ?? value,
-      provider,
-      expected ? new URL(expected).href : undefined,
-    );
-  }
   async function json(url: string, init: RequestInit = {}, secrets: string[] = []) {
     const target = new URL(url);
     const service =
@@ -144,7 +130,7 @@ export function createChatSdkSetupVerifier(
           const parsed = telegramInput.safeParse(input);
           if (!parsed.success) throw new ChannelSetupFailure('invalid_input');
           const value = parsed.data;
-          const webhookEndpoint = endpoint(value.webhookUrl, provider);
+          const webhookEndpoint = publicWebhook(value.webhookUrl, provider);
           const base = `https://api.telegram.org/bot${value.botToken}`;
           const secrets = [value.botToken, value.webhookUrl ?? ''];
           const me = await json(`${base}/getMe`, {}, secrets);
@@ -199,7 +185,7 @@ export function createChatSdkSetupVerifier(
         const parsed = whatsappInput.safeParse(input);
         if (!parsed.success) throw new ChannelSetupFailure('invalid_input');
         const value = parsed.data;
-        const webhookEndpoint = endpoint(value.webhookUrl, provider);
+        const webhookEndpoint = publicWebhook(value.webhookUrl, provider);
         const url = new URL(`https://graph.facebook.com/v25.0/${value.phoneNumberId}`);
         url.searchParams.set('fields', 'id,display_phone_number,verified_name');
         url.searchParams.set(
@@ -257,7 +243,7 @@ export function createChatSdkSetupVerifier(
           botToken: environment.TELEGRAM_BOT_TOKEN,
           webhookUrl: summary.webhookUrl,
         });
-        const webhookEndpoint = endpoint(value.webhookUrl, provider);
+        const webhookEndpoint = publicWebhook(value.webhookUrl, provider);
         const secret = z
           .string()
           .regex(telegramSecret)

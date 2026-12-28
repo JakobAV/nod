@@ -121,7 +121,6 @@ const reasons = {
   action_unavailable: 'This report action is unavailable.',
   collector_https: 'Feedback URLs must use HTTPS without credentials, queries or fragments.',
   collector_prefix: 'The feedback receipt prefix must name an issue collection ending in /.',
-  collector_config: 'The feedback collector settings are invalid.',
   collector_required: 'Set NOD_FEEDBACK_RECEIPT_URL_PREFIX when using a custom feedback intake.',
 };
 

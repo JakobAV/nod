@@ -1,3 +1,65 @@
+@media (max-width: 550px) {
+  .tasks-page .secondary-heading {
+    flex-wrap: wrap;
+  }
+  .tasks-page .secondary-heading-actions {
+    margin-left: auto;
+  }
+}
+.tasks-page[data-reveal] .saved-plan-list {
+  animation: startup-fade 180ms ease-out;
+}
+.saved-plan-list {
+  display: grid;
+  gap: 12px;
+}
+.schedule-history-more {
+  margin-top: 12px;
+}
+.saved-plan-details {
+  display: grid;
+  align-self: start;
+  grid-template-rows: 0fr;
+  margin-block: -4px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms var(--ease-reveal),
+    margin 220ms var(--ease-reveal),
+    opacity 160ms ease,
+    visibility 0s 220ms;
+}
+.saved-plan-details[data-open='true'] {
+  grid-template-rows: 1fr;
+  margin-block: 0;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.saved-plan-details-content {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .saved-plan-details {
+    transition: none;
+  }
+}
+.saved-plan-description {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.saved-plan-note {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
 .tasks-page > [role='tabpanel']:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
@@ -37,7 +99,7 @@
   color: var(--color-text);
 }
 .schedule-inactive > summary:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .schedule-inactive[open] > summary > svg {
@@ -274,7 +336,7 @@
   background: var(--fill-selected);
 }
 .schedule-run-line:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 .schedule-run-line > time {
@@ -307,6 +369,12 @@
   background: var(--color-bg-subtle);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.schedule-run-error {
+  color: var(--error);
+  font-size: var(--font-size-body);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 .schedule-run-detail-heading {
   display: flex;
@@ -424,7 +492,7 @@ button.task-status[data-status='needs_you']:hover,
   cursor: pointer;
 }
 .task-preview-head:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 .task-preview-heading {

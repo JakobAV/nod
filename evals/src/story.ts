@@ -1,5 +1,5 @@
-import { cards, esc, money, pct, type Card, type ChartRun } from './chart.ts';
-import { insights, label } from './insights.ts';
+import { cards, esc, money, pct, type Card } from './chart.ts';
+import { insights, label, type ChartRun } from './insights.ts';
 
 export interface StoryNotes {
   headline?: string;

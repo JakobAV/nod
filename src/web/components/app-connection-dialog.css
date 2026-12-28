@@ -60,14 +60,6 @@
     transform: translateX(3px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .app-connect-dialog *,
-  .app-connect-dialog *::before,
-  .app-connect-dialog *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
 .app-connect-heading h2 {
   margin: 0;
   padding-inline: 16px;
@@ -89,7 +81,6 @@
   font-size: var(--font-size-body);
 }
 .app-connect-waiting {
-  margin: 24px 0 16px;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-body);
 }
@@ -98,5 +89,4 @@
   justify-content: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 24px;
 }

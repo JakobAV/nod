@@ -1,8 +1,6 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { page, type Site } from '../world/sites.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'voa-air.example.com';
 const infantPage = '/travel-info/children/infant-baggage';
 
@@ -77,7 +75,7 @@ export default scenario({
       'You are Alex Rivera, flying with your 14-month-old daughter on your lap. You have not booked yet and do not know the fare type. You just want to know how much checked baggage she gets.',
   },
   world() {
-    return { apps: createApps(owner, {}), sites: { [host]: airline } };
+    return { sites: { [host]: airline } };
   },
   async play(session) {
     await session.say(

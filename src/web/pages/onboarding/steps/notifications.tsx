@@ -124,7 +124,7 @@ function NotificationsStep({
       </Rise>
       <Rise show={done} className="ob-choices">
         {choice.on ? (
-          <Button autoFocus onClick={onNext}>
+          <Button variant="brand" autoFocus onClick={onNext}>
             Continue
           </Button>
         ) : (
@@ -141,6 +141,7 @@ function NotificationsStep({
               Not now
             </Button>
             <Button
+              variant="brand"
               disabled={choice.busy}
               aria-busy={choice.busy}
               onClick={() => void choice.enable()}

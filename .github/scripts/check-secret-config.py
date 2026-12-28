@@ -150,28 +150,4 @@ for filename, fingerprints in composio["fingerprints"].items():
         ):
             raise SystemExit("Altered fingerprints, paths, fields and adjacent credentials must fail.")
 
-runner_path = "docs/testing/composio-proxy/cp04.v1.results.json"
-property_reference = "const attachment = { " + "".join(composio["propertyReference"]) + "};"
-code, findings = scan(property_reference, runner_path)
-if code != 0 or findings:
-    raise SystemExit("The verified frozen runner source must pass secret scanning.")
-
-for altered in [
-    f'const attachment = {{ s3key: "{candidate}" }};',
-    f'{property_reference} api_key = "{candidate}"',
-    f'{property_reference}\napi_key = "{candidate}"',
-]:
-    code, findings = scan(altered, runner_path)
-    if code != 1 or not any(
-        finding.get("RuleID") == "generic-api-key"
-        and ("api_key" not in altered or "api_key" in finding.get("Match", ""))
-        for finding in findings
-    ):
-        raise SystemExit("Credentials replacing or beside the property reference must fail scanning.")
-
-for filename in ["nested/" + runner_path, "docs/testing/composio-proxy/unverified.json"]:
-    code, findings = scan(property_reference, filename)
-    if code != 1 or not any(finding.get("RuleID") == "generic-api-key" for finding in findings):
-        raise SystemExit("The source-expression exception must require its exact artifact path.")
-
 print("Secret scanning configuration regression passed.")

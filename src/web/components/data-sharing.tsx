@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Button } from '../ui/button';
 import {
   Dialog,
+  DialogActions,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -104,12 +105,12 @@ export function DataSharing({
           from Settings → Privacy &amp; data (and your email, if used) when you write to
           privacy@n8n.io. For a custom trace service, contact its operator.
         </p>
-        <div className="data-sharing-actions">
+        <DialogActions className="data-sharing-actions">
           <a href={dataSharingDetailsUrl} target="_blank" rel="noreferrer">
             Full details
           </a>
           <DialogClose render={<Button />}>Got it</DialogClose>
-        </div>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );

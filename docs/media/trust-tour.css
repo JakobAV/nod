@@ -243,9 +243,7 @@ body {
 .tour-window .statement-summary {
   font-size: 28px;
 }
-body[data-kind='usage'] .content-page.secondary-page,
-body[data-kind='vault'] .content-page.secondary-page,
-body[data-kind='usage-limit'] .content-page.secondary-page {
+body[data-kind='vault'] .content-page.secondary-page {
   padding: 32px 36px;
 }
 

@@ -2,7 +2,7 @@ import type { Api, Model } from '@earendil-works/pi-ai';
 import { z } from 'zod';
 import { logFailure } from '../../ports/failure-log.ts';
 import { ModelAuthError, type ModelCredential } from '../../ports/models.ts';
-import { ModelServiceError, modelErrorText, modelServiceError } from '../model-error.ts';
+import { modelErrorText, modelServiceError } from '../model-error.ts';
 import {
   cloudflareAccountPattern,
   cloudflareGatewayPattern,

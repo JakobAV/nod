@@ -64,11 +64,9 @@ export async function loadEnvironment() {
   } as Record<string, string | undefined>;
 }
 
-function selectModel(
-  environment: Record<string, string | undefined>,
-  provider: string = environment.LLM_PROVIDER || 'openai',
-  name = environment.LLM_MODEL,
-): Model {
+export function parseModel(value: string, environment: Record<string, string | undefined>): Model {
+  const [provider, ...rest] = value.split('/');
+  const name = rest.join('/') || environment.LLM_MODEL;
   if (
     provider !== 'openai' &&
     provider !== 'anthropic' &&
@@ -113,11 +111,6 @@ async function freePort() {
   return port;
 }
 
-export function parseModel(value: string, environment: Record<string, string | undefined>) {
-  const [provider, ...rest] = value.split('/');
-  return selectModel(environment, provider, rest.join('/') || undefined);
-}
-
 export interface Stack {
   proactivity: {
     view(): Promise<import('../../src/shared/proactivity.ts').ProactivityView>;
@@ -129,7 +122,6 @@ export interface Stack {
     init?: RequestInit & { headers?: Record<string, string> },
   ): Promise<Response>;
   origin: string;
-  directory: string;
   home?: string;
   trashed?: string[];
   container: string;
@@ -418,7 +410,7 @@ export async function startStack(options: {
     const models = createModelService({
       database: pool,
       ownerId: 'local-development',
-      keyStore: { id: 'isolated-memory', configured: true, getKey: async () => vaultKey },
+      keyStore: { configured: true, getKey: async () => vaultKey },
       backend: createPiModelBackend(),
       origin: `http://localhost:${port}`,
       bootstrap: {
@@ -524,13 +516,12 @@ export async function startStack(options: {
           }),
         },
         speech: {
-          id: 'disabled',
           configured: false,
           synthesize: async () => {
             throw new Error('Speech is disabled in the evaluation.');
           },
         },
-        keyStore: { id: 'isolated-memory', configured: true, getKey: async () => vaultKey },
+        keyStore: { configured: true, getKey: async () => vaultKey },
         ...(existsSync(join(appSource, 'src/providers/openai/relevance.ts'))
           ? {
               relevance: (
@@ -635,7 +626,6 @@ export async function startStack(options: {
       request: createStackRequest(baseUrl, cookie),
       waiting: waitingTurnSql,
       origin: baseUrl,
-      directory,
       container,
       pool,
       bossSchema,

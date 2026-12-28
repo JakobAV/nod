@@ -54,11 +54,6 @@ export function createWorkAdmission() {
     run,
     pause,
     drain,
-    resume() {
-      if (closed) throw unavailable();
-      paused = false;
-      for (const listener of listeners) listener();
-    },
     close() {
       closed = true;
       pause();
@@ -68,9 +63,6 @@ export function createWorkAdmission() {
     },
     get closed() {
       return closed;
-    },
-    get pending() {
-      return pending;
     },
   };
 }

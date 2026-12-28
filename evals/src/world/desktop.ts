@@ -5,7 +5,6 @@ export interface DesktopElement {
   role: string;
   name?: string;
   value?: string;
-  secure?: boolean;
   press?: () => void;
   children?: DesktopElement[];
 }
@@ -58,8 +57,7 @@ export function createDesktop(apps: DesktopApp[]): FakeDesktop {
   function tree(app: DesktopApp, element: DesktopElement, id: string, counter: { next: number }) {
     const node: Record<string, unknown> = { role: element.role };
     if (element.name) node.name = element.name;
-    if (element.secure) node.states = ['secure'];
-    else if (element.value !== undefined) node.value = element.value;
+    if (element.value !== undefined) node.value = element.value;
     if (element.press || textRoles.has(element.role)) {
       const ref = `@${id}:e${counter.next++}`;
       refs.set(ref, { app, element });
@@ -131,10 +129,7 @@ export function createDesktop(apps: DesktopApp[]): FakeDesktop {
     const walk = (node: DesktopElement) => {
       if (
         (!role || node.role === role) &&
-        (!text ||
-          `${node.name ?? ''} ${node.secure ? '' : (node.value ?? '')}`
-            .toLowerCase()
-            .includes(text))
+        (!text || `${node.name ?? ''} ${node.value ?? ''}`.toLowerCase().includes(text))
       )
         found.push(node);
       node.children?.forEach(walk);
@@ -182,13 +177,9 @@ export function createDesktop(apps: DesktopApp[]): FakeDesktop {
         if (!root) throw new Error('STALE_REF: That window is gone.');
         const content = (node: DesktopElement): Record<string, unknown> => ({
           role: node.role,
-          ...(node.secure
-            ? { secure: true }
-            : {
-                name: node.name ?? '',
-                value: node.value ?? null,
-                children: (node.children ?? []).map(content),
-              }),
+          name: node.name ?? '',
+          value: node.value ?? null,
+          children: (node.children ?? []).map(content),
         });
         const tree = content(root);
         const hash = (value: unknown) =>

@@ -255,7 +255,6 @@ export default scenario({
     }));
     return {
       apps: createApps(owner, { drive: drive(store), docs: docs(store) }),
-      store,
       seed,
       wanted: taxes2025.map(fileId),
       older: taxes2024.map(fileId),

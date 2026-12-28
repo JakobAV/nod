@@ -3,10 +3,11 @@ import { Extension } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { Plugin } from '@tiptap/pm/state';
 import { feedbackLimits } from '../../shared/feedback';
-import { createComposerExtensions } from '../lib/composer-editor';
-import { composerMarkdown, parseComposerMarkdown } from '../lib/composer-markdown';
+import { createComposerExtensions } from './composer/editor';
+import { composerMarkdown, parseComposerMarkdown } from './composer/markdown';
 import { EditorFormatting } from './formatting';
-import './composer.css';
+import './message/markdown.css';
+import './composer/editor.css';
 
 export interface FeedbackEditorHandle {
   focus(options?: FocusOptions): void;

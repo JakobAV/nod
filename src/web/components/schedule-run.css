@@ -1,10 +1,8 @@
-.schedule-run-error {
+.schedule-start-error {
+  overflow-wrap: anywhere;
   flex: 1 1 100%;
   margin: 0;
   color: var(--error);
   font-size: var(--font-size-body);
   line-height: 18px;
-}
-.chat-page .message-row[hidden] {
-  display: none;
 }

@@ -100,8 +100,7 @@
   margin-top: 4px;
   padding-left: 24px;
 }
-.chat-notice > .model-failure-details,
-.chat-notice > .bug-report-notice-report {
+.chat-notice > .model-failure-details {
   padding-left: 24px;
 }
 .chat-notice-link {

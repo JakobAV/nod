@@ -159,14 +159,10 @@ export async function runtimeInputs(platform = runtimePlatform()) {
   entries.push(['runtime:refresh', refresh]);
   entries.push(['target:platform', platform]);
   entries.sort(([left], [right]) => left.localeCompare(right));
-  const lock = JSON.parse(
-    await readFile(join(repository, 'desktop/scripts/runtime-build-lock.json'), 'utf8'),
-  );
   const fingerprint = createHash('sha256').update(JSON.stringify(entries)).digest('hex');
   return {
     fingerprint,
     platform,
-    minimumSystemVersion: lock.minimumSystemVersion,
     inputs: entries.map(([path]) => path),
   };
 }

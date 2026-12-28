@@ -1,0 +1,53 @@
+.composer-editor {
+  --message-paragraph-gap: 8px;
+  min-height: 40px;
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 0 4px 8px;
+  color: var(--color-text);
+  font-size: var(--font-size-chat);
+  line-height: 1.6;
+  cursor: text;
+}
+
+.composer-editor,
+.composer-editor:focus {
+  outline: none;
+  box-shadow: none;
+  border: 0;
+}
+
+.composer-editor :is(p, h1, h2, h3) {
+  text-wrap-style: stable;
+}
+
+.composer-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--color-text-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.composer-editor ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.composer-editor li[data-type='taskItem'] {
+  display: flex;
+  gap: 8px;
+}
+
+.composer-editor li[data-type='taskItem'] > label {
+  flex: none;
+}
+
+.composer-editor li[data-type='taskItem'] > div {
+  flex: 1;
+}
+
+.composer-editor .selectedCell {
+  background: var(--accent-soft);
+}

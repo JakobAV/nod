@@ -181,7 +181,7 @@ export function ArtifactWorkspace({
               ) : (
                 <PreviewLoading />
               )}
-              <Button variant="outline" autoFocus onClick={close}>
+              <Button variant="secondary" autoFocus onClick={close}>
                 Close preview
               </Button>
             </div>

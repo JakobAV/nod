@@ -3,7 +3,7 @@ import { api, errorMessage } from '../lib/api';
 import { botsChanged, type Bot } from '../lib/bots';
 import { toast } from './bot-toast';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Notice } from '../ui/notice';
 
 async function removeBot(id: string) {
@@ -28,20 +28,20 @@ export function RemoveBotDialog({ bot, onClose }: { bot: Bot; onClose(): void })
   }
   return (
     <Dialog open onOpenChange={(next) => !next && !busy && onClose()}>
-      <DialogContent className="delete-plan-dialog">
+      <DialogContent>
         <DialogTitle>Remove {bot.name}?</DialogTitle>
         <DialogDescription>
           Stops its chat and work, and deletes its schedules. Its files and the notes it saved stay.
         </DialogDescription>
         {error && <Notice kind="error">{error}</Notice>}
-        <div className="delete-plan-actions">
+        <DialogActions>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button variant="destructive" disabled={busy} onClick={() => void remove()}>
             {busy ? 'Removing…' : 'Remove'}
           </Button>
-        </div>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );

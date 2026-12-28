@@ -99,9 +99,6 @@ contextBridge.exposeInMainWorld('nodDesktop', {
   ...(localRuntime
     ? {
         localRuntime,
-        status: localRuntime.status,
-        prepare: localRuntime.prepare,
-        onStatus: localRuntime.subscribeStatus,
       }
     : {}),
   remote,
@@ -118,7 +115,6 @@ contextBridge.exposeInMainWorld('nodDesktop', {
     ipcRenderer.on('nod:updates:status', receive);
     return () => ipcRenderer.removeListener('nod:updates:status', receive);
   },
-  openSettings: (section = 'general') => invoke('nod:settings:open', section),
   onNavigate: (listener) => {
     if (typeof listener !== 'function') throw new TypeError('A navigation listener is required.');
     navigationListeners.add(listener);

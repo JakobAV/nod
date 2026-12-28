@@ -52,7 +52,7 @@ export function PasswordInput({
         aria-pressed={visible}
         onClick={() => setVisible(!visible)}
       >
-        {visible ? <EyeSlashIcon /> : <EyeIcon />}
+        {visible ? <EyeSlashIcon size="sm" /> : <EyeIcon size="sm" />}
       </Button>
     </span>
   );

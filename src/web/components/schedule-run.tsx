@@ -98,7 +98,7 @@ function RunNow({ run, onStarted }: { run: ScheduleRunPresentation; onStarted: (
         {state === 'busy' ? 'Starting…' : 'Run now'}
       </Button>
       {error && (
-        <p className="schedule-run-error" role="alert">
+        <p className="schedule-start-error" role="alert">
           {error}
         </p>
       )}

@@ -1,4 +1,4 @@
-import { nodIcon, phosphorIcon } from './core-icons';
+import { nodFillIcon, nodIcon, phosphorIcon } from './core-icons';
 import {
   appsPath,
   arrowDownPath,
@@ -40,6 +40,7 @@ import {
   shieldCheckPath,
   smileyPath,
   spinnerPath,
+  stopFillPath,
   stopPath,
   trashPath,
   underlinePath,
@@ -91,6 +92,7 @@ export const ShieldCheckIcon = nodIcon(shieldCheckPath);
 export const SmileyIcon = nodIcon(smileyPath);
 export const SquaresFourIcon = nodIcon(appsPath);
 export const StopIcon = nodIcon(stopPath);
+export const StopFillIcon = nodFillIcon(stopFillPath);
 export const TextBIcon = nodIcon(boldPath);
 export const TextItalicIcon = nodIcon(italicPath);
 export const TextUnderlineIcon = nodIcon(underlinePath);

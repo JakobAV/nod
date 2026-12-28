@@ -24,8 +24,6 @@ import './presentation-places.css';
 import './presentation-cards.css';
 import './action-card.css';
 
-export { CardPickContext, type CardPick };
-
 const hostLabel = (link: string) => new URL(link).hostname.replace(/^www\./, '');
 
 export function pickLinks(visual: Presentation) {
@@ -101,11 +99,6 @@ export function CardPickSend({
       )}
       <div className="card-pick-footer">
         {extra}
-        {open && pick.multiple && (
-          <p className="card-pick-hint" aria-live="polite">
-            {selectedCount ? `${selectedCount} selected` : 'Pick one or more'}
-          </p>
-        )}
         {open && (
           <div className="card-pick-actions">
             <button
@@ -149,9 +142,18 @@ export function CardHead({
 }: {
   visual: Visual<'items' | 'schedule' | 'facts' | 'compare'>;
 }) {
+  const pick = useContext(CardPickContext);
+  const choosable = visual.type === 'items' || visual.type === 'compare';
   return (
     <header className="card-head">
-      <strong>{visual.title}</strong>
+      <div className="card-heading">
+        <strong>{visual.title}</strong>
+        {choosable && pick?.multiple && !pick.sent && (
+          <p className="card-pick-hint" aria-live="polite">
+            {pick.chosen.length ? `${pick.chosen.length} selected` : 'Pick one or more'}
+          </p>
+        )}
+      </div>
       {visual.type === 'facts' && visual.status && (
         <em className="card-status" data-tone={visual.status.tone}>
           {visual.status.label}
@@ -165,12 +167,11 @@ export function CardNote({ note }: { note?: string }) {
   return note ? <p className="card-band card-note">{note}</p> : null;
 }
 
-function Chips({ badge, tags }: { badge?: string; tags?: string[] }) {
-  if (!badge && !tags?.length) return null;
+function Chips({ tags }: { tags?: string[] }) {
+  if (!tags?.length) return null;
   return (
     <span className="card-chips">
-      {badge && <span className="card-badge">{badge}</span>}
-      {tags?.map((tag, index) => (
+      {tags.map((tag, index) => (
         <span key={index} className="card-tag">
           {tag}
         </span>
@@ -428,6 +429,7 @@ function List({ visual }: { visual: Visual<'items'> }) {
                     <span className="card-title-line">
                       <span className="card-title">{item.title}</span>
                       {item.badge && <span className="card-badge">{item.badge}</span>}
+                      {item.tags && <Chips tags={item.tags} />}
                     </span>
                     {(item.status || item.sub) && (
                       <span className="card-sub">
@@ -438,7 +440,6 @@ function List({ visual }: { visual: Visual<'items'> }) {
                         {item.sub}
                       </span>
                     )}
-                    {item.tags && <Chips tags={item.tags} />}
                   </>
                 )}
                 {item.warning && (
@@ -525,7 +526,7 @@ function List({ visual }: { visual: Visual<'items'> }) {
                   {item.facts && <Facts items={item.facts} />}
                   {link && !(pick?.chosen.length === 1 && pick.chosen[0] === index) && (
                     <ButtonLink
-                      variant="outline"
+                      variant="secondary"
                       className="card-open"
                       href={link}
                       target="_blank"
@@ -912,7 +913,7 @@ export function FactAction({ action }: { action?: Visual<'facts'>['action'] }) {
       : 'Nod';
     return (
       <div className="card-band card-action-bar">
-        <ButtonLink variant="outline" className="card-action-link" href={appPath}>
+        <ButtonLink variant="secondary" className="card-action-link" href={appPath}>
           <span className="card-action-label">{action.label ?? `Open ${pageName}`}</span>
         </ButtonLink>
       </div>
@@ -922,7 +923,7 @@ export function FactAction({ action }: { action?: Visual<'facts'>['action'] }) {
   return (
     <div className="card-band card-action-bar">
       <ButtonLink
-        variant="outline"
+        variant="secondary"
         className="card-action-link"
         href={action.url}
         target="_blank"

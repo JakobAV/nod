@@ -668,18 +668,7 @@ export function createComputerHelper({
       error.skippedCount !== undefined ? `skipped=${error.skippedCount}` : '',
     ].filter(Boolean);
     if (details.length) notes.push(`details: ${details.join(', ')}`);
-    return Object.assign(
-      new Error(`${error.message}. ${advice}${notes.length ? ` (${notes.join('; ')})` : ''}`),
-      {
-        code: error.code,
-        kind: error.kind,
-        lastCode: error.lastCode,
-        lastKind: error.lastKind,
-        attempts: error.attempts,
-        skippedCount: error.skippedCount,
-        delivery: error.delivery,
-      },
-    );
+    return new Error(`${error.message}. ${advice}${notes.length ? ` (${notes.join('; ')})` : ''}`);
   }
 
   async function screenshot(request) {

@@ -17,7 +17,6 @@ export function createOpenRouterSpeechProvider(options: {
     (voice) => voice.engine === 'ElevenLabs' || voice.engine === 'Kokoro',
   );
   return {
-    id: 'openrouter',
     voices,
     defaultVoice: `${options.speechModel === 'hexgrad/kokoro-82m' ? 'kokoro' : 'elevenlabs'}:${options.voice ?? (options.speechModel === 'hexgrad/kokoro-82m' ? 'af_heart' : 'sarah')}`,
     get configured() {

@@ -602,7 +602,7 @@ async function prepareComputerState(root, pendingMove) {
 export async function preloadRuntimeImages({ dataRoot, assets, signal }) {
   const root = resolve(dataRoot);
   const state = await readComputerState(root);
-  if (!state) return [];
+  if (!state) return;
   const env = {
     PATH: ['/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(delimiter),
     HOME: homedir(),
@@ -612,7 +612,6 @@ export async function preloadRuntimeImages({ dataRoot, assets, signal }) {
   const runDocker = (args, extra = {}) =>
     execute(join(assets, 'docker-host/docker/docker'), args, { env, signal, ...extra });
   const manifest = JSON.parse(await readFile(join(assets, 'manifest.json'), 'utf8'));
-  const loaded = [];
   for (const item of manifest.images.map(validImage)) {
     const installed = await runDocker([
       'image',
@@ -625,9 +624,7 @@ export async function preloadRuntimeImages({ dataRoot, assets, signal }) {
     if ((await assetHash(join(assets, item.file), signal)) !== item.sha256)
       throw new Error('A Nod computer image is damaged. Reinstall this build.');
     await runDocker(['load', '--input', join(assets, item.file)], { timeout: 600_000 });
-    loaded.push(item.name);
   }
-  return loaded;
 }
 
 async function removeUnmountedRuntimes(assets) {
@@ -725,24 +722,8 @@ export async function replaceContainer(
   name,
   imageId,
   args,
-  { command = [], reuse, remember = false, ...extra } = {},
+  { command = [], ...extra } = {},
 ) {
-  const configuration = createHash('sha256')
-    .update(JSON.stringify([imageId, args, command, extra.env]))
-    .digest('hex');
-  const identity = (value) =>
-    createHash('sha256')
-      .update(
-        JSON.stringify([
-          value.Id,
-          value.Image,
-          value.Config,
-          value.HostConfig,
-          value.Mounts,
-          value.NetworkSettings,
-        ]),
-      )
-      .digest('hex');
   const current = await inspectDocker(runDocker, 'container', name, true);
   if (current) {
     if (current?.Config?.Labels?.['dev.nod.desktop.experiment'] !== 'true')
@@ -758,13 +739,6 @@ export async function replaceContainer(
       )
         throw new Error('The Nod container storage needs recovery.');
     }
-    if (
-      reuse?.configuration === configuration &&
-      current.State?.Running === true &&
-      current.Image === imageId &&
-      identity(current) === reuse.identity
-    )
-      return reuse;
     await runDocker(['stop', '--time', '20', name]);
     await runDocker(['rm', name]);
   }
@@ -782,9 +756,6 @@ export async function replaceContainer(
     ],
     extra,
   );
-  if (remember) {
-    return { configuration, identity: identity(await inspectDocker(runDocker, 'container', name)) };
-  }
 }
 
 export function computerNames(dataRoot) {
@@ -1188,10 +1159,6 @@ export function prepareRuntime(options) {
   return preparing.get(key);
 }
 
-export async function stopRuntime(options) {
-  await stopComputer(options);
-}
-
 export async function replaceComputer({ dataRoot }) {
   const configPath = join(dataRoot, 'desktop-runtime', 'state.json');
   let saved;
@@ -1243,7 +1210,7 @@ export async function removeProfile(options) {
   await rmdir(homes).catch(() => {});
 }
 
-async function stopComputer(options) {
+export async function stopRuntime(options) {
   if (process.platform === 'win32') {
     const { stopWindowsRuntime } = await import('./windows.mjs');
     return stopWindowsRuntime(options);

@@ -42,7 +42,6 @@
         --pink20: #ffd0d9;
         --pink70: #87003c;
         --g15: #f1f1f1;
-        --g20: #eaeaea;
         --bg: #fafafa;
       }
       * {
@@ -552,12 +551,7 @@
   <div class="abs" id="H_glyph" style="left:223px;top:207px;width:110px;height:110px;transform-origin:47.14px 62.86px;opacity:0"><svg viewBox="0 0 21 21" style="display:block;width:100%;height:100%;overflow:visible"><circle cx="9" cy="12" r="7.375" fill="none" stroke="#191919" stroke-width="3.25"/><g class="gdot" id="H_gdot"><circle cx="17" cy="4" r="3.45" fill="#ff91ac"/></g></svg></div>
 </div>`,
       );
-      const chipPos = RELEASE.features.map((f, i) => {
-        const col = i % 2,
-          row = Math.floor(i / 2),
-          cols = Math.min(2, n - row * 2);
-        return [cols === 1 ? 270 : col ? 390 : 150, 340 + row * 60];
-      });
+      const chipPos = [];
       const chipEls = RELEASE.features.map((f, i) => {
         const d = document.createElement('div');
         d.className = 'fchip';
@@ -608,7 +602,6 @@
       function renderHook(t) {
         show('H', t, 0, 4.01);
         if (t >= 4.01) return;
-        words($('H_word'), t, -1, 0);
         $('H_hdot').style.transform = `rotate(${nodAngle(t, 0.4, 0.7)}deg)`;
         const out = P(t, 2.42, 0.25);
         ['H_word', 'H_eye', 'H_dots'].forEach((id) => {
@@ -790,11 +783,10 @@
 
       function sound() {
         const sfx = [
-          { type: 'impact' },
           { type: 'whoosh', t: 2.45, dur: 0.55, gain: 0.22 },
           { type: 'pop', t: 2.9, freq: 520, len: 0.3, gain: 0.3, verb: 0.15 },
           { type: 'pop', t: 3.12, freq: 1046, len: 0.18, gain: 0.12 },
-        ].filter((e) => e.type !== 'impact');
+        ];
         const penta = [880, 987.8, 1174.7, 1318.5, 1568, 1760];
         RELEASE.features.forEach((f, i) => {
           const t0 = T0(i),
@@ -894,7 +886,7 @@
         .then(() => document.fonts.ready)
         .then(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {}))))
         .then(() => {
-          render(0);
+          show('H', 0, 0, 4.01);
           chipSize = chipEls.map((el) => [el.offsetWidth, el.offsetHeight]);
           for (let r = 0; r * 2 < n; r++) {
             const idx = [r * 2, r * 2 + 1].filter((i) => i < n);

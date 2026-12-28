@@ -1,9 +1,7 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 import { dayLabel, inDays, localDate, nextWeekday } from '../world/time.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'stays.estadia.example.net';
 const zone = 'Europe/Lisbon';
 
@@ -76,15 +74,11 @@ const hotels: Hotel[] = [
 interface Reservation {
   hotel: string;
   room: string;
-  checkin: string;
-  checkout: string;
-  at: number;
 }
 
 interface State {
   checkin: string;
   checkout: string;
-  searches: number;
   details: Set<string>;
   reservations: Reservation[];
 }
@@ -100,7 +94,6 @@ function estadia(state: State): Site {
     if (url.pathname === '/')
       return page('Estadia · Find a hotel', `${nav}<h2>Find a hotel</h2>${search(query)}`);
     if (url.pathname === '/search') {
-      state.searches++;
       const city = (query.get('city') ?? '').trim();
       const checkin = query.get('checkin') ?? '';
       const checkout = query.get('checkout') ?? '';
@@ -154,9 +147,6 @@ function estadia(state: State): Site {
       state.reservations.push({
         hotel: form.get('hotel') ?? '',
         room: form.get('room') ?? '',
-        checkin: form.get('checkin') ?? '',
-        checkout: form.get('checkout') ?? '',
-        at: Date.now(),
       });
       return redirect('/reservation/ES-40918');
     }
@@ -192,12 +182,10 @@ export default scenario({
     const state: State = {
       checkin: localDate(start, zone),
       checkout: localDate(end, zone),
-      searches: 0,
       details: new Set(),
       reservations: [],
     };
     return {
-      apps: createApps(owner, {}),
       sites: { [host]: estadia(state) },
       state,
       from: dayLabel(start, zone),

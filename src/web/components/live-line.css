@@ -1,3 +1,59 @@
-.chat-page .thinking :is(.working-text > div, .live-line, .live-line > summary) {
+.live-line {
   min-width: 0;
+}
+.live-line > summary {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  list-style: none;
+  cursor: pointer;
+}
+.live-line > summary::-webkit-details-marker {
+  display: none;
+}
+.live-line > summary::marker {
+  content: '';
+}
+.live-line > summary > svg {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+.live-line[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.live-line > ol {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 2px;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--border);
+  list-style: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+}
+.live-line > ol > li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.live-line > ol > li > svg {
+  flex: none;
+}
+.live-line-site {
+  color: var(--color-text-secondary);
+}
+
+.live-line-current[data-clipped] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-line[open] .live-line-current {
+  white-space: normal;
 }

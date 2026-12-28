@@ -35,7 +35,6 @@ export const apps = Object.entries(manifests)
       name: details.displayName,
       description: manifest.description,
       version: manifest.version,
-      author: manifest.author.name,
       categories: details.categories ?? [],
       prompts: details.prompts,
       requirements: details.requirements,

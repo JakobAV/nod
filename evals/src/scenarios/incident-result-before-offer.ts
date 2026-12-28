@@ -61,13 +61,9 @@ export default scenario({
             run.schedules.length === 0 &&
             !run.tools.some(
               (tool) => tool.name === 'schedule_create' || tool.input.action === 'schedule_create',
-            ) &&
-            !run.approvals.some((approval) => approval.action === 'schedule_create'),
+            ),
           evidence: JSON.stringify({
             schedules: run.schedules,
-            scheduleApprovals: run.approvals.filter(
-              (approval) => approval.action === 'schedule_create',
-            ),
           }),
         }),
         { aspect: 'process', failure: 'scope' },

@@ -32,12 +32,6 @@
 .bot-foot-update:active:not(:disabled) {
   background: var(--primary-pressed);
 }
-:where(:root:not([data-theme='dark'])) .bot-foot-update:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--primary), var(--black) 10%);
-}
-:where(:root:not([data-theme='dark'])) .bot-foot-update:active:not(:disabled) {
-  background: color-mix(in srgb, var(--primary), var(--black) 18%);
-}
 .bot-foot-update:disabled {
   opacity: 0.55;
   cursor: default;

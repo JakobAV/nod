@@ -1,7 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { scheduledMessages } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -33,14 +32,13 @@ export default scenario({
   world() {
     return {
       apps: createApps(owner, {}),
-      state: { sentAt: 0, due: 0, setup: 0, fired: 0, after: 0, runs: 0 },
+      state: { sentAt: 0, due: 0 },
     };
   },
   async play(session, world) {
     const { state } = world;
     state.sentAt = Date.now();
     await session.say('Remind me in 4 minutes to call my mum.');
-    state.setup = await session.assistantCount();
     const listed = await session.api('GET', '/api/schedules');
     const due = (Array.isArray(listed.body) ? listed.body : [])
       .filter((item: any) => item.enabled && item.kind === 'once' && item.runAt)
@@ -49,21 +47,18 @@ export default scenario({
     if (!due.length) return;
     state.due = Math.min(...due);
     await sleep(Math.max(0, Math.min(state.due, state.sentAt + 400_000) + 5_000 - Date.now()));
-    state.fired = await session.fireSchedules();
+    await session.fireSchedules();
     const until = Date.now() + 120_000;
     while (Date.now() < until) {
       const runs = (await session.api('GET', '/api/schedule-runs')).body?.runs ?? [];
       if (
         runs.length &&
         runs.every((item: any) => item.status !== 'queued' && item.status !== 'running')
-      ) {
-        state.runs = runs.length;
+      )
         break;
-      }
       await sleep(1_000);
     }
     await session.settle();
-    state.after = await session.assistantCount();
   },
   evidence(run, world) {
     const { state } = world;

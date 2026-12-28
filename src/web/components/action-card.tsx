@@ -349,7 +349,7 @@ export function ApprovalCard({ approval, disabled = false, onAnswer, children }:
             </Button>
             <Button
               type="button"
-              variant={/^(delete|remove|trash)\b/i.test(verb) ? 'destructive' : 'default'}
+              variant={/^(delete|remove|trash)\b/i.test(verb) ? 'destructive' : 'primary'}
               aria-disabled={locked}
               onClick={() => void answer(true, verb)}
             >

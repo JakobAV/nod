@@ -1590,10 +1590,6 @@ export function createModelService(options: {
       return {
         provider: row?.provider ?? 'unconfigured',
         name: choice.modelId,
-        label:
-          row?.models.find((model) => model.choice.id === choice.modelId)?.choice.name ??
-          choice.modelId,
-        configured: usable(rows, choice),
       };
     },
     validateChoice(value: ModelSelection) {

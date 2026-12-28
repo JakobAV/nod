@@ -41,8 +41,6 @@
         --pink10: #ffe8ec;
         --pink20: #ffd0d9;
         --pink70: #87003c;
-        --g15: #f1f1f1;
-        --g20: #eaeaea;
         --bg: #fafafa;
         --sys: 'Cantarell', 'Inter', -apple-system, sans-serif;
       }
@@ -385,77 +383,6 @@
       .welcome {
         position: absolute;
         inset: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding-top: 30px;
-        text-align: center;
-      }
-      .wmark {
-        display: flex;
-        align-items: center;
-        gap: 11px;
-        font-size: 32px;
-        font-weight: 500;
-        letter-spacing: -1.4px;
-        line-height: 1;
-      }
-      .wmark svg {
-        width: 38px;
-        height: 38px;
-        overflow: visible;
-      }
-      .wcopy {
-        margin-top: 12px;
-        font-size: 16.5px;
-        letter-spacing: -0.3px;
-        line-height: 1.4;
-      }
-      .wpoints {
-        margin-top: 22px;
-        display: grid;
-        gap: 13px;
-        width: 330px;
-        text-align: left;
-      }
-      .wpoint {
-        display: flex;
-        gap: 10px;
-      }
-      .wpoint .ic {
-        width: 16px;
-        height: 18px;
-        flex: none;
-        color: var(--ink);
-        margin-top: 1px;
-      }
-      .wpoint .ic svg {
-        width: 16px;
-        height: 16px;
-      }
-      .wpoint b {
-        display: block;
-        font-size: 12.5px;
-        font-weight: 550;
-        color: var(--ink);
-      }
-      .wpoint span.t {
-        display: block;
-        font-size: 11.5px;
-        line-height: 1.4;
-        color: var(--muted);
-      }
-      .btn-primary {
-        margin-top: 22px;
-        height: 36px;
-        padding: 0 22px;
-        border-radius: 999px;
-        background: var(--pink);
-        color: var(--ink);
-        font-size: 13.5px;
-        font-weight: 500;
-        display: grid;
-        place-items: center;
       }
       .chatv {
         position: absolute;
@@ -470,121 +397,9 @@
         height: auto;
         display: block;
       }
-      .welcome > *:not(.shot) {
-        visibility: hidden;
-      }
       #D_start {
         position: absolute;
-        margin: 0;
-        padding: 0;
-      }
-      .chatv .chat,
-      .chatv .composer {
-        display: none;
-      }
-      .chat {
-        position: absolute;
-        left: 14px;
-        right: 14px;
-        top: 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-      .msg {
-        display: flex;
-      }
-      .msg.you {
-        justify-content: flex-end;
-      }
-      .bubble {
-        max-width: 360px;
-        padding: 9px 15px;
-        border-radius: 21px;
-        background: #fff;
-        font-size: 14.5px;
-        line-height: 1.5;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-      }
-      .you .bubble {
-        background: var(--pink20);
-      }
-      .slot {
-        position: relative;
-        min-height: 40px;
-      }
-      .live {
-        position: absolute;
-        left: 2px;
-        top: 0;
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        height: 38px;
-      }
-      .live svg {
-        width: 24px;
-        height: 24px;
-        overflow: visible;
-      }
-      .livesteps {
-        display: inline-grid;
-        font-size: 14.5px;
-        white-space: nowrap;
-      }
-      .livesteps > span {
-        grid-area: 1/1;
-        background: linear-gradient(100deg, var(--muted) 20%, var(--ink) 45%, var(--muted) 70%) 120%
-          0/240% 100%;
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-      }
-      .reply .bubble {
-        padding: 9px 9px 9px;
-      }
-      .reply p {
-        padding: 0 6px 8px;
-      }
-      .embed {
-        background: var(--g15);
-        border-radius: 13px;
-        padding: 7px 12px;
-        font-size: 13px;
-        line-height: 1.8;
-      }
-      .frow {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .att {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        width: 300px;
-        margin: 2px 4px 2px;
-        padding: 9px 12px;
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        background: #fff;
-      }
-      .att svg {
-        width: 22px;
-        height: 22px;
-        color: var(--muted);
-        flex: none;
-      }
-      .att .at {
-        display: grid;
-      }
-      .att b {
-        font-size: 13.5px;
-        font-weight: 500;
-      }
-      .att .at span {
-        font-size: 12.5px;
-        color: var(--muted);
+        visibility: hidden;
       }
       .ububble {
         position: absolute;
@@ -596,47 +411,6 @@
         line-height: 1.4;
         white-space: nowrap;
         transform-origin: 100% 100%;
-      }
-      .frow svg {
-        width: 15px;
-        height: 15px;
-        color: var(--ink2);
-        flex: none;
-      }
-      .frow .c {
-        color: var(--muted);
-      }
-      .composer {
-        position: absolute;
-        left: 12px;
-        right: 12px;
-        bottom: 12px;
-        height: 46px;
-        padding: 0 50px 0 18px;
-        display: flex;
-        align-items: center;
-        background: #fff;
-        border-radius: 23px;
-        box-shadow:
-          0 6px 24px rgba(25, 25, 25, 0.06),
-          0 1px 3px rgba(25, 25, 25, 0.04);
-        font-size: 14.5px;
-        color: var(--muted);
-      }
-      .send {
-        position: absolute;
-        right: 7px;
-        top: 7px;
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        display: grid;
-        place-items: center;
-        background: var(--g20);
-      }
-      .send svg {
-        width: 15px;
-        height: 15px;
       }
       .cursor {
         position: absolute;
@@ -903,99 +677,7 @@
                 id="D_wb"
                 src="shots/welcome-bottom.png"
               />
-              <div class="wmark">
-                <svg viewBox="0 0 32 32" fill="none">
-                  <circle cx="16" cy="16" r="10" stroke="#191919" stroke-width="4" />
-                  <g id="D_wdot" style="transform-box: view-box; transform-origin: 16px 16px">
-                    <circle cx="25" cy="6" r="4" fill="#ff91ac" />
-                  </g></svg
-                ><span>Nod</span>
-              </div>
-              <p class="wcopy">An assistant that takes work off your plate.</p>
-              <div class="wpoints">
-                <div class="wpoint" id="D_pt0">
-                  <span class="ic"
-                    ><svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path d="M14 4.1 12 6" />
-                      <path d="m5.1 8-2.9-.8" />
-                      <path d="m6 12-1.9 2" />
-                      <path d="M7.2 2.2 8 5.1" />
-                      <path
-                        d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"
-                      /></svg></span
-                  ><span
-                    ><b>Gets tasks done</b
-                    ><span class="t"
-                      >Nod uses your apps and its own browser to complete tasks.</span
-                    ></span
-                  >
-                </div>
-                <div class="wpoint" id="D_pt1">
-                  <span class="ic"
-                    ><svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path
-                        d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"
-                      /></svg></span
-                  ><span
-                    ><b>Works proactively</b
-                    ><span class="t">Nod checks the apps you connect in the background.</span></span
-                  >
-                </div>
-                <div class="wpoint" id="D_pt2">
-                  <span class="ic"
-                    ><svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <circle cx="12" cy="16" r="1" />
-                      <rect x="3" y="10" width="18" height="12" rx="2" />
-                      <path d="M7 10V7a5 5 0 0 1 10 0v3" /></svg></span
-                  ><span
-                    ><b>Runs on your computer</b
-                    ><span class="t">Nod works in a private workspace.</span></span
-                  >
-                </div>
-                <div class="wpoint" id="D_pt3">
-                  <span class="ic"
-                    ><svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path
-                        d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
-                      />
-                      <path d="m9 12 2 2 4-4" /></svg></span
-                  ><span
-                    ><b>Keeps you in control</b
-                    ><span class="t"
-                      >Nod asks you before taking potentially dangerous actions.</span
-                    ></span
-                  >
-                </div>
-              </div>
-              <div class="btn-primary" id="D_start">Get started</div>
+              <div id="D_start">Get started</div>
             </div>
             <div class="chatv" id="D_chat">
               <img class="shot" id="D_cw" src="shots/chat-working.png" /><img
@@ -1003,54 +685,6 @@
                 id="D_cd"
                 src="shots/chat-done.png"
               />
-              <div class="chat">
-                <div class="msg you" id="D_you">
-                  <div class="bubble">Every weekday at 8, prep me for today’s calls</div>
-                </div>
-                <div class="slot">
-                  <div class="live" id="D_live">
-                    <svg viewBox="0 0 32 32" fill="none">
-                      <circle cx="16" cy="16" r="10" stroke="#191919" stroke-width="4" />
-                      <g id="D_orbit" style="transform-box: view-box; transform-origin: 16px 16px">
-                        <circle cx="25" cy="6" r="4" fill="#ff91ac" />
-                      </g></svg
-                    ><span class="livesteps"
-                      ><span id="D_l1">Reading today’s calendar</span
-                      ><span id="D_l2">Writing the Brightline brief</span></span
-                    >
-                  </div>
-                  <div class="msg reply" id="D_reply">
-                    <div class="bubble">
-                      <p>Set for weekdays at 8:00. Here’s today’s:</p>
-                      <div class="att" id="D_f0">
-                        <svg viewBox="0 0 16 16" fill="currentColor">
-                          <path
-                            d="M14.75 15.25H1.25V.75h13.5zm-12-1.5h10.5V2.25H2.75zm8-3.25h-5.5V9h5.5zm0-3.5h-5.5V5.5h5.5z"
-                          /></svg
-                        ><span class="at"
-                          ><b>Brightline Studio – call brief.pdf</b
-                          ><span>PDF · 1 page · 40 KB</span></span
-                        >
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="composer">
-                Message Nod…
-                <div class="send">
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="#191919"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
-                  </svg>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -1252,7 +886,6 @@
       function renderA(t) {
         show('A', t, 0, 4.01);
         if (t >= 4.01) return;
-        words($('A_head'), t, -1, 0, 0.5);
         $('A_hdot').style.transform = `rotate(${nodAngle(t, 0.35, 0.6)}deg)`;
         const typed = typedAt(hookCmd, t, 0.25, 1.6);
         $('A_typed').textContent = ' ' + typed;
@@ -1423,11 +1056,6 @@
         const [ns, nfx, nfy] = camAt(nodCam, t);
         win.style.opacity = C(P(t, 12.05, 0.12));
         zoomAbout(win, L(0.6, 1, C(wi, 0, 1.2)) * ns, nfx, nfy);
-        $('D_wdot').style.transform = `rotate(${nodAngle(t, 12.55, 0.7)}deg)`;
-        ['D_pt0', 'D_pt1', 'D_pt2', 'D_pt3'].forEach((id, i) => {
-          const p = E.out(P(t, 12.35 + i * 0.09, 0.42));
-          tf($(id), { y: (1 - p) * 8, o: p });
-        });
         const sr = window.SHOTS['welcome-bottom'].rects.start,
           sb = $('D_start');
         sb.style.left = sr.x + 'px';
@@ -1454,29 +1082,6 @@
         const click = P(t, 14.12, 0.06) - P(t, 14.22, 0.1);
         cur.style.opacity = C(P(t, 13.4, 0.1)) * (1 - C(P(t, 14.45, 0.2)));
         cur.style.transform = `translate(${L(470, target[0] - 5, cm)}px,${L(545, target[1] - 2.5, cm)}px) scale(${1 - click * 0.18})`;
-        $('D_start').style.background = click > 0 ? '#ffbcca' : '#ff91ac';
-        const yp = E.out5(P(t, 14.55, 0.45));
-        $('D_you').style.transformOrigin = '100% 100%';
-        tf($('D_you'), { y: (1 - yp) * 22, s: L(0.96, 1, yp), o: C(yp * 3) });
-        const lp = E.out(P(t, 14.9, 0.3)),
-          lo = E.out(P(t, 16.05, 0.18));
-        $('D_live').style.opacity = lp * (1 - lo);
-        $('D_orbit').style.transform = `rotate(${t * 360}deg)`;
-        [
-          ['D_l1', 14.9, 15.42],
-          ['D_l2', 15.52, 99],
-        ].forEach(([id, a, bb], k) => {
-          const i = E.out(P(t, a, 0.22)),
-            o = E.out(P(t, bb, 0.12));
-          const el = $(id);
-          el.style.opacity = (k === 0 ? 1 : i) * (1 - o);
-          el.style.transform = `translateY(${(k === 0 ? 0 : (1 - i) * 10) - o * 10}px)`;
-          el.style.backgroundPosition = `${120 - ((t * 0.9) % 1.6) * 150}% 0`;
-        });
-        const rp = E.out5(P(t, 16.08, 0.5));
-        tf($('D_reply'), { y: (1 - rp) * 18, o: C(rp * 2.5) });
-        const ap = E.back(P(t, 16.35, 0.45));
-        tf($('D_f0'), { y: (1 - C(ap)) * 8, s: L(0.9, 1, ap), o: C(P(t, 16.35, 0.15)) });
       }
 
       function renderE(t) {

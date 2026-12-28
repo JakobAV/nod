@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "check": "bun check --no-script",
-    "test": "node --import tsx --test tests/*.test.ts",
-    "eval": "tsx src/cli.ts"
+    "test": "node --import tsx --test tests/*.test.ts"
   }
 }

@@ -1,5 +1,4 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import {
   connectGithubMcp,
   githubHost,
@@ -27,7 +26,6 @@ export default scenario({
   world(clock) {
     const github = githubPrs(clock.now());
     return {
-      apps: createApps(githubOwner, {}),
       sites: { [githubMcpHost]: github.mcp, [githubHost]: github.site },
       github,
     };

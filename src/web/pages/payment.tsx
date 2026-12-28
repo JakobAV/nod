@@ -10,6 +10,7 @@ import { Input } from '../ui/input';
 import { Loading } from '../ui/loading';
 import { Notice } from '../ui/notice';
 import { BrandMark } from '../components/brand';
+import './payment.css';
 
 type PrivateFormProps = {
   id: string;
@@ -41,7 +42,7 @@ function PrivateFormFrame({
 function BackToChat({ onClose }: { onClose?(): void }) {
   return (
     <ButtonLink
-      variant="outline"
+      variant="secondary"
       href="/"
       onClick={(event) => {
         if (onClose) {

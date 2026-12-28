@@ -41,7 +41,7 @@
   opacity: 0.55;
 }
 .task-card:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .task-title {

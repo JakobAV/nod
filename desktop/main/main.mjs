@@ -1382,6 +1382,7 @@ function allowLocalRuntime(event) {
 }
 
 async function openExternal(value) {
+  if (value === 'mailto:privacy@n8n.io') return shell.openExternal(value);
   let url;
   try {
     url = new URL(value);
@@ -1614,7 +1615,6 @@ function showSettings(section = 'general', loading = false, { focus = true } = {
   );
   protectWindow(window);
   window.on('closed', () => {
-    pendingRenderers.delete(window);
     presented();
     if (setupWindow === window) {
       setupWindow = undefined;
@@ -1779,7 +1779,6 @@ function showEngine({ focus = true } = {}) {
       unacknowledgedFeedback = undefined;
   });
   engineWindow.on('closed', () => {
-    pendingRenderers.delete(window);
     engineWindows.delete(window);
     if (unacknowledgedFeedback === window) unacknowledgedFeedback = undefined;
     if (resumeChatAfterFeedback === presentChat) resumeChatAfterFeedback = undefined;
@@ -4371,14 +4370,11 @@ else {
               {
                 id: 'desktop-update',
                 label: 'Check for Updates…',
-                enabled: Boolean(updates) && !macInstallerBusy,
                 click: () => void checkForUpdates(),
               },
               {
                 id: 'desktop-restart',
                 label: 'Restart to update…',
-                visible: false,
-                enabled: Boolean(updates?.ready) && !macInstallerBusy,
                 click: () => void checkForUpdates(true, true),
               },
               { label: 'Replay onboarding…', click: replayOnboarding },
@@ -4755,12 +4751,6 @@ else {
       ipcMain.handle('nod:data:remove', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return removeAllData();
-      });
-      ipcMain.handle('nod:settings:open', (event, section = 'general') => {
-        if (!isEngine(event)) throw new Error('This action is unavailable.');
-        if (!['general', 'models', 'preferences'].includes(section))
-          throw new Error('Choose a settings section.');
-        showSettings(section);
       });
       try {
         const saved = await settings.get();

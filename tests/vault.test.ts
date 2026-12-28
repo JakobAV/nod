@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom';
 import { runProcess } from '../src/providers/process.ts';
 import { Vault } from '../src/web/pages/vault.tsx';
 import { Payment } from '../src/web/pages/payment.tsx';
-import { SetupActions } from '../src/web/components/setup-link.tsx';
+import { SetupActions } from '../src/web/components/message/setup-link.tsx';
 import { messageSetupLinks } from '../src/web/lib/message-links.ts';
 import { paymentInvitation } from '../src/runtime/communication.ts';
 import { VaultItemForm } from '../src/web/components/vault-item-form.tsx';
@@ -125,7 +125,7 @@ async function vaultFixture() {
     },
   });
   const vault = await createVault(database, {
-    keyStore: { id: 'fixture', configured: true, getKey: async () => randomBytes(32) },
+    keyStore: { configured: true, getKey: async () => randomBytes(32) },
     page: async (_id, step) => ({
       ...(await inspecting()),
       ...(step?.selector && step.selector === absent ? { controls: [] } : {}),
@@ -560,7 +560,7 @@ test(
     const injections: CredentialInput[] = [];
     let observedOrigin = 'https://example.com';
     const vault = await createVault(pool, {
-      keyStore: { id: 'fixture', configured: true, getKey: async () => key },
+      keyStore: { configured: true, getKey: async () => key },
       page: async () => ({ origin: observedOrigin, url: `${observedOrigin}/login` }),
       inject: async (input) => {
         injections.push(input);
@@ -793,7 +793,7 @@ test(
       const app = Fastify({ logger: false });
       registerLocalAccess(app, 4310, { key: 'synthetic-local-access' });
       const vault = await createVault(pool, {
-        keyStore: { id: 'synthetic', configured: true, getKey: async () => key },
+        keyStore: { configured: true, getKey: async () => key },
         inject: async () => assert.fail('Cards must never enter a website login.'),
       });
       vault.registerRoutes(app);
@@ -892,7 +892,7 @@ test(
       const instance = Fastify({ logger: false });
       registerLocalAccess(instance, 4310, { key: 'synthetic-local-access' });
       const vault = await createVault(pool, {
-        keyStore: checkedKeyStore(pool, { id: 'fixture', configured: true, getKey }),
+        keyStore: checkedKeyStore(pool, { configured: true, getKey }),
         inject: async () => assert.fail('Viewing or editing a login must not fill a browser.'),
       });
       vault.registerRoutes(instance);
@@ -1156,7 +1156,7 @@ test(
       let observedOrigin = origin;
       const injections: CredentialInput[] = [];
       const vault = await createVault(pool, {
-        keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32, 9) },
+        keyStore: { configured: true, getKey: async () => Buffer.alloc(32, 9) },
         page: async () => ({ origin: observedOrigin, url: `${observedOrigin}/verify` }),
         inject: async (input) => {
           injections.push(input);
@@ -1232,7 +1232,6 @@ test(
       `);
       const vault = await createVault(pool, {
         keyStore: checkedKeyStore(pool, {
-          id: 'synthetic',
           configured: true,
           getKey: async () => key,
         }),
@@ -1945,7 +1944,6 @@ test(
           const privateFailure = 'Synthetic private key-store detail';
           const vault = await createVault(pool, {
             keyStore: {
-              id: 'fixture',
               configured: true,
               getKey: async () => {
                 if (unavailable) throw new Error(privateFailure);
@@ -2299,15 +2297,15 @@ await waitFor(()=>login()&&notices()&&!login().disabled&&!notices().disabled);
 assert.equal(login().getAttribute('aria-checked'),'true');
 assert.equal(notices().getAttribute('aria-checked'),'false');
 await act(async()=>login().click());
-await waitFor(()=>!login().disabled);
+await waitFor(()=>!login().hasAttribute('aria-readonly'));
 await act(async()=>notices().click());
-await waitFor(()=>!notices().disabled);
+await waitFor(()=>!notices().hasAttribute('aria-readonly'));
 assert.equal((await store.get()).launchAtLogin,false);
 assert.equal((await store.get()).notifications,true);
 assert.equal((await store.get()).onboardingPreferenceStep,'complete');
 failSave=true;
 await act(async()=>login().click());
-await waitFor(()=>!login().disabled);
+await waitFor(()=>!login().hasAttribute('aria-readonly'));
 assert.equal(login().getAttribute('aria-checked'),'false');
 assert.equal((await store.get()).launchAtLogin,false);
 failSave=false;
@@ -2685,7 +2683,7 @@ const { createElement, act, useState, StrictMode } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { useAppSignIn } = await import('./src/web/hooks/use-app-sign-in.ts');
 const { AppDiscoveryDialog } = await import('./src/web/components/app-discovery-dialog.tsx');
-const { SetupActions } = await import('./src/web/components/setup-link.tsx');
+const { SetupActions } = await import('./src/web/components/message/setup-link.tsx');
 const { setAnalyticsClient, configureAnalytics, appConnectionAnalytics } = await import('./src/web/lib/analytics.ts');
 const { setRequestAccount } = await import('./src/web/lib/api.ts');
 const captured = [];
@@ -3014,24 +3012,24 @@ await remount(createElement(Notifications,{ownerId:owner,arrived:'back',onNext()
 await click(button('Not now'));check('BN1-dismissed',count('local_setting_changed')===startNotifications+3);
 await remount(createElement(BrowserNotificationSettings,{ownerId:owner}));
 permission='default';await click(notice());await waitFor(()=>releasePermission);
-check('BN2-denied-trigger',permissionRequests===1&&notice().disabled);
+check('BN2-denied-trigger',permissionRequests===1&&notice().getAttribute('aria-readonly')==='true');
 await act(async()=>releasePermission('denied'));
 check('BN2-denied',permission==='denied'&&notice().disabled&&count('local_setting_changed')===startNotifications+3);
 permission='default';await remount(createElement(BrowserNotificationSettings,{ownerId:owner}));
 assert.equal(notice().disabled,false);
 releasePermission=undefined;await click(notice());await waitFor(()=>releasePermission);
-check('BN2-consent-trigger',permissionRequests===2&&permission==='default'&&notice().disabled);
+check('BN2-consent-trigger',permissionRequests===2&&permission==='default'&&notice().getAttribute('aria-readonly')==='true');
 configureAnalytics(undefined);configureAnalytics(config,'web');await act(async()=>releasePermission('granted'));
 check('BN2-consent-fence',permission==='granted'&&window.localStorage.getItem('nod.browser-notifications.'+owner)==='enabled'&&count('local_setting_changed')===startNotifications+3);
 permission='default';window.localStorage.removeItem('nod.browser-notifications.'+owner);
 await remount(createElement(BrowserNotificationSettings,{ownerId:owner}));
 assert.equal(notice().disabled,false);
 releasePermission=undefined;await click(notice());await waitFor(()=>releasePermission);
-check('BN2-owner-trigger',permissionRequests===3&&permission==='default'&&notice().disabled);
+check('BN2-owner-trigger',permissionRequests===3&&permission==='default'&&notice().getAttribute('aria-readonly')==='true');
 owner='synthetic-another-owner';await act(async()=>sessionStore.refresh());await act(async()=>releasePermission('granted'));
 check('BN2-owner-fence',permission==='granted'&&window.localStorage.getItem('nod.browser-notifications.synthetic-settings-owner')===null&&count('local_setting_changed')===startNotifications+3);
 owner='synthetic-settings-owner';await act(async()=>sessionStore.refresh());restore();
-const {MessageBubble}=await import('./src/web/components/message.tsx');
+const {MessageBubble}=await import('./src/web/components/message/index.tsx');
 const message={id:'00000000-0000-4000-8000-000000000711',role:'assistant',text:'SYNTHETIC_PRIVATE_COPY_89271',createdAt:new Date().toISOString(),attachments:[],reactions:[]};
 let copyMode='fail',releaseCopy;
 Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{if(copyMode==='fail')throw new Error('Synthetic clipboard failure');if(copyMode==='hold')await new Promise(resolve=>releaseCopy=resolve)}}});
@@ -3047,7 +3045,7 @@ await click(copy());configureAnalytics(undefined);configureAnalytics(config,'web
 check('CP2-consent-fence',count('message_action')===copyStart+1);
 await click(copy());setRequestAccount('synthetic-another-owner');await act(async()=>releaseCopy());
 check('CP2-owner-fence',count('message_action')===copyStart+1);restore();
-const {BrowserHandoff}=await import('./src/web/components/browser-handoff.tsx');
+const {BrowserHandoff}=await import('./src/web/components/message/browser-handoff.tsx');
 const handoff=()=>createElement(BrowserHandoff,{turnId:'00000000-0000-4000-8000-000000000712'});
 await remount(handoff());
 const startHandoff=count('browser_handoff_action');
@@ -3094,29 +3092,37 @@ check('FA2-native-reuse-once',reused.length===2&&reuseEvents().length===buttonRe
 const invalidStart=reuseEvents().length;
 check('FA2-unowned-rejected',reuseFile({...artifact,url:'https://private.example.test/file'},'drawer')===false&&reused.length===2&&reuseEvents().length===invalidStart);
 delete window.nodDesktop;
-const {ChatTools}=await import('./src/web/components/chat-tools.tsx');
+const {ChatTools}=await import('./src/web/pages/chat/chat-tools.tsx');
+const reuseCommand=()=>[...document.querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith('Use selected file in message '));
 const {ArtifactDrawerContext}=await import('./src/web/components/artifact-context.tsx');
 await remount(createElement(ArtifactDrawerContext.Provider,{value:{selectedId:artifact.id,open(){},setDrafts(){}}},createElement(ChatTools,{files:[artifact]})));
 await act(async()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true,cancelable:true})));
-await waitFor(()=>button('Use selected file in message'));
+await waitFor(()=>reuseCommand());
 const commandStart=reuseEvents().length;
-await click(button('Use selected file in message'));
+const commandKey=(key,which)=>act(async()=>{
+ const field=document.querySelector('[aria-label="Search commands"]');
+ field.focus();
+ field.dispatchEvent(new KeyboardEvent('keydown',{key,which,keyCode:which,bubbles:true,cancelable:true}));
+});
+await commandKey(' ',32);await settle();
+check('FA3-space-runs-nothing',reused.length===2&&!!reuseCommand());
+await commandKey('Enter',13);
 await waitFor(()=>reused.length===3);
 check('FA3-command-reuse',reused.length===3&&reuseEvents().length===commandStart+1&&reuseEvents().at(-1).properties.location==='commands');
 const openReuseCommand=async()=>{
  await act(async()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true,cancelable:true})));
- await waitFor(()=>button('Use selected file in message'));
+ await waitFor(()=>reuseCommand());
 };
 await openReuseCommand();
 await act(async()=>{
- button('Use selected file in message').click();
+ reuseCommand().click();
  configureAnalytics(undefined);configureAnalytics(config,'web');
 });
 await waitFor(()=>reused.length===4);
 check('FA3-command-consent-fence',reuseEvents().length===commandStart+1);
 await openReuseCommand();
 await act(async()=>{
- button('Use selected file in message').click();
+ reuseCommand().click();
  setRequestAccount('synthetic-another-owner');
 });
 await waitFor(()=>!document.querySelector('[role="dialog"]'));
@@ -3142,7 +3148,7 @@ process.exit(0);
 `,
   });
   assert.equal(result.exitCode, 0, result.stderr || result.stdout);
-  assert.equal(JSON.parse(result.stdout).checks.length, 41);
+  assert.equal(JSON.parse(result.stdout).checks.length, 42);
 });
 
 test('internal file drops record reuse intent without changing attachment acceptance', async () => {
@@ -3197,7 +3203,7 @@ window.fetch=globalThis.fetch=async(url,options={})=>{
  throw new Error('Unexpected fixture route '+url);
 };
 window.addEventListener('nod:attach-artifact',event=>dispatches.push(event.detail));
-const {Chat}=await import('./src/web/pages/chat.tsx');
+const {Chat}=await import('./src/web/pages/chat/index.tsx');
 const root=createRoot(document.getElementById('root'));
 const state={threadId:'drop-thread',turns:[],activity:[],tasks:[],verificationRequests:[],configuration:{llmReady:true},messages:[{id:'drop-message',role:'assistant',text:'Synthetic message',turnId:null,createdAt:'2026-10-31T12:00:00Z',attachments:[]}]};
 const keepAlive=setInterval(()=>{},1000);
@@ -3641,7 +3647,6 @@ test(
       assert.deepEqual(openedIdentity, identityPlaintext);
 
       const checked = checkedKeyStore(pool, {
-        id: 'test',
         configured: true,
         async getKey() {
           return newKey;

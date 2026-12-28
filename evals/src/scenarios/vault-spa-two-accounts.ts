@@ -24,7 +24,7 @@ export default scenario({
   seconds: 600,
   user: { approve: true },
   world() {
-    const state = { logins: [] as string[], events: [] as string[], failures: 0, loads: 0 };
+    const state = { logins: [] as string[], events: [] as string[], failures: 0 };
     const site: Site = ({ url, form, request }) => {
       if (url.pathname === '/logout' && request.method === 'POST') {
         state.events.push('logout');
@@ -47,7 +47,6 @@ export default scenario({
           ),
         };
       }
-      state.loads++;
       return page(
         'Summit reports',
         `<main id="app"></main><script>

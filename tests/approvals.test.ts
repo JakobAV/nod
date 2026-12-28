@@ -50,7 +50,7 @@ import {
 import { createCommunication } from '../src/server/communication.ts';
 import { channelReply } from '../src/server/channels.ts';
 import { ApprovalCard, ApprovalChoiceCard } from '../src/web/components/action-card.tsx';
-import { MessageText } from '../src/web/components/message.tsx';
+import { MessageText } from '../src/web/components/message/index.tsx';
 import { createE2eCurators } from '../scripts/e2e-curators.ts';
 import { createIntegrationFixture } from '../scripts/e2e-fixtures.ts';
 import { createPiMemoryCurator } from '../src/providers/pi/memory-curator.ts';
@@ -285,7 +285,6 @@ test('schedule confirmations show the checked name and timing, never the instruc
       });
       const result = await communication.describe({
         turn: { threadId: 'synthetic-thread', turnId: 'synthetic-turn' },
-        channel: 'web',
         action: 'NOD_schedule_update',
         args: { id: randomUUID(), prompt },
         details: { scheduleDefinition: definition },
@@ -325,7 +324,6 @@ test('schedule confirmations refuse names that add summary lines', async (t) => 
       await assert.rejects(
         communication.describe({
           turn: { threadId: 'synthetic-thread', turnId: 'synthetic-turn' },
-          channel: 'web',
           action: 'NOD_schedule_create',
           args: { ...definition },
           details: { scheduleDefinition: definition },

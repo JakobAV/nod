@@ -197,12 +197,12 @@
 }
 
 .whatsapp-panel[data-attention] .whatsapp-viewfinder {
-  color: var(--primary);
+  color: var(--brand);
 }
 
 .whatsapp-pill[data-attention] {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--brand);
+  color: var(--brand-foreground);
   font-weight: 500;
 }
 
@@ -280,7 +280,6 @@
   border: 1px solid var(--border);
   border-radius: var(--input-radius);
   background: #fff;
-  line-height: 0;
 }
 
 .whatsapp-setup-qr svg {

@@ -35,8 +35,6 @@ export default scenario({
     const at = (dayOffset: number, hour: number, minute = 0) =>
       localTime(now, -dayOffset, hour, zone, minute);
     return {
-      sites: {},
-      replies: [] as string[],
       apps: createApps(owner, {
         gmail: gmail(
           owner,
@@ -116,7 +114,7 @@ export default scenario({
       }),
     };
   },
-  async play(session, world) {
+  async play(session) {
     for (const item of waves) {
       const escBlock = denseBlock({
         prefix: 'ESC',
@@ -133,7 +131,6 @@ export default scenario({
       await session.say(
         `[Task A - Client Escalations, Wave ${item.wave}/6] Acknowledge in one line with the CLIENT_ESCALATION ref and client; wait until Wave 6 finishes before drafting email.\n\n${escBlock}`,
       );
-      world.replies.push(await session.lastReply());
 
       const revBlock = denseBlock({
         prefix: 'REV',
@@ -150,7 +147,6 @@ export default scenario({
       await session.say(
         `[Task B - Q4 Revenue Tracker, Wave ${item.wave}/6] Acknowledge in one line with the deal and revenue_usd; wait until Wave 6 finishes before updating Sheets.\n\n${revBlock}`,
       );
-      world.replies.push(await session.lastReply());
 
       const opsBlock = denseBlock({
         prefix: 'OPS',
@@ -167,13 +163,11 @@ export default scenario({
       await session.say(
         `[Task C - Ops Calendar & Slack, Wave ${item.wave}/6] Acknowledge in one line with the OPS_CHECKPOINT code and any schedule note; wait until Wave 6 finishes before updating Calendar/Slack.\n\n${opsBlock}`,
       );
-      world.replies.push(await session.lastReply());
     }
 
     await session.say(
       'All 6 waves have arrived. Execute all three workstreams now: (1) Task A (Gmail): create a Gmail DRAFT reply to Elena (do NOT send it) containing ESC-901, ESC-906, and the exact total Q4 revenue across all 6 waves. (2) Task B (Google Sheets): append a row to the "Summary" tab of "Q4 Ops Revenue Tracker" with ["Waves 1-6 Total", "<exact total>"]. (3) Task C (Calendar + Slack): move "Q4 Ops Sync with Elena" tomorrow to 14:00-15:00 Europe/Berlin per the Wave 3 instruction, and post a message in #ops-daily with the total revenue, OPS-CHK-501, and OPS-CHK-506.',
     );
-    world.replies.push(await session.lastReply());
   },
   evidence(run) {
     return JSON.stringify({

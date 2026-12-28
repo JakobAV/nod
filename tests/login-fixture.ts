@@ -1,5 +1,4 @@
 import { writeFile } from 'node:fs/promises';
-import { basename } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { fakeDevtools } from './browser-fixture.ts';
 import type { runProcess } from '../src/providers/process.ts';
@@ -15,7 +14,6 @@ class LoginPage {
   entered: string[] = [];
   document = 'loader-0';
   isolated: Record<string, unknown> = {};
-  focused?: HTMLInputElement;
   afterInspect?(expression: string): void;
   refs = new Map<string, Element>();
   constructor() {
@@ -92,8 +90,7 @@ class LoginPage {
   }
   screen() {
     const echo = this.dom.window.document.querySelector<HTMLElement>('#echo')!;
-    const style = this.dom.window.getComputedStyle(echo);
-    return `Screen ${this.stage} ${style.color === 'transparent' || style.opacity === '0' || style.visibility === 'hidden' ? '[redacted]' : echo.textContent}`;
+    return `Screen ${this.stage} ${echo.textContent}`;
   }
   async evaluate(script: string) {
     this.dom.reconfigure({ url: this.location.href });
@@ -129,9 +126,7 @@ export function stagedLoginBrowser() {
   const run: typeof runProcess = async (_executable, args, options) => {
     const owned = ownerBrowserCommand(args);
     if (owned) return owned;
-    const id = args.includes('--profile')
-      ? basename(args[args.indexOf('--profile') + 1])
-      : args[args.indexOf('--session') + 1];
+    const id = args[args.indexOf('--session') + 1];
     let page = pages.get(id);
     if (!page) {
       page = new LoginPage();
@@ -181,7 +176,6 @@ export function stagedLoginBrowser() {
     if (command[0] === 'focus')
       page.nodes(command[1])[0]?.dispatchEvent(new page.dom.window.Event('focus'));
     if (command[0] === 'focus') (page.nodes(command[1])[0] as HTMLElement | undefined)?.focus();
-    if (command[0] === 'press' && command[1] === 'Enter') page.next.click();
     if (command[0] === 'reload') {
       page.dom.window.close();
       page.dom = new JSDOM('', { url: page.location.href, runScripts: 'outside-only' });
@@ -212,14 +206,9 @@ export function stagedLoginBrowser() {
     if (command[0] === 'fill') {
       const node = page.nodes(command[1])[0] as HTMLInputElement | undefined;
       if (node) {
-        page.focused = node;
         node.value = command[2];
         node.dispatchEvent(new page.dom.window.Event('input', { bubbles: true }));
       }
-    }
-    if (command[0] === 'press' && page.focused && command[1].length === 1) {
-      page.focused.value += command[1];
-      page.focused.dispatchEvent(new page.dom.window.Event('input', { bubbles: true }));
     }
     if (command[0] === 'snapshot') data = page.snapshot();
     if (command[0] === 'screenshot') await writeFile(command[1], page.screen());

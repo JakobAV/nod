@@ -288,3 +288,7 @@
   min-height: 0;
   overflow: hidden;
 }
+.artifact-retained[hidden],
+.artifact-drawer[hidden] {
+  display: none;
+}

@@ -1,0 +1,178 @@
+.recording-preview .audio-player-play {
+  grid-row: auto;
+  align-self: center;
+  width: 32px;
+  height: 32px;
+}
+.composer-microphone {
+  display: inline-flex;
+  align-items: center;
+}
+.action-menu-surface.microphone-picker {
+  width: min(280px, calc(100vw - 24px));
+  max-height: min(320px, var(--available-height));
+}
+.microphone-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.microphone-picker-heading,
+.microphone-picker > p[role='alert'] {
+  margin: 4px 8px 8px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+}
+.voice-recorder-actions {
+  display: grid;
+  grid-template-columns: 36px;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+}
+.voice-recorder-bar,
+.voice-recorder-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.voice-recorder {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 6px;
+  border-radius: var(--control-radius);
+  background: var(--color-bg-subtle);
+}
+.voice-recorder-bar {
+  min-width: 0;
+  min-height: 36px;
+}
+.voice-recorder-status {
+  flex: 1;
+  min-width: 0;
+  color: var(--accent);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+.voice-recorder-status svg {
+  flex-shrink: 0;
+}
+.voice-recorder-actions > .button {
+  color: var(--color-text-tertiary);
+}
+.voice-recorder-input {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: 24px 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.voice-recorder-dot {
+  justify-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--destructive);
+}
+.voice-recorder-time {
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+.voice-recorder-level {
+  min-width: 0;
+  height: 36px;
+}
+.voice-recorder-level svg,
+.recording-preview-position svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.recording-preview-position {
+  position: relative;
+  min-width: 0;
+  height: 36px;
+  border-radius: 4px;
+}
+.recording-preview-position:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.voice-recorder-level rect {
+  transition:
+    y 100ms linear,
+    height 100ms linear;
+}
+.recording-waveform-base {
+  fill: var(--border);
+}
+.recording-waveform-progress {
+  fill: var(--accent);
+}
+.recording-preview {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: 32px 32px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.recording-preview audio {
+  display: none;
+}
+.recording-preview-time {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.recording-preview > p {
+  grid-column: 1 / -1;
+}
+.voice-recorder p {
+  margin: 8px 4px 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+}
+.microphone-setup {
+  width: min(280px, calc(100vw - 24px));
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--menu-radius);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-menu);
+}
+.voice-setup {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.voice-setup p {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) and (min-width: 360px) {
+  .voice-recorder-actions {
+    grid-template-columns: 44px;
+  }
+  .voice-recorder-input,
+  .recording-preview {
+    grid-template-columns: 44px 32px minmax(0, 1fr);
+  }
+  .recording-preview .audio-player-play {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-recorder-level rect {
+    transition: none;
+  }
+}

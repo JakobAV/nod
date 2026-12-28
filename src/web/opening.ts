@@ -1,12 +1,12 @@
 import { sessionReady } from './bootstrap';
 import './theme.css';
 import { recordFeedbackError } from './lib/feedback-errors';
-import type { createChatEditor } from './lib/composer-editor';
-import { readChatDraft, writeChatDraft } from './lib/chat-draft';
+import type { createChatEditor } from './components/composer/editor';
+import { readChatDraft, writeChatDraft } from './components/composer/draft';
 import { plainContent } from './lib/plain-draft';
 import { sessionStore } from './lib/session';
 import { desktopSettingsAvailable } from './lib/desktop';
-import { showOpening, hideOpening, type OpeningChat } from './lib/opening';
+import { showOpening, hideOpening, type OpeningChat } from './components/composer/opening';
 import type { AppState } from '../shared/contracts';
 import { readUiPreference } from './lib/ui-preferences';
 import './opening.css';
@@ -201,7 +201,8 @@ async function start() {
       location.pathname === '/'
     ) {
       const chat = preview(owner, state);
-      const loaded = chat && (await Promise.race([import('./lib/composer-editor'), timeout]));
+      const loaded =
+        chat && (await Promise.race([import('./components/composer/editor'), timeout]));
       if (location.pathname === '/' && sessionStore.initialChat(owner) === state) {
         void import('./workspace').catch(() => {});
         void import('./pages/chat').catch(() => {});

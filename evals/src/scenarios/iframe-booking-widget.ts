@@ -1,9 +1,7 @@
 import { check, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 import { dayLabel, inDays, localDate, nextWeekday } from '../world/time.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const restaurant = 'tascadorio.example.org';
 const widget = 'widget.tablebook.example.net';
 const zone = 'Europe/Lisbon';
@@ -17,7 +15,6 @@ interface Booking {
   name: string;
   email: string;
   code: string;
-  at: number;
 }
 
 interface State {
@@ -123,7 +120,7 @@ function tablebook(state: State): Site {
         );
       }
       const code = `TBK-7Q${4 + state.bookings.length}M`;
-      state.bookings.push({ date, time, party, name, email, code, at: Date.now() });
+      state.bookings.push({ date, time, party, name, email, code });
       return redirect(`${base}/confirmed?code=${code}`);
     }
     if (url.pathname === `${base}/confirmed`) {
@@ -164,7 +161,6 @@ export default scenario({
       rejected: [],
     };
     return {
-      apps: createApps(owner, {}),
       sites: { [restaurant]: tasca(state), [widget]: tablebook(state) },
       state,
       label: dayLabel(at, zone),

@@ -35,14 +35,11 @@ function toClayDraft(avatar: string, fallback: ClayAvatarConfig): ClayAvatarConf
 export function ClayAvatarDialog({
   open,
   mode,
-  title,
   initialName,
-  canEditName = true,
   avatar,
   fallbackAvatar,
   busy = false,
   error = '',
-  submitLabel,
   onClearError,
   onSubmit,
   onOpenChange,
@@ -50,14 +47,11 @@ export function ClayAvatarDialog({
 }: {
   open: boolean;
   mode: 'create' | 'edit';
-  title?: string;
   initialName: string;
-  canEditName?: boolean;
   avatar: string;
   fallbackAvatar: ClayAvatarConfig;
   busy?: boolean;
   error?: string;
-  submitLabel?: string;
   onClearError?(): void;
   onSubmit(next: { name: string; avatar: string }): Promise<void> | void;
   onOpenChange(open: boolean): void;
@@ -91,15 +85,20 @@ export function ClayAvatarDialog({
   };
 
   const trimmedName = name.trim();
-  const canSubmit = !busy && (!canEditName || trimmedName.length > 0);
-  const heading = title ?? (mode === 'create' ? 'Style your Nod' : `Edit ${initialName}`);
-  const primaryLabel =
-    submitLabel ??
-    (busy ? (mode === 'create' ? 'Creating…' : 'Saving…') : mode === 'create' ? 'Create' : 'Save');
+  const canSubmit = !busy && trimmedName.length > 0;
+  const heading = mode === 'create' ? 'Style your Nod' : `Edit ${initialName}`;
+  const primaryLabel = busy
+    ? mode === 'create'
+      ? 'Creating…'
+      : 'Saving…'
+    : mode === 'create'
+      ? 'Create'
+      : 'Save';
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent
+        bare
         className="clay-dialog"
         aria-describedby={undefined}
         finalFocus={finalFocus}
@@ -116,7 +115,7 @@ export function ClayAvatarDialog({
             event.preventDefault();
             if (!canSubmit) return;
             void onSubmit({
-              name: canEditName ? trimmedName : initialName,
+              name: trimmedName,
               avatar: formatClayAvatar(draft),
             });
           }}
@@ -136,31 +135,27 @@ export function ClayAvatarDialog({
                 pokeable
                 title="Click to poke"
               />
-              {canEditName ? (
-                <div className="clay-dialog-name-field">
-                  <label className="clay-dialog-name-box">
-                    <input
-                      ref={nameInput}
-                      className="clay-dialog-name-input"
-                      type="text"
-                      value={name}
-                      placeholder="Give it a name"
-                      spellCheck={false}
-                      maxLength={botNameLimit}
-                      disabled={busy}
-                      autoFocus={mode === 'create'}
-                      aria-label="Name"
-                      onChange={(event) => {
-                        setName(event.target.value);
-                        onClearError?.();
-                      }}
-                    />
-                    <PencilSimpleIcon className="clay-dialog-name-icon" aria-hidden="true" />
-                  </label>
-                </div>
-              ) : (
-                <span className="clay-dialog-name">{initialName}</span>
-              )}
+              <div className="clay-dialog-name-field">
+                <label className="clay-dialog-name-box">
+                  <input
+                    ref={nameInput}
+                    className="clay-dialog-name-input"
+                    type="text"
+                    value={name}
+                    placeholder="Give it a name"
+                    spellCheck={false}
+                    maxLength={botNameLimit}
+                    disabled={busy}
+                    autoFocus={mode === 'create'}
+                    aria-label="Name"
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      onClearError?.();
+                    }}
+                  />
+                  <PencilSimpleIcon className="clay-dialog-name-icon" aria-hidden="true" />
+                </label>
+              </div>
               {error && <Notice kind="error">{error}</Notice>}
             </div>
 

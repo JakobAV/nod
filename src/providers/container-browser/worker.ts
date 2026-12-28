@@ -23,11 +23,10 @@ import {
 } from './protocol.ts';
 
 type Namespace = {
-  computer: Promise<Computer & { canCheckpoint?(): boolean }>;
+  computer: Promise<Computer>;
   pending: Map<string, { controller: AbortController; done: Promise<unknown> }>;
   closing?: Promise<void>;
   closeFailed?: boolean;
-  quiescing?: boolean;
 };
 
 function metadata(computer?: Computer, request?: BrowserRequest): BrowserMetadata {
@@ -100,7 +99,6 @@ async function dispatch(
       return computer.discard(request.threadId);
     case 'view':
     case 'dispose':
-    case 'quiesce':
       throw new Error();
   }
 }
@@ -130,11 +128,7 @@ export async function startContainerBrowserWorker(
   options: {
     socketPath?: string;
     dataRoot?: string;
-    createComputer?: (
-      dataRoot: string,
-    ) =>
-      | (Computer & { canCheckpoint?(): boolean })
-      | Promise<Computer & { canCheckpoint?(): boolean }>;
+    createComputer?: (dataRoot: string) => Computer | Promise<Computer>;
   } = {},
 ) {
   const path = options.socketPath ?? browserSocketPath;
@@ -154,7 +148,7 @@ export async function startContainerBrowserWorker(
       };
       namespaces.set(name, value);
     }
-    if (value.closing || value.quiescing) throw new Error();
+    if (value.closing) throw new Error();
     return value;
   }
   async function dispose(name: string) {
@@ -173,22 +167,6 @@ export async function startContainerBrowserWorker(
       });
     }
     await entry.closing;
-  }
-  async function quiesce(name: string, signal: AbortSignal) {
-    signal.throwIfAborted();
-    if (closing) throw new Error();
-    const entry = namespaces.get(name);
-    if (!entry) return true;
-    if (entry.closing || entry.quiescing || entry.pending.size) return false;
-    entry.quiescing = true;
-    const computer = await entry.computer;
-    signal.throwIfAborted();
-    if (entry.closing || entry.pending.size || computer.canCheckpoint?.() !== true) {
-      entry.quiescing = false;
-      return false;
-    }
-    await dispose(name);
-    return true;
   }
   await prepareSocket(path);
   let ready = false;
@@ -221,7 +199,7 @@ export async function startContainerBrowserWorker(
       connections.delete(socket);
       for (const item of active.values()) {
         item.controller.abort();
-        if (!item.done && !['quiesce', 'view'].includes(item.request.method))
+        if (!item.done && item.request.method !== 'view')
           void dispose(item.request.namespace).catch(() => {});
       }
       active.clear();
@@ -275,13 +253,6 @@ export async function startContainerBrowserWorker(
         if (input.method === 'dispose') {
           await dispose(input.namespace);
           response = { id: input.id, ok: true, result: null, metadata: metadata() };
-        } else if (input.method === 'quiesce') {
-          response = {
-            id: input.id,
-            ok: true,
-            result: await quiesce(input.namespace, controller.signal),
-            metadata: metadata(),
-          };
         } else {
           entry = namespace(input.namespace);
           if (entry.pending.has(input.id)) throw new Error();

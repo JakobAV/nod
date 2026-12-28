@@ -28,18 +28,21 @@
 .button-primary:active:not([data-disabled]) {
   background: var(--primary-pressed);
 }
+.button-brand {
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+.button-brand:hover:not([data-disabled]) {
+  background: var(--brand-hover);
+}
+.button-brand:active:not([data-disabled]) {
+  background: var(--brand-pressed);
+}
 .button-secondary {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.button-secondary:hover:not([data-disabled]) {
-  background: color-mix(in srgb, var(--accent-soft), var(--accent) 8%);
-}
-.button-outline {
   background: var(--fill);
   color: var(--control-foreground);
 }
-.button-outline:hover:not([data-disabled]) {
+.button-secondary:is(:hover, :where([aria-haspopup][aria-expanded='true'])):not([data-disabled]) {
   background: var(--fill-hover);
   color: var(--color-text);
 }
@@ -47,19 +50,13 @@
   background: transparent;
   color: var(--color-text-tertiary);
 }
-.button-ghost:hover:not([data-disabled]) {
+.button-ghost:is(:hover, :where([aria-haspopup][aria-expanded='true'])):not([data-disabled]) {
   background: var(--fill-hover);
   color: var(--color-text);
 }
-.button-outline:active:not([data-disabled]),
+.button-secondary:active:not([data-disabled]),
 .button-ghost:active:not([data-disabled]) {
   background: var(--fill-pressed);
-}
-:where(:root:not([data-theme='dark'])) .button-primary:hover:not([data-disabled]) {
-  background: color-mix(in srgb, var(--primary), var(--black) 10%);
-}
-:where(:root:not([data-theme='dark'])) .button-primary:active:not([data-disabled]) {
-  background: color-mix(in srgb, var(--primary), var(--black) 18%);
 }
 .button-destructive {
   background: var(--destructive);
@@ -73,6 +70,6 @@
   opacity: 0.45;
 }
 .button:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }

@@ -11,7 +11,7 @@
   right: 4px;
   transform: translateY(-50%);
 }
-.action-menu-surface.time-picker-popup {
+.select-popup.time-picker-popup {
   width: max(144px, var(--anchor-width));
   max-height: min(280px, var(--available-height));
   font-variant-numeric: tabular-nums;

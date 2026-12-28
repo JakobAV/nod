@@ -20,7 +20,6 @@ export type StartupReason =
   | 'action_unavailable'
   | 'collector_https'
   | 'collector_prefix'
-  | 'collector_config'
   | 'collector_required';
 export type StartupPhase =
   | 'idle'

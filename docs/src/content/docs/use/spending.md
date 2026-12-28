@@ -103,7 +103,7 @@ Switching to a ChatGPT plan doesn't remove an existing monthly limit or its reco
 
 ## Proactive work limit
 
-Proactive work is what Nod does before you ask: it checks your email and apps for changes and prepares useful work. It has its own $5 monthly limit, inside your normal monthly limit. It starts off for new profiles. Turn it on in **Settings → Notifications**.
+Proactive work is what Nod does before you ask: it checks your email and apps for changes and prepares useful work. It has its own $5 monthly limit, inside your normal monthly limit. It starts off for new profiles. Turn it on in **Settings → General**.
 
 To change it, open **Settings > Usage**, select the amount next to **Proactive work**, enter a new one and select **Save**. You can also say "Set my proactive work limit to $3". The minimum is $1.
 
@@ -111,7 +111,7 @@ The limit covers email privacy checks, source reviews, the observer, and tasks N
 
 Nod reserves an estimated maximum before each model request. Parallel requests share the same limit. A request that cannot fit does not start. When a request doesn't fit but some of the limit is left, Usage says that some work is paused, and smaller requests can still run. When nothing is left, it says proactive work is paused. Usage shows held funds when the final cost is not yet recorded.
 
-Proactive work won't start if any model it needs has an unknown price. Nod treats automatic rates of all zeros as unknown. **Settings → Notifications** names the model. Choose a priced model in **Settings → Models** or [set the price for an OpenAI-compatible model](/connect/local-models/#set-a-models-price). **Custom** rates count toward the limit. Requests to a model you confirm as **Free / included** cost $0 and don't use the limit. Proactive work still stops while it is paused or after the limit is reached.
+Proactive work won't start if any model it needs has an unknown price. Nod treats automatic rates of all zeros as unknown. **Settings → General** names the model. Choose a priced model in **Settings → Models** or [set the price for an OpenAI-compatible model](/connect/local-models/#set-a-models-price). **Custom** rates count toward the limit. Requests to a model you confirm as **Free / included** cost $0 and don't use the limit. Proactive work still stops while it is paused or after the limit is reached.
 
 Proactive work cannot generate speech. Request audio in chat.
 

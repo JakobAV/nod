@@ -14,16 +14,10 @@ export interface CardInteractionOption {
 export interface CardInteractionRecord {
   id: string;
   messageId: string;
-  turnId: string | null;
   sessionId: string;
   botId?: string | null;
-  taskId: string | null;
-  taskRevision: number | null;
-  options: CardInteractionOption[];
-  multiple: boolean;
   status: CardInteractionStatus;
   selectedOptionIds?: string[];
-  validUntil?: string;
 }
 
 const storedOption = z.object({
@@ -96,13 +90,12 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
       taskRevision?: number | null;
       options: CardInteractionOption[];
       multiple?: boolean;
-      validUntil?: Date;
     },
   ) {
     const id = randomUUID();
     await client.query(
-      `INSERT INTO card_interactions(id,owner_id,thread_id,message_id,turn_id,session_id,task_id,task_revision,options,multiple,status,valid_until)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,'open',$11)`,
+      `INSERT INTO card_interactions(id,owner_id,thread_id,message_id,turn_id,session_id,task_id,task_revision,options,multiple,status)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,'open')`,
       [
         id,
         ownerId,
@@ -114,7 +107,6 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
         input.taskRevision ?? null,
         JSON.stringify(input.options),
         input.multiple ?? false,
-        input.validUntil ?? null,
       ],
     );
     return id;
@@ -153,13 +145,12 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
         selected: CardInteractionOption[];
         alreadySelected: boolean;
       }
-    | { ok: false; code: 'not_found' | 'closed' | 'expired' | 'invalid_option'; status: string }
+    | { ok: false; code: 'not_found' | 'closed' | 'invalid_option'; status: string }
   > {
     const row = (
       await client.query<{
         id: string;
         message_id: string;
-        turn_id: string | null;
         session_id: string;
         task_id: string | null;
         task_revision: number | null;
@@ -167,7 +158,6 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
         multiple: boolean;
         status: CardInteractionStatus;
         selected_option_ids: unknown;
-        valid_until: Date | null;
         current_revision: number | null;
         bot_id: string | null;
       }>(
@@ -195,27 +185,14 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
         interaction: {
           id: row.id,
           messageId: row.message_id,
-          turnId: row.turn_id,
           sessionId: row.session_id,
           botId: row.bot_id,
-          taskId: row.task_id,
-          taskRevision: row.task_revision,
-          options,
-          multiple: row.multiple,
           status: row.status,
           selectedOptionIds: row.selected_option_ids as string[],
-          ...(row.valid_until ? { validUntil: row.valid_until.toISOString() } : {}),
         },
       };
     }
     if (row.status !== 'open') return { ok: false, code: 'closed', status: row.status };
-    if (row.valid_until && row.valid_until.getTime() < Date.now()) {
-      await client.query(
-        "UPDATE card_interactions SET status='expired',updated_at=now() WHERE id=$1 AND owner_id=$2",
-        [interactionId, ownerId],
-      );
-      return { ok: false, code: 'expired', status: 'expired' };
-    }
     if (
       row.task_id &&
       row.task_revision !== null &&
@@ -248,16 +225,10 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
       interaction: {
         id: row.id,
         messageId: row.message_id,
-        turnId: row.turn_id,
         sessionId: row.session_id,
         botId: row.bot_id,
-        taskId: row.task_id,
-        taskRevision: row.task_revision,
-        options,
-        multiple: row.multiple,
         status: 'selected',
         selectedOptionIds: unique,
-        ...(row.valid_until ? { validUntil: row.valid_until.toISOString() } : {}),
       },
     };
   }
@@ -272,17 +243,10 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
     const existing = await client.query<{
       id: string;
       message_id: string;
-      turn_id: string | null;
       session_id: string;
-      task_id: string | null;
-      task_revision: number | null;
-      options: unknown;
-      multiple: boolean;
       status: CardInteractionStatus;
-      selected_option_ids: unknown;
-      valid_until: Date | null;
     }>(
-      `SELECT id,message_id,turn_id,session_id,task_id,task_revision,options,multiple,status,selected_option_ids,valid_until
+      `SELECT id,message_id,session_id,status
        FROM card_interactions
        WHERE id=$1 AND owner_id=$2
        FOR UPDATE`,
@@ -290,39 +254,24 @@ export function createCardInteractions(pool: Pool, ownerId: string) {
     );
     const row = existing.rows[0];
     if (!row) return { ok: false, code: 'not_found' };
-    const options = z.array(storedOption).parse(row.options);
-    const record = (status: CardInteractionStatus): CardInteractionRecord => ({
+    const interaction = {
       id: row.id,
       messageId: row.message_id,
-      turnId: row.turn_id,
       sessionId: row.session_id,
-      taskId: row.task_id,
-      taskRevision: row.task_revision,
-      options,
-      multiple: row.multiple,
-      status,
-      ...(Array.isArray(row.selected_option_ids)
-        ? { selectedOptionIds: row.selected_option_ids as string[] }
-        : {}),
-      ...(row.valid_until ? { validUntil: row.valid_until.toISOString() } : {}),
-    });
-    if (row.status === 'cancelled')
-      return { ok: true, alreadyCancelled: true, interaction: record('cancelled') };
+      status: 'cancelled' as const,
+    };
+    if (row.status === 'cancelled') return { ok: true, alreadyCancelled: true, interaction };
     if (row.status !== 'open') return { ok: false, code: 'closed', status: row.status };
     await client.query(
       "UPDATE card_interactions SET status='cancelled',updated_at=now() WHERE id=$1 AND owner_id=$2",
       [interactionId, ownerId],
     );
-    return { ok: true, alreadyCancelled: false, interaction: record('cancelled') };
+    return { ok: true, alreadyCancelled: false, interaction };
   }
 
   async function expireOffers() {
     await pool.query(
       'DELETE FROM card_offers WHERE owner_id=$1 AND valid_until IS NOT NULL AND valid_until<now()',
-      [ownerId],
-    );
-    await pool.query(
-      "UPDATE card_interactions SET status='expired',updated_at=now() WHERE owner_id=$1 AND status='open' AND valid_until IS NOT NULL AND valid_until<now()",
       [ownerId],
     );
   }

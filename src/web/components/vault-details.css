@@ -1,3 +1,9 @@
+.vault-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-body);
+}
 .vault-search {
   margin-bottom: 12px;
 }
@@ -73,9 +79,6 @@
   padding: 24px 12px;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-body);
-}
-.action-menu-surface.vault-new-menu {
-  width: 210px;
 }
 
 .vault-surface {
@@ -210,10 +213,7 @@
   font-size: var(--font-size-body);
 }
 .vault-delete {
-  color: var(--destructive);
-}
-:root[data-theme='dark'] .vault-delete {
-  color: var(--error);
+  color: var(--destructive-text);
 }
 .vault-surface .vault-detail-status {
   margin: -8px 0 0;
@@ -235,18 +235,7 @@
   font-size: var(--font-size-heading);
 }
 .vault-confirm > p {
-  margin-bottom: 0;
-  font-size: var(--font-size-body);
   overflow-wrap: anywhere;
-}
-.vault-confirm > .notice {
-  margin-top: 12px;
-}
-.vault-confirm-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 16px;
 }
 .vault-page.is-detail .vault-detail-column {
   max-width: 560px;
@@ -287,7 +276,7 @@
   cursor: pointer;
 }
 .vault-seg > button:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .vault-days {
@@ -331,7 +320,7 @@ button.vault-use:hover {
   background: var(--fill-hover);
 }
 button.vault-use:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .vault-use-text {
@@ -399,15 +388,6 @@ button.vault-use:focus-visible {
 .vault-dialog {
   width: min(480px, calc(100vw - 32px));
 }
-.vault-dialog form {
-  display: grid;
-  gap: 16px;
-  margin-top: 24px;
-}
-.vault-dialog form > .button {
-  justify-self: end;
-  margin-top: 8px;
-}
 .vault-dialog form > p {
   color: var(--color-text-tertiary);
   font-size: var(--font-size-body);
@@ -415,7 +395,6 @@ button.vault-use:focus-visible {
 .vault-dialog form > .vault-import-file {
   position: relative;
   justify-self: start;
-  margin-top: 0;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -428,6 +407,6 @@ button.vault-use:focus-visible {
   cursor: pointer;
 }
 .vault-import-file:has(input:focus-visible) {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }

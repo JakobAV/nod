@@ -73,7 +73,6 @@ export function createOpenAISpeechProvider(options: {
     }
   }
   return {
-    id: 'openai',
     voices,
     defaultVoice,
     get configured() {

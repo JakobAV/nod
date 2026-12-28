@@ -182,7 +182,7 @@ export function StartupFeedback({
         )}
         {error && <p role="alert">{error}</p>}
         <div className="startup-feedback-actions">
-          <Button type="button" variant="outline" disabled={busy} onClick={close}>
+          <Button type="button" variant="secondary" disabled={busy} onClick={close}>
             Close
           </Button>
           {(!context || context.recovery) && !busy && (

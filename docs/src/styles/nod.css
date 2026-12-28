@@ -1,4 +1,3 @@
-/* Served by n8n.io; Naturaily keeps this path stable for nod. */
 @font-face {
   font-family: 'n8n Baumer Uniwidth';
   src: url('https://n8n.io/assets/fonts/baumer/uniwidth/n8n-baumer-uniwidth-regular.woff2')
@@ -245,9 +244,6 @@ body.lp {
   font-size: 80px;
   letter-spacing: -0.035em;
   line-height: 1;
-  white-space: nowrap;
-}
-.lp-wordmark {
   white-space: nowrap;
 }
 .lp-hero-glyph {
@@ -505,8 +501,6 @@ body.lp {
 }
 .lp-stat-link {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--gray-50);
@@ -525,12 +519,6 @@ body.lp {
   font-size: 15px;
   line-height: 1.4;
   color: var(--text-secondary);
-  margin: 0;
-}
-.lp-trust-stats-footnote {
-  font-size: 14px;
-  color: var(--gray-70);
-  text-align: center;
   margin: 0;
 }
 
@@ -606,6 +594,8 @@ body.lp {
   text-wrap: balance;
 }
 .lp-split .lp-trust-stats-footnote {
+  margin: 0;
+  text-align: center;
   order: 1;
   max-width: 720px;
   font-size: 16px;
@@ -1438,9 +1428,6 @@ body.lp {
   background-size: 5.474% 4.289%;
   opacity: 0.2;
 }
-.lp-usecase-card.align-top {
-  justify-content: flex-start;
-}
 .lp-usecase-card.align-bottom {
   justify-content: flex-end;
 }
@@ -1600,9 +1587,6 @@ body.lp {
   }
   .lp-brand-badge {
     font-size: 12px;
-  }
-  .lp-header-right {
-    gap: 12px;
   }
   .lp-header-link {
     margin-right: 0;

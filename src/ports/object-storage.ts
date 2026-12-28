@@ -10,7 +10,6 @@ export interface PrivateObjectStore {
     bytes: Uint8Array,
     options: { expectedVersion: string | null },
   ): Promise<string>;
-  remove(key: string, options?: { expectedVersion?: string }): Promise<void>;
 }
 
 export class ObjectStoreConflict extends Error {

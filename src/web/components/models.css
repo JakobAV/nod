@@ -101,7 +101,6 @@
   color: var(--color-text-tertiary);
   font-size: var(--font-size-body);
   line-height: 1.5;
-  margin: 0 0 16px;
 }
 .dialog-content.model-connection-dialog,
 .dialog-content.model-discard-dialog {
@@ -113,7 +112,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 28px 20px 0;
+  margin-right: 28px;
 }
 .model-dialog-title:focus {
   outline: none;
@@ -125,7 +124,6 @@
   overscroll-behavior: contain;
   border-block: 1px solid var(--border);
   padding-block: 4px;
-  margin-top: 12px;
 }
 .model-provider-option {
   display: flex;
@@ -185,18 +183,11 @@
 .model-connection-meta.reconnect {
   color: var(--error);
 }
-.model-service-actions,
-.model-dialog-actions {
+.model-service-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
-}
-.model-service-actions {
-  flex-shrink: 0;
-}
-.model-dialog-actions {
-  justify-content: flex-end;
-  padding-top: 8px;
 }
 .model-price-fields {
   display: grid;
@@ -272,19 +263,11 @@
 .model-picker-dialog > h2 {
   margin: 0 28px 20px 0;
 }
-.model-picker-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 12px;
+.model-picker-dialog > .field-hint {
+  margin-bottom: 24px;
 }
-.model-picker-toolbar > .search-field {
-  flex: 1;
-  min-width: 0;
-}
-.model-provider-filter {
-  flex: 0 0 150px;
-  width: 150px;
+.model-picker-dialog .search-field {
+  margin-bottom: 12px;
 }
 .model-options {
   flex-shrink: 0;
@@ -369,14 +352,10 @@
   align-items: center;
   border-radius: var(--radius-full);
   padding: 1px 7px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--fill-hover);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
-  font-weight: 550;
   line-height: 1.5;
-}
-.model-option[aria-selected='true'] .model-option-recommended {
-  background: var(--surface-overlay);
 }
 .model-option-detail {
   display: block;
@@ -432,23 +411,98 @@
   color: var(--color-text-tertiary);
   font-size: var(--font-size-caption);
 }
+.model-picker-popup {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(560px, var(--available-height));
+  padding: 0;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+.model-picker-popup .model-options {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: 0;
+  max-height: var(--model-results-height);
+  margin-top: 0;
+  padding: 4px 8px 8px;
+  border-bottom: 0;
+  scrollbar-gutter: auto;
+  scroll-padding-block: 4px;
+}
+.model-picker-popup > .search-field {
+  flex: none;
+  padding: 6px;
+}
+.model-picker-popup .model-option {
+  min-height: 34px;
+  padding: 5px 8px 5px 30px;
+}
+.model-picker-popup
+  :is(
+    .model-option-capabilities,
+    .model-option-price,
+    .model-option-detail:not(.model-option-default-detail)
+  ) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.model-picker-popup .model-picker-empty {
+  padding: 24px 0;
+}
+.model-info {
+  position: absolute;
+  display: grid;
+  gap: 8px;
+  width: 232px;
+  padding: 12px 14px;
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+  pointer-events: none;
+}
+.model-info[data-side='left'] {
+  right: calc(100% + 8px);
+}
+.model-info[data-side='right'] {
+  left: calc(100% + 8px);
+}
+.model-info > p,
+.model-info small {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+}
+.model-info-price {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.model-info ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.model-info li {
+  border-radius: var(--radius-full);
+  padding: 1px 8px;
+  background: var(--fill-hover);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
 .model-settings-dialog {
   width: min(650px, calc(100vw - 32px));
   max-height: calc(var(--dialog-viewport-height) - 32px);
   overflow-y: auto;
 }
-.model-settings-dialog > h2 {
-  margin-bottom: 20px;
-}
 @container model-picker (max-width: 460px) {
-  .model-picker-toolbar {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .model-provider-filter {
-    width: 100%;
-    flex-basis: auto;
-  }
   .model-option {
     flex-wrap: wrap;
     column-gap: 8px;

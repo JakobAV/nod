@@ -8,15 +8,15 @@ export type Size = 'sm' | 'md' | 'lg';
 export const buttonVariants = cva('button', {
   variants: {
     variant: {
-      default: 'button-primary',
+      brand: 'button-brand',
+      primary: 'button-primary',
       secondary: 'button-secondary',
       ghost: 'button-ghost',
-      outline: 'button-outline',
       destructive: 'button-destructive',
     },
     square: { true: 'button-square' },
   },
-  defaultVariants: { variant: 'default' },
+  defaultVariants: { variant: 'primary' },
 });
 
 interface ButtonStyle extends VariantProps<typeof buttonVariants> {

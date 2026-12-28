@@ -189,9 +189,7 @@ function toolProgress() {
         ? new InvalidToolCallsError(message)
         : new ToolFailureError(message);
     },
-    record(result: AgentToolOutcome) {
-      track(result);
-    },
+    record: track,
     stopped(results: AgentToolOutcome[] = []) {
       for (const result of results) track(result);
       return failed() !== undefined;
@@ -649,7 +647,6 @@ export function createAgentRuntime(dependencies: {
       lastReply = trimmed;
       return { delivered: true, presentation: outcome };
     };
-    const reply = deliverReply;
     const answerFirst = (question = false) => {
       if (!owed.length || owedRefused || !speaks) return;
       owedRefused = true;
@@ -687,7 +684,6 @@ export function createAgentRuntime(dependencies: {
       if (reason === 'browser') handoffBrowserId = browserId;
       stopped = true;
       abortSession();
-      return true;
     };
     const confirm = async (result: unknown) => {
       if (!(result && typeof result === 'object' && appConfirmation in result)) return result;
@@ -712,7 +708,7 @@ export function createAgentRuntime(dependencies: {
       }
       pendingReplies = pendingReplies
         .then(async () => {
-          await reply(text, id);
+          await deliverReply(text, id);
         })
         .finally(() => {
           if (!persistedStreams.delete(id)) context.delta('', id, true);
@@ -1474,7 +1470,7 @@ export function createAgentRuntime(dependencies: {
           partial?: boolean,
         ) => {
           const chat = !context.taskContext && !handoff;
-          const delivery = await reply(text, id, replyToMessageId, presentation, handoff);
+          const delivery = await deliverReply(text, id, replyToMessageId, presentation, handoff);
           if (delivery.delivered && chat && !partial) {
             spoke = true;
           }

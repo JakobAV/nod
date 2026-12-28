@@ -1,0 +1,238 @@
+.composer:focus-within {
+  border-color: var(--border-composer-focus);
+  box-shadow: var(--shadow-composer-focus);
+}
+.composer.has-recording .composer-left {
+  flex: 1;
+  min-width: 0;
+}
+.composer-left .button {
+  color: var(--color-text-tertiary);
+}
+.button.stop-button {
+  color: var(--color-text);
+}
+.button.send-button {
+  border: 0;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--black) 12%, transparent);
+}
+.button.send-button:active:not([data-disabled]) {
+  background: var(--brand-pressed);
+  transform: scale(0.96);
+}
+.button.send-button[data-disabled] {
+  background: var(--fill);
+  color: var(--color-text-tertiary);
+  box-shadow: none;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .button.send-button:active:not([data-disabled]) {
+    transform: none;
+  }
+}
+.composer-reply {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+  padding: 8px;
+  gap: 8px;
+}
+.composer-reply > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 4px 12px;
+}
+
+.composer-file {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  background: var(--fill);
+  color: var(--color-text);
+}
+
+.composer-file:hover,
+.composer-file:focus-within {
+  background: var(--fill-hover);
+}
+
+.composer-file-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 4px 6px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.composer-file-open:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.composer-file-open > svg {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.composer-file-name {
+  min-width: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-caption);
+  line-height: 20px;
+}
+
+.composer-file-status {
+  flex: none;
+  margin-left: 2px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+
+.composer-file-remove,
+.composer-file-retry {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 26px;
+  min-height: 26px;
+  margin-right: 3px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: none;
+  color: var(--color-text-tertiary);
+}
+
+.composer-file-remove {
+  opacity: 0.3;
+}
+
+.composer-file:hover .composer-file-remove,
+.composer-file:focus-within .composer-file-remove {
+  opacity: 1;
+}
+
+.composer-file-remove:hover {
+  background: var(--fill-hover);
+  color: var(--color-text);
+}
+
+.composer-file-retry {
+  color: var(--error);
+  font-size: var(--font-size-caption);
+}
+
+.composer-file.is-failed {
+  border-color: var(--error);
+}
+
+.composer-file.is-failed .composer-file-status {
+  color: var(--error);
+}
+
+.composer-file-open:focus-visible,
+.composer-file-retry:focus-visible,
+.composer-file-remove:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.composer-file-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  overflow: hidden;
+  background: var(--color-bg-strong);
+  pointer-events: none;
+}
+
+.composer-file-progress-bar {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--brand);
+  animation: composer-file-upload 1.4s ease-in-out infinite;
+}
+
+.composer-file-progress.is-queued > .composer-file-progress-bar {
+  width: 100%;
+  opacity: 0.25;
+  animation: none;
+}
+
+@keyframes composer-file-upload {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+
+@media (hover: none) {
+  .composer-file-remove {
+    opacity: 0.65;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-file-progress-bar {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}
+.record-button {
+  position: relative;
+  touch-action: none;
+}
+.record-button.is-recording {
+  color: var(--accent);
+}
+.record-button.has-error {
+  color: var(--error);
+}
+.record-button-progress {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.record-button-progress-track {
+  stroke: var(--border);
+}

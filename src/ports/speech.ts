@@ -14,7 +14,6 @@ export interface GeneratedAudio {
   fileName: string;
 }
 export interface SpeechProvider {
-  id: string;
   configured: boolean;
   transcriptionConfigured?: boolean;
   voices?: readonly SpeechVoice[];

@@ -240,7 +240,9 @@ export default function WorkDialog({
   }
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="work-dialog">{body}</DialogContent>
+      <DialogContent bare className="work-dialog">
+        {body}
+      </DialogContent>
     </Dialog>
   );
 }

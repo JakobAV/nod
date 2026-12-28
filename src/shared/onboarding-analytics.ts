@@ -52,8 +52,6 @@ export function onboardingProfileAnswers(profile: OnboardingProfile) {
   } as const;
 }
 
-export type OnboardingProfileAnswers = ReturnType<typeof onboardingProfileAnswers>;
-
 export function onboardingPersonProperties(profile: OnboardingProfile) {
   const answers = onboardingProfileAnswers(profile);
   return {

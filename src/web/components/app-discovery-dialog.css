@@ -4,16 +4,9 @@
 .app-discovery-dialog h2:focus-visible {
   outline: none;
 }
-.app-discovery-dialog form {
-  display: grid;
-  gap: 16px;
-  margin-top: 24px;
-}
-.app-discovery-dialog form > .button {
-  justify-self: end;
+.app-discovery-dialog .dialog-actions > .button {
   max-width: 100%;
   white-space: normal;
-  margin-top: 8px;
 }
 .app-discovery-dialog form > p {
   color: var(--color-text-tertiary);
@@ -27,7 +20,7 @@
 .app-discovery-setup {
   display: flex;
   width: fit-content;
-  margin-bottom: 16px;
+  margin: 12px 0 0 -12px;
 }
 .app-discovery-path {
   display: grid;
@@ -38,7 +31,6 @@
 }
 .app-discovery-path > span {
   color: var(--color-text-tertiary);
-  font-size: var(--font-size-body);
 }
 .app-discovery-path > strong {
   font-weight: 500;
@@ -93,7 +85,4 @@
 .app-discovery-details > p {
   margin: 12px 0 0;
   line-height: 1.6;
-}
-.app-discovery-details .app-discovery-setup {
-  margin: 12px 0 0 -12px;
 }

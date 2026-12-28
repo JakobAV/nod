@@ -82,29 +82,6 @@ export function shell(points, centre = [0, 0, 0], opts = {}) {
 
 export const folded = (points, faces, opts = {}) => ({ v: points.map((p) => [...p]), f: faces, convex: false, ...opts });
 
-export function limb(path, radii, tip, n = 5, opts = {}, ref = [0, 0, 1]) {
-  const v = [], f = [];
-  const last = path.length - 1;
-  path.forEach((c, i) => {
-    const d = unit(sub(path[Math.min(i + 1, last)], path[Math.max(i - 1, 0)]));
-    const side = unit(cross(ref, d)), up = cross(d, side);
-    const ra = radii[i][0] ?? radii[i], rb = radii[i][1] ?? radii[i];
-    for (let k = 0; k < n; k++) {
-      const t = ((k + i * 0.5) / n) * TAU;
-      v.push(add(c, add(mul(side, ra * Math.cos(t)), mul(up, rb * Math.sin(t)))));
-    }
-  });
-  for (let i = 0; i < last; i++) {
-    for (let k = 0; k < n; k++) {
-      const a = i * n + k, b = i * n + ((k + 1) % n), c = a + n, d = b + n;
-      f.push([a, b, c], [b, d, c]);
-    }
-  }
-  const root = v.push([...path[0]]) - 1, end = v.push([...tip]) - 1;
-  for (let k = 0; k < n; k++) f.push([root, (k + 1) % n, k], [end, last * n + k, last * n + ((k + 1) % n)]);
-  return folded(v, f, opts);
-}
-
 export function ring(y, rx, rz, n, phase = 0, cx = 0, cz = 0) {
   return Array.from({ length: n }, (_, i) => {
     const a = ((i + phase) / n) * TAU;
@@ -120,7 +97,6 @@ export function hoop(z, rx, ry, n, phase = 0, cx = 0, cy = 0) {
 }
 
 export const both = (points) => points.flatMap((p) => (Math.abs(p[0]) < 1e-6 ? [p] : [p, [-p[0], p[1], p[2]]]));
-export const flip = (points) => points.map((p) => [-p[0], p[1], p[2]]);
 
 export function wobble(points, by, seed = 'w') {
   return points.map((p) => {
@@ -131,7 +107,6 @@ export function wobble(points, by, seed = 'w') {
 }
 
 export const move = (points, by) => points.map((p) => add(p, by));
-export const scale = (points, s) => points.map((p) => [p[0] * (s[0] ?? s), p[1] * (s[1] ?? s), p[2] * (s[2] ?? s)]);
 export function turn(points, axis, angle) {
   const c = Math.cos(angle), s = Math.sin(angle);
   const [i, j] = { x: [1, 2], y: [2, 0], z: [0, 1] }[axis];

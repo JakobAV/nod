@@ -19,7 +19,13 @@ import {
 import { useSettingsDraft } from './settings-drafts';
 import { VaultBackButton, VaultEntryIcon, VaultSurface, VaultTitle } from './vault-surface';
 import { Button } from '../ui/button';
-import { AlertDialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import {
+  AlertDialog,
+  DialogActions,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '../ui/dialog';
 import { Loading } from '../ui/loading';
 import { Notice } from '../ui/notice';
 import './vault-details.css';
@@ -499,7 +505,7 @@ export function VaultDetails({
                 <Button
                   ref={deleteTrigger}
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   className="vault-delete"
                   disabled={saving}
                   onClick={() => {
@@ -512,7 +518,7 @@ export function VaultDetails({
               )}
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 data-vault-edit
                 disabled={!details || saving}
                 onClick={startEditing}
@@ -547,7 +553,7 @@ export function VaultDetails({
                 : `This ${item} could not be opened. Try again.`}
             </Notice>
             {!unreadable && (
-              <Button variant="outline" onClick={() => void loadDetails()}>
+              <Button variant="secondary" onClick={() => void loadDetails()}>
                 Try again
               </Button>
             )}
@@ -633,9 +639,9 @@ export function VaultDetails({
           <DialogTitle>Delete this {item}?</DialogTitle>
           <DialogDescription>{removal}</DialogDescription>
           {error && <Notice>{error}</Notice>}
-          <div ref={footer} className="vault-confirm-actions">
+          <DialogActions ref={footer}>
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={saving}
               onClick={() => {
                 setError('');
@@ -647,7 +653,7 @@ export function VaultDetails({
             <Button variant="destructive" disabled={saving} onClick={() => void remove()}>
               {saving ? 'Deleting…' : `Delete ${item}`}
             </Button>
-          </div>
+          </DialogActions>
         </DialogContent>
       </AlertDialog>
     </VaultSurface>

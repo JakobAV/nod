@@ -2,9 +2,8 @@
   min-width: 0;
 }
 .voice-settings .voice-settings-choice {
-  width: 280px;
+  width: auto;
   max-width: 100%;
-  gap: 8px;
 }
 .voice-microphone-control {
   width: 280px;
@@ -18,18 +17,11 @@
     justify-content: flex-start;
   }
 }
-.voice-microphone-picker {
-  width: 100%;
-}
-.voice-access-button {
-  min-width: 142px;
-}
 .voice-settings .voice-picker-trigger {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 12px;
+  gap: 8px;
   font-weight: 400;
 }
 .voice-picker-trigger > span {
@@ -46,23 +38,24 @@
   max-width: calc(100vw - 24px);
   max-height: min(480px, var(--available-height, calc(100dvh - 24px)));
   height: min(440px, var(--available-height, calc(100dvh - 24px)));
-  padding: 6px;
+  padding: 0 6px 6px;
   border-radius: 18px;
 }
 .voice-choice-menu > .search-field {
   position: sticky;
-  top: -6px;
+  top: 0;
   z-index: 2;
   margin: 0 -6px 6px;
-  padding: 8px 10px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
   border-radius: 18px 18px 0 0;
   background: var(--surface-overlay);
 }
 .voice-choice-menu > .search-field > svg {
-  left: 22px;
+  left: 18px;
 }
 .voice-choice-menu > .search-field > .button {
-  right: 14px;
+  right: 10px;
 }
 .voice-choice-group + .voice-choice-group,
 .voice-download-panel {
@@ -101,9 +94,6 @@
 .voice-choice-menu .voice-picker-label > small {
   font-size: var(--font-size-caption);
   line-height: 1.4;
-}
-.voice-choice-menu .voice-choice[aria-checked='true'] {
-  color: var(--accent);
 }
 .voice-choice-menu .voice-sample {
   background: transparent;
@@ -183,12 +173,8 @@
   padding: 7px 10px;
   font-size: var(--font-size-caption);
   line-height: 1.5;
-  color: var(--destructive);
+  color: var(--error);
   overflow-wrap: anywhere;
-}
-.voice-connection-dialog .voice-connect-option {
-  padding: 0;
-  border: 0;
 }
 .voice-connection-dialog .voice-connect-actions {
   margin-top: 12px;
@@ -197,7 +183,6 @@
   margin-top: 16px;
 }
 .voice-connection-dialog .voice-connection-entry {
-  align-items: center;
   gap: 12px;
   padding-block: 10px;
 }

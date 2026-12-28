@@ -1,7 +1,6 @@
 .select-trigger {
   display: inline-flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   text-align: left;
   cursor: pointer;
@@ -14,4 +13,95 @@
 .select-trigger > svg {
   flex: none;
   color: var(--color-text-tertiary);
+}
+.select-trigger > svg:last-child {
+  margin-left: auto;
+}
+.select-popup {
+  display: flex;
+  flex-direction: column;
+  min-width: var(--anchor-width);
+  max-width: min(calc(100vw - 24px), var(--available-width, 100vw));
+  max-height: min(360px, var(--available-height, calc(100dvh - 24px)));
+  padding: 0;
+  overflow: hidden;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+.select-list {
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
+  outline: none;
+}
+.menu-item.select-item {
+  min-height: max(var(--size-control), var(--anchor-height, 0px));
+  padding: 2px calc(var(--size-control-padding) - 4px);
+  font-size: var(--font-size-control);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px), (any-pointer: coarse) {
+  .menu-item.select-item {
+    min-height: max(44px, var(--anchor-height, 0px));
+  }
+}
+.menu-item.select-item[aria-selected='true']:not(:hover, [data-highlighted]) {
+  background: transparent;
+}
+.menu-item.select-item[aria-selected='true']:is(:hover, [data-highlighted]) {
+  background: var(--fill-hover);
+}
+.select-check {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+.select-popup:has(> .select-filter) {
+  width: max(260px, var(--anchor-width));
+}
+.select-filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: max(var(--size-control), var(--anchor-height, 0px));
+  margin-top: 4px;
+  padding: 0 8px 0 var(--size-control-padding);
+}
+.select-filter > svg {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+.select-filter > input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-control);
+}
+.select-filter > input::placeholder {
+  color: var(--color-text-placeholder);
+}
+.select-filter > input::-webkit-search-cancel-button {
+  display: none;
+}
+.select-empty {
+  padding: 16px var(--size-control-padding);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-control);
+}
+.select-list:empty {
+  padding: 0;
+}
+.select-multiple {
+  width: auto;
+}
+.select-count {
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
 }

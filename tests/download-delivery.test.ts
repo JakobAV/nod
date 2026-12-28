@@ -226,7 +226,6 @@ test(
     >();
     const publicationOperations: Promise<unknown>[] = [];
     let completedTurns = 0;
-    let stagingCompletion: Promise<unknown> | undefined;
     let workspaceWriter: ReturnType<typeof createCommandWorkspace> | undefined;
     let nextTask: RuntimeContext['taskContext'];
     let publicationRead: { started(): void; resume: Promise<void> } | undefined;
@@ -517,7 +516,6 @@ test(
         taskContext: async () => nextTask,
         writeArtifact: async (threadId, path, bytes, signal) => {
           if (workspaceWriter) return workspaceWriter.writeArtifact(threadId, path, bytes, signal);
-          await stagingCompletion;
           signal?.throwIfAborted();
           await writeFile(join(dataRoot, 'workspaces', threadId, path), bytes);
         },

@@ -371,11 +371,6 @@ const sleepNotice=client.capture('sleep_notice_answered',{choice:'turn_on',setti
 check('SL-bounded',sleepNotice?.properties.choice==='turn_on'&&sleepNotice.properties.settings==='off'&&!JSON.stringify(sleepNotice).includes('PRIVATE_'));
 check('SL-viewed',client.capture('sleep_notice_viewed',{settings:'unknown',schedule:'PRIVATE_SCHEDULE_CANARY'})?.properties.settings==='unknown'&&client.capture('sleep_notice_viewed',{settings:'PRIVATE_SETTINGS_CANARY'})===null);
 check('SL-unknown',client.capture('sleep_notice_answered',{choice:'PRIVATE_CHOICE_CANARY',settings:'on'})===null&&client.capture('sleep_notice_answered',{choice:'ok',settings:'PRIVATE_SETTINGS_CANARY'})===null);
-const teamBotsClick=client.capture('team_bots_notify_clicked',{location:'sidebar',email:'PRIVATE_EMAIL_CANARY',owner:'PRIVATE_OWNER_CANARY'});
-check('TB-clicked',teamBotsClick?.properties.location==='sidebar'&&!JSON.stringify(teamBotsClick).includes('PRIVATE_'));
-check('TB-viewed',client.capture('team_bots_card_viewed',{location:'sidebar_popover',email:'PRIVATE_EMAIL_CANARY'})?.properties.location==='sidebar_popover'&&client.capture('team_bots_card_viewed',{location:'PRIVATE_LOCATION_CANARY'})===null);
-check('TB-dismissed',client.capture('team_bots_card_dismissed',{location:'mobile_menu',email:'PRIVATE_EMAIL_CANARY'})?.properties.location==='mobile_menu'&&client.capture('team_bots_card_dismissed',{location:'PRIVATE_LOCATION_CANARY'})===null);
-check('TB-unknown',client.capture('team_bots_notify_clicked',{location:'PRIVATE_LOCATION_CANARY'})===null);
 const modelSelected=client.capture('model_selected',{provider:'anthropic',entry:'onboarding',recommended:false,source:'alternative',reason:'PRIVATE_REASON_CANARY'});
 const modelSelectedInvalidSource=client.capture('model_selected',{provider:'anthropic',entry:'onboarding',recommended:false,source:'PRIVATE_SOURCE_CANARY'});
 check('MS-source',modelSelected?.properties.source==='alternative'&&modelSelectedInvalidSource?.properties.source===undefined&&!JSON.stringify(modelSelected).includes('PRIVATE_'));
@@ -1511,14 +1506,10 @@ test('accepted owner messages do not inherit an unrelated run context', async ()
           owner_requested: true,
         },
       });
-      analytics.capture(
-        owner,
-        {
-          event: 'owner_message_accepted',
-          properties: { channel: 'telegram' },
-        },
-        { runId: randomUUID() },
-      );
+      analytics.capture(owner, {
+        event: 'owner_message_accepted',
+        properties: { channel: 'telegram' },
+      });
     });
     assert.equal(captured.length, 2);
     assert.ok(captured[0]!.properties.run_id);

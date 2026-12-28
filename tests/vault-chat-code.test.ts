@@ -198,7 +198,6 @@ test(
             verification,
             configuration: () => ({ ...configuration(), llmReady: true }),
             speech: createSpeech({
-              id: 'fixture',
               configured: true,
               async transcribe() {
                 transcriptions++;

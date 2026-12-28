@@ -4,7 +4,9 @@ import { apps } from '../../../../data/apps';
 
 export function getStaticPaths() {
   return apps.flatMap((app) =>
-    ['icon.png', 'social.png'].map((asset) => ({ params: { app: app.slug, asset } })),
+    (app.icon ? ['icon.png', 'social.png'] : ['social.png']).map((asset) => ({
+      params: { app: app.slug, asset },
+    })),
   );
 }
 
@@ -27,15 +29,7 @@ export const GET: APIRoute = async ({ params }) => {
         .toBuffer()
     : undefined;
   if (params.asset === 'icon.png')
-    return new Response(
-      new Uint8Array(
-        icon ??
-          (await sharp({ create: { width: 120, height: 120, channels: 4, background: '#ff91ac' } })
-            .png()
-            .toBuffer()),
-      ),
-      { headers: { 'Content-Type': 'image/png' } },
-    );
+    return new Response(new Uint8Array(icon!), { headers: { 'Content-Type': 'image/png' } });
   const lines = app.description.match(/.{1,58}(?:\s|$)|.{1,58}/g)?.slice(0, 3) ?? [
     app.description.slice(0, 58),
   ];

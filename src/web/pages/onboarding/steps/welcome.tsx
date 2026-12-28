@@ -18,7 +18,7 @@ function differentiators(local: boolean) {
     {
       icon: PaperPlaneTiltIcon,
       title: 'Works proactively',
-      text: `Turn on proactive work in ${appPages['/settings/notifications']} and Nod prepares useful work when your apps change, within its own monthly limit.`,
+      text: `Turn on proactive work in ${appPages['/settings']} > General and Nod prepares useful work when your apps change, within its own monthly limit.`,
     },
     {
       icon: LockKeyIcon,
@@ -76,7 +76,9 @@ export function Welcome({
             </li>
           ))}
         </ul>
-        <Button onClick={onNext}>{actionLabel}</Button>
+        <Button variant="brand" onClick={onNext}>
+          {actionLabel}
+        </Button>
       </div>
       {note && <WelcomeNote actionLabel={actionLabel} />}
     </section>

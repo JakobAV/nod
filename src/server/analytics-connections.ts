@@ -160,7 +160,7 @@ export async function captureConnectionInventory(
   includeApps = true,
 ) {
   const consent = analytics.consent(ownerId);
-  if (!consent.enabled || !(await analytics.permitted(ownerId))) return;
+  if (!consent.enabled) return;
   const connections = await read();
   if (consent.signal.aborted || analytics.consent(ownerId).version !== consent.version) return;
   if (includeApps) {

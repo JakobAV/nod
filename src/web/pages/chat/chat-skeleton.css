@@ -1,0 +1,68 @@
+@keyframes startup-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.chat-skeleton .conversation-scroll {
+  overflow: hidden;
+}
+.chat-skeleton .message-body {
+  width: 100%;
+}
+.ghost-assistant-bubble {
+  display: grid;
+  gap: 10px;
+}
+.ghost-user-bubble {
+  display: grid;
+  align-items: center;
+  min-height: 38px;
+}
+.ghost-user-bubble .skeleton {
+  background: color-mix(in srgb, var(--chat-sent-foreground) 10%, transparent);
+}
+.ghost-welcome h2 {
+  opacity: 0.4;
+}
+.skeleton-note {
+  position: absolute;
+  inset: auto 0 100%;
+  margin: 0;
+  padding-bottom: 4px;
+  text-align: center;
+  font-size: var(--font-size-body);
+  color: var(--color-text-tertiary);
+}
+.skeleton-note > span {
+  display: inline-block;
+  animation: startup-rise 0.4s ease-out backwards;
+}
+.ghost-composer p {
+  margin: 0;
+  padding: 0 4px;
+  min-height: 40px;
+  font-size: var(--font-size-chat);
+  line-height: 1.6;
+  color: var(--color-text-placeholder);
+  opacity: 0.6;
+}
+.ghost-composer .button {
+  opacity: 0.6;
+  cursor: default;
+}
+.button.ghost-send {
+  border: 0;
+  background: var(--fill);
+  color: var(--color-text-tertiary);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-note > span {
+    animation: none;
+  }
+}
+
+.chat-skeleton .message-bubble {
+  max-width: 640px;
+}

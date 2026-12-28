@@ -6,6 +6,7 @@ import { CheckIcon, CircleNotchIcon } from '../ui/icons';
 import { Checkbox } from '../ui/checkbox';
 import { Button } from '../ui/button';
 import { Notice } from '../ui/notice';
+import { DialogActions } from '../ui/dialog';
 import './whatsapp-setup.css';
 import './models.css';
 
@@ -320,11 +321,11 @@ export function WhatsAppSetup({
               .
             </span>
           </label>
-          <div className="channel-wizard-actions">
+          <DialogActions>
             <Button type="submit" disabled={busy || !ready || !policy}>
               {busy ? 'Preparing connection…' : 'Show QR code'}
             </Button>
-          </div>
+          </DialogActions>
           {onCloud && (
             <Button type="button" variant="ghost" disabled={busy} onClick={onCloud}>
               Use Meta Cloud API instead
@@ -407,7 +408,7 @@ export function WhatsAppSetup({
           {step === 'linked' ? (
             <p className="whatsapp-setup-hint">Moving on to step 2…</p>
           ) : startAgain ? (
-            <div className="channel-wizard-actions">{startAgain}</div>
+            <DialogActions>{startAgain}</DialogActions>
           ) : (
             link?.pairingId && (
               <p className="whatsapp-setup-hint">
@@ -595,7 +596,7 @@ export function WhatsAppSetup({
                 : 'Connecting to WhatsApp…'}
             </Waiting>
           )}
-          <div className="channel-wizard-actions">
+          <DialogActions>
             {onDisconnect && (
               <Button
                 type="button"
@@ -607,7 +608,7 @@ export function WhatsAppSetup({
               </Button>
             )}
             {startAgain}
-          </div>
+          </DialogActions>
         </>
       )}
     </div>

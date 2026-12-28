@@ -17,13 +17,13 @@
 .message-presentation:has(> .presentation-expand) {
   --presentation-actions-inset: 40px;
 }
-.chat-page .message .message-bubble > .message-body > .message-text + .message-presentation {
+.message-body > .message-text + .message-presentation {
   margin-top: 8px;
 }
-.chat-page .message-body > .message-presentation:first-child {
+.message-body > .message-presentation:first-child {
   margin-top: 0;
 }
-.chat-page .message-body > .message-presentation:last-child {
+.message-body > .message-presentation:last-child {
   margin-bottom: 0;
 }
 .presentation-expand.button {
@@ -359,7 +359,7 @@
   background: var(--surface-raised);
   white-space: pre-wrap;
 }
-.pass-button {
+.message-schedule-button.pass-button {
   padding-left: 4px;
   text-decoration: none;
 }
@@ -387,4 +387,12 @@
   margin: 12px 0 0;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-body);
+}
+.message-presentation.presentation-pass {
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+.presentation-pass .message-schedule {
+  margin-top: 8px;
 }

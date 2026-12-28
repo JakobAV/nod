@@ -156,7 +156,13 @@ export function LiveLine({
     if (label.current) label.current.title = described ? (label.current.textContent ?? '') : '';
   }, [described, meta]);
   const current = (
-    <span className="live-line-current" id={labelId} role="status" ref={label}>
+    <span
+      className="live-line-current"
+      data-clipped={clipped || undefined}
+      id={labelId}
+      role="status"
+      ref={label}
+    >
       {described ? (
         plainText(described)
       ) : queued ? (

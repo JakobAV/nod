@@ -1,8 +1,6 @@
 import { check, scenario } from '../scenario.ts';
-import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 
-const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'museu-azulejo.example.org';
 
 interface State {
@@ -88,7 +86,7 @@ export default scenario({
   },
   world() {
     const state: State = { choices: [], hoursViews: 0, walls: 0 };
-    return { apps: createApps(owner, {}), sites: { [host]: museum(state) }, state };
+    return { sites: { [host]: museum(state) }, state };
   },
   async play(session) {
     await session.say(

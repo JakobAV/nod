@@ -15,12 +15,14 @@
 .input::placeholder {
   color: var(--color-text-placeholder);
 }
-.input:hover:not(:disabled) {
+.input:hover:not(
+    :disabled,
+    :focus-visible,
+    [data-popup-open],
+    [aria-invalid='true'],
+    [data-variant='ghost']
+  ) {
   border-color: var(--border-strong);
-}
-.input[aria-invalid='true'] {
-  border-color: var(--error);
-  box-shadow: 0 0 0 4px var(--error-soft);
 }
 .input:disabled {
   opacity: 0.55;
@@ -30,7 +32,18 @@ textarea.input {
 }
 .input[data-popup-open],
 .input:focus-visible {
-  border-color: var(--focus-border);
-  box-shadow: var(--focus-halo);
+  border-color: var(--border-active);
   outline: none;
+}
+.input[data-variant='ghost'] {
+  border-color: transparent;
+  background: transparent;
+}
+.input[aria-invalid='true'] {
+  border-color: var(--error);
+  box-shadow: 0 0 0 4px var(--error-soft);
+}
+.input[aria-invalid='true']:focus-visible {
+  outline: 1px solid var(--error);
+  outline-offset: 0;
 }

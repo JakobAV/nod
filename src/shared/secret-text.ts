@@ -169,11 +169,7 @@ function cardIssuer(digits: string) {
     (three >= 300 && three <= 305) ||
     two === 36 ||
     two === 38 ||
-    four === 6011 ||
-    two === 65 ||
-    (three >= 644 && three <= 649) ||
     (four >= 3528 && four <= 3589) ||
-    two === 62 ||
     two === 50 ||
     (two >= 56 && two <= 69)
   );

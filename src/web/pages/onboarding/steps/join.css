@@ -1,5 +1,4 @@
 .ob-join {
-  justify-content: flex-start;
   gap: 20px;
   max-width: 600px;
   padding-top: clamp(16px, 3vh, 36px);
@@ -55,7 +54,6 @@
   line-height: 1.45;
 }
 .ob-join-feedback {
-  margin-top: 2px;
   font-size: var(--font-size-caption);
 }
 .ob-join-error {

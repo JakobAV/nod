@@ -51,7 +51,6 @@ test('Linux release bundle is checked and rejects changed or unrelated files', a
     JSON.stringify({ ...manifest, bundle: { ...manifest.bundle, bytes: 1900 * 1024 ** 2 + 1 } }),
   );
   await assert.rejects(linuxReleaseFiles(root, expected), /1900 MiB/);
-  await writeFile(files[0], original);
 });
 
 test('RPM release manifest matches the bytes on disk and the fields the desktop updater requires', async (t) => {
