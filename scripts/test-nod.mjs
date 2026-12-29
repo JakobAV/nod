@@ -36,7 +36,6 @@ const files = {
   checked: join(home, 'checked'),
   log: join(home, 'app.log'),
   events: join(home, 'events.jsonl'),
-  accounts: join(home, 'accounts'),
 };
 const log = createLog(home);
 const owned = new RegExp(
@@ -98,31 +97,8 @@ function browser(args, options = { stdio: 'inherit' }) {
   return spawnSync(browserPath, ['--session', name, ...args], { timeout: 30_000, ...options });
 }
 
-async function disconnect() {
-  let left;
-  let reason = 'The test Nod is not running.';
-  const now = running();
-  if (now?.ready && (await targets(now.port)).some(isApp))
-    try {
-      await attach();
-      left = evaluate(`(${disconnectAccounts})()`);
-    } catch (error) {
-      reason = redactSecretText(error.message);
-    }
-  left ??= read(files.accounts)
-    .split('\n')
-    .filter(Boolean)
-    .map((account) => `${account}: ${reason}`);
-  if (!left.length) return;
-  process.exitCode = 1;
-  console.error(
-    `Remove Nod's access yourself in the settings of these accounts.\n  ${left.join('\n  ')}`,
-  );
-}
-
 async function stop(restart = false) {
   if (!existsSync(folder) && !processes().length) return false;
-  await disconnect();
   browser(['close'], { stdio: 'ignore' });
   const { pid } = state();
   const alive = pid && processes().includes(pid);
@@ -258,7 +234,6 @@ pnpm test-nod …
   log -f                  stream the log
   log --json              print it uncut, one JSON object per line
   db "select …"           query its database
-  connect gmail           ask the owner to sign in to an app in their browser, and wait
   check [/page] [--to …]  wide, narrow and dark screenshots, and every error since the last check
 
   open /tasks, snapshot -i, click @e3, fill, press, eval …
@@ -268,8 +243,7 @@ Pages: ${Object.entries(pages)
   .map(([path, title]) => `${path} (${title.split(' > ').at(-1)})`)
   .join(', ')}
 
-A test Nod starts without accounts, and stop disconnects the ones you add. With a real model, it
-stops at $5.
+A test Nod has no real accounts. With a real model, it stops at $5.
 
 Without --model, a scripted model repeats a message back, unless it starts with:
   call: <code>            runs a Nod tool as if the owner had asked,
@@ -723,74 +697,6 @@ async function say(text) {
   else console.log(`\nTurn ${turn.status}.`);
 }
 
-const startSignIn = async (app) => {
-  const response = await fetch(`/api/apps/${encodeURIComponent(app)}/connect`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ returnTo: 'window' }),
-  });
-  const { url, error } = await response.json();
-  if (!response.ok) return { error };
-  const apps = await fetch('/api/apps/catalog').then((catalog) => catalog.json());
-  return { url, name: apps.find(({ slug }) => slug === app)?.name ?? app };
-};
-
-const signInStatus = async (hash, pairingUrl) => {
-  const response = await fetch('/api/apps/setup-status', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ hashes: [hash], pairingUrl }),
-  });
-  if (!response.ok) return { error: await response.text() };
-  const { completed, apps } = await response.json();
-  const [app] = apps;
-  return {
-    done: completed.includes(hash),
-    ended: app?.available === false,
-    error: app?.error,
-  };
-};
-
-const disconnectAccounts = async () => {
-  const left = [];
-  const apps = await fetch('/api/apps').then((response) => response.json());
-  for (const { slug, name, connectionId } of apps) {
-    if (!connectionId) continue;
-    const path = `/api/apps/${encodeURIComponent(slug)}/accounts/${connectionId}/disconnect`;
-    const response = await fetch(path, { method: 'POST' });
-    const { error, warning } = await response.json();
-    if (!response.ok || warning) left.push(`${name}: ${warning ?? error}`);
-  }
-  return left;
-};
-
-async function connect(app) {
-  if (!app) throw new Error('Connect which app? For example: pnpm test-nod connect gmail');
-  const { url, name: appName, error } = evaluate(`(${startSignIn})(${JSON.stringify(app)})`);
-  if (error) throw new Error(`Nod could not start the sign-in to ${app}. ${error}`);
-  if (!['http:', 'https:'].includes(new URL(url).protocol))
-    throw new Error(`The sign-in link for ${appName} is not a web address.`);
-  const opened = spawnSync(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], {
-    encoding: 'utf8',
-  });
-  if (opened.error || opened.status !== 0)
-    throw new Error(`The browser did not open. ${opened.error?.message ?? opened.stderr.trim()}`);
-  console.log(`Sign in to ${appName} in your browser. Waiting for up to 10 minutes.`);
-  const hash = createHash('sha256').update(url).digest('hex');
-  for (let left = 300; left > 0; left--) {
-    if (!running()) throw new Error(`${appName} was not connected. The test Nod stopped.`);
-    const status = evaluate(`(${signInStatus})(${JSON.stringify(hash)}, ${JSON.stringify(url)})`);
-    if (status.done) {
-      appendFileSync(files.accounts, `${appName}\n`);
-      return console.log(`${appName} is connected. It is disconnected when you stop the test Nod.`);
-    }
-    if (status.error) throw new Error(`${appName} was not connected. ${status.error}`);
-    if (status.ended) throw new Error(`${appName} was not connected. The sign-in ended.`);
-    await wait(2000);
-  }
-  throw new Error(`${appName} was not connected. The sign-in took more than 10 minutes.`);
-}
-
 async function showLog(args) {
   const [what = 'all'] = args.filter((value) => !value.startsWith('-'));
   if (/^m\d+$/.test(what)) return await log.call(what, args.includes('--json'));
@@ -930,7 +836,6 @@ try {
     await attach();
     if (command === 'db') console.table(await log.query(rest.join(' ')));
     else if (command === 'say') await say(rest.join(' '));
-    else if (command === 'connect') await connect(rest[0]);
     else if (command === 'open' && rest[0]?.startsWith('/')) goTo(rest[0]);
     else {
       if (['snapshot', 'screenshot'].includes(command)) evaluate(`(${settled})()`);
