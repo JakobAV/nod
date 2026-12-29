@@ -1,11 +1,11 @@
 ---
 title: Test Nod
-description: Run a hidden copy of Nod from your checkout, see everything it does, and delete it, with no key, account or data of your own.
+description: Run a hidden copy of Nod from your checkout, see everything it does, and delete it. Add its real browser and workspace, or a real model, when you need them.
 sidebar:
   order: 1
 ---
 
-Use a test copy of Nod to try a change or reproduce a bug. It runs the desktop app from your checkout with a scripted model. You can inspect the model calls, tool runs and server log without a provider key or a connected account.
+Use a test copy of Nod to try a change or reproduce a bug. It runs the desktop app from your checkout. By default a scripted model answers, so you can inspect the model calls, tool runs and server log without a provider key or a connected account.
 
 ## Start a test copy
 
@@ -21,11 +21,39 @@ pnpm test-nod say "hello"
 ```mermaid
 flowchart LR
   you([You or an agent]):::accent -- say, click, open --> nod[Test Nod]
-  nod -- each request --> model[Scripted model]:::muted
+  nod -- each request --> model[Scripted or real model]:::muted
   nod --> log[Timeline]
   model --> log
   log -- log, check --> you
 ```
+
+## Choose what runs
+
+A plain `start` suits most changes. Add an option when your change needs more, or use both together.
+
+| To test                                 | Start it with                        | Ready in about |
+| --------------------------------------- | ------------------------------------ | -------------- |
+| The app and server                      | `pnpm test-nod start`                | 8 seconds      |
+| Nod's own browser and workspace as well | `pnpm test-nod start --full`         | 35 seconds     |
+| How a real model behaves                | `pnpm test-nod start --model openai` | 8 seconds      |
+
+### Run the full Nod
+
+`--full` starts Nod's [private computer](/how-it-works/sandbox-and-browser/): a virtual machine with the workspace and browser containers. It runs only on a Mac.
+
+The first full start for each release downloads the released runtime pack (1.6 GB) to `~/.cache/nod/runtime` and verifies it. All your checkouts share it. The app and server come from your checkout, but the container images come from the latest release. To test a change to an image, [build the app](/deploy/desktop-app/#build-the-app).
+
+### Use a real model
+
+`--model` connects a model as Settings does. It reads the key from your shell, from the variable for that provider, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
+
+| Option                              | Model                                                   |
+| ----------------------------------- | ------------------------------------------------------- |
+| `--model openai`                    | Nod's default for that provider                         |
+| `--model openai/<model>`            | The one you name                                        |
+| `--model http://127.0.0.1:11434/v1` | A [local server](/connect/local-models/), without a key |
+
+The timeline shows the tokens and cost of each call. The test copy has a $5 spending limit, and the provider bills your account. The key stays encrypted in the test database until `stop` deletes it. The timeline leaves it out.
 
 ## Commands
 
@@ -65,7 +93,7 @@ Use `log errors` to see errors or `log <text>` to filter the timeline. Use `log 
 
 ## Make the scripted model act
 
-The model repeats your message unless it starts with one of these prefixes.
+Without `--model`, a scripted model repeats your message unless it starts with one of these prefixes.
 
 | Message starts with | What happens                                                                                          |
 | ------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -95,19 +123,18 @@ The turn waits and the count stays at zero. Select **Confirm** in the app and re
 ## What keeps it separate
 
 - **Your Nod isn't touched.** Each checkout has its own test Nod, with its own profile, database, home and downloads folder.
-- **No real keys.** It gets none from your shell or a `.env` file. Never add one, or a real account.
+- **No real keys by default.** It never reads a `.env` file. From your shell it takes only the key for the provider you name with `--model`. Never connect a real account.
 - **It stays out of your way.** On a Mac the window is invisible, never takes focus and isn't in the Dock. The test copy suppresses native dialogs and notifications. It logs external links. Add `--show` to `start` to see the window.
 - **It cleans up.** `stop` removes every process and file except the screenshots, also after a crash.
 
 ## What it can't tell you
 
-| Question                          | Use                                                                                                         |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Will my change stay working?      | An [end-to-end test](/contribute/checks-and-tests/#end-to-end-tests), which CI runs                         |
-| Does it work with a real model?   | The [manual acceptance harness](/contribute/checks-and-tests/#manual-acceptance-harness), with your own key |
-| How good are the model's answers? | The [evals](/contribute/evals/)                                                                             |
+| Question                          | Use                                                                                 |
+| --------------------------------- | ----------------------------------------------------------------------------------- |
+| Will my change stay working?      | An [end-to-end test](/contribute/checks-and-tests/#end-to-end-tests), which CI runs |
+| How good are the model's answers? | The [evals](/contribute/evals/)                                                     |
 
-Nod's own browser and workspace don't run in it. On Linux the window is visible, and it doesn't run on Windows. There, use a [fresh development profile](/deploy/desktop-app/#build-the-app).
+On Linux the window is visible and `--full` isn't available. It doesn't run on Windows. There, use a [fresh development profile](/deploy/desktop-app/#build-the-app).
 
 ## For coding agents
 

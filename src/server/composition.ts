@@ -927,6 +927,7 @@ function emailNotSent(error: unknown) {
 }
 
 const devTools = developmentMode && !desktopMode;
+const testCopy = developmentMode && desktopMode && process.env.NOD_TEST_COPY === 'true';
 
 function alternativeModel(models: ApplicationAdapters['models']) {
   const view = models?.view();
@@ -960,10 +961,7 @@ export async function createApplication(
   } = {},
 ) {
   const secrets = environmentSecrets(process.env);
-  const testLog =
-    desktopMode && developmentMode && process.env.NOD_TEST_COPY === 'true'
-      ? testFailureLog(secrets)
-      : undefined;
+  const testLog = testCopy ? testFailureLog(secrets) : undefined;
   const diagnostics: {
     log?: Awaited<ReturnType<typeof createFeedbackLog>>;
     failures?: Awaited<ReturnType<typeof createFeedbackLog>>;
@@ -3646,7 +3644,7 @@ async function initializeApplication(
     analytics: captureAnalytics,
   });
   registerPrivacyNotice(app, privacyNotice);
-  if (turnTraceIds.has(ownerId)) {
+  if (testCopy || turnTraceIds.has(ownerId)) {
     const turnTraces = createTurnTraces({ pool, ownerId });
     turnTraces.registerRoutes(app);
     adapters.traces?.configure({ capture: turnTraces.record });

@@ -63,7 +63,9 @@ function answer({ messages = [] }) {
   if (script) {
     const output = results.join('\n');
     const printed = /<console_output>\n([\s\S]*?)\n<\/console_output>/.exec(output)?.[1];
-    return printed === undefined ? { text: output, failed: true } : { text: `Result: ${printed}` };
+    if (printed !== undefined) return { text: `Result: ${printed}` };
+    const [, error] = /\nScript error:\n([\s\S]*?)\n<\/untrusted_tool_result>/.exec(output) ?? [];
+    return { text: error ?? output, failed: true };
   }
   return {
     text: `Scripted reply to: ${words || 'a request without owner words'}`,

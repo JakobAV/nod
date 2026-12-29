@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { modelId } from './scripted-model.mjs';
 
 const short = (value, size = 200) => {
   const line = String(value ?? '')
@@ -10,10 +11,38 @@ const short = (value, size = 200) => {
 const plain = (content) =>
   typeof content === 'string'
     ? content
-    : (content ?? []).map((part) => part.text ?? `[${part.type}]`).join('');
+    : (content ?? [])
+        .map(({ text, type, name, arguments: args }) =>
+          type === 'toolCall' ? `runs ${name}: ${JSON.stringify(args)}` : (text ?? `[${type}]`),
+        )
+        .join('\n');
 const said = ({ text, call }) => (call ? `runs ${call.name}: ${call.arguments}` : (text ?? ''));
 
-function describeCall({ request, reply, ms }) {
+function realCall({ at, call }, index) {
+  const { systemPrompt, messages, tools, output, usage, error } = call;
+  return {
+    at,
+    kind: 'model',
+    id: `m${index + 1}`,
+    problem: Boolean(error),
+    text: error,
+    call: {
+      used: `${call.model}, ${usage.inputTokens} tokens in, ${usage.outputTokens} out, $${(usage.costUsd ?? 0).toFixed(4)}`,
+      request: {
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...messages.filter(({ role }) => role !== 'system'),
+        ],
+        tools: tools.map((tool) => ({ function: tool })),
+      },
+      reply: { text: plain(output?.content) },
+      ms: Date.parse(call.endedAt) - Date.parse(call.startedAt),
+    },
+  };
+}
+
+function describeCall({ used, request, reply, ms }) {
+  if (used) return `${used}, ${ms} ms → ${said(reply)}`;
   const { messages = [], tools = [] } = request;
   const size = Math.round(JSON.stringify(request).length / 1000);
   return `${messages.length} messages, ${tools.length} tools, ${size}k characters, ${ms} ms → ${said(reply)}`;
@@ -63,8 +92,17 @@ export function createLog(home) {
     }
   }
 
-  async function events(since = 0) {
-    const rows = await query(
+  const realCalls = async () =>
+    (
+      await query(
+        `SELECT created_at AS at, call FROM model_call_traces WHERE call->>'model' <> $1 ORDER BY created_at, id`,
+        [modelId],
+      )
+    ).map(realCall);
+
+  const stored = async (since) => [
+    ...(await realCalls()),
+    ...(await query(
       `SELECT created_at AS at, CASE role WHEN 'user' THEN 'owner' ELSE 'nod' END AS kind, text, false AS problem
          FROM messages WHERE created_at > $1
        UNION ALL
@@ -79,7 +117,11 @@ export function createLog(home) {
          FROM turn_events
          WHERE created_at > $1 AND type NOT LIKE 'tool\\_%' AND type NOT LIKE 'agent\\_%' AND type <> 'final'`,
       [new Date(since)],
-    ).catch((error) => [
+    )),
+  ];
+
+  async function events(since = 0) {
+    const rows = await stored(since).catch((error) => [
       {
         at: Date.now(),
         kind: 'log',
@@ -125,8 +167,10 @@ export function createLog(home) {
     events,
     row,
     print,
-    call(id, json) {
-      const entry = recorded().find((entry) => entry.id === id);
+    async call(id, json) {
+      const entry = [...recorded(), ...(await realCalls().catch(() => []))].find(
+        (entry) => entry.id === id,
+      );
       if (!entry) throw new Error(`There is no model call ${id}. pnpm test-nod log lists them.`);
       if (json) return console.log(JSON.stringify(entry.call));
       const { request, reply } = entry.call;

@@ -16,8 +16,11 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { modelProviderInfo } from '../src/shared/models.ts';
 import { redactSecretText } from '../src/shared/secret-text.ts';
 import { appWindowPath } from '../desktop/main/app-links.mjs';
+import { ensureRuntimeAssets, removeUnusedRuntimes } from '../desktop/runtime/assets.mjs';
 import { modelId, startScriptedModel } from './scripted-model.mjs';
 import { createLog } from './test-nod-log.mjs';
 
@@ -36,7 +39,7 @@ const files = {
 };
 const log = createLog(home);
 const owned = new RegExp(
-  `(?:test-nod\\.mjs serve |--user-data-dir=/tmp/|postgres -D /tmp/)${name}(?![\\w-])`,
+  `(?:test-nod\\.mjs serve |--user-data-dir=/tmp/|postgres -D /tmp/|(?:hostagent --pidfile|ssh:) /private/tmp/)${name}(?![\\w-])`,
 );
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const windowClosed = 'The window closed.';
@@ -67,7 +70,7 @@ function processes() {
     .split('\n')
     .map((line) => /^\s*(\d+) (.*)$/.exec(line))
     .filter((match) => match && Number(match[1]) !== process.pid)
-    .filter(([, , command]) => owned.test(command))
+    .filter(([, , command]) => owned.test(command) && !/^\S*sh /.test(command))
     .map(([, pid]) => Number(pid));
 }
 
@@ -98,10 +101,11 @@ async function stop(restart = false) {
   if (!existsSync(folder) && !processes().length) return false;
   browser(['close'], { stdio: 'ignore' });
   const { pid } = state();
-  if (pid && processes().includes(pid)) signal([pid], 'SIGTERM');
-  if (!pid || !(await gone(30))) {
+  const alive = pid && processes().includes(pid);
+  if (alive) signal([pid], 'SIGTERM');
+  if (!alive || !(await gone(30))) {
     signal(processes(), 'SIGTERM');
-    if (!(await gone(10))) signal(processes(), 'SIGKILL');
+    if (!(await gone(3))) signal(processes(), 'SIGKILL');
     if (!(await gone(5)))
       throw new Error(`These processes are still running: ${processes().join(', ')}.`);
   }
@@ -124,18 +128,37 @@ function dependencies() {
   }
 }
 
+const flag = { type: 'boolean', default: false };
+const chosen = (args) =>
+  parseArgs({
+    args,
+    options: { show: flag, onboarding: flag, full: flag, model: { type: 'string' } },
+  }).values;
+
+function realModel({ model, onboarding }) {
+  if (model === undefined) return;
+  if (onboarding) throw new Error('Leave out --model to connect one during setup.');
+  if (/^https?:/.test(model))
+    return { provider: 'compatible', connect: ['/api/models/endpoints', { url: model }] };
+  const [provider, ...id] = model.split('/');
+  const { env } = modelProviderInfo[provider] ?? {};
+  if (!env)
+    throw new Error(
+      `Nod takes no API key for ${provider}. Try openai, anthropic or the address of a local server.`,
+    );
+  const key = process.env[env]?.trim();
+  if (!key) throw new Error(`Set ${env} in your shell to use a real model.`);
+  return { provider, id: id.join('/'), key, connect: ['/api/models/keys', { provider, key }] };
+}
+
 async function start(options, restart = false) {
   dependencies();
-  if (options.some((option) => !['--show', '--onboarding'].includes(option)))
-    throw new Error('Use --show or --onboarding to start Nod.');
+  if (chosen(options).full && process.platform !== 'darwin')
+    throw new Error('--full runs only on a Mac.');
+  realModel(chosen(options));
   const now = running();
   if (now && !restart) {
-    if (
-      options.length &&
-      ['--show', '--onboarding'].some(
-        (flag) => options.includes(flag) !== now.options.includes(flag),
-      )
-    )
+    if (options.length && !isDeepStrictEqual(chosen(options), chosen(now.options)))
       throw new Error(
         `Nod is running with different options. Run pnpm test-nod restart ${options.join(' ')} for a clean copy.`,
       );
@@ -153,10 +176,16 @@ async function start(options, restart = false) {
   let ended = false;
   child.once('exit', () => (ended = true));
   child.unref();
-  if (!json) console.log('Starting a test Nod.');
+  let step = 'Starting a test Nod.';
+  if (!json) console.log(step);
   try {
     for (let left = 600; left > 0 && !ended; left--) {
       const now = state();
+      if (now.step && now.step !== step) {
+        step = now.step;
+        left = 600;
+        if (!json) console.log(step);
+      }
       if (now.error) throw new Error(now.error);
       if (now.ready) {
         await attach();
@@ -185,10 +214,15 @@ Everything else: pnpm test-nod help. Chrome debugging port: ${port}.`);
 
 const pages = JSON.parse(read(join(root, 'src', 'shared', 'app-pages.json')));
 
-const help = `A test Nod is a hidden copy of Nod from this checkout, with its own data and a scripted model.
+const help = `A test Nod is a hidden copy of Nod from this checkout, with its own data.
 
 pnpm test-nod …
-  start                   start one: --show shows the window, --onboarding stops at setup
+  start                   start one, or add:
+    --full                with Nod's real private computer, browser and workspace
+    --model openai        a real model, with OPENAI_API_KEY from your shell. It also takes another
+                          provider, one of its models (openai/<model>) or a local server's address
+    --show                show the window
+    --onboarding          stop at setup
   status                  check if the app is ready
   restart                 start again with a clean one
   stop                    quit it and delete everything except the screenshots
@@ -209,7 +243,9 @@ Pages: ${Object.entries(pages)
   .map(([path, title]) => `${path} (${title.split(' > ').at(-1)})`)
   .join(', ')}
 
-The scripted model repeats a message back, unless it starts with:
+A test Nod has no real accounts. With a real model, it stops at $5.
+
+Without --model, a scripted model repeats a message back, unless it starts with:
   call: <code>            runs a Nod tool as if the owner had asked,
                           such as call: tools.nod({ action: 'schedule_list', args: {} });
                           with empty args, a tool answers which ones it needs
@@ -232,7 +268,7 @@ const freePort = () =>
 const kept =
   /^(?:PATH|USER|LOGNAME|SHELL|LANG|LC_ALL|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS)$/;
 
-async function openWindow(target, record) {
+async function openWindow(target, record, full) {
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((done, failed) => {
     socket.addEventListener('open', done, { once: true });
@@ -306,7 +342,11 @@ async function openWindow(target, record) {
   await send('Network.enable');
   await send('Inspector.enable');
   await send('Page.enable');
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${hideWorkspaceCard})()` });
+  if (!full) {
+    const source = `(${hideWorkspaceCard})()`;
+    await send('Page.addScriptToEvaluateOnNewDocument', { source });
+    await send('Runtime.evaluate', { expression: source });
+  }
   return {
     async run(action, ...args) {
       const { result, exceptionDetails } = await send('Runtime.evaluate', {
@@ -322,18 +362,20 @@ async function openWindow(target, record) {
 }
 
 const hideWorkspaceCard = () => {
-  addEventListener('DOMContentLoaded', () => {
+  const hide = () => {
     const style = document.createElement('style');
     style.textContent = '[aria-label="Private computer"] { display: none }';
     document.head.append(style);
-  });
+  };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', hide);
+  else hide();
 };
 
 const passWelcome = async () => {
   await window.nodDesktop.saveSettings({ welcome: { usageData: false, continued: true } });
 };
 
-const finishSetup = async (url, modelId) => {
+const finishSetup = async ({ provider, id: modelId, connect }) => {
   const call = async (method, path, body) => {
     const response = await fetch(path, {
       method,
@@ -344,14 +386,21 @@ const finishSetup = async (url, modelId) => {
       throw new Error(`${path} answered ${response.status}: ${await response.text()}`);
     return response.json();
   };
-  const { connections } = await call('POST', '/api/models/endpoints', { url });
-  const connection = connections.find((entry) => entry.provider === 'compatible');
-  const model = connection.models.find((entry) => entry.id === modelId);
-  await call('PUT', '/api/models/selection', {
-    connectionId: connection.id,
-    modelId,
-    effort: model.efforts[0],
-  });
+  const { connections } = await call('POST', ...connect);
+  if (modelId) {
+    const connection = connections.find((entry) => entry.provider === provider);
+    const model = connection.models.find((entry) => entry.id === modelId);
+    if (!model)
+      throw new Error(
+        `${provider} has no model ${modelId}. It has ${connection.models.map(({ id }) => id).join(', ')}.`,
+      );
+    await call('PUT', '/api/models/selection', {
+      connectionId: connection.id,
+      modelId,
+      effort: model.efforts.includes('medium') ? 'medium' : model.efforts[0],
+    });
+  }
+  await call('PUT', '/api/trust/limit', { monthlyUsd: 5 });
   await call('PATCH', '/api/account', { onboardingCompleted: true });
   window.leaving = true;
   location.href = '/';
@@ -378,6 +427,46 @@ function electronOutsideDock() {
   return copy;
 }
 
+async function runtimePack(report) {
+  const cacheRoot = join(homedir(), '.cache', 'nod', 'runtime');
+  const platform = `${process.platform}-${process.arch}`;
+  const saved = join(cacheRoot, `${platform}.json`);
+  const file = `runtime-release${platform === 'darwin-arm64' ? '' : `-${platform}`}.json`;
+  await mkdir(cacheRoot, { recursive: true });
+  try {
+    const response = await fetch(`https://github.com/n8n-io/nod/releases/latest/download/${file}`, {
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${file}.`);
+    save(saved, await response.text());
+  } catch (error) {
+    if (!existsSync(saved)) throw error;
+  }
+  const release = JSON.parse(read(saved));
+  const size = (release.archive.bytes / 1e9).toFixed(1);
+  const current = await ensureRuntimeAssets({
+    release,
+    cacheRoot,
+    resourcesPath: root,
+    onStatus: ({ progress }) =>
+      progress &&
+      report(
+        `Downloading Nod's private computer (${size} GB, once per release): ${Math.floor(progress * 10) * 10}%`,
+      ),
+  });
+  await removeUnusedRuntimes({ current, cacheRoot });
+  return current;
+}
+
+const computerReady = async () => {
+  while (true) {
+    const { runtime } = await window.nodDesktop.localRuntime.status();
+    if (runtime?.phase === 'ready') return;
+    if (runtime?.phase === 'error') throw new Error(runtime.message);
+    await new Promise((done) => setTimeout(done, 500));
+  }
+};
+
 const hasLoaded = () => !window.leaving && document.readyState === 'complete';
 
 async function serve(options) {
@@ -392,13 +481,17 @@ async function serve(options) {
       files.events,
       `${JSON.stringify({ at: Date.now(), kind, text, problem, ...more })}\n`,
     );
+  const { show, onboarding, full, ...wanted } = chosen(options);
+  const real = realModel(wanted);
+  const clean = (text) => redactSecretText(real?.key ? text.replaceAll(real.key, '[key]') : text);
+  const assets = full && (await runtimePack((step) => update({ step })));
   const port = await freePort();
   const model = await startScriptedModel((call) => {
     record('model', undefined, false, { id: `m${++calls}`, call });
-    if (call.reply.failed) record('script', redactSecretText(call.reply.text), true);
+    if (call.reply.failed) record('script', clean(call.reply.text), true);
   });
   const profile = join(home, 'profile');
-  const unseen = !options.includes('--show');
+  const unseen = !show;
   await mkdir(join(home, 'home'), { recursive: true });
   await mkdir(join(profile, 'downloads'), { recursive: true });
   const app = spawn(
@@ -423,6 +516,7 @@ async function serve(options) {
         NOD_FEEDBACK_ENABLED: 'false',
         NOD_TEST_COPY: 'true',
         NOD_DESKTOP_UNSEEN: String(unseen),
+        ...(full && { NOD_RUNTIME_ASSETS: assets }),
         ...(unseen && process.platform === 'darwin'
           ? { ELECTRON_OVERRIDE_DIST_PATH: electronOutsideDock() }
           : {}),
@@ -441,7 +535,7 @@ async function serve(options) {
     ['stderr', true],
   ])
     app[name].setEncoding('utf8').on('data', (text) => {
-      const message = redactSecretText(text.replace(/^DevTools listening on ws:\/\/[^\n]+$/gm, ''));
+      const message = clean(text.replace(/^DevTools listening on ws:\/\/[^\n]+$/gm, ''));
       if (!message.trim()) return;
       process[name].write(message);
       record('server', message.trim(), problem && phase !== 'stopping');
@@ -453,7 +547,6 @@ async function serve(options) {
       app.kill('SIGTERM');
     });
   update({ port });
-  const onboarding = options.includes('--onboarding');
   const seen = new Set();
   while (true) {
     for (const target of await targets(port)) {
@@ -463,14 +556,28 @@ async function serve(options) {
       seen.add(target.id);
       const current = generation;
       try {
-        const window = await openWindow(target, (kind, text, problem) =>
-          record(kind, redactSecretText(text), problem),
+        const window = await openWindow(
+          target,
+          (kind, text, problem) => record(kind, clean(text), problem),
+          full,
         );
         if (currentState.ready || current !== generation) continue;
         if (setup && !started) await window.run(passWelcome);
         if (setup) continue;
-        if (!started && !onboarding) await window.run(finishSetup, model, modelId);
+        if (!started && !onboarding)
+          await window.run(
+            finishSetup,
+            real ?? {
+              provider: 'compatible',
+              id: modelId,
+              connect: ['/api/models/endpoints', { url: model }],
+            },
+          );
         while (current === generation && !(await window.run(hasLoaded))) await wait(100);
+        if (full && !started) {
+          update({ step: "Starting Nod's private computer." });
+          await window.run(computerReady);
+        }
         await wait(300);
         if (current !== generation) continue;
         started = true;
@@ -479,7 +586,7 @@ async function serve(options) {
         if (current !== generation) continue;
         if (error.message === windowClosed || /execution context/i.test(error.message))
           seen.delete(target.id);
-        else update({ error: redactSecretText(error.message) });
+        else update({ error: clean(error.message) });
       }
     }
     await wait(300);
@@ -565,7 +672,7 @@ async function say(text) {
   if (status !== 200) throw new Error(`Nod refused the message with ${status}: ${error}`);
   if (!turnId) throw new Error('Nod accepted the message but returned no turn.');
   let turn;
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + (chosen(state().options).model ? 600_000 : 60_000);
   do {
     [turn] = await log.query('SELECT status FROM turns WHERE id=$1', [turnId]);
     if (!turn) throw new Error('The message has no saved turn.');
@@ -594,7 +701,7 @@ async function say(text) {
 
 async function showLog(args) {
   const [what = 'all'] = args.filter((value) => !value.startsWith('-'));
-  if (/^m\d+$/.test(what)) return log.call(what, args.includes('--json'));
+  if (/^m\d+$/.test(what)) return await log.call(what, args.includes('--json'));
   const matches = (entry) =>
     what === 'all' || (what === 'errors' ? entry.problem : log.row(entry).includes(what));
   const print = args.includes('--json')
