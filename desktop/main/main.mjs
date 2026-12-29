@@ -3715,7 +3715,7 @@ async function startEngine({ database, signal }) {
     ...providerEnvironment,
     NODE_ENV: development ? 'development' : 'production',
     ...(development && developmentDataRoot && process.env.NOD_TEST_COPY === 'true'
-      ? { NOD_TEST_COPY: 'true' }
+      ? { NOD_TEST_COPY: 'true', NOD_ENVIRONMENT: 'development' }
       : {}),
     PORT: String(port),
     NOD_DESKTOP: 'true',
