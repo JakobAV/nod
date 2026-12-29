@@ -355,3 +355,153 @@ function normalizeProviderSchema(value: unknown, inMap = false): unknown {
 export function providerToolSchema(value: unknown): unknown {
   return normalizeProviderSchema(draft2020Schema(value));
 }
+
+const itemKeys = new Set(['items', 'prefixItems', 'additionalItems', 'unevaluatedItems']);
+
+function pointer(resource: object, ref: string): unknown {
+  let value: unknown = resource;
+  for (const part of decodeURIComponent(ref.slice(1)).split('/').slice(1)) {
+    const key = part.replaceAll('~1', '/').replaceAll('~0', '~');
+    value =
+      value && typeof value === 'object' && Object.hasOwn(value, key)
+        ? (value as Record<string, unknown>)[key]
+        : undefined;
+  }
+  return value;
+}
+
+function scoped<T>(next: () => T, fallback: T): T {
+  try {
+    return next();
+  } catch {
+    return fallback;
+  }
+}
+
+function schemaRefs(root: object) {
+  const targets = new Map<object, object>();
+  const seen = new Set<object>();
+  const stack = scoped(
+    () => Stack({}, root as Parameters<typeof Stack>[1]),
+    Stack({}, {} as Parameters<typeof Stack>[1]),
+  );
+  const queue: Array<{ node: unknown; stack: ReturnType<typeof Stack>; resource: object }> = [
+    { node: root, stack, resource: root },
+  ];
+  for (let next = queue.pop(); next; next = queue.pop()) {
+    const { node } = next;
+    if (Array.isArray(node)) {
+      for (const item of node) queue.push({ ...next, node: item });
+      continue;
+    }
+    if (!node || typeof node !== 'object' || seen.has(node)) continue;
+    seen.add(node);
+    const stack =
+      node === root
+        ? next.stack
+        : scoped(() => NextStack(next.stack, node as Parameters<typeof NextStack>[1]), next.stack);
+    const schema = node as Record<string, unknown>;
+    const resource = typeof schema.$id === 'string' ? node : next.resource;
+    if (typeof schema.$ref === 'string') {
+      const ref = schema.$ref;
+      try {
+        const target =
+          ref === '#' || ref.startsWith('#/')
+            ? pointer(resource, ref)
+            : Resolve.Ref(stack, { $ref: ref }).schema;
+        if (target && typeof target === 'object' && !Array.isArray(target))
+          targets.set(node, target);
+      } catch {}
+    }
+    for (const [key, item] of Object.entries(schema)) {
+      if ((maps.has(key) || key === 'patternProperties') && item && typeof item === 'object')
+        for (const child of Object.values(item)) queue.push({ node: child, stack, resource });
+      else if (schemas.has(key)) queue.push({ node: item, stack, resource });
+    }
+  }
+  return { nodes: seen, targets };
+}
+
+function requiredEdges(node: object, targets: Map<object, object>, cut: Set<object>) {
+  const edges: Array<{ target: object; ref?: object }> = [];
+  const add = (item: unknown) => {
+    if (item && typeof item === 'object' && !Array.isArray(item)) edges.push({ target: item });
+  };
+  const schema = node as Record<string, unknown>;
+  const required = Array.isArray(schema.required) ? schema.required : [];
+  const minItems = typeof schema.minItems === 'number' ? schema.minItems : 0;
+  const target = targets.get(node);
+  if (target && !cut.has(node)) edges.push({ target, ref: node });
+  for (const [key, item] of Object.entries(schema)) {
+    if (key === 'properties' && item && typeof item === 'object')
+      for (const [name, property] of Object.entries(item))
+        if (required.includes(name)) add(property);
+    if (key === 'patternProperties' && item && typeof item === 'object')
+      Object.values(item).forEach(add);
+    if (itemKeys.has(key)) {
+      if (Array.isArray(item)) item.slice(0, minItems).forEach(add);
+      else if (minItems > 0) add(item);
+    } else if (schemas.has(key)) {
+      if (Array.isArray(item)) item.forEach(add);
+      else add(item);
+    }
+  }
+  return edges;
+}
+
+export function withoutRequiredSchemaLoops(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const { nodes, targets } = schemaRefs(value);
+  const cut = new Set<object>();
+  for (let found = true; found;) {
+    found = false;
+    const done = new Set<object>();
+    for (const start of nodes) {
+      if (done.has(start)) continue;
+      const path: Array<{ node: object; ref?: object; edges: ReturnType<typeof requiredEdges> }> = [
+        { node: start, edges: requiredEdges(start, targets, cut) },
+      ];
+      const onPath = new Map<object, number>([[start, 0]]);
+      while (path.length) {
+        const step = path[path.length - 1];
+        const edge = step.edges.pop();
+        if (edge?.ref && cut.has(edge.ref)) continue;
+        if (!edge) {
+          path.pop();
+          onPath.delete(step.node);
+          done.add(step.node);
+          continue;
+        }
+        const at = onPath.get(edge.target);
+        if (at !== undefined) {
+          if (path.slice(at + 1).some((item) => item.ref && cut.has(item.ref))) continue;
+          const closing = edge.ref ?? path.slice(at + 1).findLast((item) => item.ref)?.ref;
+          if (closing && !cut.has(closing)) {
+            cut.add(closing);
+            found = true;
+          }
+          continue;
+        }
+        if (done.has(edge.target)) continue;
+        onPath.set(edge.target, path.length);
+        path.push({
+          node: edge.target,
+          ref: edge.ref,
+          edges: requiredEdges(edge.target, targets, cut),
+        });
+      }
+    }
+  }
+  if (!cut.size) return value;
+  const copy = (item: unknown): unknown =>
+    Array.isArray(item)
+      ? item.map(copy)
+      : item && typeof item === 'object'
+        ? Object.fromEntries(
+            Object.entries(item).flatMap(([key, child]) =>
+              key === '$ref' && cut.has(item) ? [] : [[key, copy(child)]],
+            ),
+          )
+        : item;
+  return copy(value);
+}

@@ -833,7 +833,13 @@ export function createPiAgent(options: {
               Math.min(budget.toolOutput.maxTokens, room) / toolCallCount)
         )
           return result;
-        const saved = await output.save(result.content, previewCharacters, signal);
+        const saved = await output.save(
+          result.content,
+          previewCharacters,
+          signal,
+          'outputs',
+          name === 'bash',
+        );
         return {
           ...result,
           content: [

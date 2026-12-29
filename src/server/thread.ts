@@ -3762,7 +3762,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       if (result.status === 'failed') return;
       if (result.status === 'succeeded') {
         await cardInteractions.fulfillSession(client, turn.session_id);
-        if (!(await finishTurn(client, turnId, 'succeeded'))) return;
+        if (!(await finishTurn(client, turnId, 'succeeded', { error: result.error }))) return;
         const notice = await scheduleRunNotice(client, turnId, { outcome: 'ran' });
         if (notice?.type === 'schedule-run')
           await insertAssistantMessage(

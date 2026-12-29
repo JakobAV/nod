@@ -557,6 +557,8 @@ function runState(run: ScheduleRun) {
   const result = run.status === 'succeeded' ? run.delivery?.result : undefined;
   if (result === 'blocked') return { status: 'failed', label: 'Not delivered' } as const;
   if (result === 'not_confirmed') return { status: 'failed', label: 'Not confirmed' } as const;
+  if (run.status === 'succeeded' && run.error)
+    return { status: 'check', label: 'Check result' } as const;
   return { status: run.status, label: statusLabels[run.status] };
 }
 
@@ -675,7 +677,9 @@ function ScheduleRunDetail({
               <ModelFailureInline failure={failure} />
             </div>
           ) : (
-            <p className="schedule-run-error">{run.error}</p>
+            <p className={run.status === 'succeeded' ? 'saved-plan-note' : 'schedule-run-error'}>
+              {run.error}
+            </p>
           );
         })()}
       {run.observation && (

@@ -13,6 +13,31 @@ import {
 import type { WorkspaceSession } from '../../ports/computer.ts';
 
 const streamBytes = 1024 * 1024;
+const streamProgram = `import os,signal,sys
+half=int(sys.argv[1])
+class Stop(Exception): pass
+def stop(*_): raise Stop()
+signal.signal(signal.SIGTERM,stop)
+def out(data):
+ view=memoryview(data)
+ while view: view=view[os.write(1,view):]
+size=0
+tail=bytearray()
+try:
+ while True:
+  chunk=os.read(0,65536)
+  if not chunk: break
+  start=max(0,min(len(chunk),half-size))
+  size+=len(chunk)
+  if start: out(chunk[:start])
+  tail+=chunk[start:]
+  if len(tail)>2*half: del tail[:-half]
+except Stop: pass
+signal.signal(signal.SIGTERM,signal.SIG_IGN)
+rest=size-min(size,half)
+if rest>half: out(b'\\n\\n[... %d bytes omitted ...]\\n\\n'%(rest-half))
+out(tail[-half:] if rest>half else tail)
+`;
 const helperPath = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 const rawCommand =
   /[|&;<>\n\r`$\\]|^\s*\w+=\S*|(?:^|\s)["']?(?:--(?:json|porcelain|raw|format|pretty|output|outfile|output-file|null|zero)(?:[-=\s"']|$)|-[oO]|-(?:0|z|print0)(?:[\s"']|$))/;
@@ -50,6 +75,38 @@ async function run(
   return { exitCode, output: Buffer.concat(chunks) };
 }
 
+function failed(action: string, { exitCode, output }: { exitCode: number; output: Buffer }) {
+  const lines = output.toString('utf8').trim().split('\n');
+  const reason = (lines.findLast((line) => line.split(': ').length > 2) ?? lines.at(-1))
+    ?.split(': ')
+    .at(-1);
+  return new Error(reason ? `${action}: ${reason}.` : `${action} (exit ${exitCode}).`, {
+    cause: reason || `exit ${exitCode}`,
+  });
+}
+
+export function failureReason(error: unknown) {
+  if (!(error instanceof Error)) return undefined;
+  const { code } = error as NodeJS.ErrnoException;
+  const reason =
+    typeof error.cause === 'string' ? error.cause : typeof code === 'string' ? code : error.message;
+  return reason.replace(/\.$/, '') || undefined;
+}
+
+function unsavedReason(error: unknown) {
+  const reason = failureReason(error);
+  return reason ? `: ${reason}` : '';
+}
+
+export async function makeWorkspaceFolder(
+  workspace: WorkspaceSession,
+  directory: string,
+  signal?: AbortSignal,
+) {
+  const made = await run(workspace, `mkdir -p -- ${quote(directory)}`, { signal });
+  if (made.exitCode) throw failed(`Could not create ${directory}`, made);
+}
+
 export async function writeWorkspaceFile(
   workspace: WorkspaceSession,
   path: string,
@@ -60,17 +117,16 @@ export async function writeWorkspaceFile(
   const temporary = posix.join(posix.dirname(path), `.${posix.basename(path)}.${randomUUID()}.tmp`);
   try {
     for (let offset = 0; offset === 0 || offset < bytes.length; offset += step) {
-      const { exitCode } = await run(
-        workspace,
-        `base64 -d ${offset ? '>>' : '>'} ${quote(temporary)}`,
-        { input: bytes.subarray(offset, offset + step).toString('base64'), signal },
-      );
-      if (exitCode) throw new Error(`Could not write ${path}.`);
+      const written = await run(workspace, `base64 -d ${offset ? '>>' : '>'} ${quote(temporary)}`, {
+        input: bytes.subarray(offset, offset + step).toString('base64'),
+        signal,
+      });
+      if (written.exitCode) throw failed(`Could not write ${path}`, written);
     }
     const mode = `[ ! -e ${quote(path)} ] || chmod --reference=${quote(path)} ${quote(temporary)} 2>/dev/null`;
     const replace = `[ ! -d ${quote(path)} ] && { ${mode}; mv -f -- ${quote(temporary)} ${quote(path)}; }`;
-    if ((await run(workspace, replace, { signal })).exitCode)
-      throw new Error(`Could not write ${path}.`);
+    const replaced = await run(workspace, replace, { signal });
+    if (replaced.exitCode) throw failed(`Could not write ${path}`, replaced);
   } catch (error) {
     await run(workspace, `rm -f -- ${quote(temporary)}`).catch(() => {});
     throw error;
@@ -125,11 +181,17 @@ async function readHostOutput(path: string, owned: string[]) {
   }
 }
 
-async function moveHostOutputs(texts: string[], workspace: WorkspaceSession, signal?: AbortSignal) {
+async function moveHostOutputs(
+  texts: string[],
+  workspace: WorkspaceSession,
+  signal?: AbortSignal,
+  keep = false,
+) {
   const paths = [...new Set(texts.flatMap(hostOutputs))];
   const moved = new Map<string, string>();
   const owned: string[] = [];
   if (!paths.length) return moved;
+  let unsaved: string | undefined;
   try {
     const directory = posix.join(workspace.path, '.nod/outputs');
     for (const path of paths) {
@@ -139,19 +201,25 @@ async function moveHostOutputs(texts: string[], workspace: WorkspaceSession, sig
       });
       if (!bytes) continue;
       signal?.throwIfAborted();
-      if (!moved.size && (await run(workspace, `mkdir -p -- '${directory}'`, { signal })).exitCode)
-        throw new Error();
       const name = basename(path);
       const target = posix.join(
         directory,
         name.startsWith('pi-') ? name : `pdf-${randomUUID().slice(0, 8)}-${name}`,
       );
-      await writeWorkspaceFile(workspace, target, bytes, signal);
-      moved.set(path, target);
+      if (!unsaved)
+        try {
+          if (!moved.size) await makeWorkspaceFolder(workspace, directory, signal);
+          await writeWorkspaceFile(workspace, target, bytes, signal);
+        } catch (error) {
+          signal?.throwIfAborted();
+          if (!keep) throw error;
+          unsaved = `(not saved in the workspace${unsavedReason(error)})`;
+        }
+      moved.set(path, unsaved ?? target);
     }
     return moved;
-  } catch {
-    throw new Error('The full output could not be saved in the workspace.');
+  } catch (error) {
+    throw new Error(`The full output could not be saved in the workspace${unsavedReason(error)}.`);
   } finally {
     await Promise.all(owned.map((path) => unlink(path).catch(() => {})));
   }
@@ -161,13 +229,14 @@ export async function workspaceOutputs(
   run: () => Promise<Awaited<ReturnType<ToolDefinition['execute']>>>,
   workspace: WorkspaceSession,
   signal?: AbortSignal,
+  keep = false,
 ) {
   let result;
   try {
     result = await run();
   } catch (error) {
     if (error instanceof Error && hostOutputs(error.message).length)
-      for (const [from, to] of await moveHostOutputs([error.message], workspace, signal))
+      for (const [from, to] of await moveHostOutputs([error.message], workspace, signal, keep))
         error.message = error.message.replaceAll(from, to);
     throw error;
   }
@@ -182,6 +251,7 @@ export async function workspaceOutputs(
     ],
     workspace,
     signal,
+    keep,
   );
   if (!moved.size) return result;
   const swap = (text: string) =>
@@ -224,13 +294,12 @@ export function createSandbox(workspace: WorkspaceSession, timeZone?: string) {
   ) {
     const seconds = Math.max(1, Math.ceil(options.timeout ?? 3540));
     const file = `${workspace.path}/.nod/outputs/bash-${randomUUID()}.log`;
-    const diagnostics = `${file}.timeout`;
     const marker = `\nnod-timeout-${randomUUID()}`;
+    const launch = `timeout --verbose -k 5 ${seconds} /bin/bash --noprofile --norc -p -c ${quote('PATH="$1"; export PATH; exec /bin/bash -c "$2" 2>&1')} bash "$nod_path" "$nod_command"`;
     const script = [
       'nod_path=${nod_workspace_path-$PATH}',
       `export PATH=${quote(helperPath)}`,
       `cd -- ${quote(cwd)} || exit 1`,
-      `mkdir -p ${quote(posix.dirname(file))}`,
       ...(timeZone ? [`export TZ=${quote(timeZone)}`] : []),
       'export RTK_TELEMETRY_DISABLED=1',
       `nod_command=${quote(command)}`,
@@ -241,18 +310,38 @@ export function createSandbox(workspace: WorkspaceSession, timeZone?: string) {
             `if { [ "$nod_rewrite_code" -eq 0 ] || [ "$nod_rewrite_code" -eq 3 ]; } && [ -n "$nod_rewrite" ]${invocationWrapper.test(command) ? ' && [ "$nod_rewrite" = "rtk $nod_command" ]' : ''}; then case "$nod_rewrite" in "rtk "*) nod_command="/usr/local/bin/$nod_rewrite";; esac; fi`,
           ]
         : []),
-      `timeout --verbose -k 5 ${seconds} /bin/bash --noprofile --norc -p -c ${quote('PATH="$1"; export PATH; exec /bin/bash -c "$2" 2>&1')} bash "$nod_path" "$nod_command" > ${quote(file)} 2> ${quote(diagnostics)} < /dev/null`,
-      'code=$?',
+      `if nod_error=$( { mkdir -p -- ${quote(posix.dirname(file))} && printf x > ${quote(file)} && : > ${quote(file)}; } 2>&1 ); then`,
+      `  nod_diagnostics=$(${launch} 2>&1 > ${quote(file)} < /dev/null)`,
+      '  code=$?',
+      `  [ -z "$nod_diagnostics" ] || printf '%s\\n' "$nod_diagnostics" 2>/dev/null >> ${quote(file)}`,
+      `  nod_error=$( { printf x > ${quote(`${file}.probe`)}; } 2>&1 ) && nod_error=`,
+      `  rm -f -- ${quote(`${file}.probe`)}`,
+      "  nod_lost='but Nod could not save all of its output, so the output above may be incomplete'",
+      `  size=$(($(wc -c < ${quote(file)})))`,
+      `  if [ "$size" -gt ${streamBytes} ]; then`,
+      `    head -c ${streamBytes / 2} ${quote(file)}`,
+      `    printf '\\n\\n[... %s bytes omitted ...]\\n\\n' $((size - ${streamBytes}))`,
+      `    tail -c ${streamBytes / 2} ${quote(file)}`,
+      `    printf '\\n\\n[Complete output (%s bytes): %s]\\n' "$size" ${quote(file)}`,
+      `  else cat -- ${quote(file)}; rm -f -- ${quote(file)}; fi`,
+      'else',
+      `  rm -f -- ${quote(file)}`,
+      `  exec 3> >(exec /usr/bin/python3 -I -c ${quote(streamProgram)} ${streamBytes / 2})`,
+      '  nod_reader=$!',
+      `  nod_diagnostics=$(${launch} 2>&1 >&3 3>&- < /dev/null)`,
+      '  code=$?',
+      '  exec 3>&-',
+      '  for nod_try in {1..40}; do kill -0 "$nod_reader" 2>/dev/null || break; [ "$nod_try" -lt 20 ] || kill "$nod_reader" 2>/dev/null; sleep 0.05; done',
+      `  [ -z "$nod_diagnostics" ] || printf '%s\\n' "$nod_diagnostics"`,
+      "  nod_lost='and its output above was not saved'",
+      'fi',
       'timed_out=0',
-      `if { [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; } && [ -s ${quote(diagnostics)} ]; then timed_out=1; fi`,
-      `cat -- ${quote(diagnostics)} >> ${quote(file)}; rm -f -- ${quote(diagnostics)}`,
-      `size=$(($(wc -c < ${quote(file)})))`,
-      `if [ "$size" -gt ${streamBytes} ]; then`,
-      `  head -c ${streamBytes / 2} ${quote(file)}`,
-      `  printf '\\n\\n[... %s bytes omitted ...]\\n\\n' $((size - ${streamBytes}))`,
-      `  tail -c ${streamBytes / 2} ${quote(file)}`,
-      `  printf '\\n\\n[Complete output (%s bytes): %s]\\n' "$size" ${quote(file)}`,
-      `else cat -- ${quote(file)}; rm -f -- ${quote(file)}; fi`,
+      `if { [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; } && [ -n "$nod_diagnostics" ]; then timed_out=1; fi`,
+      'if [ -n "$nod_error" ]; then',
+      '  nod_reason=${nod_error##*: }',
+      `  case "$nod_reason" in 'No space left on device'|'Disk quota exceeded') nod_reason="The workspace disk is full ($nod_reason)";; *) nod_reason="Nod could not write to the workspace ($nod_reason)";; esac`,
+      `  printf '\\n[%s. The command ran, %s.]\\n' "$nod_reason" "$nod_lost"`,
+      'fi',
       `if [ "$timed_out" -eq 1 ]; then printf %s ${quote(marker)}; fi`,
       'exit $code',
     ].join('\n');
@@ -324,6 +413,7 @@ export function createSandbox(workspace: WorkspaceSession, timeZone?: string) {
         () => definition.execute(id, params, signal, onUpdate, { ...context, cwd }),
         workspace,
         signal,
+        definition.name === 'bash',
       );
       if (definition.name === 'write' && !result.isError)
         result.content.push({

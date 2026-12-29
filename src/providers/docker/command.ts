@@ -13,6 +13,7 @@ import {
   appEnvironmentNameMaxLength,
 } from '../../shared/app-definitions.ts';
 import type { CommandProcess } from '../command-process.ts';
+import { redactSecretText } from '../../shared/secret-text.ts';
 
 const cliInstallProgram = `import bz2,fcntl,gzip,hashlib,json,lzma,os,shutil,subprocess,sys
 prefix=os.path.realpath(sys.argv[1])
@@ -336,11 +337,47 @@ const byteSize = (bytes: number) =>
       ? `${bytes / 1024} KB`
       : `${bytes}-byte`;
 
+const refusals: Array<[string, RegExp]> = [
+  ['daemon', /docker daemon|docker api|error during connect/i],
+  ['container', /no such container|container .* is (?:not running|paused|restarting)/i],
+  ['chdir', /chdir|working directory/i],
+  ['user', /unable to find user|no matching entries in passwd|setuid|setgid|setgroups/i],
+  ['permission', /permission denied|operation not permitted/i],
+  ['not_found', /no such file or directory|not found/i],
+  ['oci', /oci runtime|unable to start container process/i],
+];
+
+function excerpt(text: string, tail = false) {
+  const line = redactSecretText(text)
+    .replace(/[\s\p{Cc}]+/gu, ' ')
+    .trim();
+  if (line.length <= 300) return line;
+  return tail ? `…${line.slice(-299)}` : `${line.slice(0, 299)}…`;
+}
+
+function described(reason: string, details: string[]) {
+  const shown = details
+    .map((detail) => excerpt(detail))
+    .filter(Boolean)
+    .join(': ');
+  return shown ? `${reason} (${shown})` : reason;
+}
+
+function refusal(details: string[]) {
+  const text = details.filter((detail) => !/^exit code -?\d+$/.test(detail)).join('\n');
+  if (!text.trim()) return undefined;
+  return { reason: refusals.find(([, pattern]) => pattern.test(text))?.[0] ?? 'other' };
+}
+
+const daemonUnavailable =
+  /cannot connect to the docker daemon|failed to connect to the docker api|is the docker daemon running|error during connect|runtime unavailable\b|(?:write|unexpected) eof|\b(?:EPIPE|ECONNRESET)\b|connection (?:refused|reset by peer)|container .* is not running|no such container|container .* is restarting/i;
+
 export class WorkspaceCommandError extends Error {
   stop?: (signal?: AbortSignal) => Promise<void>;
   constructor(
     readonly uncertain: boolean,
     message: string,
+    readonly daemonUnavailable = false,
   ) {
     super(message);
   }
@@ -756,23 +793,30 @@ function runSupervisedCommand(options: {
       clearTimeout(drain);
       options.signal?.removeEventListener('abort', cancel);
     };
-    let transportError = '';
+    let stderr = '';
+    const transportError = () => excerpt(stderr, true);
     const fail = (uncertain: boolean, message: string) => {
       if (settled) return;
       settled = true;
       cleanup();
       child.stdin.destroy();
       child.kill('SIGKILL');
-      reject(new WorkspaceCommandError(uncertain, message));
+      reject(
+        new WorkspaceCommandError(
+          uncertain,
+          message,
+          daemonUnavailable.test(`${message}\n${stderr}`),
+        ),
+      );
     };
-    const notRun = (reason: string) => {
-      logFailure('workspace_command_not_run', new Error(reason));
-      fail(false, `The workspace command did not run: ${reason}.`);
+    const notRun = (reason: string, ...details: string[]) => {
+      logFailure('workspace_command_not_run', new Error(reason), refusal(details));
+      fail(false, `The workspace command did not run: ${described(reason, details)}.`);
     };
-    const unavailable = (reason: string) => {
-      if (!started) return notRun(reason);
-      logFailure('workspace_command_failed', new Error(reason));
-      fail(true, `The workspace command did not stop safely: ${reason}.`);
+    const unavailable = (reason: string, ...details: string[]) => {
+      if (!started) return notRun(reason, ...details);
+      logFailure('workspace_command_failed', new Error(reason), refusal(details));
+      fail(true, `The workspace command did not stop safely: ${described(reason, details)}.`);
     };
     function cancel() {
       if (!started) {
@@ -785,22 +829,25 @@ function runSupervisedCommand(options: {
       clearTimeout(timer);
       if (!response) child.stdin.write('{"type":"cancel"}\n');
       const drainMs = options.drainTimeoutMs ?? 8000;
-      drain = setTimeout(() => {
-        const detail = transportError.trim();
-        unavailable(
-          `it did not confirm it stopped within ${drainMs / 1000} seconds${detail ? ` (${detail})` : ''}`,
-        );
-      }, drainMs);
+      drain = setTimeout(
+        () =>
+          unavailable(
+            `it did not confirm it stopped within ${drainMs / 1000} seconds`,
+            transportError(),
+          ),
+        drainMs,
+      );
     }
     options.signal?.addEventListener('abort', cancel, { once: true });
-    child.on('error', (error) => unavailable(`its command stream failed (${error.message})`));
-    child.stdin.on('error', (error) => unavailable(`its command stream failed (${error.message})`));
+    child.on('error', (error) => unavailable('its command stream failed', error.message));
+    child.stdin.on('error', (error) => unavailable('its command stream failed', error.message));
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (chunk: string) => {
-      transportError = (transportError + chunk).slice(-500);
+      stderr = (stderr + chunk).slice(-4000);
     });
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
+      if (settled) return;
       incoming += chunk;
       for (let end = incoming.indexOf('\n'); end >= 0; end = incoming.indexOf('\n')) {
         const line = incoming.slice(0, end);
@@ -851,25 +898,31 @@ function runSupervisedCommand(options: {
             else (frame.type === 'stdout' ? output : errors).push(bytes);
           } else throw new Error();
         } catch {
-          const detail = transportError.trim();
           return unavailable(
-            `its supervisor sent an invalid response${detail ? ` (${detail})` : ''}`,
+            'its supervisor sent an invalid response',
+            started ? '' : line,
+            transportError(),
           );
         }
       }
       if (Buffer.byteLength(incoming) > 32768)
-        unavailable('its supervisor sent an invalid response');
+        unavailable(
+          'its supervisor sent an invalid response',
+          started ? '' : incoming,
+          transportError(),
+        );
     });
     child.on('close', (code) => {
       if (settled) return;
-      if (code !== 0 || !response || incoming) {
-        const detail = [code === null ? '' : `exit code ${code}`, transportError.trim()]
-          .filter(Boolean)
-          .join(': ');
+      if (code !== 0 || !response || incoming)
         return unavailable(
-          `${started ? 'its command stream closed before the command confirmed it finished' : 'its command stream closed before the supervisor started'}${detail ? ` (${detail})` : ''}`,
+          started
+            ? 'its command stream closed before the command confirmed it finished'
+            : 'its command stream closed before the supervisor started',
+          code === null ? '' : `exit code ${code}`,
+          started ? '' : incoming,
+          transportError(),
         );
-      }
       settled = true;
       cleanup();
       const reason =

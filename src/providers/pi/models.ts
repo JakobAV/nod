@@ -60,6 +60,7 @@ import { completeAssistantMessage } from './checkpoint.ts';
 import { appResult, modelContext } from './context.ts';
 import { chatFormat, nativeFormats, resendRerouted } from './bifrost.ts';
 import { anthropicCache, cachePrefixes, openAiCache } from './prompt-cache.ts';
+import { withoutRequiredSchemaLoops } from '../../shared/json-schema.ts';
 import { ModelServiceError, modelServiceError } from '../model-error.ts';
 import {
   antLingModel,
@@ -1323,6 +1324,29 @@ function portableToolCallIds(messages: Context['messages'], model: string): Cont
   });
 }
 
+const googleApis = new Set<Api>(['google-generative-ai', 'google-vertex', 'google-interactions']);
+const googleSchemas = new WeakMap<object, unknown>();
+
+function googleTools(context: Context): Context {
+  const loosen = <T extends { parameters: unknown }>(tools: T[] | undefined) =>
+    tools?.map((tool) => {
+      const parameters = tool.parameters;
+      if (!parameters || typeof parameters !== 'object') return tool;
+      if (!googleSchemas.has(parameters))
+        googleSchemas.set(parameters, withoutRequiredSchemaLoops(parameters));
+      return { ...tool, parameters: googleSchemas.get(parameters) } as T;
+    });
+  return {
+    ...context,
+    ...(context.tools ? { tools: loosen(context.tools) } : {}),
+    messages: context.messages.map((message) =>
+      message.role === 'system' && message.toolsAdded
+        ? { ...message, toolsAdded: loosen(message.toolsAdded) }
+        : message,
+    ),
+  };
+}
+
 function textContentParts(event: unknown) {
   const choices = (event as { choices?: unknown } | null)?.choices;
   if (!Array.isArray(choices)) return;
@@ -1521,7 +1545,8 @@ export async function createPiModelRuntime(
     const audio = readsNativeAudio(model) ? nativeAudioRequest(context, readAudio) : undefined;
     const companion = audio && !audio.active ? textModel : undefined;
     const { model: target } = modelContext(companion ?? model, limits);
-    const original = audio?.context ?? context;
+    const given = audio?.context ?? context;
+    const original = googleApis.has(target.api) ? googleTools(given) : given;
     const sharePrefix = options?.cacheRetention !== 'none';
     const caching = sharePrefix && !subscription;
     const { context: sent, prefixes } = sharePrefix

@@ -131,8 +131,6 @@ finally:
  for fd in reversed(fds): os.close(fd)
 `;
 
-const daemonUnavailable =
-  /cannot connect to the docker daemon|failed to connect to the docker api|is the docker daemon running|error during connect|runtime unavailable\b|(?:write|unexpected) eof|\b(?:EPIPE|ECONNRESET)\b|connection (?:refused|reset by peer)|container .* is not running|no such container|container .* is restarting/i;
 const daemonRecoveryTimeoutMs = 15_000;
 const daemonRecoveryIntervalMs = 250;
 
@@ -175,7 +173,7 @@ export function createDockerWorkspace(options: {
                 signal?.aborted ||
                 remaining <= 0 ||
                 !(cause instanceof WorkspaceCommandError) ||
-                (cause.uncertain && !daemonUnavailable.test(cause.message))
+                (cause.uncertain && !cause.daemonUnavailable)
               )
                 throw cause;
               const wait = Math.min(waitMs, deadline - Date.now());

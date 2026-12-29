@@ -3,7 +3,7 @@ import { estimateTokens } from '@earendil-works/pi-coding-agent';
 import type { ImageContent, TextContent } from '@earendil-works/pi-ai';
 import type { WorkspaceSession } from '../../ports/computer.ts';
 import { untrustedBlock, untrustedParts } from '../../shared/untrusted.ts';
-import { writeWorkspaceFile } from './sandbox.ts';
+import { failureReason, makeWorkspaceFolder, writeWorkspaceFile } from './sandbox.ts';
 
 const imageExtensions: Record<string, string> = {
   'image/png': 'png',
@@ -38,6 +38,7 @@ export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: s
     previewCharacters: number,
     signal?: AbortSignal,
     folder: 'outputs' | 'recovery' = 'outputs',
+    keep = false,
   ) => {
     signal?.throwIfAborted();
     const text = content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
@@ -57,43 +58,54 @@ export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: s
       });
     let file = files.get(cacheKey);
     if (!file) {
-      const directory = `${workspace.path}/.nod/${folder}`;
-      const { exitCode } = await workspace.exec(
-        `mkdir -p -- '${directory.replaceAll("'", "'\\''")}'`,
-        { signal },
-      );
-      if (exitCode)
-        throw new Error(`Could not create the context output folder (exit ${exitCode}).`);
-      const stem = `.nod/${folder}/${key}`;
-      file = `${stem}.txt`;
-      if (content.some((part) => part.type === 'image')) {
-        const saved = [];
-        for (const [index, part] of content.entries()) {
-          const mime =
-            part.type === 'image' ? part.mimeType.toLowerCase().split(';')[0]!.trim() : '';
-          const path = `${stem}-${index}.${part.type === 'image' ? (imageExtensions[mime] ?? 'bin') : 'txt'}`;
+      try {
+        const directory = `${workspace.path}/.nod/${folder}`;
+        await makeWorkspaceFolder(workspace, directory, signal);
+        const stem = `.nod/${folder}/${key}`;
+        file = `${stem}.txt`;
+        if (content.some((part) => part.type === 'image')) {
+          const saved = [];
+          for (const [index, part] of content.entries()) {
+            const mime =
+              part.type === 'image' ? part.mimeType.toLowerCase().split(';')[0]!.trim() : '';
+            const path = `${stem}-${index}.${part.type === 'image' ? (imageExtensions[mime] ?? 'bin') : 'txt'}`;
+            await writeWorkspaceFile(
+              workspace,
+              `${workspace.path}/${path}`,
+              part.type === 'image' ? Buffer.from(part.data, 'base64') : Buffer.from(part.text),
+              signal,
+            );
+            saved.push(
+              part.type === 'image'
+                ? { type: 'image', path, mimeType: part.mimeType }
+                : { type: 'text', path },
+            );
+          }
+          file = `${stem}.json`;
           await writeWorkspaceFile(
             workspace,
-            `${workspace.path}/${path}`,
-            part.type === 'image' ? Buffer.from(part.data, 'base64') : Buffer.from(part.text),
+            `${workspace.path}/${file}`,
+            Buffer.from(JSON.stringify({ content: saved })),
             signal,
           );
-          saved.push(
-            part.type === 'image'
-              ? { type: 'image', path, mimeType: part.mimeType }
-              : { type: 'text', path },
+        } else
+          await writeWorkspaceFile(
+            workspace,
+            `${workspace.path}/${file}`,
+            Buffer.from(text),
+            signal,
           );
-        }
-        file = `${stem}.json`;
-        await writeWorkspaceFile(
-          workspace,
-          `${workspace.path}/${file}`,
-          Buffer.from(JSON.stringify({ content: saved })),
-          signal,
-        );
-      } else
-        await writeWorkspaceFile(workspace, `${workspace.path}/${file}`, Buffer.from(text), signal);
-      files.set(cacheKey, file);
+        files.set(cacheKey, file);
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (!keep) throw error;
+        return JSON.stringify({
+          characters: text.length,
+          preview,
+          ...ending,
+          message: `Nod could not save the full content in the workspace (${failureReason(error) ?? 'unknown reason'}), so only this preview of it is kept.`,
+        });
+      }
     }
     return JSON.stringify({
       workspaceFile: file,

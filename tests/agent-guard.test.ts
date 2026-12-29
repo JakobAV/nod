@@ -4893,24 +4893,51 @@ test('delegated tool failure limits do not stop the parent or carry into another
   assert.equal(result.result.status, 'succeeded');
 });
 
+const finishedAnotherWay = /^Nod says it finished another way after this failed: /;
+
 test('a scheduled run fails when its email was not sent, keeps the message it wrote, and succeeds once that email is sent', async () => {
   type Email = { to: string; body?: string; fails?: 'refused' | 'unclear' | 'rejected' };
-  const report = (emails: Email[], after: 'message' | 'browser' | 'corrected' = 'message') => {
+  const report = (
+    emails: Email[],
+    after:
+      | 'message'
+      | 'draft'
+      | 'browser read'
+      | 'browser action'
+      | 'other app'
+      | 'corrected' = 'message',
+    unread = false,
+  ) => {
     const errors: string[] = [];
+    const lost = Boolean(emails.at(-1)!.fails);
     return fixture(
       async (tools, emit) => {
+        if (unread)
+          await assert.rejects(
+            call(tools, 'apps', { action: 'GMAIL_FETCH_EMAILS', args: {} }),
+            /Synthetic inbox/,
+          );
         for (const { to, body = 'Synthetic brief' } of emails)
           await call(tools, 'apps', {
             action: 'GMAIL_SEND_EMAIL',
             args: { recipient_email: to, subject: 'Synthetic brief', body },
           }).catch((error: Error) => errors.push(error.message));
-        if (after === 'browser') await call(tools, 'nod', { action: 'usage_get', args: {} });
+        if (after === 'draft')
+          await call(tools, 'apps', { action: 'GMAIL_CREATE_EMAIL_DRAFT', args: {} });
+        if (after === 'other app')
+          await call(tools, 'apps', { action: 'SLACK_SEND_MESSAGE', args: {} });
+        if (after.startsWith('browser')) {
+          await call(tools, 'browser', { action: 'open', url: 'https://example.com/' });
+          await call(tools, 'browser', { action: 'click', selector: '@control' });
+        }
         const completed = { text: 'Synthetic brief.', intent: 'final', scheduleCompleted: true };
-        if (after !== 'message') await call(tools, 'send_message', completed);
+        if (['browser action', 'other app', 'corrected'].includes(after))
+          await call(tools, 'send_message', completed);
         else {
-          if (errors.length && emails.at(-1)!.fails)
+          if (lost)
             await assert.rejects(call(tools, 'send_message', completed), /scheduleCompleted/);
-          await call(tools, 'send_message', { text: 'Synthetic brief.', intent: 'final' });
+          if (!unread)
+            await call(tools, 'send_message', { text: 'Synthetic brief.', intent: 'final' });
         }
         emit({ type: 'message_start' });
         emit({ type: 'final', text: '' });
@@ -4919,8 +4946,12 @@ test('a scheduled run fails when its email was not sent, keeps the message it wr
       {
         background: true,
         scheduledRun: true,
-        integration: async (_action, args, _signal, admit) => {
-          await admit?.(false, false);
+        browserStep: async () =>
+          after === 'browser action' ? { record: async () => {} } : ('run' as const),
+        integration: async (action, args, _signal, admit) => {
+          await admit?.(false, action === 'GMAIL_FETCH_EMAILS');
+          if (action === 'GMAIL_FETCH_EMAILS')
+            throw new ScheduledAppReadError('Synthetic inbox is down.', false);
           const email = emails.find((item) => item.to === args.recipient_email && item.fails);
           const fails = email?.fails;
           if (email) delete email.fails;
@@ -4937,7 +4968,7 @@ test('a scheduled run fails when its email was not sent, keeps the message it wr
   };
   const ana = 'ana@example.test';
   const ben = 'ben@example.test';
-  for (const [emails, cause] of [
+  for (const [emails, cause, after] of [
     [[{ to: ana, fails: 'refused' }], /^The email was not sent\. Synthetic refused\./],
     [[{ to: ana, fails: 'unclear' }], /^The email may have reached its recipient/],
     [[{ to: ana, fails: 'rejected' }], /^The email was not sent\. Synthetic rejected\./],
@@ -4951,8 +4982,14 @@ test('a scheduled run fails when its email was not sent, keeps the message it wr
       /Synthetic refused/,
     ],
     [[{ to: ben }, { to: ana, fails: 'unclear' }], /may have reached/],
-  ] as Array<[Email[], RegExp]>) {
-    const lost = await report(emails);
+    [
+      [{ to: ana, fails: 'refused' }],
+      /^The email was not sent\. Synthetic refused\./,
+      'browser read',
+    ],
+    [[{ to: ana, fails: 'refused' }], /^The email was not sent\. Synthetic refused\./, 'draft'],
+  ] as Array<[Email[], RegExp, ('browser read' | 'draft')?]>) {
+    const lost = await report(emails, after);
     assert.equal(lost.result.status, 'failed');
     assert.match(lost.result.error ?? '', cause);
     assert.deepEqual(lost.replies, ['Synthetic brief.']);
@@ -4962,6 +4999,12 @@ test('a scheduled run fails when its email was not sent, keeps the message it wr
     await report([{ to: ana }]),
     await report([{ to: ana, fails: 'refused' }, { to: ana }]),
     await report([{ to: ana, fails: 'rejected' }, { to: ana }]),
+  ]) {
+    assert.equal(run.result.status, 'succeeded');
+    assert.equal(run.result.error, undefined);
+    assert.deepEqual(run.replies, ['Synthetic brief.']);
+  }
+  for (const run of [
     await report([{ to: 'ana', fails: 'rejected' }, { to: ana }], 'corrected'),
     await report(
       [
@@ -4970,10 +5013,27 @@ test('a scheduled run fails when its email was not sent, keeps the message it wr
       ],
       'corrected',
     ),
-    await report([{ to: ana, fails: 'refused' }], 'browser'),
+    await report([{ to: ana, fails: 'refused' }], 'browser action'),
+    await report([{ to: ana, fails: 'refused' }], 'other app'),
   ]) {
     assert.equal(run.result.status, 'succeeded');
+    assert.match(run.result.error ?? '', finishedAnotherWay);
     assert.deepEqual(run.replies, ['Synthetic brief.']);
+  }
+  for (const after of ['browser action', 'message'] as const) {
+    const { result } = await report(
+      [
+        { to: ben, fails: 'refused' },
+        { to: ana, fails: 'unclear' },
+      ],
+      after,
+      true,
+    );
+    assert.equal(result.status, after === 'message' ? 'failed' : 'succeeded');
+    assert.match(
+      result.error ?? '',
+      /may have reached.*Synthetic unclear\.\s.*not sent\. Synthetic refused\.\s.*Synthetic inbox is down\./,
+    );
   }
 });
 
@@ -4985,14 +5045,25 @@ test('a scheduled run fails when no app read worked and succeeds once one did', 
     overrides: Partial<RuntimeContext> = { background: true, scheduledRun: true },
   ) =>
     fixture(
-      async (tools, emit) => {
+      async (tools, emit, options) => {
         for (const step of steps)
           await (
-            step === 'usage'
-              ? call(tools, 'nod', { action: 'usage_get', args: {} })
-              : step === 'mcp'
-                ? call(tools, 'mcp__records__search', {})
-                : call(tools, 'apps', { action: step, args: {} })
+            step === 'read'
+              ? options.runTool('read', { path: 'report.md' }, async () => ({
+                  content: [{ type: 'text', text: 'Synthetic report' }],
+                }))
+              : step.startsWith('bash')
+                ? options.runTool('bash', { command: 'cat report.md' }, async () => ({
+                    content: [{ type: 'text', text: 'Synthetic report' }],
+                    exitCode: Number(step.split(' ')[1]),
+                  }))
+                : step === 'usage'
+                  ? call(tools, 'nod', { action: 'usage_get', args: {} })
+                  : step === 'browser'
+                    ? call(tools, 'browser', { action: 'open', url: 'https://example.com/' })
+                    : step === 'mcp'
+                      ? call(tools, 'mcp__records__search', {})
+                      : call(tools, 'apps', { action: step, args: {} })
           ).catch(() => {});
         if (end !== 'plain')
           await call(tools, 'send_message', {
@@ -5140,12 +5211,27 @@ test('a scheduled run fails when no app read worked and succeeds once one did', 
   }
 
   for (const steps of [
-    ['GMAIL_FETCH_EMAILS', 'usage'],
-    ['usage', 'GMAIL_FETCH_EMAILS'],
+    ['GMAIL_FETCH_EMAILS', 'browser'],
+    ['GMAIL_FETCH_EMAILS', 'read'],
+    ['GMAIL_FETCH_EMAILS', 'bash 0'],
+    ['browser', 'GMAIL_FETCH_EMAILS'],
   ]) {
     const fallback = await briefing({ GMAIL_FETCH_EMAILS: false }, steps, 'completed');
     assert.equal(fallback.result.status, 'succeeded');
+    assert.match(fallback.result.error ?? '', finishedAnotherWay);
+    assert.match(fallback.result.error ?? '', /GMAIL_FETCH_EMAILS sign-in expired/);
     assert.deepEqual(fallback.replies, ['Synthetic briefing.']);
+  }
+
+  for (const steps of [
+    ['GMAIL_FETCH_EMAILS', 'usage'],
+    ['GMAIL_FETCH_EMAILS', 'bash 1'],
+    ['GMAIL_FETCH_EMAILS', 'SEARCH_TOOLS'],
+  ]) {
+    const upkeep = await briefing({ GMAIL_FETCH_EMAILS: false }, steps, 'completed');
+    assert.equal(upkeep.result.status, 'failed');
+    assert.match(upkeep.result.error ?? '', /^HTTP 401: Synthetic GMAIL_FETCH_EMAILS/);
+    assert.deepEqual(upkeep.replies, []);
   }
 
   const ownerReply = await briefing(
@@ -5728,7 +5814,7 @@ test('a scheduled run never sends a placeholder-only reply', async () => {
   const completed = await fixture(
     async (tools, emit) => {
       await assert.rejects(call(tools, 'apps', { action: 'GMAIL_FETCH_EMAILS', args: {} }));
-      await call(tools, 'nod', { action: 'schedule_list', args: {} });
+      await call(tools, 'browser', { action: 'open', url: 'https://example.com/' });
       const sent = await call(tools, 'send_message', {
         text: '✅',
         intent: 'final',
@@ -5753,7 +5839,7 @@ test('a scheduled run never sends a placeholder-only reply', async () => {
   const failedAfterWithheld = await fixture(
     async (tools, emit) => {
       await assert.rejects(call(tools, 'apps', { action: 'GMAIL_FETCH_EMAILS', args: {} }));
-      await call(tools, 'nod', { action: 'schedule_list', args: {} });
+      await call(tools, 'browser', { action: 'open', url: 'https://example.com/' });
       const sent = await call(tools, 'send_message', {
         text: '✅',
         intent: 'final',

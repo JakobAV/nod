@@ -45,6 +45,7 @@ import {
   workspaceFile,
 } from '../src/providers/docker/index.ts';
 import { runProcess, serviceEnvironment } from '../src/providers/process.ts';
+import { withFailureLog } from '../src/ports/failure-log.ts';
 import { prepareLocalDirectories } from '../scripts/local-database.ts';
 import { createSandbox } from '../src/providers/pi/sandbox.ts';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -929,7 +930,8 @@ test('workspace command failures before the supervisor starts never write the re
   const notReady = run([JSON.stringify({ type: 'exit', code: 0, reason: null })]);
   await assert.rejects(notReady.result, {
     uncertain: false,
-    message: 'The workspace command did not run: its supervisor sent an invalid response.',
+    message:
+      'The workspace command did not run: its supervisor sent an invalid response ({"type":"exit","code":0,"reason":null}).',
   });
   assert.equal(notReady.written(), '');
 
@@ -944,6 +946,216 @@ test('workspace command failures before the supervisor starts never write the re
       'The workspace command did not stop safely: its supervisor rejected the command request (invalid_request).',
   });
   assert.notEqual(afterOutput.written(), '');
+});
+
+test('a command Docker refuses before it starts names the reason, and the next command runs once Docker accepts it', async () => {
+  const bot = { id: randomUUID(), uid: 100_007 };
+  const botUser = `${bot.uid}:1003`;
+  const oci =
+    'OCI runtime exec failed: exec failed: unable to start container process: chdir to cwd ("/workspace/fixture") set in config.json failed: permission denied: unknown';
+  let refuse: (user: string) => string | undefined = () => `${oci}\n`;
+  const users: string[] = [];
+  const launch: WorkspaceCommandLauncher = (_command, args, options) => {
+    const user = args[args.indexOf('--user') + 1]!;
+    users.push(user);
+    const refusal = refuse(user);
+    return spawn(
+      '/bin/sh',
+      refusal === undefined
+        ? [
+            '-c',
+            'echo \'{"type":"ready"}\'; read -r request; echo \'{"type":"exit","code":0,"reason":null}\'',
+          ]
+        : ['-c', 'printf "%s" "$1"; exit 126', 'docker', refusal],
+      { ...options, stdio: 'pipe' },
+    );
+  };
+  const logged: Array<{ event: string; error: unknown; context?: Record<string, unknown> }> = [];
+  const logging = <T>(run: () => T) =>
+    withFailureLog((event, error, context) => logged.push({ event, error, context }), run);
+  const workspace = createDockerWorkspace({
+    container: 'nod-workspace-fixture',
+    workspaceRoot: '/synthetic',
+    spawn: launch,
+  });
+  const open = (account?: typeof bot) =>
+    workspace.open({
+      threadId: 'fixture',
+      workspacePath: '/synthetic/fixture',
+      signal: new AbortController().signal,
+      ...(account ? { bot: account } : {}),
+    });
+  const main = open();
+  const helper = open(bot);
+  const refused = (text: string) =>
+    `The workspace command did not run: its supervisor sent an invalid response (${text}).`;
+  try {
+    await assert.rejects(
+      logging(() => main.exec('echo main')),
+      { uncertain: false, message: refused(oci) },
+    );
+    refuse = (user) => (user === botUser ? `${oci}\n` : undefined);
+    await assert.rejects(
+      logging(() => helper.exec('echo helper')),
+      { uncertain: false, message: refused(oci) },
+    );
+    assert.deepEqual(users, ['node', 'node', botUser]);
+    assert.deepEqual(
+      logged.map(({ event, error, context }) => [event, (error as Error).message, context]),
+      [
+        [
+          'workspace_command_not_run',
+          'its supervisor sent an invalid response',
+          { reason: 'chdir' },
+        ],
+        [
+          'workspace_command_not_run',
+          'its supervisor sent an invalid response',
+          { reason: 'chdir' },
+        ],
+      ],
+    );
+    assert.doesNotMatch(JSON.stringify(logged), /fixture|config\.json/);
+
+    refuse = (user) =>
+      user === botUser
+        ? 'OCI runtime exec failed: exec failed: token=synthetic-secret-value-0123 refused\n'
+        : undefined;
+    const secret = await helper.exec('echo secret').then(
+      () => assert.fail('The bot command should not run.'),
+      (error: Error) => error,
+    );
+    assert.equal(
+      secret.message,
+      refused('OCI runtime exec failed: exec failed: token=[redacted] refused'),
+    );
+
+    refuse = (user) => (user === botUser ? oci : undefined);
+    await assert.rejects(helper.exec('echo unterminated'), {
+      uncertain: false,
+      message: `The workspace command did not run: its command stream closed before the supervisor started (exit code 126: ${oci}).`,
+    });
+
+    for (const ending of ['', '\n']) {
+      refuse = (user) =>
+        user === botUser ? `OCI runtime exec failed: ${'x'.repeat(40_000)}${ending}` : undefined;
+      const overlong = await helper.exec('echo overlong').then(
+        () => assert.fail('The bot command should not run.'),
+        (error: Error) => error,
+      );
+      assert.match(
+        overlong.message,
+        /^The workspace command did not run: its supervisor sent an invalid response \(OCI runtime exec failed: x+…\)\.$/,
+      );
+      assert.ok(overlong.message.length < 450);
+    }
+
+    refuse = () => undefined;
+    assert.equal((await helper.exec('echo again')).exitCode, 0);
+    assert.equal((await main.exec('echo again')).exitCode, 0);
+    const launched = users.length;
+    refuse = (user) => (user === botUser ? `${oci}\n` : undefined);
+    await assert.rejects(helper.exec('echo after setup'), {
+      uncertain: false,
+      message: refused(oci),
+    });
+    assert.deepEqual(users.slice(launched), [botUser]);
+    refuse = () => undefined;
+    assert.equal((await helper.exec('echo recovered')).exitCode, 0);
+    assert.equal(main.available?.(), true);
+  } finally {
+    await workspace.dispose();
+  }
+
+  const emit = (stdout: string[], stderr = '', code = 126) =>
+    runWorkspaceCommand({
+      container: 'nod-workspace-fixture',
+      threadId: 'fixture',
+      bot,
+      args: ['true'],
+      transportGraceMs: 0,
+      spawn: () => {
+        const child = new EventEmitter() as ReturnType<WorkspaceCommandLauncher>;
+        child.stdin = new PassThrough() as never;
+        child.stdout = new PassThrough() as never;
+        child.stderr = new PassThrough() as never;
+        child.kill = () => true;
+        const next = (index: number) =>
+          setImmediate(() => {
+            if (index < stdout.length) {
+              child.stdout!.emit('data', stdout[index]);
+              return next(index + 1);
+            }
+            if (stderr) child.stderr!.emit('data', stderr);
+            setImmediate(() => child.emit('close', code));
+          });
+        next(0);
+        return child;
+      },
+    });
+  await assert.rejects(emit(['OCI runtime exec fa', 'iled: unable to start container process\n']), {
+    uncertain: false,
+    message: refused('OCI runtime exec failed: unable to start container process'),
+  });
+
+  const overlong = await emit([`OCI runtime exec failed: ${'x'.repeat(40_000)}\n`]).then(
+    () => assert.fail('The command should not run.'),
+    (error: Error) => error,
+  );
+  assert.equal(
+    overlong.message,
+    refused(`OCI runtime exec failed: ${'x'.repeat(299 - 'OCI runtime exec failed: '.length)}…`),
+  );
+
+  const reason = 'OSError: [Errno 28] No space left on device';
+  const traceback = `Traceback (most recent call last):\n${'  File "<string>", line 40, in output\n'.repeat(80)}${reason}\n`;
+  for (const [stdout, message] of [
+    [[], 'did not run: its command stream closed before the supervisor started'],
+    [
+      ['{"type":"ready"}\n'],
+      'did not stop safely: its command stream closed before the command confirmed it finished',
+    ],
+  ] as const) {
+    const failed = await emit([...stdout], traceback, 1).then(
+      () => assert.fail('The command should not finish.'),
+      (error: Error) => error,
+    );
+    assert.equal(
+      failed.message,
+      `The workspace command ${message} (exit code 1: …${traceback.replace(/\s+/g, ' ').trim().slice(-299)}).`,
+    );
+  }
+
+  await assert.rejects(emit([], 'OSError: token=synthetic-secret-value-0123 refused\n', 1), {
+    message:
+      'The workspace command did not run: its command stream closed before the supervisor started (exit code 1: OSError: token=[redacted] refused).',
+  });
+
+  logged.length = 0;
+  await assert.rejects(
+    logging(() => emit(['OCI runtime exec failed: first\n', 'second line\n'])),
+    { message: refused('OCI runtime exec failed: first') },
+  );
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(logged.length, 1);
+
+  const output = Buffer.from('synthetic command output '.repeat(40)).toString('base64');
+  const midFrame = `{"type":"stdout","data":"${output}`;
+  for (const [stdout, message] of [
+    [
+      ['{"type":"ready"}\n', midFrame],
+      'its command stream closed before the command confirmed it finished (exit code 137)',
+    ],
+    [
+      ['{"type":"ready"}\n', `${midFrame}${'A'.repeat(40_000)}`],
+      'its supervisor sent an invalid response',
+    ],
+  ] as const) {
+    await assert.rejects(emit([...stdout], '', 137), {
+      uncertain: true,
+      message: `The workspace command did not stop safely: ${message}.`,
+    });
+  }
 });
 
 test('workspace command supervisor handles large requests and early cancellation cleanly', async () => {
@@ -3881,6 +4093,7 @@ test('docker workspace polls through transient daemon or container restarts with
       'unexpected EOF',
       'write EPIPE',
       'read: connection reset by peer',
+      `read: connection reset by peer\n${'synthetic trailing diagnostic '.repeat(14)}`,
     ].map((stop) => ({ initial: 'unexpected EOF', stop, withReady: true })),
     {
       initial:

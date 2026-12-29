@@ -279,6 +279,18 @@ const admissions = new AsyncLocalStorage<{
 const nestedCalls = new AsyncLocalStorage<boolean>();
 const browserTools = new Set(['browser', 'browser_run', 'sign_in', 'pay']);
 const confirmationNotice = waitingNotices.confirmation;
+const fallbackTools = new Set([
+  'bash',
+  'browser',
+  'browser_run',
+  'fetch_content',
+  'flights',
+  'get_search_content',
+  'read',
+  'read_source',
+  'source_check',
+  'web_search',
+]);
 const reportingTools = new Set(['ask_user', 'send_message', 'share_file']);
 const reportingTaskActions = new Set(['finish', 'list', 'stop', 'update']);
 const limitActions = new Set(['usage_get', 'limits_update']);
@@ -500,10 +512,11 @@ export function createAgentRuntime(dependencies: {
     let appReadSucceeded = false;
     let appActed = false;
     const appOutages = new Map<string, string>();
-    const failedEmails = new Map<string, string>();
+    const failedEmails = new Map<string, { unsent: boolean; reason: string }>();
     const scheduleBlocked = () =>
       scheduledReadFailure ?? (appReadSucceeded ? undefined : (appReadFailure ?? appSearchFailure));
-    let otherToolSucceeded = false;
+    let fallbackSucceeded = false;
+    let actedOutside = false;
     let scheduleCompleted = false;
     const progress = toolProgress();
     let completed = false;
@@ -940,9 +953,13 @@ export function createAgentRuntime(dependencies: {
             name === 'send_message'
               ? (params as { intent?: unknown; scheduleCompleted?: unknown } | null)
               : null;
-          if (reply?.scheduleCompleted && (!otherToolSucceeded || reply.intent !== 'final'))
+          if (reply?.scheduleCompleted && failedEmails.size && !actedOutside)
             throw new Error(
-              'scheduleCompleted is only for a final result after another tool in this run fulfilled the schedule despite a failed app read or email.',
+              'scheduleCompleted was refused: an email in this run failed, and nothing after it could have delivered it. Reading a page, saving a draft or labelling mail does not replace the email. Send the final result without scheduleCompleted and do not say the email was sent.',
+            );
+          if (reply?.scheduleCompleted && (!fallbackSucceeded || reply.intent !== 'final'))
+            throw new Error(
+              'scheduleCompleted is only for a final result after an app, browser, web or workspace tool in this run fulfilled the schedule despite a failed app read or email.',
             );
           if (scheduleBlocked() && reply?.intent === 'final' && !reply.scheduleCompleted)
             throw new Error(
@@ -954,7 +971,8 @@ export function createAgentRuntime(dependencies: {
               ? await context.holdProgress(runNested)
               : await runNested();
           signal.throwIfAborted();
-          if (name !== 'send_message') otherToolSucceeded = true;
+          if (fallbackTools.has(name) && !(output as AgentToolResult | undefined)?.exitCode)
+            fallbackSucceeded = true;
           if (name === 'computer') learnComputerApps(params, output);
           if (reply?.intent === 'final' && revision === requestRevision) {
             if ((output as ReplyDelivery).delivered) {
@@ -1095,7 +1113,7 @@ export function createAgentRuntime(dependencies: {
           ) {
             if (error.refused) {
               scheduledReadFailure = failure;
-              otherToolSucceeded = false;
+              fallbackSucceeded = false;
               scheduleCompleted = false;
             } else if ((params as { action?: unknown } | null)?.action === 'SEARCH_TOOLS') {
               appSearchFailure = failure;
@@ -1107,7 +1125,8 @@ export function createAgentRuntime(dependencies: {
             );
           }
           if (!signal.aborted && error instanceof ScheduledEmailError) {
-            otherToolSucceeded = false;
+            fallbackSucceeded = false;
+            actedOutside = false;
             scheduleCompleted = false;
             throw new Error(
               `${failure}\n${error.unsent ? (error.outage ? 'Nod already waited and tried again, so do not send it again now.' : 'Correct the call before you send it again.') : 'Do not send it again.'} Unless this email is sent in this run, Nod marks the run failed and tells the owner why. Tell the owner what you prepared, and do not say the email was sent. If another tool then does what the schedule asks for, use send_message with intent "final" and scheduleCompleted true.`,
@@ -1434,15 +1453,25 @@ export function createAgentRuntime(dependencies: {
                 if (error instanceof ScheduledAppReadError && error.outage)
                   appOutages.set(source, (dependencies.redactError ?? String)(error.message));
                 if (error instanceof ScheduledEmailError)
-                  failedEmails.set(email, (dependencies.redactError ?? String)(error.message));
+                  failedEmails.set(email, {
+                    unsent: error.unsent,
+                    reason: (dependencies.redactError ?? String)(error.message),
+                  });
                 throw error;
               });
             if (reportedReadResult ?? integrationResultSucceeded(action, result)) {
               appOutages.delete(source);
               if (sendsEmail(action)) failedEmails.delete(email);
               if (action === 'SEARCH_TOOLS') appSearchFailure = undefined;
-              else if (ranAsRead) appReadSucceeded = true;
-              else appActed = true;
+              else {
+                fallbackSucceeded = true;
+                if (ranAsRead) appReadSucceeded = true;
+                else {
+                  appActed = true;
+                  if (sendsEmail(action) || !/^(?:GMAIL|OUTLOOK)_/.test(action))
+                    actedOutside = true;
+                }
+              }
             }
             return result;
           },
@@ -1456,7 +1485,16 @@ export function createAgentRuntime(dependencies: {
           },
           ...(context.browserStep
             ? {
-                browserStep: (request: BrowserStep) => context.browserStep!(request, ownerGate()),
+                browserStep: async (request: BrowserStep) => {
+                  const step = await context.browserStep!(request, ownerGate());
+                  if (typeof step !== 'object' || !('record' in step)) return step;
+                  return {
+                    record: async () => {
+                      await step.record();
+                      actedOutside = true;
+                    },
+                  };
+                },
               }
             : {}),
         },
@@ -2192,7 +2230,12 @@ export function createAgentRuntime(dependencies: {
         !appActed
           ? appOutages.values().next().value
           : undefined;
-      const blocked = scheduleBlocked() ?? unread ?? failedEmails.values().next().value;
+      const emailReasons = [...failedEmails.values()]
+        .sort((a, b) => Number(a.unsent) - Number(b.unsent))
+        .map((email) => email.reason);
+      const blocked = [...new Set([...emailReasons, scheduleBlocked() ?? unread])]
+        .filter(Boolean)
+        .join('\n');
       if (status === 'succeeded' && blocked && !scheduleCompleted)
         return {
           status: 'failed',
@@ -2212,6 +2255,11 @@ export function createAgentRuntime(dependencies: {
       else preparedMemory?.commit();
       return {
         status,
+        ...(status === 'succeeded' && blocked
+          ? {
+              error: `Nod says it finished another way after this failed: ${blocked.slice(0, 2000)}`,
+            }
+          : {}),
         ...(result ? { result } : {}),
         ...(spokenReply ? { spokenReply } : {}),
         ...(answer ? { completed: answer } : {}),

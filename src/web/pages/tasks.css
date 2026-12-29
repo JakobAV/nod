@@ -437,6 +437,10 @@ button.task-status[data-status='needs_you']:hover,
   background: var(--success-soft);
   color: var(--success);
 }
+.task-status[data-status='check'] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
 .task-status[data-status='failed'] {
   background: var(--error-soft);
   color: var(--error);

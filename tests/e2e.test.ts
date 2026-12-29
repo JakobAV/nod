@@ -83,7 +83,14 @@ test(
           const read = then === 'read' && !quiet;
           assert.equal(run!.status, fallback || read ? 'succeeded' : 'failed');
           if (fallback || read) {
-            assert.equal(run!.error, null);
+            if (read) assert.equal(run!.error, null);
+            else {
+              assert.match(
+                run!.error ?? '',
+                /^Nod says it finished another way after this failed: /,
+              );
+              assert.match(run!.error ?? '', reason);
+            }
             assert.equal(
               run!.messageText,
               read ? 'Checked fixture Gmail.' : quiet ? null : 'Checked the fallback page.',

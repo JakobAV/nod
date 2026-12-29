@@ -2085,6 +2085,111 @@ test(
       });
 
       await t.test(
+        'an outcome with cut emoji or a NUL is saved readable and runs once',
+        async (t) => {
+          t.after(() => {
+            executionResult = undefined;
+          });
+          const outcomes: Array<[() => unknown, string]> = [
+            [
+              () => ({
+                page: { items: ['Synthetic 😀 title \ud83d', 'kept 👍'] },
+                'label\udc00': 'tail\udc00 and\0end',
+                path: 'C:\\ud83d and \\u0000',
+              }),
+              'completed',
+            ],
+            [
+              () => {
+                throw new Error('HTTP 502: synthetic \ude00 page \ud83d and\0end');
+              },
+              'uncertain',
+            ],
+          ];
+          for (const [result, status] of outcomes) {
+            const turn = await begin('Read the synthetic page.');
+            const id = await propose(turn, 'GMAIL_SEND_EMAIL', email(`${status}@example.test`));
+            await finish(turn.turnId);
+            const confirmed = await confirm(id, true);
+            assert.ok(confirmed && 'turnId' in confirmed);
+            executionResult = result;
+            const before = calls.length;
+            const resumed = await execute(id);
+            assert.equal(calls.length, before + 1);
+            const saved = await stored(id);
+            assert.equal(saved.status, status);
+            if (status === 'completed')
+              assert.deepEqual(saved.result, {
+                page: { items: ['Synthetic 😀 title \uFFFD', 'kept 👍'] },
+                'label\uFFFD': 'tail\uFFFD and\uFFFDend',
+                path: 'C:\\ud83d and \\u0000',
+              });
+            else
+              assert.equal(
+                saved.result.error,
+                'HTTP 502: synthetic \uFFFD page \uFFFD and\uFFFDend',
+              );
+            assert.match(resumed?.prompt ?? '', /synthetic \uFFFD|title \uFFFD/);
+            assert.doesNotMatch(resumed!.prompt, /(?<!\\)\\ud[89a-f]/i);
+            assert.equal(await execute(id), undefined);
+            assert.equal(calls.length, before + 1);
+            await finish(confirmed.turnId, 'succeeded');
+          }
+        },
+      );
+
+      await t.test('a deeply nested outcome is saved completed', async (t) => {
+        t.after(() => {
+          executionResult = undefined;
+        });
+        let deep: unknown = 'Synthetic leaf \ud83d';
+        for (let level = 0; level < 1800; level++) deep = { level: [deep] };
+        const turn = await begin('Read the synthetic tree.');
+        const id = await propose(turn, 'GMAIL_SEND_EMAIL', email('deep@example.test'));
+        await finish(turn.turnId);
+        const confirmed = await confirm(id, true);
+        assert.ok(confirmed && 'turnId' in confirmed);
+        executionResult = () => deep;
+        const before = calls.length;
+        await execute(id);
+        assert.equal(calls.length, before + 1);
+        const saved = await stored(id);
+        assert.equal(saved.status, 'completed');
+        assert.match(JSON.stringify(saved.result), /"Synthetic leaf \uFFFD"/);
+        await finish(confirmed.turnId, 'succeeded');
+      });
+
+      await t.test('confirmation details with cut emoji or a NUL are saved readable', async () => {
+        const turn = await begin('Send the synthetic note.');
+        const result = await approvals.request(
+          turn,
+          'GMAIL_SEND_EMAIL',
+          email('details@example.test'),
+          {
+            details: { 'note\udc00': 'kept 👍 and\0end' },
+            prepareConfirmation: async () => ({ pageText: 'Synthetic page 😀 \ud83d' }),
+          },
+        );
+        assert.ok(result && typeof result === 'object' && appConfirmation in result);
+        const saved = await proposal(turn.turnId);
+        assert.equal(saved.status, 'pending');
+        assert.deepEqual(saved.details, {
+          'note\uFFFD': 'kept 👍 and\uFFFDend',
+          pageText: 'Synthetic page 😀 \uFFFD',
+        });
+        await finish(turn.turnId);
+        const plain = await begin('Send the synthetic note again.');
+        await approvals.request(plain, 'GMAIL_SEND_EMAIL', email('plain@example.test'), {
+          details: { 'note\udc00': 'kept 👍 and\0end', path: 'C:\\ud83d and \\u0000' },
+        });
+        assert.deepEqual((await proposal(plain.turnId)).details, {
+          'note\uFFFD': 'kept 👍 and\uFFFDend',
+          path: 'C:\\ud83d and \\u0000',
+        });
+        await finish(plain.turnId);
+      });
+
+      await t.test(
         'a failed confirmation preflight keeps its reason without dispatch',
         async (t) => {
           t.after(() => {
