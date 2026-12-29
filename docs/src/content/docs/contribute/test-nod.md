@@ -1,6 +1,6 @@
 ---
 title: Test Nod
-description: Run a hidden copy of Nod from your checkout, see everything it does, and delete it. Add its real browser and workspace, or a real model, when you need them.
+description: Run a hidden copy of Nod from your checkout, see everything it does, and delete it. It can also run Nod's real browser and workspace, a real model and real accounts.
 sidebar:
   order: 1
 ---
@@ -55,6 +55,22 @@ The first full start for each release downloads the released runtime pack (1.6 G
 
 The timeline shows the tokens and cost of each call. The test copy has a $5 spending limit, and the provider bills your account. The key stays encrypted in the test database until `stop` deletes it. The timeline leaves it out.
 
+### Connect a real account
+
+A test copy starts without accounts. To test an app with a real one, connect it while the copy runs.
+
+```sh
+pnpm test-nod connect gmail
+```
+
+This opens Nod's sign-in page in your browser. Read how your data travels, select **Continue to Gmail** and sign in. The command waits until the account is connected. It works for the apps in [**Apps**](/connect/apps/), such as `googlecalendar`, `slack` or `linear`.
+
+Use a test account if you have one. Nod can act on the account you connect, and the timeline, database and screenshots can show its content.
+
+`stop` and `restart` disconnect the account before they delete the copy. If they can't, for example after a crash, they tell you which access to remove yourself.
+
+The copy doesn't use the connections of your own Nod. Those depend on a private key that only your Nod can unlock.
+
 ## Commands
 
 `pnpm test-nod help` lists the commands and available pages.
@@ -68,6 +84,7 @@ The timeline shows the tokens and cost of each call. The test copy has a $5 spen
 | Stream the timeline                           | `pnpm test-nod log -f`        |
 | Inspect a model call                          | `pnpm test-nod log m7`        |
 | Query its database                            | `pnpm test-nod db "select …"` |
+| Connect an app with your account              | `pnpm test-nod connect gmail` |
 | Inspect the app with `agent-browser`          | `pnpm test-nod snapshot -i`   |
 | Take screenshots of a page and fail on errors | `pnpm test-nod check /usage`  |
 | Start again with a clean one                  | `pnpm test-nod restart`       |
@@ -123,7 +140,7 @@ The turn waits and the count stays at zero. Select **Confirm** in the app and re
 ## What keeps it separate
 
 - **Your Nod isn't touched.** Each checkout has its own test Nod, with its own profile, database, home and downloads folder.
-- **No real keys by default.** It never reads a `.env` file. From your shell it takes only the key for the provider you name with `--model`. Never connect a real account.
+- **No real keys or accounts by default.** It never reads a `.env` file. From your shell it takes only the key for the provider you name with `--model`. It has only the accounts you connect to it.
 - **It stays out of your way.** On a Mac the window is invisible, never takes focus and isn't in the Dock. The test copy suppresses native dialogs and notifications. It logs external links. Add `--show` to `start` to see the window.
 - **It cleans up.** `stop` removes every process and file except the screenshots, also after a crash.
 
