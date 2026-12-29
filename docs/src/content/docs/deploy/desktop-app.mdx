@@ -324,19 +324,19 @@ The app, DMG and matching runtime archive land in `dist/desktop`. `--seed-cache`
 
 The packaged engine includes only the packages in `dependencies` and what they depend on. Keep web-only packages and build tools in `devDependencies`. A desktop test fails if engine code imports one of them, other than Vite for the local development server.
 
-| To                                  | Run                                                                                      |
-| ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| Build a DMG with the runtime inside | `pnpm --dir desktop run build --full`                                                    |
-| Inspect the packaged engine only    | `pnpm --dir desktop run build --stage-only`, then look in `dist/desktop-staging/engine`  |
-| Run the app without packaging       | `pnpm run desktop:dev`                                                                   |
-| Replay onboarding                   | `pnpm --dir desktop start --onboarding`                                                  |
-| Use a fresh, throwaway profile      | `NOD_DESKTOP_USER_DATA=/tmp/nod-onboarding-review pnpm --dir desktop start --onboarding` |
+| To                                  | Run                                                                                     |
+| ----------------------------------- | --------------------------------------------------------------------------------------- |
+| Build a DMG with the runtime inside | `pnpm --dir desktop run build --full`                                                   |
+| Inspect the packaged engine only    | `pnpm --dir desktop run build --stage-only`, then look in `dist/desktop-staging/engine` |
+| Run the app without packaging       | `pnpm run desktop:dev`                                                                  |
+| Test a change with made-up data     | `pnpm test-nod start`                                                                   |
+| Test onboarding                     | `pnpm test-nod start --onboarding --show`                                               |
 
-`pnpm run desktop:dev` shows an edit under `src/web` in the open window in about a second, without a build or restart. An edit to server or desktop code restarts the app. The terminal shows the server's output. It never adds itself to your computer's login items, and it takes keys from Settings, not from a `.env` file. To test with a scripted model and no data of your own, use a [throwaway Nod](/contribute/checks-and-tests/#try-a-change-in-a-throwaway-nod).
+`pnpm run desktop:dev` shows an edit under `src/web` in the open window in about a second, without a build or restart. An edit to server or desktop code restarts the app. The terminal shows the server's output. It never adds itself to your computer's login items, and it takes keys from Settings, not from a `.env` file. To test with a scripted model and no data of your own, use a [test Nod](/contribute/test-nod/).
 
 The first unpackaged start downloads the PostgreSQL build for your computer into `postgres/` at the repository root, checks its SHA-256 and reuses it afterwards. Packaged builds include it. On Windows, an unpackaged start needs the Microsoft Visual C++ Redistributable installed on your computer.
 
-`NOD_DESKTOP_USER_DATA` works in development and in the deliberately marked [isolated test build](/contribute/desktop-releases/#test-a-local-mac-build). Normal packaged apps always use their own profile.
+The test Nod doesn't run on Windows. There, set `NOD_DESKTOP_USER_DATA` to a new, absolute folder path and run `pnpm --dir desktop start --onboarding`. The variable works in development and in the deliberately marked [isolated test build](/contribute/desktop-releases/#test-a-local-mac-build). Normal packaged apps always use their own profile.
 
 To test a local connection service, run the unpackaged app with a new, absolute profile path and a proxy origin:
 

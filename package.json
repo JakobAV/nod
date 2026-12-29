@@ -12,7 +12,7 @@
     "dev:server": "tsx watch src/server/index.ts",
     "style-guide": "vite --open /style-guide.html",
     "desktop:dev": "node desktop/scripts/dev.mjs",
-    "throwaway": "node scripts/throwaway.mjs",
+    "test-nod": "node scripts/test-nod.mjs",
     "desktop:prepare": "node desktop/scripts/prepare-runtime.mjs",
     "desktop:build": "pnpm --dir desktop run build",
     "desktop:linux:build": "node desktop/scripts/build-linux.mjs",

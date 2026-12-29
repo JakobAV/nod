@@ -232,7 +232,7 @@ flowchart LR
   test -- invariants --> db
 ```
 
-The scripted model behaves like a real one in the ways that matter for the harness. It reads each owner message from the request data and acknowledges every new message with a reaction before it starts work, so steered messages pile up the way they do with a live model. Its tools go through `codemode`.
+This scripted model belongs to these tests. A [test Nod](/contribute/test-nod/) has its own, with other message prefixes. It behaves like a real one in the ways that matter for the harness. It reads each owner message from the request data and acknowledges every new message with a reaction before it starts work, so steered messages pile up the way they do with a live model. Its tools go through `codemode`.
 
 | Message starts with | What the scripted model does                                                            |
 | ------------------- | --------------------------------------------------------------------------------------- |
@@ -260,24 +260,6 @@ TEST_DATABASE_URL=postgres://nod:nod@127.0.0.1:55432/nod pnpm exec tsx --test te
 ```
 
 CI runs it with the other tests whenever a change reaches the code it imports. Capability evals grade related outcomes with a real model every night, such as `two-requests-flight-then-tickets` for two requests in a row and `send-it-after-a-draft` for a send that needs no second question. See [evals](/contribute/evals/).
-
-## Try a change in a throwaway Nod
-
-`pnpm throwaway start` runs a copy of the desktop app from your checkout in about 5 seconds, past setup, with a scripted model. It uses its own profile, database, home and downloads folder. It gets no provider keys, neither from your shell nor from a `.env` file, so your own Nod isn't touched. It reloads as you edit. On a Mac it stays out of sight, out of the Dock and never takes focus; add `--show` to watch it. It also runs on Linux, where the window is visible.
-
-| To                                                    | Run                            |
-| ----------------------------------------------------- | ------------------------------ |
-| Start it                                              | `pnpm throwaway start`         |
-| Send a message and see everything Nod did             | `pnpm throwaway say "hello"`   |
-| Use it, with any `agent-browser` command              | `pnpm throwaway snapshot -i`   |
-| Read every log in one timeline; add `-f` to stream it | `pnpm throwaway log`           |
-| Open a model call: every message, the tools and reply | `pnpm throwaway log m5`        |
-| Query its database                                    | `pnpm throwaway db "select …"` |
-| Save screenshots of a page and fail on errors         | `pnpm throwaway check /usage`  |
-| Start again with a clean one                          | `pnpm throwaway restart`       |
-| Quit it and delete all but the screenshots            | `pnpm throwaway stop`          |
-
-The timeline holds messages, model calls, tool runs, the server, desktop and PostgreSQL logs, refused requests, page errors, downloads and crashes. `stop` also cleans up after a run that crashed. Coding agents follow the [`throwaway-nod` skill](https://github.com/n8n-io/nod/blob/main/.claude/skills/throwaway-nod/SKILL.md), which also explains how to make the scripted model use a tool or ask for approval.
 
 ## Manual acceptance harness
 

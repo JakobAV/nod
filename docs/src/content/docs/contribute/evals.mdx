@@ -727,7 +727,7 @@ pnpm run eval:capability run --scenario discovery-greeting,discovery-greeting-po
 
 The `onboarding-first-value` case completes setup without a required interview, selects an immediate email task, and checks the delivered draft against the source thread. The `onboarding-no-apps` case uses quotes supplied in the first request and requires the requested comparison table. The original `onboarding-connected-*` cases check discovery and then require a useful delivered result. The calendar temporal cases stop at suggestion publication and reject preparation for elapsed or already-started events, including time-zone offsets and calendars containing only past events. They keep discovery reads separate from actions after task selection and reject saved or attempted schedules that the owner did not request.
 
-These capability cases use the account API. They do not prove that the setup controls work. Check the React app from a fresh profile as well. Keep native installation, synthetic UI checks, and live-model results separate. A greeting, saved key, or set of cards does not prove first value.
+These capability cases use the account API. They do not prove that the setup controls work. Check the setup screens as well, with `pnpm test-nod start --onboarding`. Keep native installation, synthetic UI checks, and live-model results separate. A greeting, saved key, or set of cards does not prove first value.
 
 ## Write a scenario
 

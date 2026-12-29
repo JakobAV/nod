@@ -41,7 +41,7 @@ How Nod works is in the docs site, whose pages live in `docs/src/content/docs` (
 
 Run only the checks needed for the files and behaviour changed. Documentation and media changes need formatting, link and visual checks, not application lint, tests or builds. Build the docs site when its pages, configuration or code change.
 
-For application changes, start with focused tests and run broader checks only when the change affects shared behaviour. To see a change working and read everything Nod does, from model calls to server errors, run `pnpm throwaway start`, as in the [throwaway-nod skill](.claude/skills/throwaway-nod/SKILL.md). Never test on the owner's own Nod. For web UI changes (`src/web/**`), run `pnpm run check:ui`. For capability eval changes, run `pnpm --dir evals run check` and `pnpm --dir evals test`; the evals themselves call live models, so run them manually (see [evals](docs/src/content/docs/contribute/evals.mdx)). Report fixtures, UI checks and live checks separately.
+For application changes, start with focused tests and run broader checks only when the change affects shared behaviour. To run Nod, see a change working, reproduce a bug or read what Nod does (model calls, tool runs, server errors), use a [test Nod](.agents/skills/test-nod/SKILL.md): `pnpm test-nod start`. Don't build your own setup, and never test on the owner's own Nod. For web UI changes (`src/web/**`), run `pnpm run check:ui`. For capability eval changes, run `pnpm --dir evals run check` and `pnpm --dir evals test`; the evals themselves call live models, so run them manually (see [evals](docs/src/content/docs/contribute/evals.mdx)). Report fixtures, UI checks and live checks separately.
 
 ## Tests
 

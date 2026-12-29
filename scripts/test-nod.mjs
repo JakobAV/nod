@@ -1,7 +1,14 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, openSync, readFileSync } from 'node:fs';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  appendFileSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -9,29 +16,33 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appWindowPath } from '../desktop/main/app-links.mjs';
 import { modelId, startScriptedModel } from './scripted-model.mjs';
-import { createLog } from './throwaway-log.mjs';
+import { createLog } from './test-nod-log.mjs';
 
 const self = fileURLToPath(import.meta.url);
 const root = resolve(import.meta.dirname, '..');
 const restarting = 'Restarting the app.';
-const name = `nod-throwaway-${createHash('sha256').update(root).digest('hex').slice(0, 10)}`;
+const name = `test-nod-${createHash('sha256').update(root).digest('hex').slice(0, 10)}`;
 const home = join('/tmp', name);
 const files = {
   state: join(home, 'state.json'),
+  client: join(home, 'client.json'),
   log: join(home, 'app.log'),
   events: join(home, 'events.jsonl'),
 };
 const log = createLog(home);
 const owned = new RegExp(
-  `(?:throwaway\\.mjs serve |--user-data-dir=/tmp/|postgres -D /tmp/)${name}(?![\\w-])`,
+  `(?:test-nod\\.mjs serve |--user-data-dir=/tmp/|postgres -D /tmp/)${name}(?![\\w-])`,
 );
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '');
-const state = () => JSON.parse(read(files.state) || '{}');
-const save = async (value) => {
-  await writeFile(`${files.state}.new`, JSON.stringify({ ...state(), ...value }));
-  await rename(`${files.state}.new`, files.state);
+const saved = (path) => JSON.parse(read(path) || '{}');
+const save = (path, value) => {
+  const next = `${path}.${process.pid}`;
+  writeFileSync(next, JSON.stringify({ ...saved(path), ...value }));
+  renameSync(next, path);
 };
+const state = () => saved(files.state);
+const windowClosed = 'The window closed.';
 
 function processes() {
   const { stdout } = spawnSync('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' });
@@ -99,7 +110,7 @@ async function start(options) {
   let ended = false;
   child.once('exit', () => (ended = true));
   child.unref();
-  console.log('Starting a throwaway Nod.');
+  console.log('Starting a test Nod.');
   for (let left = 600; left > 0 && !ended; left--) {
     const now = state();
     if (now.started) {
@@ -112,17 +123,50 @@ async function start(options) {
   const reason = state().error ?? 'It did not become ready.';
   const tail = read(files.log).trim().split('\n').slice(-20).join('\n');
   await stop();
-  throw new Error(`The throwaway Nod could not start. ${reason}\n\n${tail}`);
+  throw new Error(`The test Nod could not start. ${reason}\n\n${tail}`);
 }
 
-const ready = ({ port }) => `The throwaway Nod is ready.
-  pnpm throwaway say "hello"    send a message and see everything Nod did
-  pnpm throwaway snapshot -i    use the app: any agent-browser command works
-  pnpm throwaway check /usage   screenshots, and every error since the last check
-  pnpm throwaway log            everything it did; add -f to stream it, m1 to open a model call
-  pnpm throwaway restart        start again with a clean one
-  pnpm throwaway stop           quit it and delete it
-Chrome debugging port: ${port}`;
+const ready = ({ port }) => `The test Nod is ready.
+  pnpm test-nod say "hello"    send a message and see everything Nod did
+  pnpm test-nod log            read every log; add -f to stream it
+  pnpm test-nod snapshot -i    use the app
+  pnpm test-nod check /usage   take screenshots and list errors
+  pnpm test-nod stop           delete it when you finish
+Everything else: pnpm test-nod help. Chrome debugging port: ${port}.`;
+
+const pages = JSON.parse(read(join(root, 'src', 'shared', 'app-pages.json')));
+
+const help = `A test Nod is a hidden copy of Nod from this checkout, with its own data and a scripted model.
+
+pnpm test-nod …
+  start                   start one: --show shows the window, --onboarding stops at setup
+  restart                 start again with a clean one
+  stop                    quit it and delete everything except the screenshots
+
+  say "hello"             send a message, wait, and see everything Nod did with it
+  log                     the last 60 entries from every log, in order
+  log all | errors | …    all of them, only errors, or only those with a text
+  log m7                  model call m7 in full; the first few are from startup
+  log -f                  stream the log
+  log --json              print it uncut, one JSON object per line
+  db "select …"           query its database
+  check [/page] [--to …]  wide, narrow and dark screenshots, and every error since the last check
+
+  open /tasks, snapshot -i, click @e3, fill, press, eval …
+                          use the app: any agent-browser command works
+
+Pages: ${Object.entries(pages)
+  .map(([path, title]) => `${path} (${title.split(' > ').at(-1)})`)
+  .join(', ')}
+
+The scripted model repeats a message back, unless it starts with:
+  call: <code>            runs a Nod tool as if the owner had asked,
+                          such as call: tools.nod({ action: 'schedule_list', args: {} });
+                          with empty args, a tool answers which ones it needs
+  ask: <code>             does the same, but Nod asks for approval if the action needs it
+  slow:                   takes about 20 seconds, so you can test Stop
+
+Guide: docs/src/content/docs/contribute/test-nod.md`;
 
 const freePort = () =>
   new Promise((done, failed) => {
@@ -141,49 +185,55 @@ async function openWindow(target, record) {
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((done, failed) => {
     socket.addEventListener('open', done, { once: true });
-    socket.addEventListener('error', () => failed(new Error('The window closed.')), { once: true });
+    socket.addEventListener('error', () => failed(new Error(windowClosed)), { once: true });
   });
   const pending = new Map();
   const methods = new Map();
   let next = 0;
-  const heard = {
-    'Runtime.exceptionThrown': ({ exceptionDetails: { exception, text } }) =>
-      record('page', exception?.description ?? text, true),
-    'Runtime.consoleAPICalled': ({ type, args }) => {
-      if (type === 'error' || type === 'warning')
-        record(
-          'page',
-          args.map((arg) => arg.description ?? arg.value ?? '').join(' '),
-          type === 'error',
+  const heard = new Map(
+    Object.entries({
+      'Runtime.exceptionThrown': ({ exceptionDetails: { exception, text } }) =>
+        record('page', exception?.description ?? text, true),
+      'Runtime.consoleAPICalled': ({ type, args }) => {
+        if (type === 'error' || type === 'warning')
+          record(
+            'page',
+            args.map((arg) => arg.description ?? arg.value ?? '').join(' '),
+            type === 'error',
+          );
+      },
+      'Inspector.targetCrashed': () => record('page', 'The page crashed.', true),
+      'Network.requestWillBeSent': ({ requestId, request }) =>
+        methods.set(requestId, request.method),
+      'Network.responseReceived': async ({ requestId, response: { status, url } }) => {
+        const method = methods.get(requestId);
+        methods.delete(requestId);
+        if (status < 400) return;
+        await wait(300);
+        const { body = '' } = await send('Network.getResponseBody', { requestId }).catch(
+          () => ({}),
         );
-    },
-    'Inspector.targetCrashed': () => record('page', 'The page crashed.', true),
-    'Network.requestWillBeSent': ({ requestId, request }) => methods.set(requestId, request.method),
-    'Network.responseReceived': async ({ requestId, response: { status, url } }) => {
-      const method = methods.get(requestId);
-      methods.delete(requestId);
-      if (status < 400) return;
-      await wait(300);
-      const { body = '' } = await send('Network.getResponseBody', { requestId }).catch(() => ({}));
-      record(
-        'request',
-        `${method} ${new URL(url).pathname} answered ${status} ${body}`,
-        status >= 500,
-      );
-    },
-  };
+        record(
+          'request',
+          `${method} ${new URL(url).pathname} answered ${status} ${body}`,
+          status >= 500,
+        );
+      },
+    }),
+  );
   socket.addEventListener('close', () => {
-    for (const { failed } of pending.values()) failed(new Error('The window closed.'));
+    for (const { failed } of pending.values()) failed(new Error(windowClosed));
   });
   socket.addEventListener('message', ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data);
-    if (!id) return heard[method]?.(params);
+    if (!id) return heard.get(method)?.(params);
     const call = pending.get(id);
     pending.delete(id);
     return error ? call.failed(new Error(error.message)) : call.done(result);
   });
   const send = (method, params = {}) =>
     new Promise((done, failed) => {
+      if (socket.readyState !== WebSocket.OPEN) return failed(new Error(windowClosed));
       pending.set(++next, { done, failed });
       socket.send(JSON.stringify({ id: next, method, params }));
     });
@@ -263,16 +313,22 @@ function electronOutsideDock() {
   return copy;
 }
 
+const stillLoading = (error) => {
+  if (error.message === windowClosed) throw error;
+  return false;
+};
+
 const hasLoaded = () => !window.leaving && document.readyState === 'complete';
 
 async function serve(options) {
   let calls = 0;
   let started = false;
   let ready = false;
+  let closing = false;
   const record = (kind, text, problem = false, more = {}) =>
     appendFileSync(
       files.events,
-      `${JSON.stringify({ at: Date.now(), kind, text, problem: problem && ready, ...more })}\n`,
+      `${JSON.stringify({ at: Date.now(), kind, text, problem: problem && !closing, ...more })}\n`,
     );
   const port = await freePort();
   const model = await startScriptedModel((call) =>
@@ -302,6 +358,7 @@ async function serve(options) {
         NOD_DESKTOP_HOME: join(home, 'home'),
         NOD_DESKTOP_USER_DATA: profile,
         NOD_FEEDBACK_ENABLED: 'false',
+        NOD_TEST_COPY: 'true',
         NOD_DESKTOP_UNSEEN: String(unseen),
         ...(unseen && process.platform === 'darwin'
           ? { ELECTRON_OVERRIDE_DIST_PATH: electronOutsideDock() }
@@ -315,12 +372,16 @@ async function serve(options) {
   ])
     app[name].setEncoding('utf8').on('data', (text) => {
       process[name].write(text);
-      if (text.trim()) record('server', text.trim(), problem);
-      if (text.includes(restarting)) save({ ready: (ready = false) });
+      const starts = text.includes('DevTools listening on ');
+      if (text.trim()) record('server', text.trim(), problem && !starts);
+      if (starts) closing = false;
+      if (!text.includes(restarting)) return;
+      closing = true;
+      save(files.state, { ready: (ready = false) });
     });
   app.once('exit', (code) => process.exit(code ?? 0));
   for (const kind of ['SIGINT', 'SIGTERM']) process.on(kind, () => app.kill('SIGTERM'));
-  await save({ pid: process.pid, port, options });
+  save(files.state, { pid: process.pid, port, options });
   const onboarding = options.includes('--onboarding');
   const seen = new Set();
   while (true) {
@@ -334,14 +395,13 @@ async function serve(options) {
         if (setup && !started) await window.run(passWelcome);
         if (setup) continue;
         if (!started && !onboarding) await window.run(finishSetup, model, modelId);
-        while (!(await window.run(hasLoaded).catch(() => false))) await wait(100);
+        while (!(await window.run(hasLoaded).catch(stillLoading))) await wait(100);
         await wait(300);
-        if (!started) await save({ checked: Date.now() });
         started = ready = true;
-        await save({ started, ready });
+        save(files.state, { started, ready });
       } catch (error) {
-        if (error.message === 'The window closed.') seen.delete(target.id);
-        else await save({ error: error.message });
+        if (error.message === windowClosed) seen.delete(target.id);
+        else save(files.state, { error: error.message });
       }
     }
     await wait(300);
@@ -369,21 +429,19 @@ const isApp = ({ type, url }) => type === 'page' && url.startsWith('http://127.0
 
 async function attach() {
   for (let left = 60; left > 0; left--) {
-    const { port, window, ready } = state();
+    const { port, ready } = state();
     const app = ready && (await targets(port)).find(isApp);
-    if (app?.id === window && app) return;
+    if (app && app.id === saved(files.client).window) return;
     if (app) {
-      browser(['connect', String(port)], { stdio: 'ignore' });
-      return save({ window: app.id });
+      quiet(['connect', String(port)]);
+      return save(files.client, { window: app.id });
     }
     await wait(250);
   }
   throw new Error(
-    'Nod is not showing its app, so it probably crashed. Read pnpm throwaway log, then stop and start it.',
+    'Nod is not showing its app. Read pnpm test-nod log errors. It restarts when you fix the code; otherwise run pnpm test-nod restart.',
   );
 }
-
-const pages = JSON.parse(read(join(root, 'src', 'shared', 'app-pages.json')));
 
 function goTo(path) {
   const url = new URL(path, evaluate('location.origin'));
@@ -420,7 +478,7 @@ const send = async (text) => {
 };
 
 async function say(text) {
-  if (!text) throw new Error('Say what? For example: pnpm throwaway say "hello"');
+  if (!text) throw new Error('Say what? For example: pnpm test-nod say "hello"');
   const since = Date.now() - 1;
   const { status, turnId, error } = evaluate(`(${send})(${JSON.stringify(text)})`);
   if (status !== 200) throw new Error(`Nod refused the message with ${status}: ${error}`);
@@ -448,9 +506,10 @@ async function showLog(args) {
   const shown = args.length ? entries : entries.slice(-60);
   if (!args.includes('-f')) {
     print(shown);
+    if (!shown.length) console.error(what === 'errors' ? 'No errors.' : `Nothing has ${what}.`);
     if (shown.length < entries.length)
       console.log(
-        `\nThe last ${shown.length} of ${entries.length}. See them all: pnpm throwaway log all`,
+        `\nThe last ${shown.length} of ${entries.length}. See them all: pnpm test-nod log all`,
       );
     return;
   }
@@ -501,36 +560,40 @@ async function check(args) {
     const shots = join('/tmp', `${name}-shots`, `${time}${(page ?? '').replaceAll('/', '-')}`);
     await screenshots(to < 0 ? shots : resolve(args[to + 1]));
   } finally {
-    const noticed = log.noticed(state().checked ?? 0);
-    await save({ checked: Date.now() });
+    const noticed = log.noticed(saved(files.client).checked ?? 0);
+    save(files.client, { checked: Date.now() });
     log.print(noticed);
     if (noticed.some(({ problem }) => problem)) process.exitCode = 1;
     else console.log('No errors in the page, the requests or the server since the last check.');
   }
 }
 
-const [command = 'start', ...rest] = process.argv.slice(2);
+const [command = 'help', ...rest] = process.argv.slice(2);
 try {
   if (!['darwin', 'linux'].includes(process.platform))
-    throw new Error('The throwaway Nod runs on macOS and Linux.');
-  if (command === 'start') await start(rest);
+    throw new Error('The test Nod runs on macOS and Linux.');
+  if (['help', '--help', '-h'].includes(command)) console.log(help);
+  else if (command === 'start') await start(rest);
   else if (command === 'restart') {
     const { options = [] } = state();
     await stop();
     await start(rest.length ? rest : options);
   } else if (command === 'stop')
-    console.log((await stop()) ? 'Stopped and removed the throwaway Nod.' : 'Nothing to stop.');
+    console.log((await stop()) ? 'Stopped and removed the test Nod.' : 'Nothing to stop.');
   else if (command === 'serve') await serve(rest.slice(1));
   else if (command === 'log' && existsSync(home)) await showLog(rest);
   else if (!running())
-    throw new Error('No throwaway Nod is running. Start one with pnpm throwaway start.');
+    throw new Error('No test Nod is running. Start one with pnpm test-nod start.');
   else if (command === 'check') await check(rest);
   else if (command === 'db') console.table(await log.query(rest.join(' ')));
   else {
     await attach();
     if (command === 'say') await say(rest.join(' '));
     else if (command === 'open' && rest[0]?.startsWith('/')) goTo(rest[0]);
-    else process.exitCode = browser([command, ...rest]).status ?? 1;
+    else {
+      if (['snapshot', 'screenshot'].includes(command)) evaluate(`(${settled})()`);
+      process.exitCode = browser([command, ...rest]).status ?? 1;
+    }
   }
 } catch (error) {
   console.error(error.message);

@@ -115,7 +115,7 @@ export function createLog(home) {
       recorded().filter(({ at, kind, problem }) => at > since && (problem || kind === 'request')),
     call(id) {
       const entry = recorded().find((entry) => entry.id === id);
-      if (!entry) throw new Error(`There is no model call ${id}. pnpm throwaway log lists them.`);
+      if (!entry) throw new Error(`There is no model call ${id}. pnpm test-nod log lists them.`);
       const { request, reply } = entry.call;
       const file = join(home, `${id}.json`);
       writeFileSync(file, JSON.stringify(entry.call, null, 2));

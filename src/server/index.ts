@@ -67,7 +67,7 @@ const starting = (step: string) => {
 };
 starting('loaded');
 if (!managedAddress(new URL(publicOrigin))) console.warn(managedAddressError);
-if (developmentMode) logFailuresInFull();
+if (developmentMode && process.env.NOD_TEST_COPY === 'true') logFailuresInFull();
 const { app } = await createApplication(createDefaultAdapters(process.env, computer), {
   starting,
   modelRefresh: true,
