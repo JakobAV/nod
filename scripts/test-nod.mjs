@@ -6,6 +6,7 @@ import {
   constants,
   existsSync,
   openSync,
+  readdirSync,
   readFileSync,
   renameSync,
   writeFileSync,
@@ -59,7 +60,7 @@ function save(path, value) {
   renameSync(next, path);
 }
 
-function processes() {
+function commands() {
   const { stdout, error, status } = spawnSync('ps', ['-axww', '-o', 'pid=,command='], {
     encoding: 'utf8',
     maxBuffer: 8 * 1024 * 1024,
@@ -70,9 +71,13 @@ function processes() {
     .split('\n')
     .map((line) => /^\s*(\d+) (.*)$/.exec(line))
     .filter((match) => match && Number(match[1]) !== process.pid)
-    .filter(([, , command]) => owned.test(command) && !/^\S*sh /.test(command))
-    .map(([, pid]) => Number(pid));
+    .map(([, pid, command]) => ({ pid: Number(pid), command }));
 }
+
+const processes = () =>
+  commands()
+    .filter(({ command }) => owned.test(command) && !/^\S*sh /.test(command))
+    .map(({ pid }) => pid);
 
 const signal = (pids, kind) => {
   for (const pid of pids)
@@ -454,7 +459,11 @@ async function runtimePack(report) {
         `Downloading Nod's private computer (${size} GB, once per release): ${Math.floor(progress * 10) * 10}%`,
       ),
   });
-  await removeUnusedRuntimes({ current, cacheRoot });
+  const active = commands();
+  const keep = readdirSync(cacheRoot)
+    .map((entry) => join(cacheRoot, entry))
+    .filter((path) => active.some(({ command }) => command.includes(path)));
+  await removeUnusedRuntimes({ current, keep, cacheRoot });
   return current;
 }
 
