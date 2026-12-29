@@ -67,7 +67,7 @@ This opens Nod's sign-in page in your browser. Read how your data travels, selec
 
 Use a test account if you have one. Nod can act on the account you connect, and the timeline, database and screenshots can show its content.
 
-`stop` and `restart` disconnect the account before they delete the copy. If they can't, for example after a crash, they tell you which access to remove yourself.
+`stop` and `restart` disconnect the account before they delete the copy. Some services can't revoke access automatically, and a crashed copy can't disconnect anything. The command then names the accounts, so you can remove the access in their settings.
 
 The copy doesn't use the connections of your own Nod. Those depend on a private key that only your Nod can unlock.
 

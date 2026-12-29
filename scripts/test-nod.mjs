@@ -99,21 +99,24 @@ function browser(args, options = { stdio: 'inherit' }) {
 }
 
 async function disconnect() {
-  let left = read(files.accounts).split('\n').filter(Boolean);
-  let reason = ' The test Nod is not running.';
+  let left;
+  let reason = 'The test Nod is not running.';
   const now = running();
   if (now?.ready && (await targets(now.port)).some(isApp))
     try {
       await attach();
       left = evaluate(`(${disconnectAccounts})()`);
-      reason = '';
     } catch (error) {
-      reason = ` ${redactSecretText(error.message)}`;
+      reason = redactSecretText(error.message);
     }
+  left ??= read(files.accounts)
+    .split('\n')
+    .filter(Boolean)
+    .map((account) => `${account}: ${reason}`);
   if (!left.length) return;
   process.exitCode = 1;
   console.error(
-    `Could not disconnect ${left.join(', ')}.${reason} Remove the access in the settings of each account.`,
+    `Remove Nod's access yourself in the settings of these accounts.\n  ${left.join('\n  ')}`,
   );
 }
 
@@ -755,7 +758,8 @@ const disconnectAccounts = async () => {
     if (!connectionId) continue;
     const path = `/api/apps/${encodeURIComponent(slug)}/accounts/${connectionId}/disconnect`;
     const response = await fetch(path, { method: 'POST' });
-    if (!response.ok) left.push(`${name} (${(await response.json()).error})`);
+    const { error, warning } = await response.json();
+    if (!response.ok || warning) left.push(`${name}: ${warning ?? error}`);
   }
   return left;
 };
