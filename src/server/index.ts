@@ -1,19 +1,9 @@
 import { managedAddress, managedAddressError } from '../shared/managed-callback.ts';
 import { pool } from './db.ts';
-import {
-  authToken,
-  dataRoot,
-  desktopMode,
-  developmentMode,
-  host,
-  port,
-  publicOrigin,
-  webRoot,
-} from './config.ts';
+import { authToken, dataRoot, desktopMode, host, port, publicOrigin, webRoot } from './config.ts';
 import { accessKey } from './access.ts';
 import { createApplication, createDefaultAdapters } from './composition.ts';
 import { createComputerReadiness } from './computer-readiness.ts';
-import { logFailuresInFull } from './failure-log.ts';
 
 let stopping = false;
 let closeApplication: (() => Promise<void>) | undefined;
@@ -67,7 +57,6 @@ const starting = (step: string) => {
 };
 starting('loaded');
 if (!managedAddress(new URL(publicOrigin))) console.warn(managedAddressError);
-if (developmentMode && process.env.NOD_TEST_COPY === 'true') logFailuresInFull();
 const { app } = await createApplication(createDefaultAdapters(process.env, computer), {
   starting,
   modelRefresh: true,

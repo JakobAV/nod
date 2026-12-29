@@ -1953,9 +1953,7 @@ function baseEnvironment() {
       'LOCALAPPDATA',
       'TEMP',
       'TMP',
-      ...(developmentDataRoot
-        ? ['NOD_DESKTOP_USER_DATA', 'NOD_COMPOSIO_PROXY_URL', 'NOD_TEST_COPY']
-        : []),
+      ...(developmentDataRoot ? ['NOD_DESKTOP_USER_DATA', 'NOD_COMPOSIO_PROXY_URL'] : []),
       'NOD_FEEDBACK_ENABLED',
       'NOD_FEEDBACK_URL',
       'NOD_FEEDBACK_TOKEN',
@@ -3716,6 +3714,9 @@ async function startEngine({ database, signal }) {
     WORKSPACE_CONTAINER: containers.workspace,
     ...providerEnvironment,
     NODE_ENV: development ? 'development' : 'production',
+    ...(development && developmentDataRoot && process.env.NOD_TEST_COPY === 'true'
+      ? { NOD_TEST_COPY: 'true' }
+      : {}),
     PORT: String(port),
     NOD_DESKTOP: 'true',
     NOD_HOST: '127.0.0.1',
@@ -4144,7 +4145,8 @@ else {
         const file = setupResource(request.url);
         if (!file || !['GET', 'HEAD'].includes(request.method))
           return new Response('Not found', { status: 404 });
-        const response = await net.fetch(pathToFileURL(join(dirname(setupPath), file)).href);
+        const path = file === 'nod-logo.png' ? notificationIcon : join(dirname(setupPath), file);
+        const response = await net.fetch(pathToFileURL(path).href);
         const headers = new Headers(response.headers);
         headers.set(
           'Content-Security-Policy',

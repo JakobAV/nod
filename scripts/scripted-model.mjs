@@ -56,14 +56,14 @@ function answer({ messages = [] }) {
       call: {
         name: 'codemode',
         arguments: JSON.stringify({
-          code: `try { console.log(JSON.stringify(await (${script}))); } catch (error) { console.log(String(error?.message ?? error)); }`,
+          code: `console.log(JSON.stringify(await (${script})));`,
         }),
       },
     };
   if (script) {
     const output = results.join('\n');
     const printed = /<console_output>\n([\s\S]*?)\n<\/console_output>/.exec(output)?.[1];
-    return { text: `Result: ${printed ?? output}` };
+    return printed === undefined ? { text: output, failed: true } : { text: `Result: ${printed}` };
   }
   return {
     text: `Scripted reply to: ${words || 'a request without owner words'}`,

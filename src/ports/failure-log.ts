@@ -51,17 +51,10 @@ export function boundedNetworkFailure(error: unknown, timedOut = false) {
   };
 }
 
-let inFull = false;
-
-export function logFailuresInFull() {
-  inFull = true;
-}
-
 export function logFailure(event: string, error: unknown, context?: Record<string, unknown>) {
   try {
     void Promise.resolve(failures.getStore()?.(event, error, context)).catch(() => {});
   } catch {}
-  if (inFull) return console.error(event, context ?? '', error);
   const { name, code, statusCode, status } = (error ?? {}) as Record<string, unknown>;
   console.error(
     JSON.stringify({

@@ -1,7 +1,9 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  accessSync,
   appendFileSync,
+  constants,
   existsSync,
   openSync,
   readFileSync,
@@ -14,18 +16,21 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { redactSecretText } from '../src/shared/secret-text.ts';
 import { appWindowPath } from '../desktop/main/app-links.mjs';
 import { modelId, startScriptedModel } from './scripted-model.mjs';
 import { createLog } from './test-nod-log.mjs';
 
 const self = fileURLToPath(import.meta.url);
 const root = resolve(import.meta.dirname, '..');
-const restarting = 'Restarting the app.';
+const browserPath = join(root, 'node_modules', '.bin', 'agent-browser');
 const name = `test-nod-${createHash('sha256').update(root).digest('hex').slice(0, 10)}`;
-const home = join('/tmp', name);
+const folder = join('/tmp', name);
+const home = join(folder, 'run');
 const files = {
   state: join(home, 'state.json'),
-  client: join(home, 'client.json'),
+  window: join(home, 'window'),
+  checked: join(home, 'checked'),
   log: join(home, 'app.log'),
   events: join(home, 'events.jsonl'),
 };
@@ -34,18 +39,30 @@ const owned = new RegExp(
   `(?:test-nod\\.mjs serve |--user-data-dir=/tmp/|postgres -D /tmp/)${name}(?![\\w-])`,
 );
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '');
-const saved = (path) => JSON.parse(read(path) || '{}');
-const save = (path, value) => {
-  const next = `${path}.${process.pid}`;
-  writeFileSync(next, JSON.stringify({ ...saved(path), ...value }));
-  renameSync(next, path);
-};
-const state = () => saved(files.state);
 const windowClosed = 'The window closed.';
 
+function read(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return '';
+    throw error;
+  }
+}
+const state = () => JSON.parse(read(files.state) || '{}');
+function save(path, value) {
+  const next = `${path}.${process.pid}`;
+  writeFileSync(next, value);
+  renameSync(next, path);
+}
+
 function processes() {
-  const { stdout } = spawnSync('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' });
+  const { stdout, error, status } = spawnSync('ps', ['-axww', '-o', 'pid=,command='], {
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  if (error) throw error;
+  if (status !== 0) throw new Error(`Cannot list processes. ps exited with status ${status}.`);
   return stdout
     .split('\n')
     .map((line) => /^\s*(\d+) (.*)$/.exec(line))
@@ -74,15 +91,11 @@ async function gone(seconds) {
 }
 
 function browser(args, options = { stdio: 'inherit' }) {
-  return spawnSync(
-    join(root, 'node_modules', '.bin', 'agent-browser'),
-    ['--session', name, ...args],
-    { cwd: process.cwd(), ...options },
-  );
+  return spawnSync(browserPath, ['--session', name, ...args], { timeout: 30_000, ...options });
 }
 
-async function stop() {
-  if (!existsSync(home) && !processes().length) return false;
+async function stop(restart = false) {
+  if (!existsSync(folder) && !processes().length) return false;
   browser(['close'], { stdio: 'ignore' });
   const { pid } = state();
   if (pid && processes().includes(pid)) signal([pid], 'SIGTERM');
@@ -92,15 +105,45 @@ async function stop() {
     if (!(await gone(5)))
       throw new Error(`These processes are still running: ${processes().join(', ')}.`);
   }
-  await rm(home, { recursive: true, force: true, maxRetries: 5 });
+  await rm(restart ? home : folder, { recursive: true, force: true, maxRetries: 5 });
   return true;
 }
 
-async function start(options) {
+function dependencies() {
+  try {
+    accessSync(browserPath, constants.X_OK);
+  } catch (error) {
+    throw new Error(
+      `Cannot run agent-browser. ${error.message}. Run pnpm install --frozen-lockfile.`,
+    );
+  }
+  try {
+    createRequire(join(root, 'desktop', 'package.json')).resolve('electron');
+  } catch (error) {
+    throw new Error(`Run pnpm --dir desktop install --frozen-lockfile. ${error.message}`);
+  }
+}
+
+async function start(options, restart = false) {
+  dependencies();
+  if (options.some((option) => !['--show', '--onboarding'].includes(option)))
+    throw new Error('Use --show or --onboarding to start Nod.');
   const now = running();
-  if (now) return console.log(ready(now));
-  await stop();
-  await mkdir(home, { mode: 0o700 });
+  if (now && !restart) {
+    if (
+      options.length &&
+      ['--show', '--onboarding'].some(
+        (flag) => options.includes(flag) !== now.options.includes(flag),
+      )
+    )
+      throw new Error(
+        `Nod is running with different options. Run pnpm test-nod restart ${options.join(' ')} for a clean copy.`,
+      );
+    await attach();
+    return ready(state());
+  }
+  await stop(restart);
+  await mkdir(home, { recursive: true, mode: 0o700 });
   const output = openSync(files.log, 'a');
   const child = spawn(process.execPath, [self, 'serve', name, ...options], {
     cwd: root,
@@ -110,29 +153,35 @@ async function start(options) {
   let ended = false;
   child.once('exit', () => (ended = true));
   child.unref();
-  console.log('Starting a test Nod.');
-  for (let left = 600; left > 0 && !ended; left--) {
-    const now = state();
-    if (now.started) {
-      await attach();
-      return console.log(ready(now));
+  if (!json) console.log('Starting a test Nod.');
+  try {
+    for (let left = 600; left > 0 && !ended; left--) {
+      const now = state();
+      if (now.error) throw new Error(now.error);
+      if (now.ready) {
+        await attach();
+        return ready(now);
+      }
+      await wait(500);
     }
-    if (now.error) break;
-    await wait(500);
+    throw new Error(ended ? 'The app exited during startup.' : 'Startup timed out.');
+  } catch (error) {
+    const tail = read(files.log).trim().split('\n').slice(-20).join('\n');
+    await stop();
+    throw new Error(`The test Nod could not start. ${error.message}\n\n${tail}`);
   }
-  const reason = state().error ?? 'It did not become ready.';
-  const tail = read(files.log).trim().split('\n').slice(-20).join('\n');
-  await stop();
-  throw new Error(`The test Nod could not start. ${reason}\n\n${tail}`);
 }
 
-const ready = ({ port }) => `The test Nod is ready.
+const ready = ({ port, options }) =>
+  json
+    ? console.log(JSON.stringify({ status: 'ready', port, options }))
+    : console.log(`The test Nod is ready.
   pnpm test-nod say "hello"    send a message and see everything Nod did
   pnpm test-nod log            read every log; add -f to stream it
   pnpm test-nod snapshot -i    use the app
   pnpm test-nod check /usage   take screenshots and list errors
   pnpm test-nod stop           delete it when you finish
-Everything else: pnpm test-nod help. Chrome debugging port: ${port}.`;
+Everything else: pnpm test-nod help. Chrome debugging port: ${port}.`);
 
 const pages = JSON.parse(read(join(root, 'src', 'shared', 'app-pages.json')));
 
@@ -140,10 +189,11 @@ const help = `A test Nod is a hidden copy of Nod from this checkout, with its ow
 
 pnpm test-nod …
   start                   start one: --show shows the window, --onboarding stops at setup
+  status                  check if the app is ready
   restart                 start again with a clean one
   stop                    quit it and delete everything except the screenshots
 
-  say "hello"             send a message, wait, and see everything Nod did with it
+  say "hello"             send through the API and wait for the turn
   log                     the last 60 entries from every log, in order
   log all | errors | …    all of them, only errors, or only those with a text
   log m7                  model call m7 in full; the first few are from startup
@@ -166,6 +216,7 @@ The scripted model repeats a message back, unless it starts with:
   ask: <code>             does the same, but Nod asks for approval if the action needs it
   slow:                   takes about 20 seconds, so you can test Stop
 
+Use --json with start, status, say, check, restart or stop. Run pnpm -s for JSON only.
 Guide: docs/src/content/docs/contribute/test-nod.md`;
 
 const freePort = () =>
@@ -190,48 +241,58 @@ async function openWindow(target, record) {
   const pending = new Map();
   const methods = new Map();
   let next = 0;
-  const heard = new Map(
-    Object.entries({
-      'Runtime.exceptionThrown': ({ exceptionDetails: { exception, text } }) =>
-        record('page', exception?.description ?? text, true),
-      'Runtime.consoleAPICalled': ({ type, args }) => {
+  async function heard(event, params) {
+    const { requestId } = params;
+    switch (event) {
+      case 'Runtime.exceptionThrown': {
+        const { exception, text } = params.exceptionDetails;
+        return record('page', exception?.description ?? text, true);
+      }
+      case 'Runtime.consoleAPICalled': {
+        const { type, args } = params;
         if (type === 'error' || type === 'warning')
           record(
             'page',
             args.map((arg) => arg.description ?? arg.value ?? '').join(' '),
             type === 'error',
           );
-      },
-      'Inspector.targetCrashed': () => record('page', 'The page crashed.', true),
-      'Network.requestWillBeSent': ({ requestId, request }) =>
-        methods.set(requestId, request.method),
-      'Network.responseReceived': async ({ requestId, response: { status, url } }) => {
+        return;
+      }
+      case 'Inspector.targetCrashed':
+        return record('page', 'The page crashed.', true);
+      case 'Network.requestWillBeSent':
+        methods.set(requestId, params.request.method);
+        return;
+      case 'Network.loadingFailed': {
         const method = methods.get(requestId);
         methods.delete(requestId);
+        if (!params.canceled && method)
+          record('request', `${method} failed. ${params.errorText}`, true);
+        return;
+      }
+      case 'Network.responseReceived': {
+        const method = methods.get(requestId) ?? 'Request';
+        methods.delete(requestId);
+        const { status, url, statusText } = params.response;
         if (status < 400) return;
-        await wait(300);
-        const { body = '' } = await send('Network.getResponseBody', { requestId }).catch(
-          () => ({}),
-        );
+        const { body } = await send('Network.getResponseBody', { requestId }).catch(() => ({}));
         record(
           'request',
-          `${method} ${new URL(url).pathname} answered ${status} ${body}`,
-          status >= 500,
+          `${method} ${new URL(url).pathname} answered ${status} ${body || statusText}`.trim(),
+          true,
         );
-      },
-    }),
-  );
+      }
+    }
+  }
   socket.addEventListener('close', () => {
     for (const { failed } of pending.values()) failed(new Error(windowClosed));
+    pending.clear();
   });
   socket.addEventListener('message', ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data);
-    if (!id) {
-      const handle = heard.get(method);
-      if (typeof handle === 'function') handle(params);
-      return;
-    }
+    if (!id) return heard(method, params);
     const call = pending.get(id);
+    if (!call) return;
     pending.delete(id);
     return error ? call.failed(new Error(error.message)) : call.done(result);
   });
@@ -317,27 +378,25 @@ function electronOutsideDock() {
   return copy;
 }
 
-const stillLoading = (error) => {
-  if (error.message === windowClosed) throw error;
-  return false;
-};
-
 const hasLoaded = () => !window.leaving && document.readyState === 'complete';
 
 async function serve(options) {
   let calls = 0;
   let started = false;
-  let ready = false;
-  let closing = false;
+  let generation = 0;
+  let phase = 'starting';
+  const currentState = { pid: process.pid, options };
+  const update = (value) => save(files.state, JSON.stringify(Object.assign(currentState, value)));
   const record = (kind, text, problem = false, more = {}) =>
     appendFileSync(
       files.events,
-      `${JSON.stringify({ at: Date.now(), kind, text, problem: problem && !closing, ...more })}\n`,
+      `${JSON.stringify({ at: Date.now(), kind, text, problem, ...more })}\n`,
     );
   const port = await freePort();
-  const model = await startScriptedModel((call) =>
-    record('model', undefined, false, { id: `m${++calls}`, call }),
-  );
+  const model = await startScriptedModel((call) => {
+    record('model', undefined, false, { id: `m${++calls}`, call });
+    if (call.reply.failed) record('script', redactSecretText(call.reply.text), true);
+  });
   const profile = join(home, 'profile');
   const unseen = !options.includes('--show');
   await mkdir(join(home, 'home'), { recursive: true });
@@ -354,7 +413,7 @@ async function serve(options) {
     ],
     {
       cwd: root,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       env: {
         ...Object.fromEntries(Object.entries(process.env).filter(([key]) => kept.test(key))),
         HOME: homedir(),
@@ -370,42 +429,57 @@ async function serve(options) {
       },
     },
   );
+  app.on('message', (next) => {
+    phase = next;
+    generation++;
+    const error =
+      next === 'build-failed' ? 'The desktop UI build failed. See pnpm test-nod log errors.' : null;
+    update({ ready: false, error });
+  });
   for (const [name, problem] of [
     ['stdout', false],
     ['stderr', true],
   ])
     app[name].setEncoding('utf8').on('data', (text) => {
-      process[name].write(text);
-      const starts = text.includes('DevTools listening on ');
-      if (text.trim()) record('server', text.trim(), problem && !starts);
-      if (starts) closing = false;
-      if (!text.includes(restarting)) return;
-      closing = true;
-      save(files.state, { ready: (ready = false) });
+      const message = redactSecretText(text.replace(/^DevTools listening on ws:\/\/[^\n]+$/gm, ''));
+      if (!message.trim()) return;
+      process[name].write(message);
+      record('server', message.trim(), problem && phase !== 'stopping');
     });
   app.once('exit', (code) => process.exit(code ?? 0));
-  for (const kind of ['SIGINT', 'SIGTERM']) process.on(kind, () => app.kill('SIGTERM'));
-  save(files.state, { pid: process.pid, port, options });
+  for (const kind of ['SIGINT', 'SIGTERM'])
+    process.on(kind, () => {
+      phase = 'stopping';
+      app.kill('SIGTERM');
+    });
+  update({ port });
   const onboarding = options.includes('--onboarding');
   const seen = new Set();
   while (true) {
     for (const target of await targets(port)) {
       const setup = target.url.startsWith('nod-setup:');
       if (seen.has(target.id) || (!setup && !isApp(target))) continue;
+      if (phase !== 'starting') continue;
       seen.add(target.id);
+      const current = generation;
       try {
-        const window = await openWindow(target, record);
-        if (ready) continue;
+        const window = await openWindow(target, (kind, text, problem) =>
+          record(kind, redactSecretText(text), problem),
+        );
+        if (currentState.ready || current !== generation) continue;
         if (setup && !started) await window.run(passWelcome);
         if (setup) continue;
         if (!started && !onboarding) await window.run(finishSetup, model, modelId);
-        while (!(await window.run(hasLoaded).catch(stillLoading))) await wait(100);
+        while (current === generation && !(await window.run(hasLoaded))) await wait(100);
         await wait(300);
-        started = ready = true;
-        save(files.state, { started, ready });
+        if (current !== generation) continue;
+        started = true;
+        update({ started, ready: true, error: null });
       } catch (error) {
-        if (error.message === windowClosed) seen.delete(target.id);
-        else save(files.state, { error: error.message });
+        if (current !== generation) continue;
+        if (error.message === windowClosed || /execution context/i.test(error.message))
+          seen.delete(target.id);
+        else update({ error: redactSecretText(error.message) });
       }
     }
     await wait(300);
@@ -413,14 +487,16 @@ async function serve(options) {
 }
 
 const quiet = (args) => {
-  const { status, stdout, stderr } = browser(args, { encoding: 'utf8' });
-  if (status !== 0) throw new Error(stderr.trim() || stdout.trim());
+  const { status, stdout, stderr, error } = browser(args, { encoding: 'utf8' });
+  if (error) throw error;
+  if (status !== 0)
+    throw new Error(
+      stderr.trim() || stdout.trim() || `agent-browser ${args[0]} failed (${status}).`,
+    );
   return stdout.trim();
 };
 const evaluate = (code) => {
-  const { data, error } = JSON.parse(
-    browser(['eval', code, '--json'], { encoding: 'utf8' }).stdout,
-  );
+  const { data, error } = JSON.parse(quiet(['eval', code, '--json']));
   if (error) throw new Error(error);
   return data.result;
 };
@@ -433,17 +509,18 @@ const isApp = ({ type, url }) => type === 'page' && url.startsWith('http://127.0
 
 async function attach() {
   for (let left = 60; left > 0; left--) {
-    const { port, ready } = state();
+    const { port, ready, error } = state();
+    if (error) throw new Error(error);
     const app = ready && (await targets(port)).find(isApp);
-    if (app && app.id === saved(files.client).window) return;
+    if (app && app.id === read(files.window)) return;
     if (app) {
       quiet(['connect', String(port)]);
-      return save(files.client, { window: app.id });
+      return save(files.window, app.id);
     }
     await wait(250);
   }
   throw new Error(
-    'Nod is not showing its app. Read pnpm test-nod log errors. It restarts when you fix the code; otherwise run pnpm test-nod restart.',
+    'Nod is not showing its app, so it probably crashed. Read pnpm test-nod log, then stop and start it.',
   );
 }
 
@@ -486,21 +563,38 @@ async function say(text) {
   const since = Date.now() - 1;
   const { status, turnId, error } = evaluate(`(${send})(${JSON.stringify(text)})`);
   if (status !== 200) throw new Error(`Nod refused the message with ${status}: ${error}`);
+  if (!turnId) throw new Error('Nod accepted the message but returned no turn.');
   let turn;
-  for (let left = 300; left > 0; left--) {
+  const deadline = Date.now() + 60_000;
+  do {
     [turn] = await log.query('SELECT status FROM turns WHERE id=$1', [turnId]);
-    if (!['queued', 'running'].includes(turn?.status)) break;
+    if (!turn) throw new Error('The message has no saved turn.');
+    if (!['queued', 'running'].includes(turn.status)) break;
     await wait(200);
+  } while (Date.now() < deadline);
+  const entries = await log.events(since);
+  const timedOut = ['queued', 'running'].includes(turn.status);
+  const problems = entries.filter((entry) => entry.problem);
+  const outcome = timedOut ? 'timeout' : problems.length ? 'failed' : turn.status;
+  if (!['succeeded', 'waiting'].includes(outcome)) process.exitCode = 1;
+  if (json) {
+    const events = entries.map(({ call, ...entry }) =>
+      call ? { ...entry, text: call.reply.text ?? call.reply.call?.name } : entry,
+    );
+    return console.log(JSON.stringify({ status: outcome, turn: turn.status, events }));
   }
-  log.print(await log.events(since));
-  console.log(`\nTurn ${turn?.status}.`);
-  if (turn?.status === 'failed' || log.noticed(since).some(({ problem }) => problem))
-    process.exitCode = 1;
+  log.print(entries);
+  if (timedOut) console.error(`Timed out. The turn is still ${turn.status}.`);
+  else if (problems.length)
+    console.error(
+      `The command failed. Nod recorded ${problems.length} ${problems.length === 1 ? 'error' : 'errors'}.`,
+    );
+  else console.log(`\nTurn ${turn.status}.`);
 }
 
 async function showLog(args) {
   const [what = 'all'] = args.filter((value) => !value.startsWith('-'));
-  if (/^m\d+$/.test(what)) return log.call(what);
+  if (/^m\d+$/.test(what)) return log.call(what, args.includes('--json'));
   const matches = (entry) =>
     what === 'all' || (what === 'errors' ? entry.problem : log.row(entry).includes(what));
   const print = args.includes('--json')
@@ -510,7 +604,8 @@ async function showLog(args) {
   const shown = args.length ? entries : entries.slice(-60);
   if (!args.includes('-f')) {
     print(shown);
-    if (!shown.length) console.error(what === 'errors' ? 'No errors.' : `Nothing has ${what}.`);
+    if (!shown.length && !args.includes('--json'))
+      console.error(what === 'errors' ? 'No errors.' : `Nothing has ${what}.`);
     if (shown.length < entries.length)
       console.log(
         `\nThe last ${shown.length} of ${entries.length}. See them all: pnpm test-nod log all`,
@@ -519,12 +614,22 @@ async function showLog(args) {
   }
   const key = ({ at, kind, text, id }) => `${at} ${kind} ${id ?? text}`;
   const seen = new Set(entries.map(key));
-  while (running()) {
-    const fresh = (await log.events(Date.now() - 10_000).catch(() => []))
+  let pid = state().pid;
+  let since = Date.now() - 10_000;
+  while (existsSync(folder)) {
+    const now = state();
+    if (now.pid && now.pid !== pid) {
+      seen.clear();
+      pid = now.pid;
+      since = 0;
+    }
+    const fresh = (await log.events(since).catch(() => []))
+      .filter((entry) => entry.kind !== 'log' || now.ready)
       .filter(matches)
       .filter((entry) => !seen.has(key(entry)));
     fresh.forEach((entry) => seen.add(key(entry)));
     print(fresh);
+    if (now.ready) since = Date.now() - 10_000;
     await wait(250);
   }
 }
@@ -551,55 +656,93 @@ async function screenshots(folder) {
   } finally {
     show(width, height, theme);
   }
-  console.log(`Look at wide.png, narrow.png and dark.png in ${folder}`);
+  if (!json) console.log(`Look at wide.png, narrow.png and dark.png in ${folder}`);
 }
 
 async function check(args) {
   const to = args.indexOf('--to');
   const page = args[0]?.startsWith('/') ? args[0] : undefined;
+  if (to >= 0 && !args[to + 1]) throw new Error('Give a folder after --to.');
+  const time = new Date().toISOString().replaceAll(':', '');
+  const shots = to < 0 ? join('/tmp', `${name}-shots`, time) : resolve(args[to + 1]);
+  let failure;
   try {
     await attach();
     if (page) goTo(page);
-    const time = new Date().toTimeString().slice(0, 8).replaceAll(':', '');
-    const shots = join('/tmp', `${name}-shots`, `${time}${(page ?? '').replaceAll('/', '-')}`);
-    await screenshots(to < 0 ? shots : resolve(args[to + 1]));
-  } finally {
-    const noticed = log.noticed(saved(files.client).checked ?? 0);
-    save(files.client, { checked: Date.now() });
-    log.print(noticed);
-    if (noticed.some(({ problem }) => problem)) process.exitCode = 1;
-    else console.log('No errors in the page, the requests or the server since the last check.');
+    await screenshots(shots);
+  } catch (error) {
+    failure = redactSecretText(error.message);
   }
+  const checked = Date.now() - 1;
+  const errors = (await log.events(Number(read(files.checked)))).filter((entry) => entry.problem);
+  if (failure) errors.push({ at: Date.now(), kind: 'check', text: failure, problem: true });
+  if (existsSync(home)) save(files.checked, String(checked));
+  if (errors.length) process.exitCode = 1;
+  if (json)
+    console.log(
+      JSON.stringify({
+        status: errors.length ? 'failed' : 'passed',
+        screenshots: failure ? undefined : shots,
+        errors,
+      }),
+    );
+  else if (errors.length) log.print(errors);
+  else console.log('No errors in the page, the requests or the server since the last check.');
 }
 
-const [command = 'help', ...rest] = process.argv.slice(2);
+const [command = 'help', ...args] = process.argv.slice(2);
+const json =
+  ['start', 'restart', 'stop', 'status', 'check', 'say'].includes(command) &&
+  args.includes('--json');
+const rest = json ? args.filter((arg) => arg !== '--json') : args;
 try {
   if (!['darwin', 'linux'].includes(process.platform))
     throw new Error('The test Nod runs on macOS and Linux.');
   if (['help', '--help', '-h'].includes(command)) console.log(help);
-  else if (command === 'start') await start(rest);
-  else if (command === 'restart') {
-    const { options = [] } = state();
-    await stop();
-    await start(rest.length ? rest : options);
-  } else if (command === 'stop')
-    console.log((await stop()) ? 'Stopped and removed the test Nod.' : 'Nothing to stop.');
-  else if (command === 'serve') await serve(rest.slice(1));
-  else if (command === 'log' && existsSync(home)) await showLog(rest);
+  else if (['start', 'restart'].includes(command)) {
+    const options = command === 'restart' && !rest.length ? (state().options ?? []) : rest;
+    await start(options, command === 'restart');
+  } else if (command === 'stop') {
+    const stopped = await stop();
+    console.log(
+      json
+        ? JSON.stringify({ status: 'stopped' })
+        : stopped
+          ? 'Stopped and removed the test Nod.'
+          : 'Nothing to stop.',
+    );
+  } else if (command === 'status') {
+    const now = state();
+    const active = now.pid && processes().includes(now.pid);
+    const ready = active && now.ready && (await targets(now.port)).some(isApp);
+    const status = !active ? 'stopped' : now.error ? 'failed' : ready ? 'ready' : 'starting';
+    if (status !== 'ready') process.exitCode = 1;
+    console.log(
+      json
+        ? JSON.stringify({ status, options: now.options, error: now.error })
+        : now.error || status,
+    );
+  } else if (command === 'serve') await serve(rest.slice(1));
+  else if (command === 'log' && existsSync(folder)) await showLog(rest);
   else if (!running())
     throw new Error('No test Nod is running. Start one with pnpm test-nod start.');
   else if (command === 'check') await check(rest);
-  else if (command === 'db') console.table(await log.query(rest.join(' ')));
   else {
     await attach();
-    if (command === 'say') await say(rest.join(' '));
+    if (command === 'db') console.table(await log.query(rest.join(' ')));
+    else if (command === 'say') await say(rest.join(' '));
     else if (command === 'open' && rest[0]?.startsWith('/')) goTo(rest[0]);
     else {
       if (['snapshot', 'screenshot'].includes(command)) evaluate(`(${settled})()`);
-      process.exitCode = browser([command, ...rest]).status ?? 1;
+      const result = browser([command, ...rest]);
+      if (result.error) throw result.error;
+      process.exitCode = result.status ?? 1;
     }
   }
 } catch (error) {
-  console.error(error.message);
+  if (json)
+    console.log(JSON.stringify({ status: 'failed', error: redactSecretText(error.message) }));
+  else console.error(redactSecretText(error.message));
+  if (command === 'serve') process.exit(1);
   process.exitCode = 1;
 }

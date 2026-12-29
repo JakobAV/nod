@@ -5,51 +5,67 @@ sidebar:
   order: 1
 ---
 
-A test Nod is a copy of the desktop app that runs from your checkout, hidden, with made-up data and a scripted model. Use it to see a change working, reproduce a bug or find out what Nod does inside.
+Use a test copy of Nod to try a change or reproduce a bug. It runs the desktop app from your checkout with a scripted model. You can inspect the model calls, tool runs and server log without a provider key or a connected account.
 
-The short version: run `pnpm test-nod start`, then `pnpm test-nod say "hello"`. You see the model calls, tool runs and server log for that message. `pnpm test-nod stop` deletes it all.
+## Start a test copy
+
+In a new checkout, install the app and desktop dependencies. The first start also prepares PostgreSQL and Electron.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --dir desktop install --frozen-lockfile
+pnpm test-nod start
+pnpm test-nod say "hello"
+```
 
 ```mermaid
 flowchart LR
   you([You or an agent]):::accent -- say, click, open --> nod[Test Nod]
   nod -- each request --> model[Scripted model]:::muted
-  nod --> log[One timeline:<br/>every log, in order]
+  nod --> log[Timeline]
   model --> log
   log -- log, check --> you
 ```
 
 ## Commands
 
-`pnpm test-nod help` lists every command. These are the ones you use most:
+`pnpm test-nod help` lists the commands and available pages.
 
-| To                                                | Run                           |
-| ------------------------------------------------- | ----------------------------- |
-| Start one, in 5 to 8 seconds                      | `pnpm test-nod start`         |
-| Send a message and see everything Nod did with it | `pnpm test-nod say "hello"`   |
-| Read every log in one timeline                    | `pnpm test-nod log`           |
-| Stream it                                         | `pnpm test-nod log -f`        |
-| Open a model call: messages, tools and reply      | `pnpm test-nod log m7`        |
-| Query its database                                | `pnpm test-nod db "select …"` |
-| Use the app, with any `agent-browser` command     | `pnpm test-nod snapshot -i`   |
-| Take screenshots of a page and fail on errors     | `pnpm test-nod check /usage`  |
-| Start again with a clean one                      | `pnpm test-nod restart`       |
-| Delete it, except the screenshots                 | `pnpm test-nod stop`          |
+| To                                            | Run                           |
+| --------------------------------------------- | ----------------------------- |
+| Start or reuse a copy                         | `pnpm test-nod start`         |
+| Send a message through the API                | `pnpm test-nod say "hello"`   |
+| Read the last 60 entries                      | `pnpm test-nod log`           |
+| Check if the app is ready                     | `pnpm test-nod status`        |
+| Stream the timeline                           | `pnpm test-nod log -f`        |
+| Inspect a model call                          | `pnpm test-nod log m7`        |
+| Query its database                            | `pnpm test-nod db "select …"` |
+| Inspect the app with `agent-browser`          | `pnpm test-nod snapshot -i`   |
+| Take screenshots of a page and fail on errors | `pnpm test-nod check /usage`  |
+| Start again with a clean one                  | `pnpm test-nod restart`       |
+| Delete it, except the screenshots             | `pnpm test-nod stop`          |
 
-The first start in a new checkout takes longer, because it unpacks PostgreSQL and Electron.
+Use `snapshot -i`, `click @e3`, `fill` and `press` to test the message box. The `say` command sends a request directly to the API.
+
+Use `check` without a path to capture the current screen. A path opens that page first. Inspect the screenshots to check the layout. The command fails on page errors, failed requests (including HTTP 400 and 500 responses), failed tools, failed turns and server errors since the last check.
+
+For scripts, use `pnpm -s test-nod status --json`. The `start`, `restart`, `say`, `check` and `stop` commands also accept `--json`. A failed tool makes `say` exit with an error even if the turn finished. A turn that needs input returns `waiting`. A cancelled turn or a timeout returns a nonzero exit code.
 
 ## Edit while it runs
 
-An edit under `src/web` shows in about a second. An edit to server or desktop code restarts the app and keeps its data. Commands wait until it's back.
+The app reloads web changes. Server and desktop changes restart the app with its data. If a desktop UI build fails, fix the file and save it to start a new build.
+
+Use `restart` to delete the data and start again. It keeps the previous options unless you supply new ones. Use `restart --onboarding` to test setup. Use `stop` and then `start` to return to the default options.
 
 ## What the timeline holds
 
-Messages, turns, model calls, tool runs, the server, desktop and PostgreSQL logs, refused requests, page errors, downloads and crashes. A server error shows its cause, with the file and line.
+The timeline combines messages, turns, model calls and tool runs with the server, desktop and PostgreSQL logs. It also shows failed requests, page errors, downloads and crashes. Only the test copy includes redacted error stacks in the terminal.
 
-`log errors` shows only errors, any other text filters the timeline, and `--json` prints it uncut. The log still works after a crash.
+Use `log errors` to see errors or `log <text>` to filter the timeline. Use `log --json` for one JSON object per entry. The log stays available after a crash until you run `stop` or `restart`.
 
 ## Make the scripted model act
 
-It repeats your message back, unless the message starts with one of these:
+The model repeats your message unless it starts with one of these prefixes.
 
 | Message starts with | What happens                                                                                          |
 | ------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -57,11 +73,30 @@ It repeats your message back, unless the message starts with one of these:
 | `ask: <code>`       | The same, but the trust check says no, so Nod asks for approval if the action needs it                |
 | `slow:`             | The reply takes about 20 seconds, so you can test **Stop**                                            |
 
+### Try an approval
+
+Start with a clean copy. Ask Nod to create a schedule and check how many schedules it saved.
+
+```sh
+pnpm test-nod say "ask: tools.nod({
+  action: 'schedule_create',
+  args: {
+    title: 'Water the plants',
+    prompt: 'Remind me to water the plants',
+    kind: 'recurring', cron: '0 9 * * *', timeZone: 'UTC'
+  }
+})"
+pnpm test-nod db "select count(*) from schedules"
+pnpm test-nod snapshot -i
+```
+
+The turn waits and the count stays at zero. Select **Confirm** in the app and repeat the query. The count increases to one. A read such as `schedule_list` can run without approval.
+
 ## What keeps it separate
 
 - **Your Nod isn't touched.** Each checkout has its own test Nod, with its own profile, database, home and downloads folder.
 - **No real keys.** It gets none from your shell or a `.env` file. Never add one, or a real account.
-- **It stays out of your way.** On a Mac the window is invisible, never takes focus and isn't in the Dock. Dialogs, notifications and links go to the log. Add `--show` to `start` to see the window.
+- **It stays out of your way.** On a Mac the window is invisible, never takes focus and isn't in the Dock. The test copy suppresses native dialogs and notifications. It logs external links. Add `--show` to `start` to see the window.
 - **It cleans up.** `stop` removes every process and file except the screenshots, also after a crash.
 
 ## What it can't tell you

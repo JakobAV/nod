@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import pg from 'pg';
 
 const short = (value, size = 200) => {
   const line = String(value ?? '')
@@ -43,9 +42,19 @@ export function createLog(home) {
   };
 
   async function query(sql, values) {
+    const { default: pg } = await import('pg');
     const { password } = JSON.parse(readFileSync(join(database, 'state.json'), 'utf8'));
     const port = readFileSync(join(database, 'data', 'postmaster.pid'), 'utf8').split('\n')[3];
-    const client = new pg.Client(`postgresql://nod:${password}@127.0.0.1:${port}/nod`);
+    if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
+      throw new Error('The test database has no valid port.');
+    const client = new pg.Client({
+      host: '127.0.0.1',
+      port: Number(port),
+      database: 'nod',
+      user: 'nod',
+      password,
+      connectionTimeoutMillis: 3000,
+    });
     await client.connect();
     try {
       return (await client.query(sql, values)).rows;
@@ -56,22 +65,27 @@ export function createLog(home) {
 
   async function events(since = 0) {
     const rows = await query(
-      `SELECT created_at AS at, CASE role WHEN 'user' THEN 'owner' ELSE 'nod' END AS kind, text
+      `SELECT created_at AS at, CASE role WHEN 'user' THEN 'owner' ELSE 'nod' END AS kind, text, false AS problem
          FROM messages WHERE created_at > $1
        UNION ALL
-       SELECT done.created_at, 'tool', done.summary || ' ' || replace(done.type, 'tool_', '')
+       SELECT done.created_at, 'tool', coalesce(done.summary, 'Tool') || ' ' || replace(done.type, 'tool_', '')
            || coalesce(' in ' || round(extract(epoch FROM done.created_at - began.created_at) * 1000) || ' ms', '')
-           || coalesce(': ' || done.detail, '')
+           || coalesce(': ' || done.detail, ''), done.type = 'tool_failed'
          FROM turn_events done LEFT JOIN turn_events began
            ON began.turn_id = done.turn_id AND began.call_id = done.call_id AND began.type = 'tool_start'
          WHERE done.created_at > $1 AND done.type LIKE 'tool\\_%' AND done.type <> 'tool_start'
        UNION ALL
-       SELECT created_at, 'turn', type || coalesce(': ' || nullif(coalesce(detail, summary), ''), '')
+       SELECT created_at, 'turn', type || coalesce(': ' || nullif(coalesce(detail, summary), ''), ''), type = 'failed'
          FROM turn_events
          WHERE created_at > $1 AND type NOT LIKE 'tool\\_%' AND type NOT LIKE 'agent\\_%' AND type <> 'final'`,
       [new Date(since)],
     ).catch((error) => [
-      { at: Date.now(), kind: 'log', text: `Messages and turns are missing. ${error.message}` },
+      {
+        at: Date.now(),
+        kind: 'log',
+        problem: true,
+        text: `Messages and turns are missing. ${error.message}`,
+      },
     ]);
     return [
       ...recorded(),
@@ -94,7 +108,7 @@ export function createLog(home) {
       : text;
   };
   const row = ({ at, kind, id, text, call, problem }) => {
-    const line = problem ? lines(text) : short(call ? describeCall(call) : text);
+    const line = problem ? lines(text ?? kind) : short(call ? describeCall(call) : text);
     return `${new Date(at).toTimeString().slice(0, 8)} ${problem ? '✗' : ' '} ${(id ?? kind).padEnd(8)} ${line}`;
   };
   const print = (entries) => {
@@ -111,11 +125,10 @@ export function createLog(home) {
     events,
     row,
     print,
-    noticed: (since) =>
-      recorded().filter(({ at, kind, problem }) => at > since && (problem || kind === 'request')),
-    call(id) {
+    call(id, json) {
       const entry = recorded().find((entry) => entry.id === id);
       if (!entry) throw new Error(`There is no model call ${id}. pnpm test-nod log lists them.`);
+      if (json) return console.log(JSON.stringify(entry.call));
       const { request, reply } = entry.call;
       const file = join(home, `${id}.json`);
       writeFileSync(file, JSON.stringify(entry.call, null, 2));

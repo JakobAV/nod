@@ -32,7 +32,7 @@ import {
 } from '../src/providers/decisions.ts';
 import { createMailCheck } from '../src/server/mail-check.ts';
 import { privateEmailResult } from '../src/server/integration-result.ts';
-import { withFailureLog } from '../src/ports/failure-log.ts';
+import { logFailure, testFailureLog, withFailureLog } from '../src/server/failure-log.ts';
 import type { DecisionQuestion } from '../src/ports/decisions.ts';
 import { createModelTraces } from '../src/server/traces.ts';
 import type { ModelTrace } from '../src/ports/traces.ts';
@@ -2535,6 +2535,23 @@ describe('account routes', () => {
     });
     assert.ok(reopened.statusCode >= 400);
     assert.equal(f.record().onboardingCompleted, true);
+  });
+
+  test('test copies retain the failure location without logging credentials or context', (t) => {
+    const logged = t.mock.method(console, 'error', () => {});
+    const key = 'synthetic-local-credential-1234';
+    const message = `Cannot start the fixture: ${key} (Bearer synthetic-token-56789)`;
+    const fail = () => logFailure('setup_failed', new Error(message), { value: 'private-context' });
+    fail();
+    assert.doesNotMatch(
+      JSON.stringify(logged.mock.calls[0]!.arguments),
+      /fixture|synthetic|private/,
+    );
+    withFailureLog(testFailureLog([key]), fail);
+    const written = JSON.stringify(logged.mock.calls.map((call) => call.arguments));
+    assert.match(written, /Cannot start the fixture/);
+    assert.match(written, /accounts.test.ts/);
+    assert.doesNotMatch(written, /synthetic|private-context/);
   });
 
   test('setup failures keep their reason without secrets and are logged', async (t) => {

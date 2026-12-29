@@ -13,14 +13,11 @@ const env = {
   HOME: process.env.NOD_DESKTOP_HOME || process.env.HOME,
   NOD_DESKTOP_DEV: 'true',
 };
-const say = (message) => console.log(`[desktop:dev] ${message}`);
-
 const script = (name) =>
-  new Promise((done) =>
-    spawn(process.execPath, [join(desktop, 'scripts', name)], { stdio: 'inherit' }).once(
-      'exit',
-      (code) => done(code === 0),
-    ),
+  new Promise((done, failed) =>
+    spawn(process.execPath, [join(desktop, 'scripts', name)], { stdio: 'inherit' })
+      .once('error', failed)
+      .once('exit', (code) => done(code === 0)),
   );
 const launch = (extra, stdio) => spawn(electron, ['.', ...extra], { cwd: desktop, env, stdio });
 const quit = () => launch(['--quit'], 'ignore');
@@ -28,13 +25,29 @@ const quit = () => launch(['--quit'], 'ignore');
 let restarting = false;
 let closing = false;
 let rebuild = false;
+let running = false;
 
-function start() {
-  launch(args, 'inherit').once('exit', async (code) => {
+async function start() {
+  while (rebuild) {
+    process.send?.('building');
+    rebuild = false;
+    if (!(await script('build-ui.mjs'))) {
+      if (rebuild) continue;
+      process.send?.('build-failed');
+      console.error('The desktop UI build failed. Edit the file to try again.');
+      restarting = false;
+      rebuild = true;
+      return;
+    }
+  }
+  if (closing) process.exit(0);
+  process.send?.('starting');
+  restarting = false;
+  running = true;
+  launch(args, 'inherit').once('exit', (code) => {
+    running = false;
     if (!restarting || closing) process.exit(code ?? 0);
-    if (rebuild) await script('build-ui.mjs');
-    restarting = rebuild = false;
-    start();
+    void start();
   });
 }
 
@@ -46,8 +59,10 @@ function onChange(directory, rebuilds = false) {
     timer = setTimeout(() => {
       rebuild ||= rebuilds;
       if (restarting || closing) return;
-      say(`${join(directory, file)} changed. Restarting the app.`);
+      console.log(`[desktop:dev] ${join(directory, file)} changed. Restarting the app.`);
       restarting = true;
+      if (!running) return void start();
+      process.send?.('stopping');
       quit();
     }, 200);
   });
@@ -63,7 +78,7 @@ for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
     if (closing) return;
     closing = true;
+    if (!running) process.exit(0);
     quit();
   });
-if (closing) process.exit(0);
-start();
+await start();

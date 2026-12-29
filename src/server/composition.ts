@@ -132,7 +132,7 @@ import { createIntegrationIdentityCheckpoint } from './integration-identity.ts';
 import { createFeedbackActivity, parseFeedbackActivity } from '../shared/feedback-activity.ts';
 import { createFeedbackLog } from './feedback-log.ts';
 import { createFeedbackRedactor } from './feedback-redaction.ts';
-import { withFailureLog, type FailureLogSink } from './failure-log.ts';
+import { testFailureLog, withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { createPublicLinkPreviewProvider } from '../providers/public-web/link-preview.ts';
 import { createGoogleFlights } from '../providers/google-flights.ts';
 import type { FlightSearch } from '../ports/flights.ts';
@@ -959,17 +959,25 @@ export async function createApplication(
     starting?: (step: string) => void;
   } = {},
 ) {
+  const secrets = environmentSecrets(process.env);
+  const testLog =
+    desktopMode && developmentMode && process.env.NOD_TEST_COPY === 'true'
+      ? testFailureLog(secrets)
+      : undefined;
   const diagnostics: {
     log?: Awaited<ReturnType<typeof createFeedbackLog>>;
     failures?: Awaited<ReturnType<typeof createFeedbackLog>>;
     failure: FailureLogSink;
   } = {
-    failure: (event, error, context) =>
-      diagnostics.failures?.record('failure', { event, error, context }, context),
+    failure: (event, error, context) => {
+      const saved = diagnostics.failures?.record('failure', { event, error, context }, context);
+      testLog?.(event, error, context);
+      return saved;
+    },
   };
   try {
     return await withFailureLog(diagnostics.failure, () =>
-      initializeApplication(adapters, options, diagnostics),
+      initializeApplication(adapters, options, diagnostics, secrets),
     );
   } catch (error) {
     await diagnostics.log?.close().catch(() => {});
@@ -999,6 +1007,7 @@ async function initializeApplication(
     failures?: Awaited<ReturnType<typeof createFeedbackLog>>;
     failure: FailureLogSink;
   },
+  secrets: string[],
 ) {
   let traceKeyFailure: unknown;
   if (adapters.traces) {
@@ -1088,7 +1097,6 @@ async function initializeApplication(
     }
   }
   await sweepArtifacts();
-  const secrets = environmentSecrets(process.env);
   const redactIntegrationFailure = createErrorRedactor(secrets);
   const safeIntegrationFailure = (error: unknown, limit = 600) => {
     const status =
