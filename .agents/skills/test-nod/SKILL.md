@@ -10,7 +10,7 @@ Run `pnpm test-nod start`. The app reloads as you edit. Use synthetic data only.
 A plain start is enough for most changes. Add an option only when the change needs it:
 
 - `--full` adds Nod's real browser and workspace. It needs a Mac and about 35 seconds. The first one in each release also downloads 1.6 GB.
-- `--model openai` uses a real model with the key in the owner's shell. It costs them money, so use it only when they ask for a real model.
+- `--model openai` uses a real model with the key in `.env` or the owner's shell. It costs them money, so use it only when they ask for a real model.
 
 - `pnpm test-nod snapshot -i` shows UI controls. `say "hello"` sends through the API.
 - `pnpm test-nod log` shows the timeline. `check` saves screenshots and reports errors.

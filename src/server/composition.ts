@@ -175,7 +175,11 @@ import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
 import { channelReplyBot, createChannels } from './channels.ts';
 import { createPhoneOffer } from './phone-offer.ts';
 import { createSleepNotice } from './sleep-notice.ts';
-import { createChannelSettings, managedChannelEnvironment } from './channel-settings.ts';
+import {
+  createChannelSettings,
+  managedChannelEnvironment,
+  withoutChannels,
+} from './channel-settings.ts';
 import { createChannelMedia } from './channel-media.ts';
 import { createChannelSessionStore } from './channel-session.ts';
 import {
@@ -569,6 +573,7 @@ export function createDefaultAdapters(
   env: Record<string, string | undefined> = process.env,
   computer?: { ready(signal?: AbortSignal): Promise<void>; available(): boolean },
 ): ApplicationAdapters {
+  if (testCopy) env = withoutChannels(env);
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];

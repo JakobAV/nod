@@ -1,6 +1,6 @@
 ---
 title: Test Nod
-description: Run a hidden copy of Nod from your checkout, see everything it does, and delete it. Add its real browser and workspace, or a real model, when you need them.
+description: Run a hidden copy of Nod from your checkout, see everything it does, and delete it. It can also run Nod's real browser and workspace, or use a real model.
 sidebar:
   order: 1
 ---
@@ -45,7 +45,7 @@ The first full start for each release downloads the released runtime pack (1.6 G
 
 ### Use a real model
 
-`--model` connects a model as Settings does. It reads the key from your shell, from the variable for that provider, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
+`--model` connects a model as Settings does. It reads the key for that provider, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, from your shell or from `.env`. Your shell comes first.
 
 | Option                              | Model                                                   |
 | ----------------------------------- | ------------------------------------------------------- |
@@ -123,7 +123,8 @@ The turn waits and the count stays at zero. Select **Confirm** in the app and re
 ## What keeps it separate
 
 - **Your Nod isn't touched.** Each checkout has its own test Nod, with its own profile, database, home and downloads folder.
-- **No real keys by default.** It never reads a `.env` file. From your shell it takes only the key for the provider you name with `--model`. Never connect a real account.
+- **It uses your `.env`.** The copy takes the model keys and other settings from the `.env` file in your checkout, as `pnpm run dev` does. Three things stay its own: where it keeps data, its database, and its channels. It ignores Telegram and WhatsApp settings, so it can't answer your real messages. Never connect a real account.
+- **You choose the model.** With or without a key in `.env`, `start` uses the scripted model unless you add `--model`.
 - **It stays out of your way.** On a Mac the window is invisible, never takes focus and isn't in the Dock. The test copy suppresses native dialogs and notifications. It logs external links. Add `--show` to `start` to see the window.
 - **It cleans up.** `stop` removes every process and file except the screenshots, also after a crash.
 

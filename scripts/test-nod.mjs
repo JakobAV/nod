@@ -16,8 +16,11 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs, parseEnv } from 'node:util';
+import { environmentSecrets } from '../src/shared/environment-secrets.mjs';
+import { defaultEffort, defaultModel } from '../src/shared/model-defaults.ts';
 import { modelProviderInfo } from '../src/shared/models.ts';
+import { createTextRedactor } from '../src/server/redaction.ts';
 import { redactSecretText } from '../src/shared/secret-text.ts';
 import { appWindowPath } from '../desktop/main/app-links.mjs';
 import { ensureRuntimeAssets } from '../desktop/runtime/assets.mjs';
@@ -53,6 +56,7 @@ function read(path) {
   }
 }
 const state = () => JSON.parse(read(files.state) || '{}');
+const dotenv = () => parseEnv(read(join(root, '.env')));
 function save(path, value) {
   const next = `${path}.${process.pid}`;
   writeFileSync(next, value);
@@ -146,8 +150,8 @@ function realModel({ model, onboarding }) {
     throw new Error(
       `Nod takes no API key for ${provider}. Try openai, anthropic or the address of a local server.`,
     );
-  const key = process.env[env]?.trim();
-  if (!key) throw new Error(`Set ${env} in your shell to use a real model.`);
+  const key = (process.env[env] || dotenv()[env])?.trim();
+  if (!key) throw new Error(`Set ${env} in .env or your shell to use a real model.`);
   return { provider, id: id.join('/'), key, connect: ['/api/models/keys', { provider, key }] };
 }
 
@@ -219,7 +223,7 @@ const help = `A test Nod is a hidden copy of Nod from this checkout, with its ow
 pnpm test-nod …
   start                   start one, or add:
     --full                with Nod's real private computer, browser and workspace
-    --model openai        a real model, with OPENAI_API_KEY from your shell. It also takes another
+    --model openai        a real model, with OPENAI_API_KEY from .env or your shell. It also takes another
                           provider, one of its models (openai/<model>) or a local server's address
     --show                show the window
     --onboarding          stop at setup
@@ -375,8 +379,9 @@ const passWelcome = async () => {
   await window.nodDesktop.saveSettings({ welcome: { usageData: false, continued: true } });
 };
 
-const finishSetup = async ({ provider, id: modelId, connect }) => {
-  const call = async (method, path, body) => {
+const callApi = async (steps) => {
+  let result;
+  for (const [method, path, body] of steps) {
     const response = await fetch(path, {
       method,
       headers: { 'content-type': 'application/json' },
@@ -384,24 +389,34 @@ const finishSetup = async ({ provider, id: modelId, connect }) => {
     });
     if (!response.ok)
       throw new Error(`${path} answered ${response.status}: ${await response.text()}`);
-    return response.json();
-  };
-  const { connections } = await call('POST', ...connect);
-  if (modelId) {
-    const connection = connections.find((entry) => entry.provider === provider);
-    const model = connection.models.find((entry) => entry.id === modelId);
-    if (!model)
-      throw new Error(
-        `${provider} has no model ${modelId}. It has ${connection.models.map(({ id }) => id).join(', ')}.`,
-      );
-    await call('PUT', '/api/models/selection', {
-      connectionId: connection.id,
-      modelId,
-      effort: model.efforts.includes('medium') ? 'medium' : model.efforts[0],
-    });
+    result = await response.json();
   }
-  await call('PUT', '/api/trust/limit', { monthlyUsd: 5 });
-  await call('PATCH', '/api/account', { onboardingCompleted: true });
+  return result;
+};
+
+async function finishSetup(window, { provider, id, connect }) {
+  const { connections } = await window.run(callApi, [['POST', ...connect]]);
+  const connection = connections.find((entry) => entry.provider === provider && !entry.managed);
+  const model = id
+    ? connection.models.find((entry) => entry.id === id)
+    : defaultModel(provider, connection.models, connection.method);
+  if (!model)
+    throw new Error(
+      `${provider} has no model ${id || 'to start with'}. It has ${connection.models.map((entry) => entry.id).join(', ')}.`,
+    );
+  await window.run(callApi, [
+    [
+      'PUT',
+      '/api/models/selection',
+      { connectionId: connection.id, modelId: model.id, effort: defaultEffort(model) },
+    ],
+    ['PUT', '/api/trust/limit', { monthlyUsd: 5 }],
+    ['PATCH', '/api/account', { onboardingCompleted: true }],
+  ]);
+  await window.run(openChat);
+}
+
+const openChat = () => {
   window.leaving = true;
   location.href = '/';
 };
@@ -481,7 +496,8 @@ async function serve(options) {
     );
   const { show, onboarding, full, ...wanted } = chosen(options);
   const real = realModel(wanted);
-  const clean = (text) => redactSecretText(real?.key ? text.replaceAll(real.key, '[key]') : text);
+  const redact = createTextRedactor([...environmentSecrets(dotenv()), real?.key].filter(Boolean));
+  const clean = (text) => redactSecretText(redact(text));
   const assets = full && (await runtimePack((step) => update({ step })));
   const port = await freePort();
   const model = await startScriptedModel((call) => {
@@ -563,8 +579,8 @@ async function serve(options) {
         if (setup && !started) await window.run(passWelcome);
         if (setup) continue;
         if (!started && !onboarding)
-          await window.run(
-            finishSetup,
+          await finishSetup(
+            window,
             real ?? {
               provider: 'compatible',
               id: modelId,
