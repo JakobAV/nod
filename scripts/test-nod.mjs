@@ -11,7 +11,7 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs';
-import { mkdir, rm, utimes } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -53,14 +53,14 @@ function read(path) {
     throw error;
   }
 }
-const state = () => JSON.parse(read(files.state) || '{}');
+const state = (path = files.state) => JSON.parse(read(path) || '{}');
 function save(path, value) {
   const next = `${path}.${process.pid}`;
   writeFileSync(next, value);
   renameSync(next, path);
 }
 
-function commands() {
+function processes() {
   const { stdout, error, status } = spawnSync('ps', ['-axww', '-o', 'pid=,command='], {
     encoding: 'utf8',
     maxBuffer: 8 * 1024 * 1024,
@@ -71,13 +71,9 @@ function commands() {
     .split('\n')
     .map((line) => /^\s*(\d+) (.*)$/.exec(line))
     .filter((match) => match && Number(match[1]) !== process.pid)
-    .map(([, pid, command]) => ({ pid: Number(pid), command }));
+    .filter(([, , command]) => owned.test(command) && !/^\S*sh /.test(command))
+    .map(([, pid]) => Number(pid));
 }
-
-const processes = () =>
-  commands()
-    .filter(({ command }) => owned.test(command) && !/^\S*sh /.test(command))
-    .map(({ pid }) => pid);
 
 const signal = (pids, kind) => {
   for (const pid of pids)
@@ -432,7 +428,7 @@ function electronOutsideDock() {
   return copy;
 }
 
-async function runtimePack(report) {
+async function runtimePack(update) {
   const cacheRoot = join(homedir(), '.cache', 'nod', 'runtime');
   const platform = `${process.platform}-${process.arch}`;
   const saved = join(cacheRoot, `${platform}.json`);
@@ -449,24 +445,20 @@ async function runtimePack(report) {
   }
   const release = JSON.parse(read(saved));
   const size = (release.archive.bytes / 1e9).toFixed(1);
-  const now = new Date();
-  await utimes(join(cacheRoot, release.id), now, now).catch((error) => {
-    if (error.code !== 'ENOENT') throw error;
-  });
+  update({ runtime: join(cacheRoot, release.id) });
   const current = await ensureRuntimeAssets({
     release,
     cacheRoot,
     resourcesPath: root,
     onStatus: ({ progress }) =>
       progress &&
-      report(
-        `Downloading Nod's private computer (${size} GB, once per release): ${Math.floor(progress * 10) * 10}%`,
-      ),
+      update({
+        step: `Downloading Nod's private computer (${size} GB, once per release): ${Math.floor(progress * 10) * 10}%`,
+      }),
   });
-  const active = commands();
-  const keep = readdirSync(cacheRoot)
-    .map((entry) => join(cacheRoot, entry))
-    .filter((path) => active.some(({ command }) => command.includes(path)));
+  const keep = readdirSync('/tmp')
+    .filter((entry) => /^test-nod-[a-f0-9]{10}$/.test(entry))
+    .map((entry) => state(join('/tmp', entry, 'run', 'state.json')).runtime);
   await removeUnusedRuntimes({ current, keep, cacheRoot });
   return current;
 }
@@ -497,7 +489,7 @@ async function serve(options) {
   const { show, onboarding, full, ...wanted } = chosen(options);
   const real = realModel(wanted);
   const clean = (text) => redactSecretText(real?.key ? text.replaceAll(real.key, '[key]') : text);
-  const assets = full && (await runtimePack((step) => update({ step })));
+  const assets = full && (await runtimePack(update));
   const port = await freePort();
   const model = await startScriptedModel((call) => {
     record('model', undefined, false, { id: `m${++calls}`, call });
