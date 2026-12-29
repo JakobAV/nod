@@ -11,7 +11,7 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, rm, utimes } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -449,6 +449,10 @@ async function runtimePack(report) {
   }
   const release = JSON.parse(read(saved));
   const size = (release.archive.bytes / 1e9).toFixed(1);
+  const now = new Date();
+  await utimes(join(cacheRoot, release.id), now, now).catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
   const current = await ensureRuntimeAssets({
     release,
     cacheRoot,
