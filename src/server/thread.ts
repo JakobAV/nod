@@ -479,7 +479,11 @@ function httpError(message: string, statusCode = 409) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-const turnStopped = () => httpError('This turn is no longer active.');
+class TurnStopped extends Error {
+  statusCode = 409;
+}
+
+const turnStopped = () => new TurnStopped('This turn is no longer active.');
 const messageIdInUse = () =>
   httpError('This message ID is already in use. Send this as a new message.');
 const sameQuestionAnswer = (
@@ -2785,7 +2789,8 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       ? dependencies.activityLine
       : undefined;
   const intentFailed = (error: unknown) => {
-    if (!signal.aborted) logFailure('activity_line_failed', error, { threadId, turnId });
+    if (!signal.aborted && !(error instanceof TurnStopped))
+      logFailure('activity_line_failed', error, { threadId, turnId });
   };
   if (
     intentLine &&
