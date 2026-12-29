@@ -6,7 +6,6 @@ import {
   constants,
   existsSync,
   openSync,
-  readdirSync,
   readFileSync,
   renameSync,
   writeFileSync,
@@ -21,7 +20,7 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { modelProviderInfo } from '../src/shared/models.ts';
 import { redactSecretText } from '../src/shared/secret-text.ts';
 import { appWindowPath } from '../desktop/main/app-links.mjs';
-import { ensureRuntimeAssets, removeUnusedRuntimes } from '../desktop/runtime/assets.mjs';
+import { ensureRuntimeAssets } from '../desktop/runtime/assets.mjs';
 import { modelId, startScriptedModel } from './scripted-model.mjs';
 import { createLog } from './test-nod-log.mjs';
 
@@ -53,7 +52,7 @@ function read(path) {
     throw error;
   }
 }
-const state = (path = files.state) => JSON.parse(read(path) || '{}');
+const state = () => JSON.parse(read(files.state) || '{}');
 function save(path, value) {
   const next = `${path}.${process.pid}`;
   writeFileSync(next, value);
@@ -428,7 +427,7 @@ function electronOutsideDock() {
   return copy;
 }
 
-async function runtimePack(update) {
+async function runtimePack(report) {
   const cacheRoot = join(homedir(), '.cache', 'nod', 'runtime');
   const platform = `${process.platform}-${process.arch}`;
   const saved = join(cacheRoot, `${platform}.json`);
@@ -445,22 +444,16 @@ async function runtimePack(update) {
   }
   const release = JSON.parse(read(saved));
   const size = (release.archive.bytes / 1e9).toFixed(1);
-  update({ runtime: join(cacheRoot, release.id) });
-  const current = await ensureRuntimeAssets({
+  return ensureRuntimeAssets({
     release,
     cacheRoot,
     resourcesPath: root,
     onStatus: ({ progress }) =>
       progress &&
-      update({
-        step: `Downloading Nod's private computer (${size} GB, once per release): ${Math.floor(progress * 10) * 10}%`,
-      }),
+      report(
+        `Downloading Nod's private computer (${size} GB, once per release): ${Math.floor(progress * 10) * 10}%`,
+      ),
   });
-  const keep = readdirSync('/tmp')
-    .filter((entry) => /^test-nod-[a-f0-9]{10}$/.test(entry))
-    .map((entry) => state(join('/tmp', entry, 'run', 'state.json')).runtime);
-  await removeUnusedRuntimes({ current, keep, cacheRoot });
-  return current;
 }
 
 const computerReady = async () => {
@@ -489,7 +482,7 @@ async function serve(options) {
   const { show, onboarding, full, ...wanted } = chosen(options);
   const real = realModel(wanted);
   const clean = (text) => redactSecretText(real?.key ? text.replaceAll(real.key, '[key]') : text);
-  const assets = full && (await runtimePack(update));
+  const assets = full && (await runtimePack((step) => update({ step })));
   const port = await freePort();
   const model = await startScriptedModel((call) => {
     record('model', undefined, false, { id: `m${++calls}`, call });

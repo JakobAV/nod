@@ -41,7 +41,7 @@ A plain `start` suits most changes. Add an option when your change needs more, o
 
 `--full` starts Nod's [private computer](/how-it-works/sandbox-and-browser/): a virtual machine with the workspace and browser containers. It runs only on a Mac.
 
-The first full start for each release downloads the released runtime pack (1.6 GB) to `~/.cache/nod/runtime` and verifies it. All your checkouts share it. The app and server come from your checkout, but the container images come from the latest release. To test a change to an image, [build the app](/deploy/desktop-app/#build-the-app).
+The first full start for each release downloads the released runtime pack (1.6 GB) to `~/.cache/nod/runtime` and verifies it. All your checkouts share it. Packs from older releases stay there, so delete that folder when you need the space and no full test Nod is running. The app and server come from your checkout, but the container images come from the latest release. To test a change to an image, [build the app](/deploy/desktop-app/#build-the-app).
 
 ### Use a real model
 
