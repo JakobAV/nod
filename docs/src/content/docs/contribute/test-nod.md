@@ -124,7 +124,7 @@ The turn waits and the count stays at zero. Select **Confirm** in the app and re
 
 - **Your Nod isn't touched.** Each checkout has its own test Nod, with its own profile, database, home and downloads folder.
 - **It uses your `.env`.** The copy takes the model keys and other settings from the `.env` file in your checkout, as `pnpm run dev` does. Three things stay its own: where it keeps data, its database, and its channels. It ignores Telegram and WhatsApp settings, so it can't answer your real messages. Never connect a real account.
-- **You choose the model.** With or without a key in `.env`, `start` uses the scripted model unless you add `--model`.
+- **You choose the model.** With or without a key in `.env`, `start` uses the scripted model unless you add `--model`. With a key in `.env`, Nod can still make a small request to that provider while it starts.
 - **It stays out of your way.** On a Mac the window is invisible, never takes focus and isn't in the Dock. The test copy suppresses native dialogs and notifications. It logs external links. Add `--show` to `start` to see the window.
 - **It cleans up.** `stop` removes every process and file except the screenshots, also after a crash.
 
