@@ -226,7 +226,11 @@ async function openWindow(target, record) {
   });
   socket.addEventListener('message', ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data);
-    if (!id) return heard.get(method)?.(params);
+    if (!id) {
+      const handle = heard.get(method);
+      if (typeof handle === 'function') handle(params);
+      return;
+    }
     const call = pending.get(id);
     pending.delete(id);
     return error ? call.failed(new Error(error.message)) : call.done(result);
