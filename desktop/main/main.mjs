@@ -87,6 +87,7 @@ import {
   refreshLoginItem,
   setOpenAtLogin,
 } from './login-item.mjs';
+import { stayUnseen } from './unseen.mjs';
 import { createStartupFeedbackClient } from './feedback-client.mjs';
 import { createSystemAwake } from './system-awake.mjs';
 
@@ -139,6 +140,9 @@ const testInstall =
   app.isPackaged &&
   JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8')).nodBuild?.testProfile ===
     true;
+const development = !app.isPackaged && process.env.NOD_DESKTOP_DEV === 'true';
+const unseen = !app.isPackaged && process.env.NOD_DESKTOP_UNSEEN === 'true';
+if (unseen) stayUnseen();
 const appName = testInstall ? 'nod Setup Test' : 'Nod';
 app.setName(process.platform === 'darwin' && app.isPackaged && !testInstall ? 'nod' : appName);
 if (process.platform === 'win32') app.setAppUserModelId(process.execPath);
@@ -150,6 +154,20 @@ app.setPath(
   'userData',
   developmentDataRoot || join(app.getPath('appData'), testInstall ? 'nod Setup Test' : 'nod'),
 );
+if (development && developmentDataRoot) {
+  const downloads = join(developmentDataRoot, 'downloads');
+  app.setPath('downloads', downloads);
+  app.on('session-created', (session) =>
+    session.on('will-download', (_event, item) => {
+      if (!item.getSavePath()) item.setSavePath(join(downloads, item.getFilename()));
+      item.once('done', (_done, state) =>
+        console[state === 'completed' ? 'log' : 'error'](
+          `Download ${state}: ${new URL(item.getURL()).pathname} to ${item.getSavePath()}`,
+        ),
+      );
+    }),
+  );
+}
 const profileRoot = join(app.getPath('userData'), 'profiles', 'local');
 const agentDesktop = app.isPackaged
   ? process.platform === 'darwin'
@@ -3695,7 +3713,7 @@ async function startEngine({ database, signal }) {
     BROWSER_CONTAINER: containers.browser,
     WORKSPACE_CONTAINER: containers.workspace,
     ...providerEnvironment,
-    NODE_ENV: 'production',
+    NODE_ENV: development ? 'development' : 'production',
     PORT: String(port),
     NOD_DESKTOP: 'true',
     NOD_HOST: '127.0.0.1',
@@ -3758,7 +3776,10 @@ async function startEngine({ database, signal }) {
     )
       stayAwake(message.working);
   });
-  child.stdout?.resume();
+  if (development) {
+    child.stdout?.pipe(process.stdout);
+    child.stderr?.pipe(process.stderr);
+  } else child.stdout?.resume();
   let diagnostics = '';
   let failure = '';
   child.stderr?.on('data', (chunk) => {
@@ -3794,6 +3815,7 @@ async function startEngine({ database, signal }) {
         `Nod’s background service stopped${engineReady ? '' : ' before it was ready'}${Number.isInteger(code) ? ` (code ${windowsStatus ?? code})` : ''}. Try again to restart it.`;
     stopNotifications?.({ clear: closingEngine || quitting });
     stopNotifications = undefined;
+    if (development && !closingEngine) console.error(`The server crashed with code ${code}.`);
     if (!closingEngine)
       void writeDiagnostic(
         `Engine exited with code ${code}. ${diagnosticFields({ phase: enginePreferencesReady ? 'engine-running' : 'engine-spawn', ms: Date.now() - started })}`,
@@ -4357,7 +4379,7 @@ else {
       configureAppSession();
       const image = nativeImage.createFromPath(join(desktopRoot, 'main', 'trayTemplate.png'));
       image.setTemplateImage(true);
-      tray = new Tray(image);
+      tray = new Tray(unseen ? nativeImage.createEmpty() : image);
       if (process.platform !== 'darwin') tray.on('click', showEngine);
       Menu.setApplicationMenu(
         Menu.buildFromTemplate([

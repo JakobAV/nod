@@ -10448,6 +10448,41 @@ test('the startup feedback factory ignores unrelated engine configuration and do
   });
 });
 
+test('the desktop engine never loads model keys from a dotenv file', async (t) => {
+  const { writeFile } = await import('node:fs/promises');
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const root = await mkdtemp(join(tmpdir(), 'nod-desktop-dotenv-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, '.env'), 'OPENAI_API_KEY=synthetic-model-key-canary\n');
+  const source = new URL('../src/server/config.ts', import.meta.url).href;
+  const script = join(root, 'check.mjs');
+  await writeFile(
+    script,
+    `await import(${JSON.stringify(source)}); process.stdout.write(String(Object.hasOwn(process.env,'OPENAI_API_KEY')));`,
+  );
+  const keyLoaded = async (environment: Record<string, string>) =>
+    (
+      await promisify(execFile)(process.execPath, [script], {
+        cwd: root,
+        env: { PATH: process.env.PATH, ...environment },
+      })
+    ).stdout;
+  assert.equal(await keyLoaded({}), 'true');
+  assert.equal(
+    await keyLoaded({
+      NOD_DESKTOP: 'true',
+      NOD_HOST: '127.0.0.1',
+      PORT: '4310',
+      NOD_PUBLIC_URL: 'http://127.0.0.1:4310',
+      NOD_DATA_ROOT: root,
+      NOD_DESKTOP_OWNER_ID: '00000000-0000-4000-8000-000000000001',
+      NOD_DESKTOP_AUTH_TOKEN: 'synthetic'.repeat(5),
+    }),
+    'false',
+  );
+});
+
 test(
   'startup report save failures restore disk state before a recovered restart',
   { skip: process.platform === 'win32' },

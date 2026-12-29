@@ -1,9 +1,19 @@
 import { managedAddress, managedAddressError } from '../shared/managed-callback.ts';
 import { pool } from './db.ts';
-import { authToken, dataRoot, desktopMode, host, port, publicOrigin, webRoot } from './config.ts';
+import {
+  authToken,
+  dataRoot,
+  desktopMode,
+  developmentMode,
+  host,
+  port,
+  publicOrigin,
+  webRoot,
+} from './config.ts';
 import { accessKey } from './access.ts';
 import { createApplication, createDefaultAdapters } from './composition.ts';
 import { createComputerReadiness } from './computer-readiness.ts';
+import { logFailuresInFull } from './failure-log.ts';
 
 let stopping = false;
 let closeApplication: (() => Promise<void>) | undefined;
@@ -57,18 +67,19 @@ const starting = (step: string) => {
 };
 starting('loaded');
 if (!managedAddress(new URL(publicOrigin))) console.warn(managedAddressError);
+if (developmentMode) logFailuresInFull();
 const { app } = await createApplication(createDefaultAdapters(process.env, computer), {
   starting,
   modelRefresh: true,
 });
 closeApplication = () => app.close();
-if (!desktopMode && process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV !== 'production') {
   const { createServer } = await import('vite');
   const vite = await createServer({
     server: {
       middlewareMode: true,
       ws: { server: app.server },
-      watch: { ignored: ['**/.local/**', '**/.env*'] },
+      watch: { ignored: ['**/.local/**', '**/.env*', '**/dist/**'] },
       fs: {
         deny: [
           '.env',

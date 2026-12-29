@@ -15,7 +15,11 @@ const autostartPath = () =>
     'io.n8n.Nod.desktop',
   );
 
+const choiceInMemory = !app.isPackaged && process.env.NOD_DESKTOP_DEV === 'true';
+let openAtLogin = false;
+
 export function opensAtLogin() {
+  if (choiceInMemory) return openAtLogin;
   if (process.platform !== 'linux') {
     const login = app.getLoginItemSettings();
     return process.platform === 'win32' ? login.executableWillLaunchAtLogin : login.openAtLogin;
@@ -30,6 +34,10 @@ export function opensAtLogin() {
 }
 
 export function setOpenAtLogin(open) {
+  if (choiceInMemory) {
+    openAtLogin = open;
+    return;
+  }
   if (process.platform === 'win32')
     return app.setLoginItemSettings({ openAtLogin: open, args: [backgroundSwitch] });
   if (process.platform !== 'linux') return app.setLoginItemSettings({ openAtLogin: open });
