@@ -10722,6 +10722,120 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     assert.equal(result.exitCode, 0, result.stdout + result.stderr);
   });
 
+  test('chat keeps a chosen message in place and unread replies unread while it fills in', async () => {
+    const result = await runProcess(process.execPath, componentProcess, {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', {
+        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+      });
+      Object.assign(globalThis, {
+        window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
+        getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+        requestAnimationFrame: callback => { queueMicrotask(() => callback(0)); return 0; },
+        cancelAnimationFrame: () => {},
+      });
+      for (const name of ['Node', 'NodeFilter', 'Element', 'HTMLElement', 'HTMLInputElement',
+        'HTMLButtonElement', 'MutationObserver', 'Event', 'KeyboardEvent', 'CustomEvent', 'DOMParser'])
+        globalThis[name] = dom.window[name];
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      document.hasFocus = () => true;
+      HTMLElement.prototype.scrollTo = () => {};
+      let top = 0;
+      const rows = () => Array.from(document.querySelectorAll('.conversation-scroll [data-message-id]'));
+      const height = () => rows().length * 100;
+      const limit = value => Math.max(0, Math.min(value, height() - 100));
+      const box = y => ({ x: 0, y, left: 0, top: y, right: 100, bottom: y + 100, width: 100, height: 100 });
+      const isScroll = element => element.classList.contains('conversation-scroll');
+      Object.defineProperties(HTMLElement.prototype, {
+        clientHeight: { configurable: true, get() { return isScroll(this) ? 100 : 0; } },
+        scrollHeight: { configurable: true, get() { return isScroll(this) ? height() : 0; } },
+        scrollTop: {
+          configurable: true,
+          get() { return isScroll(this) ? (top = limit(top)) : 0; },
+          set(value) { if (isScroll(this)) top = limit(value); },
+        },
+      });
+      const rowOf = element => element.classList.contains('unread-divider')
+        ? rows().indexOf(element.nextElementSibling)
+        : rows().indexOf(element.closest('[data-message-id]'));
+      HTMLElement.prototype.scrollIntoView = function () {
+        const row = rowOf(this);
+        top = limit(row < 0 ? height() : row * 100);
+      };
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        const row = rowOf(this);
+        return box(row < 0 ? 0 : row * 100 - top);
+      };
+      HTMLElement.prototype.getClientRects = function () { return [this.getBoundingClientRect()]; };
+      dom.window.Range.prototype.getBoundingClientRect = () => box(0);
+      dom.window.Range.prototype.getClientRects = () => [box(0)];
+      const message = index => ({
+        id: '00000000-0000-4000-8000-' + String(700 + index).padStart(12, '0'),
+        role: 'assistant', text: 'Synthetic fill ' + index, attachments: [],
+        turnId: 'synthetic-fill-turn-' + index,
+        createdAt: new Date(Date.parse('2026-10-26T12:00:00Z') + index * 60_000).toISOString(),
+      });
+      const target = message(10);
+      globalThis.fetch = async path => {
+        if (path === '/api/apps') return Response.json([]);
+        if (path === '/api/trust') return Response.json({});
+        if (path === '/api/speech') return Response.json({ transcription: true });
+        throw new Error('Unexpected request: ' + path);
+      };
+      const { createElement } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { flushSync } = await import('react-dom');
+      const { Chat } = await import('./src/web/pages/chat/index.tsx');
+      const settle = () => new Promise(resolve => setTimeout(resolve, 150));
+      const open = (count, options) => {
+        const root = createRoot(document.getElementById('root'));
+        top = 0;
+        flushSync(() => root.render(createElement(Chat, {
+          ownerId: 'synthetic-owner', streams: {}, refresh: async () => {}, visible: true,
+          ...options,
+          state: {
+            threadId: '00000000-0000-4000-8000-000000000690', turns: [], activity: [], tasks: [],
+            verificationRequests: [], configuration: { llmReady: true },
+            messages: Array.from({ length: count }, (_, index) => message(index)),
+            hasEarlierMessages: false, hiddenMessageCount: 0, hiddenMessageIds: [],
+          },
+        })));
+        return root;
+      };
+      try {
+        const counts = [];
+        const observer = new MutationObserver(() => counts.push(rows().length));
+        observer.observe(document.getElementById('root'), { childList: true, subtree: true });
+        let root = open(90, { initialFocusMessageId: target.id });
+        await settle();
+        observer.disconnect();
+        assert.deepEqual(counts, [...counts].sort((a, b) => a - b), 'Expected no shown message to disappear');
+        assert.equal(rows().length, 90);
+        assert.equal(top, 1000, 'Expected the chat to stay on the chosen message');
+        root.unmount();
+
+        let read = 0;
+        root = open(12, {
+          readCursor: { createdAt: message(3).createdAt, messageIds: [message(3).id] },
+          onReadLatest: () => read++,
+        });
+        await settle();
+        assert.equal(document.querySelector('.unread-divider')?.nextElementSibling?.dataset.messageId, message(4).id);
+        assert.equal(top, 400, 'Expected the chat to open on the first unread message');
+        assert.equal(read, 0, 'Expected unread messages below the fold to stay unread');
+        root.unmount();
+      } finally {
+        dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stdout + result.stderr);
+  });
+
   test('chat does not restore cleared messages from a pending unread lookup after refocus', async () => {
     const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,
@@ -11132,7 +11246,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
       const { default: Workspace } = await import('./src/web/workspace.tsx');
-      await import('./src/web/pages/bot-chat.tsx');
+      await import('./src/web/pages/chat/index.tsx');
       const root = createRoot(document.getElementById('root'));
       const settled = [];
       const open = (route, threadId = 'thread', owner = 'owner') => act(async () => {

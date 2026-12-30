@@ -306,6 +306,7 @@ export async function initializeDatabase() {
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS sleep_notice_seen boolean NOT NULL DEFAULT false;
     CREATE INDEX IF NOT EXISTS messages_owner_time ON messages(owner_id,created_at);
     CREATE INDEX IF NOT EXISTS messages_thread_time ON messages(thread_id,created_at);
+    CREATE INDEX IF NOT EXISTS messages_chat_time ON messages(thread_id,COALESCE(bot_id,thread_id),created_at,id);
     CREATE INDEX IF NOT EXISTS messages_thread_visible_owner ON messages(owner_id,thread_id) WHERE hidden_at IS NULL;
     CREATE INDEX IF NOT EXISTS messages_thread_visible_time ON messages(owner_id,thread_id,created_at,id) WHERE hidden_at IS NULL;
     CREATE INDEX IF NOT EXISTS messages_thread_visible_ms ON messages(owner_id,thread_id,date_trunc('milliseconds',created_at AT TIME ZONE 'UTC') DESC,id DESC) WHERE hidden_at IS NULL;

@@ -54,7 +54,7 @@ import {
   stopThread,
   submitUserMessage,
 } from './thread.ts';
-import { laterSupersedingTurnSql, reactionReplySql } from './turn-chain.ts';
+import { inChatSql, laterSupersedingTurnSql, reactionReplySql } from './turn-chain.ts';
 import { VaultError } from './vault.ts';
 import { loopbackHost } from '../shared/loopback.ts';
 import { isMessageReaction } from '../shared/emoji.ts';
@@ -140,8 +140,8 @@ const messageFields = `m.id,m.mentions,m.speaker_bot_id AS "speakerBotId",(SELEC
        k.source_message_id)
      WHERE k.owner_id=m.owner_id AND k.message_id=target.id LIMIT 1) END,
    json_build_object('id',target.id,'role',target.role,'text',COALESCE(m.reply_quote,''),'isQuote',m.reply_quote IS NOT NULL)) END AS "replyTo"`;
-const chatScopeSql = (bot: string) =>
-  `NOT ${reactionReplySql('m')} AND m.bot_id IS NOT DISTINCT FROM ${bot}::uuid
+const chatScopeSql = (bot: string, thread: string) =>
+  `NOT ${reactionReplySql('m')} AND ${inChatSql('m', `${bot}::uuid`, thread)}
    AND (m.bot_id IS NULL OR EXISTS (SELECT 1 FROM bots b WHERE b.id=m.bot_id AND b.owner_id=m.owner_id AND b.archived_at IS NULL))`;
 const chatMessageSql = `NOT ${reactionReplySql('m')} AND m.bot_id IS NULL`;
 const textMessageOptions = {
@@ -647,19 +647,27 @@ export async function createApp(dependencies: AppDependencies = {}) {
       .object({ q: z.string().trim().min(1).max(200), botId: z.uuid().optional() })
       .parse(request.query);
     const thread = await activeThread(pool);
+    const searched = `m.owner_id=$1 AND m.thread_id=$2 AND m.hidden_at IS NULL AND ${chatScopeSql('$4', '$2')}`;
     const { rows } = await pool.query(
-      `SELECT ${messageFields},ts_headline('english',m.text,websearch_to_tsquery('english',$3),'StartSel="", StopSel="", MaxWords=35, MinWords=15, ShortWord=0') AS snippet
-       FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL
-       LEFT JOIN LATERAL (
-         SELECT jsonb_path_query_array(m.presentation,'strict $.** ? (@.type() == "object").keyvalue() ? (@.key != "version" && @.key != "type" && @.key != "id" && @.key != "artifactId" && @.key != "sectionId" && @.key != "botId" && @.key != "from" && @.key != "to" && @.key != "chart").value ? (@.type() == "string" || @.type() == "number")')
-           || jsonb_path_query_array(m.presentation,'strict $.** ? (@.type() == "array")[*] ? (@.type() == "string" || @.type() == "number")') AS content
-         WHERE m.role='assistant' AND m.presentation->>'version'='1'
-       ) visual ON true
-       WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.hidden_at IS NULL AND ${chatScopeSql('$4')} AND (
-         to_tsvector('english',m.text) @@ websearch_to_tsquery('english',$3) OR strpos(lower(m.text),lower($3))>0
-         OR jsonb_to_tsvector('english',visual.content,'["string","numeric"]') @@ websearch_to_tsquery('english',$3)
-         OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(visual.content) value WHERE strpos(lower(value),lower($3))>0)
-       ) ORDER BY m.created_at DESC,m.id DESC LIMIT 50`,
+      `WITH found AS MATERIALIZED (
+         SELECT m.id FROM messages m WHERE ${searched} AND to_tsvector('english',m.text) @@ websearch_to_tsquery('english',$3)
+         ORDER BY m.created_at DESC,m.id DESC LIMIT 50),
+       hits AS MATERIALIZED (
+         SELECT m.id FROM messages m
+         LEFT JOIN LATERAL (
+           SELECT jsonb_path_query_array(m.presentation,'strict $.** ? (@.type() == "object").keyvalue() ? (@.key != "version" && @.key != "type" && @.key != "id" && @.key != "artifactId" && @.key != "sectionId" && @.key != "botId" && @.key != "from" && @.key != "to" && @.key != "chart").value ? (@.type() == "string" || @.type() == "number")')
+             || jsonb_path_query_array(m.presentation,'strict $.** ? (@.type() == "array")[*] ? (@.type() == "string" || @.type() == "number")') AS content
+           WHERE m.role='assistant' AND m.presentation->>'version'='1'
+         ) visual ON true
+         WHERE ${searched} AND (
+           m.id IN (SELECT id FROM found) OR strpos(lower(m.text),lower($3))>0
+           OR jsonb_to_tsvector('english',visual.content,'["string","numeric"]') @@ websearch_to_tsquery('english',$3)
+           OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(visual.content) value WHERE strpos(lower(value),lower($3))>0)
+         ) ORDER BY m.created_at DESC,m.id DESC LIMIT 50)
+       SELECT ${messageFields},ts_headline('english',m.text,websearch_to_tsquery('english',$3),'StartSel="", StopSel="", MaxWords=35, MinWords=15, ShortWord=0') AS snippet
+       FROM hits JOIN messages m ON m.id=hits.id
+       LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL
+       ORDER BY m.created_at DESC,m.id DESC`,
       [ownerId, thread.id, q, botId ?? null],
     );
     const visualTexts = rows.flatMap((row) => {
@@ -696,7 +704,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
     const thread = await activeThread(pool);
     if (limit === 1) {
       const { rows } = await pool.query(
-        `SELECT ${messageFields} FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL WHERE m.id=$1 AND m.owner_id=$2 AND m.thread_id=$3 AND m.hidden_at IS NULL AND ${chatScopeSql('$4')}`,
+        `SELECT ${messageFields} FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL WHERE m.id=$1 AND m.owner_id=$2 AND m.thread_id=$3 AND m.hidden_at IS NULL AND ${chatScopeSql('$4', '$3')}`,
         [id, ownerId, thread.id, botId ?? null],
       );
       if (!rows.length) throw Object.assign(new Error('Message not found.'), { statusCode: 404 });
@@ -704,13 +712,13 @@ export async function createApp(dependencies: AppDependencies = {}) {
     }
     const hit = (
       await pool.query(
-        `SELECT m.created_at FROM messages m WHERE m.id=$1 AND m.owner_id=$2 AND m.thread_id=$3 AND m.hidden_at IS NULL AND ${chatScopeSql('$4')}`,
+        `SELECT m.created_at FROM messages m WHERE m.id=$1 AND m.owner_id=$2 AND m.thread_id=$3 AND m.hidden_at IS NULL AND ${chatScopeSql('$4', '$3')}`,
         [id, ownerId, thread.id, botId ?? null],
       )
     ).rows[0];
     if (!hit) throw Object.assign(new Error('Message not found.'), { statusCode: 404 });
     const { rows } = await pool.query(
-      `SELECT ${messageFields} FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.hidden_at IS NULL AND ${chatScopeSql('$5')} AND m.created_at BETWEEN $3::timestamptz-interval '1 day' AND $3::timestamptz+interval '1 day' ORDER BY (m.id=$4) DESC,abs(extract(epoch FROM m.created_at-$3::timestamptz)),m.id LIMIT $6`,
+      `SELECT ${messageFields} FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.hidden_at IS NULL AND ${chatScopeSql('$5', '$2')} AND m.created_at BETWEEN $3::timestamptz-interval '1 day' AND $3::timestamptz+interval '1 day' ORDER BY (m.id=$4) DESC,abs(extract(epoch FROM m.created_at-$3::timestamptz)),m.id LIMIT $6`,
       [ownerId, thread.id, hit.created_at, id, botId ?? null, limit ?? 60],
     );
     return messageViews(rows);
@@ -765,7 +773,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
     const rows = await pool.query(
       `SELECT ${messageFields} FROM messages m
       LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL
-      WHERE m.owner_id=$1 AND m.thread_id=$4 AND m.hidden_at IS NULL AND ${chatScopeSql('$5')}
+      WHERE m.owner_id=$1 AND m.thread_id=$4 AND m.hidden_at IS NULL AND ${chatScopeSql('$5', '$4')}
         AND ($2::timestamptz IS NULL
           OR ($3::uuid IS NULL AND date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC') < date_trunc('milliseconds',$2::timestamptz AT TIME ZONE 'UTC'))
           OR ($3::uuid IS NOT NULL AND (date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC'),m.id) < (date_trunc('milliseconds',$2::timestamptz AT TIME ZONE 'UTC'),$3::uuid)))

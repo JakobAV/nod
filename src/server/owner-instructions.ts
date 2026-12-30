@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { withdrawnSql } from './turn-chain.ts';
+import { inChatSql, withdrawnSql } from './turn-chain.ts';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { presentationSchema, presentationText } from '../shared/presentation.ts';
 import type { TrustWords } from './trust-basis.ts';
@@ -207,7 +207,7 @@ export async function recentOwnerWords(
          WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.hidden_at IS NULL
            AND (m.role='user' OR (m.role='assistant' AND m.turn_id IS NOT NULL))
            AND (m.text<>'' OR m.presentation IS NOT NULL)
-           AND m.bot_id IS NOT DISTINCT FROM ${chat}${
+           AND ${inChatSql('m', chat, '$2')}${
              taskId
                ? ''
                : `
@@ -253,7 +253,7 @@ export async function recentOwnerWords(
            AND a.created_at>=CASE WHEN m.created_at>=cleared.at THEN cleared.at ELSE '-infinity'::timestamptz END
            AND CASE WHEN a.turn_id IS NULL THEN COALESCE(a.delivered_channel,'web')=u.channel
              ELSE t.channel IS NOT DISTINCT FROM u.channel END
-           AND a.bot_id IS NOT DISTINCT FROM m.bot_id
+           AND ${inChatSql('a', 'm.bot_id', '$2')}
          ORDER BY a.created_at DESC,a.id DESC LIMIT 1) latest WHERE latest.turn_id IS NOT NULL) implicit ON TRUE
      CROSS JOIN LATERAL (SELECT COALESCE(explicit.id,implicit.id) AS id,COALESCE(explicit.text,implicit.text) AS text,
          CASE WHEN explicit.id IS NOT NULL THEN explicit.presentation ELSE implicit.presentation END AS presentation,
@@ -382,7 +382,7 @@ export async function ownerChatRevision(
   return (
     await pool.query<{ id: string }>(
       `SELECT m.id FROM messages m WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.role='user' AND m.hidden_at IS NULL
-    AND m.bot_id IS NOT DISTINCT FROM (SELECT x.bot_id FROM messages x WHERE x.id=$3::uuid AND x.owner_id=$1)
+    AND ${inChatSql('m', '(SELECT x.bot_id FROM messages x WHERE x.id=$3::uuid AND x.owner_id=$1)', '$2')}
     AND EXISTS (SELECT 1 FROM turns s WHERE s.owner_id=$1 AND s.thread_id=m.thread_id AND s.source='user' AND (s.message_id=m.id OR s.id=m.turn_id))
     AND NOT EXISTS (SELECT 1 FROM turns u WHERE u.owner_id=$1 AND (u.message_id=m.id OR u.id=m.turn_id) AND to_jsonb(u)->>'task_id' IS NOT NULL)
     ORDER BY m.created_at DESC,m.id DESC LIMIT 1`,

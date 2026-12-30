@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { lazy, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import type { AppState, Artifact, MessageHistoryPage } from '../../shared/contracts';
 import { api, errorMessage } from '../lib/api';
 import { Button } from '../ui/button';
@@ -6,7 +6,8 @@ import { Notice } from '../ui/notice';
 import { ChatTop } from '../components/bots';
 import { ChatBot, type Bot } from '../lib/bots';
 import { streamsForChat, type ActiveStream } from '../lib/streams';
-import { Chat } from './chat';
+
+export const Chat = lazy(() => import('./chat').then((m) => ({ default: m.Chat })));
 
 export function BotChat({
   bot,

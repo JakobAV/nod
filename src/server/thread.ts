@@ -43,6 +43,7 @@ import { failureReason } from '../shared/failures.mjs';
 import { afterCommit, afterRollback, transaction } from './transaction.ts';
 import { fileBytes } from '../shared/files.ts';
 import {
+  inChatSql,
   laterSupersedingTurnSql,
   turnChainSql,
   withdrawnSql,
@@ -2526,7 +2527,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
        AND NOT (m.role='user' AND u.status='queued')
        AND ($6::uuid<>$2::uuid OR m.created_at>COALESCE(th.chat_restarted_at,'-infinity'))
        AND (NOT $5::boolean OR ${backgroundVisibilitySql('$6')})
-       AND m.bot_id IS NOT DISTINCT FROM (SELECT cur.bot_id FROM turns cur WHERE cur.id=$4 AND cur.owner_id=$1)
+       AND ${inChatSql('m', '(SELECT cur.bot_id FROM turns cur WHERE cur.id=$4 AND cur.owner_id=$1)', '$2')}
        ORDER BY m.created_at DESC,m.id DESC LIMIT 30) m ORDER BY created_at,id`,
       [ownerId, threadId, sourceMessageId, turn.id, Boolean(turn.background), turn.session_id],
     ),

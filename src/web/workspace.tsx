@@ -19,6 +19,7 @@ import { usePageData } from './hooks/use-page-data';
 import { Button } from './ui/button';
 import { Notice } from './ui/notice';
 import { ChatSkeleton } from './pages/chat/chat-skeleton';
+import { BotChat, Chat } from './pages/bot-chat';
 import { Sidebar } from './components/sidebar';
 import { PageHeader, pagesWithOwnHeader } from './components/page-title';
 import { useSleepNotice } from './components/sleep-notice';
@@ -32,8 +33,6 @@ import { resolveBrowserRegion, setDateFormat } from './lib/date-format';
 import { useBrowserTimeZone } from './hooks/use-browser-time-zone';
 import { subscribeDesktopFocusMessage } from './lib/desktop';
 
-const Chat = lazy(() => import('./pages/chat').then((m) => ({ default: m.Chat })));
-const BotChat = lazy(() => import('./pages/bot-chat').then((m) => ({ default: m.BotChat })));
 const Apps = lazy(() => import('./pages/apps').then((m) => ({ default: m.Apps })));
 const Channels = lazy(() => import('./pages/channels').then((m) => ({ default: m.Channels })));
 const Artifacts = lazy(() => import('./pages/artifacts').then((m) => ({ default: m.Artifacts })));
