@@ -5,6 +5,7 @@ import {
   appendFileSync,
   constants,
   existsSync,
+  mkdirSync,
   openSync,
   readFileSync,
   realpathSync,
@@ -14,8 +15,9 @@ import {
 import { mkdir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
-import { connect, createServer } from 'node:net';
+import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs, parseEnv } from 'node:util';
 import { environmentSecrets } from '../src/shared/environment-secrets.mjs';
@@ -40,7 +42,6 @@ const files = {
   checked: join(home, 'checked'),
   log: join(home, 'app.log'),
   events: join(home, 'events.jsonl'),
-  queue: join(home, 'queue.sock'),
 };
 const log = createLog(home);
 const owned = new RegExp(
@@ -93,6 +94,21 @@ const running = () => {
   const now = state();
   return now.started && processes().includes(now.pid) ? now : undefined;
 };
+
+const locks = {};
+function lock(what) {
+  const folder = join(root, '.local');
+  mkdirSync(folder, { recursive: true });
+  locks[what] = new DatabaseSync(join(folder, `test-nod-${what}.lock`));
+  locks[what].exec('PRAGMA busy_timeout = 3600000; BEGIN EXCLUSIVE');
+}
+
+function takeOver() {
+  const starting = running() ? [] : processes();
+  signal(starting, 'SIGTERM');
+  lock('start');
+  return starting.length > 0;
+}
 
 async function gone(seconds) {
   for (let left = seconds * 5; left > 0 && processes().length; left--) await wait(200);
@@ -162,6 +178,8 @@ async function start(options, restart = false) {
   if (chosen(options).full && process.platform !== 'darwin')
     throw new Error('--full runs only on a Mac.');
   realModel(chosen(options));
+  if (restart) takeOver();
+  else lock('start');
   const now = running();
   if (now && !restart) {
     if (options.length && !isDeepStrictEqual(chosen(options), chosen(now.options)))
@@ -483,29 +501,6 @@ const computerReady = async () => {
   }
 };
 
-function shareWindow() {
-  let last = Promise.resolve();
-  createServer((command) => {
-    const finished = new Promise((done) => command.once('close', done));
-    command.on('error', () => {}).resume();
-    last = last.then(() => {
-      command.write('go');
-      return finished;
-    });
-  }).listen(files.queue);
-}
-
-const useWindow = () =>
-  new Promise((done, failed) => {
-    const queue = connect(files.queue);
-    queue.once('error', failed);
-    queue.once('close', () => failed(new Error('The test Nod stopped.')));
-    queue.once('data', () => {
-      queue.unref();
-      done(() => queue.destroy());
-    });
-  });
-
 const hasLoaded = () => !window.leaving && document.readyState === 'complete';
 
 async function serve(options) {
@@ -556,7 +551,8 @@ async function serve(options) {
         NOD_FEEDBACK_ENABLED: 'false',
         NOD_TEST_COPY: 'true',
         NOD_DESKTOP_UNSEEN: String(unseen),
-        ...(full && { NOD_RUNTIME_ASSETS: assets }),
+        NOD_RUNTIME_ASSETS: assets || '',
+        ...(!real && { NOD_TRUST_MODEL: 'selected' }),
         ...(unseen && process.platform === 'darwin'
           ? { ELECTRON_OVERRIDE_DIST_PATH: electronOutsideDock() }
           : {}),
@@ -586,7 +582,6 @@ async function serve(options) {
       phase = 'stopping';
       app.kill('SIGTERM');
     });
-  shareWindow();
   update({ port });
   const seen = new Set();
   while (true) {
@@ -706,11 +701,11 @@ const send = async (text) => {
   return { status: response.status, ...(await response.json()) };
 };
 
-async function say(text, leaveWindow) {
+async function say(text) {
   if (!text) throw new Error('Say what? For example: pnpm test-nod say "hello"');
   const since = Date.now() - 1;
   const { status, turnId, error } = evaluate(`(${send})(${JSON.stringify(text)})`);
-  leaveWindow();
+  locks.window.close();
   if (status !== 200) throw new Error(`Nod refused the message with ${status}: ${error}`);
   if (!turnId) throw new Error('Nod accepted the message but returned no turn.');
   let turn;
@@ -852,11 +847,12 @@ try {
     const options = command === 'restart' && !rest.length ? (state().options ?? []) : rest;
     await start(options, command === 'restart');
   } else if (command === 'stop') {
-    const stopped = await stop();
+    const stopped = takeOver();
+    const removed = await stop();
     console.log(
       json
         ? JSON.stringify({ status: 'stopped' })
-        : stopped
+        : stopped || removed
           ? 'Stopped and removed the test Nod.'
           : 'Nothing to stop.',
     );
@@ -873,16 +869,13 @@ try {
     );
   } else if (command === 'serve') await serve(rest.slice(1));
   else if (command === 'log' && existsSync(folder)) await showLog(rest);
-  else if (!running())
-    throw new Error('No test Nod is running. Start one with pnpm test-nod start.');
-  else if (command === 'db') {
-    await attach();
-    console.table(await log.query(rest.join(' ')));
-  } else {
-    const leaveWindow = await useWindow();
+  else {
+    if (command !== 'db') lock('window');
+    if (!running()) throw new Error('No test Nod is running. Start one with pnpm test-nod start.');
     if (command !== 'check') await attach();
     if (command === 'check') await check(rest);
-    else if (command === 'say') await say(rest.join(' '), leaveWindow);
+    else if (command === 'db') console.table(await log.query(rest.join(' ')));
+    else if (command === 'say') await say(rest.join(' '));
     else if (command === 'open' && rest[0]?.startsWith('/')) goTo(rest[0]);
     else {
       if (['snapshot', 'screenshot'].includes(command)) evaluate(`(${settled})()`);

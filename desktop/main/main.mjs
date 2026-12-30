@@ -4043,7 +4043,11 @@ async function startEngine({ database, signal }) {
     ...providerEnvironment,
     NODE_ENV: development ? 'development' : 'production',
     ...(development && developmentDataRoot && process.env.NOD_TEST_COPY === 'true'
-      ? { NOD_TEST_COPY: 'true', NOD_ENVIRONMENT: 'development' }
+      ? {
+          NOD_TEST_COPY: 'true',
+          NOD_ENVIRONMENT: 'development',
+          ...(process.env.NOD_TRUST_MODEL && { NOD_TRUST_MODEL: process.env.NOD_TRUST_MODEL }),
+        }
       : {}),
     PORT: String(port),
     NOD_DESKTOP: 'true',
