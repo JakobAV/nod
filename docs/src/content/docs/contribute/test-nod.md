@@ -73,11 +73,11 @@ The timeline shows the tokens and cost of each call. The test copy has a $5 spen
 | Start again with a clean one                  | `pnpm test-nod restart`       |
 | Delete it, except the screenshots             | `pnpm test-nod stop`          |
 
-Use `snapshot -i`, `click @e3`, `fill` and `press` to test the message box. The `say` command sends a request directly to the API.
+Use `snapshot -i`, `click @e3`, `fill` and `press` to test the message box. The `say` command sends a request directly to the API. To save a video, run `pnpm test-nod record start demo.webm`, use the app, then run `pnpm test-nod record stop`. This needs `ffmpeg`.
 
-Use `check` without a path to capture the current screen. A path opens that page first. Inspect the screenshots to check the layout. The command fails on page errors, failed requests (including HTTP 400 and 500 responses), failed tools, failed turns and server errors since the last check.
+Use `check` without a path to capture the current screen. A path opens that page first. Inspect the screenshots to check the layout. You can run several checks at once, because commands that use the window wait for each other. The command fails on page errors, failed requests (including HTTP 400 and 500 responses), failed tools, failed turns and server errors since the last check.
 
-For scripts, use `pnpm -s test-nod status --json`. The `start`, `restart`, `say`, `check` and `stop` commands also accept `--json`. A failed tool makes `say` exit with an error even if the turn finished. A turn that needs input returns `waiting`. A cancelled turn or a timeout returns a nonzero exit code.
+For scripts, use `pnpm --silent test-nod status --json`. The `start`, `restart`, `say`, `check` and `stop` commands also accept `--json`. A failed tool makes `say` exit with an error even if the turn finished. A turn that needs input returns `waiting`. A cancelled turn or a timeout returns a nonzero exit code.
 
 ## Edit while it runs
 

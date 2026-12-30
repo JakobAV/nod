@@ -7,13 +7,14 @@ import {
   existsSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   writeFileSync,
 } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs, parseEnv } from 'node:util';
@@ -39,6 +40,7 @@ const files = {
   checked: join(home, 'checked'),
   log: join(home, 'app.log'),
   events: join(home, 'events.jsonl'),
+  queue: join(home, 'queue.sock'),
 };
 const log = createLog(home);
 const owned = new RegExp(
@@ -242,6 +244,7 @@ pnpm test-nod …
 
   open /tasks, snapshot -i, click @e3, fill, press, eval …
                           use the app: any agent-browser command works
+  record start demo.webm  save a video of the window until record stop (needs ffmpeg)
 
 Pages: ${Object.entries(pages)
   .map(([path, title]) => `${path} (${title.split(' > ').at(-1)})`)
@@ -256,7 +259,7 @@ Without --model, a scripted model repeats a message back, unless it starts with:
   ask: <code>             does the same, but Nod asks for approval if the action needs it
   slow:                   takes about 20 seconds, so you can test Stop
 
-Use --json with start, status, say, check, restart or stop. Run pnpm -s for JSON only.
+Use --json with start, status, say, check, restart or stop. Run pnpm --silent for JSON only.
 Guide: docs/src/content/docs/contribute/test-nod.md`;
 
 const freePort = () =>
@@ -439,7 +442,7 @@ function electronOutsideDock() {
     'YES',
     join(copy, dirname(inside), '..', 'Info.plist'),
   );
-  return copy;
+  return realpathSync(copy);
 }
 
 async function runtimePack(report) {
@@ -479,6 +482,29 @@ const computerReady = async () => {
     await new Promise((done) => setTimeout(done, 500));
   }
 };
+
+function shareWindow() {
+  let last = Promise.resolve();
+  createServer((command) => {
+    const finished = new Promise((done) => command.once('close', done));
+    command.on('error', () => {}).resume();
+    last = last.then(() => {
+      command.write('go');
+      return finished;
+    });
+  }).listen(files.queue);
+}
+
+const useWindow = () =>
+  new Promise((done, failed) => {
+    const queue = connect(files.queue);
+    queue.once('error', failed);
+    queue.once('close', () => failed(new Error('The test Nod stopped.')));
+    queue.once('data', () => {
+      queue.unref();
+      done(() => queue.destroy());
+    });
+  });
 
 const hasLoaded = () => !window.leaving && document.readyState === 'complete';
 
@@ -560,6 +586,7 @@ async function serve(options) {
       phase = 'stopping';
       app.kill('SIGTERM');
     });
+  shareWindow();
   update({ port });
   const seen = new Set();
   while (true) {
@@ -679,10 +706,11 @@ const send = async (text) => {
   return { status: response.status, ...(await response.json()) };
 };
 
-async function say(text) {
+async function say(text, leaveWindow) {
   if (!text) throw new Error('Say what? For example: pnpm test-nod say "hello"');
   const since = Date.now() - 1;
   const { status, turnId, error } = evaluate(`(${send})(${JSON.stringify(text)})`);
+  leaveWindow();
   if (status !== 200) throw new Error(`Nod refused the message with ${status}: ${error}`);
   if (!turnId) throw new Error('Nod accepted the message but returned no turn.');
   let turn;
@@ -847,11 +875,14 @@ try {
   else if (command === 'log' && existsSync(folder)) await showLog(rest);
   else if (!running())
     throw new Error('No test Nod is running. Start one with pnpm test-nod start.');
-  else if (command === 'check') await check(rest);
-  else {
+  else if (command === 'db') {
     await attach();
-    if (command === 'db') console.table(await log.query(rest.join(' ')));
-    else if (command === 'say') await say(rest.join(' '));
+    console.table(await log.query(rest.join(' ')));
+  } else {
+    const leaveWindow = await useWindow();
+    if (command !== 'check') await attach();
+    if (command === 'check') await check(rest);
+    else if (command === 'say') await say(rest.join(' '), leaveWindow);
     else if (command === 'open' && rest[0]?.startsWith('/')) goTo(rest[0]);
     else {
       if (['snapshot', 'screenshot'].includes(command)) evaluate(`(${settled})()`);

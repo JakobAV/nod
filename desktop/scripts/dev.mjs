@@ -20,7 +20,8 @@ const script = (name) =>
       .once('exit', (code) => done(code === 0)),
   );
 const launch = (extra, stdio) => spawn(electron, ['.', ...extra], { cwd: desktop, env, stdio });
-const quit = () => launch(['--quit'], 'ignore');
+const testCopy = process.env.NOD_TEST_COPY === 'true';
+const quit = (...extra) => launch(['--quit', ...extra], 'ignore');
 
 let restarting = false;
 let closing = false;
@@ -59,11 +60,13 @@ function onChange(directory, rebuilds = false) {
     timer = setTimeout(() => {
       rebuild ||= rebuilds;
       if (restarting || closing) return;
-      console.log(`[desktop:dev] ${join(directory, file)} changed. Restarting the app.`);
+      console.log(
+        `[desktop:dev] ${join(directory, file)} changed. Restarting the app${testCopy ? '' : ' once Nod is idle'}.`,
+      );
       restarting = true;
       if (!running) return void start();
       process.send?.('stopping');
-      quit();
+      quit(...(testCopy ? [] : ['--when-idle']));
     }, 200);
   });
 }

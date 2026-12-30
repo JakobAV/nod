@@ -338,7 +338,7 @@ The packaged engine includes only the packages in `dependencies` and what they d
 | Test a change with made-up data     | `pnpm test-nod start`                                                                   |
 | Test onboarding                     | `pnpm test-nod start --onboarding --show`                                               |
 
-`pnpm run desktop:dev` shows an edit under `src/web` in the open window in about a second, without a build or restart. An edit to server or desktop code restarts the app. The terminal shows the server's output. It never adds itself to your computer's login items. To test with a scripted model and no data of your own, use a [test Nod](/contribute/test-nod/).
+`pnpm run desktop:dev` shows an edit under `src/web` in the open window in about a second, without a build or restart. An edit to server or desktop code restarts the app, after any turn that is running. The terminal shows the server's output. It never adds itself to your computer's login items. To test with a scripted model and no data of your own, use a [test Nod](/contribute/test-nod/).
 
 The first unpackaged start downloads the PostgreSQL build for your computer into `postgres/` at the repository root, checks its SHA-256 and reuses it afterwards. Packaged builds include it. On Windows, an unpackaged start needs the Microsoft Visual C++ Redistributable installed on your computer.
 

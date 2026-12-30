@@ -326,6 +326,7 @@ let preparing;
 let onboardingCompleted = false;
 let guidedStartup = false;
 let quitting = false;
+let quitWhenIdle = false;
 let resetOffer;
 let reopening = false;
 let openRequested = false;
@@ -2695,6 +2696,7 @@ async function saveConnection(input) {
 
 function stayAwake(working) {
   engineWorking = working;
+  if (quitWhenIdle && !working) app.quit();
   holdAwake();
   refreshTray();
 }
@@ -4492,7 +4494,8 @@ else {
     if (argv.includes('--quit')) {
       installUpdateOnQuit = false;
       reopening = false;
-      return void app.quit();
+      quitWhenIdle = argv.includes('--when-idle') && engineWorking;
+      return quitWhenIdle ? undefined : void app.quit();
     }
     if (launchedInBackground(argv)) return;
     const path = argv.map((value) => appOpenPath(value, appPages)).find(Boolean);
