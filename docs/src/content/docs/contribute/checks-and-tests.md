@@ -306,9 +306,13 @@ After each scenario, `nod.violations()` checks the invariants a user relies on:
 
 - No turn stays queued or running, and no task stays open.
 - No turn failed, apart from the ones the scenario expects.
+- No approved action is still running, or still waiting to run after its turn ended without a failure or a Stop.
+- Every owner message gets a reply, a reaction or a task, or the owner stopped it. A message whose turn was interrupted also counts when a later turn in the same chat replies or is stopped.
 - Each task's first turn starts from the owner message it serves, and its title matches that message.
-- Every owner message gets a reply, a reaction or a task.
+- A schedule pause saved as completed paused the schedule, and one saved as pending, confirmed, declined or expired left it on.
 - No owner message runs more than once.
+
+`nod.violations({ running: true })` checks only the last three, which hold while work still runs. `nod.recoveredViolations()` waits for the work to finish, replies `continue` to each interrupted task, waits again and checks everything, counting each interrupted turn as an expected failure.
 
 To add a scenario, add a subtest to `tests/e2e.test.ts`. Drive Nod with `send`, `release`, `stopTask`, `stopAll`, `crash` and `restart`, check the user-visible result, then assert that `nod.violations()` is empty. A scenario must fail on the code without the fix it protects: run it against `main` once before you rely on it. Set `NOD_E2E_KEEP=1` to keep the data folder with the saved Pi sessions after a run.
 
@@ -318,6 +322,29 @@ Point `TEST_DATABASE_URL` at a disposable PostgreSQL, never your normal local da
 docker run -d --rm --name nod-e2e-db -p 127.0.0.1:55432:5432 -e POSTGRES_USER=nod -e POSTGRES_PASSWORD=nod postgres:17-alpine
 TEST_DATABASE_URL=postgres://nod:nod@127.0.0.1:55432/nod pnpm exec tsx --test tests/e2e.test.ts
 ```
+
+`crash` kills Nod with `SIGKILL`. `restart` boots it again, and first stops it with `SIGTERM` when it is still running.
+
+### Random orders
+
+Some bugs show only in one order of events, such as a Stop during a call or a restart before a reply is saved. Three tests play events in orders drawn from a seed:
+
+- In `tests/e2e.test.ts`, one test sends quick messages, held messages and held tasks, releases them, stops, crashes and restarts. Another answers a schedule pause card with yes or no, lets the card expire with a reply to its task, stops, crashes and restarts. Its answers must be accepted while the card is open and refused after an earlier answer, expiry or Stop. An accepted No must end declined. An accepted Yes must end completed, or uncertain or interrupted when a Stop, crash or restart follows it. A reply to the task right after a Yes may also cancel the action before it starts, which ends the card expired. A card nobody answered must end expired. Stop may leave it pending until another turn starts in its chat, but it refuses every later answer. Both check `nod.violations({ running: true })` after every step and `nod.recoveredViolations()` after every order.
+- In [`tests/approvals.test.ts`](https://github.com/n8n-io/nod/blob/main/tests/approvals.test.ts), one subtest plays confirm, decline, stop, lease expiry, a second approval store and the end of the call in random orders. The test works out from each order whether the action runs, what the record saves and what the reply says, and checks all three: the action runs once only when a confirmation comes first and no Stop comes between it and the call, and the reply says what the record says.
+
+The orderings most likely to break an approval also run as named subtests that start with `approval ordering:`. Each title says what the case protects: the call that finishes or fails, a stop or lease expiry during the call, a restart before it, a second process starting during it, a second answer during it, a decline or stop before the confirmation, and a stop between the confirmation and the call. Each names the result it expects.
+
+Each test prints `NOD_TEST_ORDER_SEED` to standard error when it starts, so a killed run keeps it, and lists every order it plays. A failure names the order and the command that replays it. Orders after the first reuse the same Nod, so the command replays every order up to the failing one:
+
+```sh title="Terminal"
+NOD_TEST_ORDER_SEED=1196742642 NOD_TEST_ORDERS=1 pnpm exec tsx --test --test-name-pattern='random orders of approval' tests/e2e.test.ts
+```
+
+The approval subtests sit inside one larger test, so replay them with `--test-name-pattern='execute confirmed snapshots once'` and `--import ./scripts/css-imports.mjs`. That runs the whole larger test, which takes a few minutes.
+
+Each test plays 5 orders by default and on pull requests. The nightly CI run sets `NOD_TEST_ORDERS=50`. A run with no `NOD_TEST_ORDER_SEED` draws a new seed, so every run tries new orders.
+
+The schedule pause test names one known gap: when Nod stops during the turn that resumes a confirmed task action, the task stays open and a reply to the notice goes to the main chat. The test prints the gap when an order reaches it and stops the task so the next order starts clean. Remove the exception when the gap is fixed.
 
 CI runs it with the other tests whenever a change reaches the code it imports. Capability evals grade related outcomes with a real model every night, such as `two-requests-flight-then-tickets` for two requests in a row and `send-it-after-a-draft` for a send that needs no second question. See [evals](/contribute/evals/).
 

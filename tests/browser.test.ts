@@ -11190,6 +11190,97 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     assert.equal(result.exitCode, 0, result.stdout + result.stderr);
   });
 
+  test('a bot message link opened before the bot history loads focuses the message once it arrives, even over a cached page', async () => {
+    const result = await runProcess(process.execPath, componentProcess, {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('<div id="root"></div>', {
+        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+      });
+      const { window } = dom;
+      Object.assign(globalThis, {
+        window, document: window.document, localStorage: window.localStorage,
+        IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: window.getComputedStyle.bind(window),
+        requestAnimationFrame: window.requestAnimationFrame.bind(window),
+        cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+      });
+      for (const name of ['Node', 'NodeFilter', 'Element', 'HTMLElement', 'HTMLInputElement',
+        'HTMLButtonElement', 'MutationObserver', 'Event', 'KeyboardEvent', 'CustomEvent', 'PopStateEvent', 'DOMParser'])
+        globalThis[name] = window[name];
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: window.navigator });
+      globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      HTMLElement.prototype.scrollTo = () => {};
+      const focused = [];
+      HTMLElement.prototype.scrollIntoView = function () {
+        if (this.dataset.messageId) focused.push(this.dataset.messageId);
+      };
+      const bot = { id: '00000000-0000-4000-8000-000000000911', name: 'Synthetic helper', avatar: '', status: 'idle' };
+      const path = '/bot/' + bot.id;
+      const reads = [];
+      globalThis.fetch = async (url, {signal}) => {
+        if (url === '/api/bots/' + bot.id + '/messages')
+          return new Promise(resolve => reads.push({ resolve, signal }));
+        if (['/api/preferences', '/api/trust', '/api/speech', '/api/account/welcome'].includes(url))
+          return Response.json({});
+        if (url === '/api/schedules' || url === '/api/apps') return Response.json([]);
+        throw new Error('Unexpected request: ' + url);
+      };
+      const { createElement, act } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { default: Workspace } = await import('./src/web/workspace.tsx');
+      const { focusMessage } = await import('./src/web/lib/bots.ts');
+      await import('./src/web/pages/bot-chat.tsx');
+      const root = createRoot(document.getElementById('root'));
+      const open = (route) => act(async () => {
+        root.render(createElement(Workspace, {
+          path: route, session: { user: { id: 'owner' }, capabilities: {} },
+          account: { botsIntroSeen: true }, appState: {
+            state: { threadId: 'thread', bots: [bot], turns: [], messages: [], tasks: [], activity: [],
+              configuration: { llmReady: true } },
+            connected: true, streams: {}, refresh: async () => {}, persistBotStreams: () => {},
+          },
+        }));
+      });
+      const message = (id, minute) => ({ id, text: 'Synthetic reply ' + id, role: 'assistant',
+        attachments: [], turnId: null, createdAt: '2026-11-19T12:0' + minute + ':00Z' });
+      try {
+        await open('/');
+        await act(async () => focusMessage('linked', bot.id));
+        await open(path);
+        assert.equal(reads.length, 1);
+        await act(async () => new Promise((done) => setTimeout(done, 50)));
+        await act(async () => reads[0].resolve(Response.json({
+          messages: [message('linked', 0), message('latest', 1)], hasMore: false,
+        })));
+        await act(async () => new Promise((done) => setTimeout(done, 100)));
+        assert.ok(document.querySelector('[data-message-id="linked"]'));
+        assert.doesNotMatch(document.body.textContent, /Could not find that message/);
+        assert.deepEqual(focused, ['linked']);
+        focused.length = 0;
+        await open('/');
+        await act(async () => focusMessage('newer', bot.id));
+        await open(path);
+        assert.equal(reads.length, 2);
+        await act(async () => new Promise((done) => setTimeout(done, 50)));
+        assert.doesNotMatch(document.body.textContent, /Could not find that message/);
+        await act(async () => reads[1].resolve(Response.json({
+          messages: [message('linked', 0), message('latest', 1), message('newer', 2)], hasMore: false,
+        })));
+        await act(async () => new Promise((done) => setTimeout(done, 100)));
+        assert.doesNotMatch(document.body.textContent, /Could not find that message/);
+        assert.deepEqual(focused, ['newer']);
+      } finally {
+        await act(async () => root.unmount());
+        window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stdout + result.stderr);
+  });
+
   test('chat state reads make progress during refresh events and reject late replies after reset', async () => {
     const result = await runProcess(process.execPath, componentProcess, {
       timeoutMs: 60_000,

@@ -50,6 +50,7 @@ export function BotChat({
   onAttachmentHandled?(id: string): void;
 }) {
   const [page, setPage] = useState(initialPage);
+  const [loaded, setLoaded] = useState(false);
   const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
@@ -77,6 +78,7 @@ export function BotChat({
       .map((stream) => stream.turnId);
     onMessagesLoaded(next, settledTurnIds);
     setPage(next);
+    setLoaded(true);
     setFailure('');
   });
   useEffect(() => {
@@ -87,7 +89,9 @@ export function BotChat({
         if (!signal.aborted) onLoaded(next);
       })
       .catch((cause) => {
-        if (!signal.aborted) setFailure(errorMessage(cause));
+        if (signal.aborted) return;
+        setFailure(errorMessage(cause));
+        setLoaded(true);
       });
     return () => controller.abort();
   }, [bot.id, version, attempt]);
@@ -156,6 +160,7 @@ export function BotChat({
             toolbarActions={tools}
             readUnavailable
             initialFocusMessageId={focusMessageId}
+            historyPending={!loaded}
             onReturnToMemory={onReturnToMemory}
             onFeedback={onFeedback}
             requestedMessage={requestedMessage}

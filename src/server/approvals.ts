@@ -1144,25 +1144,30 @@ export async function createApprovals(
             status: notRun(error) ? ('expired' as const) : ('uncertain' as const),
             error: failureReason(error),
           }));
-    if (!approval.refused)
-      await pool.query(
-        "UPDATE approvals SET status=$2,result=$3 WHERE id=$1 AND owner_id=$4 AND status='executing'",
-        [
-          approval.id,
-          outcome.status,
-          JSON.stringify(
-            outcome.status === 'completed' ? outcome.result : { error: outcome.error },
-          ),
-          ownerId,
-        ],
-      );
+    const saved = approval.refused
+      ? outcome
+      : ((
+          await pool.query<{ status: typeof outcome.status; result: unknown }>(
+            `WITH saved AS (UPDATE approvals SET status=$2,result=$3 WHERE id=$1 AND owner_id=$4 AND status='executing' RETURNING status,result)
+             SELECT status,result FROM saved
+             UNION ALL SELECT CASE WHEN status='executing' THEN 'uncertain' ELSE status END,result FROM approvals WHERE id=$1 AND owner_id=$4 AND NOT EXISTS (SELECT 1 FROM saved)`,
+            [
+              approval.id,
+              outcome.status,
+              JSON.stringify(
+                outcome.status === 'completed' ? outcome.result : { error: outcome.error },
+              ),
+              ownerId,
+            ],
+          )
+        ).rows[0] ?? outcome);
     changed(
-      outcome.status === 'completed' ? 'executed' : outcome.status,
+      saved.status === 'completed' ? 'executed' : saved.status,
       approval.action,
       approval.turn_source,
     );
     signal.throwIfAborted();
-    return { prompt: confirmedOutcome(approval.action, outcome, true) };
+    return { prompt: confirmedOutcome(approval.action, saved, true) };
   }
 
   async function stoppedOutcomes(turnId: string) {

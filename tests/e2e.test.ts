@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import type { ScheduleRun, TaskDetail } from '../src/shared/contracts.ts';
 import { taskCancelReasons } from '../src/shared/task-status.ts';
-import { startNod } from './e2e-harness.ts';
+import { orderCount, playOrders, startNod } from './e2e-harness.ts';
 
 test(
   'a timed run reports a failed app read unless it completes through a fallback',
@@ -622,6 +622,183 @@ test(
       { action: 'NOD_schedule_pause', status: 'completed' },
     ]);
     assert.deepEqual(await nod.violations(), []);
+  },
+);
+
+test(
+  'end to end, random orders of messages, tasks, stops, crashes and restarts keep every rule',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120_000 + orderCount * 30_000 },
+  async (t) => {
+    type Step =
+      'quick message' | 'held message' | 'held task' | 'release' | 'stop' | 'crash' | 'restart';
+    const nod = await startNod();
+    t.after(() => nod.close());
+    const choices: Step[] = [
+      'quick message',
+      'held message',
+      'held message',
+      'held task',
+      'held task',
+      'release',
+      'release',
+      'stop',
+      'crash',
+      'restart',
+    ];
+    await playOrders(
+      t,
+      "pnpm exec tsx --test --test-name-pattern='random orders of messages' tests/e2e.test.ts",
+      (random) => {
+        const order: Step[] = [random() < 0.5 ? 'held message' : 'held task'];
+        for (let length = 3 + Math.floor(random() * 4); order.length < length;)
+          order.push(choices[Math.floor(random() * choices.length)]!);
+        return order;
+      },
+      async (order, seed) => {
+        const held: string[] = [];
+        for (const [index, step] of order.entries()) {
+          const text = `${seed}.${index}`;
+          if (step === 'quick message') await nod.send(`quick ${text}`);
+          if (step === 'held message') held.push(`hold: ${text}`);
+          if (step === 'held task') held.push(`task: hold: ${text}`);
+          if (step.startsWith('held')) await nod.send(held.at(-1)!);
+          if (step === 'release' && held.length) await nod.release(held.shift()!);
+          if (step === 'stop') await nod.stopAll();
+          if (step === 'crash') await nod.crash();
+          if (step === 'crash' || step === 'restart') await nod.restart();
+          assert.deepEqual(await nod.violations({ running: true }), [], `after ${step}`);
+        }
+        for (const text of held) await nod.release(text);
+        assert.deepEqual(await nod.recoveredViolations(), []);
+      },
+    );
+  },
+);
+
+test(
+  'end to end, random orders of approval answers, card expiry, stops, crashes and restarts keep every rule',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120_000 + orderCount * 30_000 },
+  async (t) => {
+    type Step = 'confirm' | 'decline' | 'expire' | 'stop' | 'crash' | 'restart';
+    const knownGap =
+      'a task stays open when the turn that resumes its confirmed action is interrupted, and a reply to that notice goes to the main chat';
+    const nod = await startNod({ checker: true });
+    t.after(() => nod.close());
+    const choices: Step[] = ['confirm', 'confirm', 'decline', 'expire', 'stop', 'crash', 'restart'];
+    await playOrders(
+      t,
+      "pnpm exec tsx --test --test-name-pattern='random orders of approval' tests/e2e.test.ts",
+      (random) => {
+        const order: Step[] = [];
+        for (let length = 2 + Math.floor(random() * 3); order.length < length;)
+          order.push(choices[Math.floor(random() * choices.length)]!);
+        return order;
+      },
+      async (order, seed) => {
+        const { id } = await nod.api<{ id: string }>('POST', '/api/schedules', {
+          title: `Synthetic order ${seed}`,
+          prompt: `Check synthetic order ${seed}.`,
+          kind: 'recurring',
+          cron: '0 9 * * *',
+          timeZone: 'UTC',
+        });
+        await nod.send(`task: pause-all ${seed}`);
+        await nod.until(
+          async () =>
+            (
+              await nod.query(
+                `SELECT 1 FROM approvals a JOIN turns u ON u.id=a.turn_id
+                 WHERE a.args->>'id'=$1 AND a.status='pending' AND u.status='waiting'`,
+                [id],
+              )
+            ).length === 1,
+        );
+        const [card] = await nod.query<{ id: string; confirmation_message_id: string }>(
+          "SELECT id,confirmation_message_id FROM approvals WHERE args->>'id'=$1",
+          [id],
+        );
+        const [start] = await nod.query<{ id: string }>(
+          "SELECT id FROM messages WHERE text=$1 AND role='assistant'",
+          [`Starting pause-all ${seed}.`],
+        );
+        let open = true;
+        let answered: { approved: boolean; disrupted: boolean; superseded: boolean } | undefined;
+        let stopped = false;
+        const answer = async (approved: boolean) => {
+          const { threadId } = await nod.state();
+          const accepted = await nod
+            .api('POST', '/api/messages', {
+              text: approved ? 'Yes' : 'No',
+              threadId,
+              clientMessageId: randomUUID(),
+              replyToMessageId: card!.confirmation_message_id,
+              approvalAnswer: { approvalId: card!.id, approved },
+            })
+            .then(
+              () => true,
+              (error: Error) => {
+                assert.match(error.message, /failed with 409/);
+                return false;
+              },
+            );
+          assert.equal(
+            accepted,
+            open,
+            `${approved ? 'Yes' : 'No'} was ${accepted ? 'accepted' : 'refused'} on a card that was ${open ? 'open' : 'answered, expired or stopped'}`,
+          );
+          if (accepted) answered = { approved, disrupted: false, superseded: false };
+          open = false;
+        };
+        for (const [index, step] of order.entries()) {
+          if (step === 'confirm' || step === 'decline') await answer(step === 'confirm');
+          if (step === 'expire') await nod.send(`not now ${seed}.${index}`, { replyTo: start!.id });
+          if (step === 'stop') await nod.stopAll();
+          if (step === 'stop' && open) stopped = true;
+          if (step === 'expire' || step === 'stop') open = false;
+          if (step === 'crash') await nod.crash();
+          if (step === 'crash' || step === 'restart') await nod.restart();
+          if (answered && (step === 'stop' || step === 'crash' || step === 'restart'))
+            answered.disrupted = true;
+          if (answered && step === 'expire') answered.superseded = true;
+          assert.deepEqual(await nod.violations({ running: true }), [], `after ${step}`);
+        }
+        if (
+          (await nod.query("SELECT 1 FROM approvals WHERE id=$1 AND status='pending'", [card!.id]))
+            .length
+        )
+          await answer(false);
+        await nod.settle(60);
+        const stranded = await nod.query<{ id: string }>(
+          `SELECT t.id FROM tasks t JOIN turns p ON p.task_id=t.id JOIN turns r ON r.parent_turn_id=p.id
+           WHERE t.state='open' AND r.source='resume' AND r.error='Interrupted.'`,
+        );
+        for (const task of stranded) {
+          t.diagnostic(`order ${seed} hit the known gap: ${knownGap}`);
+          await nod.stopTask(task.id);
+        }
+        assert.deepEqual(await nod.recoveredViolations(), []);
+        const [saved] = await nod.query<{ status: string; turn: string }>(
+          'SELECT a.status,u.status AS turn FROM approvals a JOIN turns u ON u.id=a.turn_id WHERE a.id=$1',
+          [card!.id],
+        );
+        const allowed = !answered
+          ? stopped && saved!.turn === 'cancelled'
+            ? ['expired', 'pending']
+            : ['expired']
+          : !answered.approved
+            ? ['declined']
+            : [
+                'completed',
+                ...(answered.disrupted || answered.superseded ? ['uncertain', 'confirmed'] : []),
+                ...(answered.superseded ? ['expired'] : []),
+              ];
+        assert.ok(
+          allowed.includes(saved!.status),
+          `${answered ? `an accepted ${answered.approved ? 'Yes' : 'No'}${answered.disrupted ? ' followed by a stop, crash or restart' : ''}${answered.superseded ? ' followed by a reply to its task' : ''}` : 'a card nobody answered'} ended ${saved!.status}`,
+        );
+        await nod.api('DELETE', `/api/schedules/${id}`);
+      },
+    );
   },
 );
 

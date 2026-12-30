@@ -40,7 +40,7 @@ jobs:
   checks:
     name: Checks, tests and build
     runs-on: blacksmith-16vcpu-ubuntu-2404
-    timeout-minutes: 15
+    timeout-minutes: ${{ github.event_name == 'schedule' && 35 || 15 }}
     outputs:
       types: ${{ steps.scope.outputs.types }}
       build: ${{ steps.scope.outputs.build }}
@@ -152,6 +152,7 @@ jobs:
           NOD_TEST_FILES: ${{ steps.scope.outputs.test_files }}
           NOD_DESKTOP_TEST_FILES: ${{ steps.scope.outputs.desktop_test_files }}
           NOD_TEST_TIMINGS: ${{ runner.temp }}/integration-timings/1.json
+          NOD_TEST_ORDERS: ${{ github.event_name == 'schedule' && '50' || '5' }}
           NOD_TEST_NATIVE_DOWNLOAD: 'true'
           NOD_TEST_BROWSER_EXECUTABLE: /usr/bin/chromium
           NOD_DESKTOP_RELEASE_ACCEPTANCE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
