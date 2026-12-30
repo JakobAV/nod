@@ -261,6 +261,9 @@ const diskReady = (async () => {
   await mkdir(diskStage, { recursive: true });
   await run('/bin/cp', ['-cR', application, join(diskStage, `${configuration.productName}.app`)]);
   await run('/bin/ln', ['-s', '/Applications', join(diskStage, 'Applications')]);
+  const installer = join(desktop, 'assets', 'installer');
+  await cp(join(installer, 'background.tiff'), join(diskStage, '.background.tiff'));
+  await cp(join(installer, 'finder-layout'), join(diskStage, '.DS_Store'));
   const writableImage = join(stage, 'disk.dmg');
   await run(
     '/usr/bin/hdiutil',
