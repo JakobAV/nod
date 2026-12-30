@@ -431,6 +431,7 @@ type MessageRowActions = {
 
 const MemoizedMessageRow = memo(function MemoizedMessageRow({
   message,
+  acknowledged,
   speakerName,
   replyFrom,
   workTitle,
@@ -461,6 +462,7 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
   actionsRef,
 }: {
   message: Message;
+  acknowledged: boolean;
   speakerName?: string;
   replyFrom?: string;
   workTitle?: string;
@@ -507,6 +509,7 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
   return (
     <MessageBubble
       message={message}
+      acknowledged={acknowledged}
       speakerName={speakerName}
       replyFrom={replyFrom}
       work={work}
@@ -2911,6 +2914,10 @@ export function Chat({
               <MemoizedMessageRow
                 key={message.streamId ?? message.id}
                 message={message}
+                acknowledged={
+                  message.role === 'user' &&
+                  live.some((item) => item.acknowledgedMessageId === message.id)
+                }
                 speakerName={chat?.name}
                 replyFrom={message.replyTo?.role === 'assistant' ? chat?.name : undefined}
                 workTitle={work?.title}

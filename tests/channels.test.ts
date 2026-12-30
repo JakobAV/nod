@@ -1663,6 +1663,16 @@ test('WhatsApp keeps a linked device through outages and stops after repeated 40
   });
   assert.equal((await linked.transport.pairing!()).state, 'disconnected');
   assert.equal(linked.transport.channels[0].available, false);
+  await assert.rejects(
+    linked.transport.react!({
+      channelId: 'whatsapp',
+      accountId: linked.transport.channels[0].accountId!,
+      threadId: '12025550102@s.whatsapp.net',
+      messageId: 'incoming',
+      reaction: '👀',
+    }),
+    (error) => error instanceof MessagingRefusedError && !error.sentIds.length,
+  );
   await fiveMinutes();
   assert.notEqual(linked.events, original);
   assert.equal((await linked.transport.pairing!()).state, 'connecting');
@@ -6019,7 +6029,7 @@ test(
       const aborted = new AbortController();
       aborted.abort();
       const beforeCancel = reacting.length;
-      await assert.rejects(channels.react(ownerMessage, '👍', aborted.signal));
+      assert.equal(await channels.react(ownerMessage, '👍', aborted.signal), 'cancelled');
       assert.equal(reacting.length, beforeCancel);
 
       await sendWhatsApp(

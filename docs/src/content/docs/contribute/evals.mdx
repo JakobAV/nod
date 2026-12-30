@@ -245,6 +245,8 @@ By default, `k` equals the repeat count. With three completed attempts per scena
 
 Incomplete attempts don't count as passes or failures. Reports show incomplete attempts and planned attempts that weren't run. Known gaps appear in scenario rows but stay outside headline scores and rankings.
 
+Each attempt records `firstReactionSeconds` separately from `firstReplySeconds`. The first measures when the server published 👀 for the first user turn, not when a device displayed it. It is null if there was no such event. A reaction never counts as a text reply or changes a grade.
+
 Charts calculate cost per success from all regression attempts, divided by attempts that passed every required check. Failed and incomplete attempts still cost money. An unknown or invalid price leaves the total and cost ratios unknown. Reports label the separate cost per completed task explicitly.
 
 `compare` warns when the runs used different agent or background models, reasoning effort levels, judges or scenario mixes. Time-window skips can change the mix between two runs of the same command. Read cost and latency totals as like-for-like only when none of these warnings appears; the comparison table shows the effort level each run used.

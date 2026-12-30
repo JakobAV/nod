@@ -112,6 +112,8 @@ For large files or formats whose waveform your browser can't read, the player sh
 
 ## Keep talking while Nod works
 
+If Nod is still working on your message after about a second, 👀 appears on it. It disappears when Nod replies or stops. It doesn't add a message to your chat or mean an action is approved.
+
 The message box stays open while Nod works, so you can send another message at any time. A status line beside the animated Nod mark always shows what's happening:
 
 | The line says                                                           | What it means                                                                                                                                                                                                                                                           |
@@ -165,8 +167,8 @@ In the sidebar, a dot next to Nod marks new messages you haven't read.
 ### In Telegram and WhatsApp
 
 - **typing…** shows while Nod works on something you asked for, and stays on during slow steps.
-- A message you send while Nod works gets a 👀 reaction until Nod reads it.
-- Telegram also shows a quoted progress section when its first message [supports live updates](/use/channels/#while-nod-works). Named steps use your conversation language; fallbacks such as **Using Gmail** or **Running code**, and retry notes, are in English. Telegram doesn't show the **Waiting for** line. A longer request has one short opening message so the progress has a place to update; a saved task uses its start message.
+- Nod uses 👀 while it works on your first reply. A message you send while Nod works gets a 👀 reaction until Nod reads it.
+- Telegram also shows a quoted progress section when its first message [supports live updates](/use/channels/#while-nod-works). Named steps use your conversation language; fallbacks such as **Using Gmail** or **Running code**, and retry notes, are in English. Telegram doesn't show the **Waiting for** line. If Nod sends an opening reply, it can update the progress there. A saved task uses its start message.
 - WhatsApp Business Cloud connections stop typing when the 24-hour reply window closes. QR connections have no such limit.
 
 None of these send a notification. See [Message cadence](/how-it-works/agent-runtime/#message-cadence). A file Nod shares is attached to its next answer, or sent on its own when none follows.

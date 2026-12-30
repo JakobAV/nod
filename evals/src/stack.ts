@@ -121,6 +121,7 @@ export interface Stack {
   pool: pg.Pool;
   waiting(alias: string): string;
   bossSchema: string;
+  acknowledgements?: Map<string, number>;
   sessionRoot: string;
   observations: Array<{ turnId: string; event: Observation }>;
   prompts: Array<{ turnId: string; sessionId: string; instruction: string }>;
@@ -619,6 +620,20 @@ export async function startStack(options: {
       },
       { heartbeat: false },
     );
+    const acknowledgements = new Map<string, number>();
+    const { events } =
+      await load<typeof import('../../src/server/events.ts')>('src/server/events.ts');
+    const recordAcknowledgements = (event: import('../../src/server/events.ts').ServerEvent) => {
+      if (event.type !== 'activity') return;
+      for (const item of event.items) {
+        if (item.acknowledgedMessageId && !acknowledgements.has(item.turnId))
+          acknowledgements.set(item.turnId, Date.now());
+      }
+    };
+    events.on('event', recordAcknowledgements);
+    application.app.addHook('onClose', async () => {
+      events.off('event', recordAcknowledgements);
+    });
     application.app.addHook('onClose', () => models.close());
     await application.app.listen({ host: '127.0.0.1', port });
     const baseUrl = `http://localhost:${port}`;
@@ -645,6 +660,7 @@ export async function startStack(options: {
       container,
       pool,
       bossSchema,
+      acknowledgements,
       sessionRoot,
       observations,
       prompts,

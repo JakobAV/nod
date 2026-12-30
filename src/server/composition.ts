@@ -196,7 +196,7 @@ import { createPostgresObjectStore } from './object-storage.ts';
 import { loadPrivacyNoticeFile, registerPrivacyNotice } from './privacy.ts';
 import { createDocumentation } from './documentation.ts';
 import { cancellationTransaction, initializeDatabase, pool } from './db.ts';
-import { events, refresh } from './events.ts';
+import { events, refresh, type ServerEvent } from './events.ts';
 import { createIntegrations } from './integrations.ts';
 import { createApprovalTargetVerifier } from './approval-targets.ts';
 import { createTurnManage } from './turn-manage.ts';
@@ -3757,6 +3757,7 @@ async function initializeApplication(
       classifyRetiredReply: (reply, expired) =>
         ledger.forOwner(() => trust.classifyRetiredReply(reply, expired)),
       acceptVerification: (text, input) => chatVerification.accept(text, input),
+      withReaction: reactions.withReaction,
       reacted: (messageId, reaction) => reactToMessage(messageId, reaction),
       activeThread: (client) => lockThread(client),
       activity: activity.read,
@@ -3802,9 +3803,10 @@ async function initializeApplication(
         };
       },
       refresh,
-      subscribe(listener) {
-        const onEvent = (event: { type?: string }) => {
+      subscribe(listener, onActivity) {
+        const onEvent = (event: ServerEvent) => {
           if (event.type === 'refresh') listener();
+          if (event.type === 'activity' && event.ownerId === ownerId) onActivity();
         };
         events.on('event', onEvent);
         return () => {

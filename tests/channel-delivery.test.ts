@@ -14,7 +14,7 @@ import type {
   InboundMessage,
   MessagingTransport,
 } from '../src/ports/messaging.ts';
-import { MessagingConnectionError } from '../src/ports/messaging.ts';
+import { MessagingConnectionError, MessagingRefusedError } from '../src/ports/messaging.ts';
 import { createChatSdkTransport } from '../src/providers/chat-sdk/index.ts';
 import { createChatSdkSetupVerifier } from '../src/providers/chat-sdk/settings.ts';
 import {
@@ -1616,10 +1616,10 @@ async function outboxFixture(t: TestContext, max?: number, provider = 'telegram'
   };
   const turnOf = async (messageId: string) =>
     (
-      await pool.query('SELECT turn_id,channel FROM channel_inbox WHERE source_id=$1', [
+      await pool.query('SELECT turn_id,channel,message_id FROM channel_inbox WHERE source_id=$1', [
         `channel:${provider}:bot:${messageId}`,
       ])
-    ).rows[0] as { turn_id: string; channel: string };
+    ).rows[0] as { turn_id: string; channel: string; message_id: string };
   const reply = async (turnId: string, text: string, id: string, offsetSeconds: number) => {
     await pool.query(
       `INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id,created_at)
@@ -2341,8 +2341,16 @@ test(
   },
 );
 
+async function linkIncomingMessages(pool: pg.Pool) {
+  await pool.query(`ALTER TABLE messages ADD COLUMN assistant_reaction text, ADD COLUMN assistant_reacted_at timestamptz;
+    INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id)
+    SELECT i.message_id,i.owner_id,'user',i.text,u.thread_id,u.id
+    FROM channel_inbox i JOIN turns u ON u.id=i.turn_id;
+    UPDATE turns u SET message_id=i.message_id FROM channel_inbox i WHERE i.turn_id=u.id`);
+}
+
 test(
-  'a pending Telegram status edit never blocks corrections, and stopping aborts it before cleanup',
+  'Telegram acknowledges queued corrections during pending edits and clears both on Stop',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
     const { pool, receive, turnOf, reply, create, transport } = await outboxFixture(t);
@@ -2357,6 +2365,11 @@ test(
       await new Promise<never>((_, reject) => {
         input.signal.addEventListener('abort', () => reject(input.signal.reason), { once: true });
       });
+    };
+    const reactions: [string, string | null][] = [];
+    transport.react = async ({ messageId, reaction }) => {
+      reactions.push([messageId, reaction]);
+      return 'sent';
     };
     let live: LiveWork[] = [];
     const channels = await create({ activity: async () => live });
@@ -2385,12 +2398,18 @@ test(
       await until(() => Boolean(editing));
       receive('111', 'correction', 'chat-owner', 'Use the other date.', 'provider-1');
       await channels.drain();
-      assert.ok((await turnOf('correction')).turn_id);
+      const correction = await turnOf('correction');
+      await linkIncomingMessages(pool);
+      live = [{ ...live[0]!, receivedMessageIds: [correction.message_id] }];
+      await channels.drain();
+      await until(() => reactions.length > 0);
+      assert.deepEqual(reactions, [['correction', '👀']]);
       assert.equal(editing!.aborted, false);
-      await pool.query("UPDATE turns SET status='cancelled' WHERE id=$1", [start.turn_id]);
+      await pool.query("UPDATE turns SET status='cancelled'");
       live = [];
       await channels.drain();
-      await until(() => editing!.aborted && edits.at(-1) === null);
+      await until(() => editing!.aborted && edits.at(-1) === null && reactions.length === 2);
+      assert.deepEqual(reactions.at(-1), ['correction', null]);
       assert.equal(edits.length, 2);
       await channels.drain();
       assert.equal(edits.length, 2);
@@ -4855,16 +4874,307 @@ test(
   },
 );
 
+async function liveActivity(pool: pg.Pool) {
+  const { createActivity } = await import('../src/server/activity.ts');
+  await pool.query(`ALTER TABLE turns ADD COLUMN IF NOT EXISTS bot_id uuid, ADD COLUMN IF NOT EXISTS background boolean DEFAULT false;
+    CREATE TABLE turn_events(id uuid DEFAULT gen_random_uuid(),turn_id uuid,type text,summary text,site text,detail text,call_id uuid,run_id uuid,created_at timestamptz DEFAULT clock_timestamp());`);
+  return createActivity({ pool, ownerId: 'local-development' });
+}
+
+test(
+  'Telegram activity bursts acknowledge queued messages without extra edits or typing',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const { pool, receive, turnOf, reply, create, transport } = await outboxFixture(t);
+    const post = transport.post;
+    transport.post = async (input) => ({ id: (await post(input)).id });
+    transport.channels[0]!.presenceMs = 60_000;
+    const calls: string[] = [];
+    transport.presence = async () => {
+      calls.push('typing');
+    };
+    transport.progress = async () => {
+      calls.push('edit');
+    };
+    transport.react = async ({ messageId, reaction }) => {
+      calls.push(`${messageId}:${reaction}`);
+      return 'sent';
+    };
+    const activity = await liveActivity(pool);
+    let changed!: () => void;
+    const channels = await create({
+      activity: async () => (await activity.read()).filter((item) => item.messageId),
+      subscribe: (_, onActivity) => {
+        changed = onActivity;
+        return () => {};
+      },
+    });
+    try {
+      receive('111', 'first', 'chat');
+      receive('111', 'next', 'chat');
+      await channels.drain();
+      const { turn_id: turnId } = await turnOf('first');
+      await reply(turnId, 'On it.', randomUUID(), 1);
+      await pool.query("UPDATE turns SET status='running',started_at=now() WHERE id=$1", [turnId]);
+      await channels.drain();
+      await until(() => calls.includes('typing'));
+      await linkIncomingMessages(pool);
+      const callId = randomUUID();
+      for (const type of ['tool_start', 'tool_complete']) {
+        await pool.query(
+          "INSERT INTO turn_events(turn_id,type,summary,call_id) VALUES($1,$2,'read',$3)",
+          [turnId, type, callId],
+        );
+        if (type === 'tool_complete')
+          await pool.query("UPDATE turns SET status='cancelled' WHERE status='queued'");
+        for (let i = 0; i < 8; i++) changed();
+        await until(() => calls.includes(type === 'tool_start' ? 'next:👀' : 'next:null'));
+      }
+      assert.deepEqual(calls, ['typing', 'next:👀', 'next:null']);
+    } finally {
+      activity.close();
+      await channels.close();
+    }
+  },
+);
+
+test(
+  'WhatsApp retries a refused working reaction after reconnecting but never repeats an uncertain send',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const { pool, transport, receive, create } = await outboxFixture(t, undefined, 'whatsapp');
+    const activity = await liveActivity(pool);
+    const calls: string[] = [];
+    let connected = false;
+    transport.react = async ({ messageId }) => {
+      calls.push(messageId);
+      if (messageId === 'uncertain') throw new Error('No receipt.');
+      if (!connected) throw new MessagingRefusedError('Disconnected.', { sentIds: [] });
+      return 'sent';
+    };
+    const channels = await create({ activity: activity.read });
+    try {
+      for (const id of ['first', 'uncertain', 'disconnected']) receive('111', id, 'chat');
+      await channels.drain();
+      await linkIncomingMessages(pool);
+      await pool.query(
+        "UPDATE turns SET status='running',started_at=now() WHERE id=(SELECT turn_id FROM channel_inbox WHERE source_id LIKE '%:first')",
+      );
+      await channels.drain();
+      await until(() => calls.includes('disconnected'));
+      const claims = async () =>
+        (
+          await pool.query(
+            'SELECT source_id FROM channel_inbox WHERE working_reaction ORDER BY source_id',
+          )
+        ).rows.map(({ source_id }) => source_id.split(':').at(-1));
+      await until(async () => (await claims()).length === 1);
+      assert.deepEqual(await claims(), ['uncertain']);
+      connected = true;
+      await channels.drain();
+      await until(() => calls.filter((id) => id === 'disconnected').length === 2);
+      assert.equal(calls.filter((id) => id === 'uncertain').length, 1);
+      assert.deepEqual(await claims(), ['disconnected', 'uncertain']);
+    } finally {
+      activity.close();
+      await channels.close();
+    }
+  },
+);
+
+test(
+  'Stop during a channel acknowledgement clears the temporary reaction but preserves uncertain delivery',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const { createAgentReactionService } = await import('../src/server/agent-reactions.ts');
+    for (const stop of ['queued', 'before dispatch', 'after dispatch'])
+      await t.test(stop, async (t) => {
+        const { pool, threadId, transport, receive, turnOf, create } = await outboxFixture(t);
+        const activity = await liveActivity(pool);
+        const controller = new AbortController();
+        const sent: (string | null)[] = [];
+        let release!: () => void;
+        const pending = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        transport.react = async ({ reaction }) => {
+          sent.push(reaction);
+          if (reaction === '👀') await pending;
+          if (reaction === '👍') {
+            controller.abort();
+            throw controller.signal.reason;
+          }
+          return 'sent';
+        };
+        let changed!: () => void;
+        const reactions = createAgentReactionService({
+          pool,
+          ownerId: 'local-development',
+          refresh() {},
+          deliver: async (id, reaction, signal) => {
+            if (stop === 'before dispatch') controller.abort();
+            return channels.react(id, reaction, signal);
+          },
+        });
+        const channels = await create({
+          withReaction: reactions.withReaction,
+          activity: activity.read,
+          subscribe: (_, onActivity) => {
+            changed = onActivity;
+            return () => {};
+          },
+        });
+        try {
+          receive('111', 'first', 'chat');
+          await channels.drain();
+          const { turn_id: turnId } = await turnOf('first');
+          await pool.query((await import('../src/server/locks.ts')).locksTable);
+          await pool.query(`ALTER TABLE messages ADD COLUMN assistant_reaction text, ADD COLUMN assistant_reacted_at timestamptz;
+            INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id)
+            SELECT i.message_id,i.owner_id,'user',i.text,u.thread_id,u.id
+            FROM channel_inbox i JOIN turns u ON u.id=i.turn_id;
+            UPDATE turns u SET message_id=i.message_id,status='running',created_at=now()-interval '5 seconds',started_at=now()-interval '5 seconds' FROM channel_inbox i WHERE i.turn_id=u.id`);
+          const stored = async () =>
+            (
+              await pool.query(
+                'SELECT id,assistant_reaction,assistant_reacted_at FROM messages WHERE turn_id=$1',
+                [turnId],
+              )
+            ).rows[0];
+          const messageId = (await stored()).id;
+          changed();
+          await until(() => sent.includes('👀'));
+          const operation = reactions.react({
+            threadId,
+            turnId,
+            messageId,
+            reaction: '👍',
+            signal: controller.signal,
+          });
+          if (stop === 'queued') {
+            controller.abort();
+            await pool.query("UPDATE turns SET status='cancelled'");
+            changed();
+            release();
+            await assert.rejects(operation, { name: 'AbortError' });
+          } else {
+            release();
+            assert.deepEqual(await operation, { status: 'skipped', reason: 'delivery_failed' });
+            await pool.query("UPDATE turns SET status='cancelled'");
+            changed();
+          }
+          const dispatched = stop === 'after dispatch';
+          const saved = await stored();
+          assert.equal(saved.assistant_reaction, dispatched ? '👍' : null);
+          assert.equal(Boolean(saved.assistant_reacted_at), dispatched);
+          if (!dispatched) await until(() => sent.includes(null));
+          assert.deepEqual(sent, ['👀', dispatched ? '👍' : null]);
+        } finally {
+          release();
+          activity.close();
+          await channels.close();
+        }
+      });
+  },
+);
+
+test(
+  'channel acknowledgements clear on reply or restart without replacing real reactions or replaying queued ones',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const cases = ['telegram', 'whatsapp'].flatMap((provider) =>
+      [false, true].map((restart) => ({ provider, restart })),
+    );
+    for (const { provider, restart } of cases)
+      await t.test(provider + (restart ? ' restart' : ' reply'), async (t) => {
+        const { pool, transport, receive, turnOf, reply, create } = await outboxFixture(
+          t,
+          undefined,
+          provider,
+        );
+        const activity = await liveActivity(pool);
+        const reactions: [string, string | null][] = [];
+        transport.react = async ({ messageId, reaction }) => {
+          reactions.push([messageId, reaction]);
+          return 'sent';
+        };
+        let changed!: () => void;
+        const start = () =>
+          create({
+            activity: activity.read,
+            subscribe: (_, onActivity) => {
+              changed = onActivity;
+              return () => {};
+            },
+          });
+        let channels = await start();
+        try {
+          for (const id of ['first', 'existing', 'replaced', 'queued']) receive('111', id, 'chat');
+          await channels.drain();
+          const first = await turnOf('first');
+          await pool.query(`ALTER TABLE messages ADD COLUMN assistant_reaction text, ADD COLUMN assistant_reacted_at timestamptz;
+            INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id,assistant_reaction)
+            SELECT i.message_id,i.owner_id,'user',i.text,u.thread_id,u.id,
+              CASE WHEN i.source_id LIKE '%:existing' THEN '👍' END
+            FROM channel_inbox i JOIN turns u ON u.id=i.turn_id;
+            UPDATE turns u SET message_id=i.message_id FROM channel_inbox i WHERE i.turn_id=u.id`);
+          await pool.query(
+            "UPDATE turns SET status='running',created_at=now()-interval '5 seconds',started_at=now()-interval '5 seconds' WHERE id=$1",
+            [first.turn_id],
+          );
+          changed();
+          await until(() => reactions.some(([id]) => id === 'queued'));
+          assert.deepEqual(reactions, [
+            ['first', '👀'],
+            ['replaced', '👀'],
+            ['queued', '👀'],
+          ]);
+          await pool.query(
+            "UPDATE messages SET assistant_reaction='❤️',assistant_reacted_at=now() WHERE turn_id=$1",
+            [(await turnOf('replaced')).turn_id],
+          );
+          if (restart) {
+            await channels.close();
+            await pool.query("UPDATE turns SET status='failed' WHERE id=$1", [first.turn_id]);
+            await pool.query(
+              "UPDATE turns SET status='running',created_at=now()-interval '5 seconds',started_at=now()-interval '5 seconds' WHERE id=$1",
+              [(await turnOf('queued')).turn_id],
+            );
+            channels = await start();
+            await channels.drain();
+          } else {
+            await reply(first.turn_id, 'A reply.', randomUUID(), 0);
+            changed();
+          }
+          await until(() => reactions.some(([id, emoji]) => id === 'first' && !emoji));
+          assert.deepEqual(reactions.slice(3), [['first', null]]);
+          await pool.query("UPDATE turns SET status='cancelled'");
+          changed();
+          await until(() => reactions.some(([id, emoji]) => id === 'queued' && !emoji));
+          await until(
+            async () =>
+              (await pool.query('SELECT 1 FROM channel_inbox WHERE working_reaction')).rowCount ===
+              0,
+          );
+          assert.deepEqual(reactions.slice(3), [
+            ['first', null],
+            ['queued', null],
+          ]);
+        } finally {
+          activity.close();
+          await channels.close();
+        }
+      });
+  },
+);
+
 test(
   'live work keeps task status through tool calls and clears finished or stopped work without exposing another owner',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
-    const { createActivity } = await import('../src/server/activity.ts');
     const { pool, threadId, receive, turnOf, reply, create } = await outboxFixture(t);
-    await pool.query(`ALTER TABLE turns ADD COLUMN IF NOT EXISTS bot_id uuid;
-      CREATE TABLE turn_events(id uuid DEFAULT gen_random_uuid(),turn_id uuid,type text,summary text,site text,detail text,call_id uuid,run_id uuid,created_at timestamptz DEFAULT clock_timestamp());`);
     const channels = await create();
-    const activity = createActivity({ pool, ownerId: 'local-development' });
+    const activity = await liveActivity(pool);
     const emit = (turnId: string, type: string, summary = '') =>
       pool.query('INSERT INTO turn_events(turn_id,type,summary) VALUES($1,$2,$3)', [
         turnId,
