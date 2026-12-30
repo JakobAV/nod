@@ -93,7 +93,7 @@ async function files(directory) {
 }
 
 async function thinMac(root, architecture) {
-  const binaries = await files(root);
+  const binaries = [...(await files(join(root, 'bin'))), ...(await files(join(root, 'lib')))];
   for (const path of binaries) {
     const archs = await run('/usr/bin/lipo', ['-archs', path]).catch(() => '');
     if (!archs.trim().includes(' ')) continue;

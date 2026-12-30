@@ -195,11 +195,10 @@ async function verifiedCache(release, signal, cacheRoot) {
 export async function findRuntimeAssets({ resourcesPath, signal, cacheRoot, release: supplied }) {
   const release = supplied ? validateRuntimeRelease(supplied) : await runtimeRelease(resourcesPath);
   if (release) return verifiedCache(release, signal, cacheRoot);
-  for (const root of [
-    process.env.NOD_RUNTIME_ASSETS,
-    join(resourcesPath, 'runtime-assets'),
-    join(resourcesPath, '.local/desktop-runtime-assets'),
-  ].filter(Boolean)) {
+  const { NOD_RUNTIME_ASSETS: chosen } = process.env;
+  for (const root of chosen === undefined
+    ? [join(resourcesPath, 'runtime-assets'), join(resourcesPath, '.local/desktop-runtime-assets')]
+    : [chosen].filter(Boolean)) {
     try {
       await stat(join(root, 'manifest.json'));
       return resolve(root);

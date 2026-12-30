@@ -42,7 +42,7 @@ How Nod works is in the docs site, whose pages live in `docs/src/content/docs` (
 
 Run only the checks needed for the files and behaviour changed. Documentation and media changes need formatting, link and visual checks, not application lint, tests or builds. Build the docs site when its pages, configuration or code change.
 
-For application changes, start with focused tests and run broader checks only when the change affects shared behaviour. For web UI changes (`src/web/**`), run `pnpm run check:ui`. For capability eval changes, run `pnpm --dir evals run check` and `pnpm --dir evals test`; the evals themselves call live models, so run them manually (see [evals](docs/src/content/docs/contribute/evals.mdx)). Report fixtures, UI checks and live checks separately.
+For application changes, start with focused tests and run broader checks only when the change affects shared behaviour. Use [test Nod](.agents/skills/test-nod/SKILL.md) to run the app (`pnpm test-nod start`). Never test on the owner's own Nod. For web UI changes (`src/web/**`), run `pnpm run check:ui`. For capability eval changes, run `pnpm --dir evals run check` and `pnpm --dir evals test`; the evals themselves call live models, so run them manually (see [evals](docs/src/content/docs/contribute/evals.mdx)). Report fixtures, UI checks and live checks separately.
 
 ## Tests
 

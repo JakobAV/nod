@@ -292,7 +292,7 @@ flowchart LR
   test -- invariants --> db
 ```
 
-The scripted model behaves like a real one in the ways that matter for the harness. It reads each owner message from the request data and acknowledges every new message with a reaction before it starts work, so steered messages pile up the way they do with a live model. Its tools go through `codemode`.
+This scripted model belongs to these tests. A [test Nod](/contribute/test-nod/) has its own, with other message prefixes. It behaves like a real one in the ways that matter for the harness. It reads each owner message from the request data and acknowledges every new message with a reaction before it starts work, so steered messages pile up the way they do with a live model. Its tools go through `codemode`.
 
 | Message starts with | What the scripted model does                                                            |
 | ------------------- | --------------------------------------------------------------------------------------- |

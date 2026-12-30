@@ -12,8 +12,9 @@ pnpm --dir desktop install --frozen-lockfile
 pnpm run desktop:prepare
 pnpm run build
 pnpm run desktop:test
-pnpm run desktop:dev       # unpackaged development run
+pnpm run desktop:dev       # unpackaged run on your own profile, reloads as you edit
+pnpm test-nod start       # hidden run with made-up data and a scripted model
 pnpm run desktop:build     # app, DMG and runtime pack in dist/desktop
 ```
 
-Set `NOD_DESKTOP_USER_DATA` to a new directory for a fresh development profile.
+To test a change, use a [test Nod](../docs/src/content/docs/contribute/test-nod.md). On Windows, where it doesn't run, set `NOD_DESKTOP_USER_DATA` to a new directory before `desktop:dev`.

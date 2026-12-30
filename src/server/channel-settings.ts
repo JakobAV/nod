@@ -152,6 +152,10 @@ const fields: Record<ChannelProvider, Set<string>> = {
     'WHATSAPP_PAIRING_EXPIRES_AT',
   ]),
 };
+export const withoutChannels = (environment: Record<string, string | undefined>) =>
+  Object.fromEntries(
+    Object.entries(environment).filter(([name]) => !/^(?:TELEGRAM|WHATSAPP)_/.test(name)),
+  );
 export function managedChannelEnvironment(environment: Record<string, string | undefined>) {
   const managed: Partial<Record<ChannelProvider, Record<string, string>>> = {};
   for (const provider of ['telegram', 'whatsapp'] as const) {

@@ -21,9 +21,14 @@ export function setupResource(value) {
       !url.username &&
       !url.password &&
       !url.port &&
-      ['/index.html', '/launch.js', '/setup.js', '/setup.css', '/InterVariable.woff2'].includes(
-        url.pathname,
-      )
+      [
+        '/index.html',
+        '/launch.js',
+        '/setup.js',
+        '/setup.css',
+        '/InterVariable.woff2',
+        '/nod-logo.png',
+      ].includes(url.pathname)
     )
       return url.pathname.slice(1);
   } catch {}

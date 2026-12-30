@@ -132,7 +132,7 @@ import { createIntegrationIdentityCheckpoint } from './integration-identity.ts';
 import { createFeedbackActivity, parseFeedbackActivity } from '../shared/feedback-activity.ts';
 import { createFeedbackLog } from './feedback-log.ts';
 import { createFeedbackRedactor } from './feedback-redaction.ts';
-import { withFailureLog, type FailureLogSink } from './failure-log.ts';
+import { testFailureLog, withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { createPublicLinkPreviewProvider } from '../providers/public-web/link-preview.ts';
 import { createGoogleFlights } from '../providers/google-flights.ts';
 import type { FlightSearch } from '../ports/flights.ts';
@@ -175,7 +175,11 @@ import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
 import { channelReplyBot, createChannels } from './channels.ts';
 import { createPhoneOffer } from './phone-offer.ts';
 import { createSleepNotice } from './sleep-notice.ts';
-import { createChannelSettings, managedChannelEnvironment } from './channel-settings.ts';
+import {
+  createChannelSettings,
+  managedChannelEnvironment,
+  withoutChannels,
+} from './channel-settings.ts';
 import { createChannelMedia } from './channel-media.ts';
 import { createChannelSessionStore } from './channel-session.ts';
 import {
@@ -574,6 +578,7 @@ export function createDefaultAdapters(
   env: Record<string, string | undefined> = process.env,
   computer?: { ready(signal?: AbortSignal): Promise<void>; lost(): void; available(): boolean },
 ): ApplicationAdapters {
+  if (testCopy) env = withoutChannels(env);
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];
@@ -938,6 +943,7 @@ function emailNotSent(error: unknown) {
 }
 
 const devTools = developmentMode && !desktopMode;
+const testCopy = developmentMode && desktopMode && process.env.NOD_TEST_COPY === 'true';
 
 function alternativeModel(models: ApplicationAdapters['models']) {
   const view = models?.view();
@@ -970,17 +976,22 @@ export async function createApplication(
     starting?: (step: string) => void;
   } = {},
 ) {
+  const secrets = environmentSecrets(process.env);
+  const testLog = testCopy ? testFailureLog(secrets) : undefined;
   const diagnostics: {
     log?: Awaited<ReturnType<typeof createFeedbackLog>>;
     failures?: Awaited<ReturnType<typeof createFeedbackLog>>;
     failure: FailureLogSink;
   } = {
-    failure: (event, error, context) =>
-      diagnostics.failures?.record('failure', { event, error, context }, context),
+    failure: (event, error, context) => {
+      const saved = diagnostics.failures?.record('failure', { event, error, context }, context);
+      testLog?.(event, error, context);
+      return saved;
+    },
   };
   try {
     return await withFailureLog(diagnostics.failure, () =>
-      initializeApplication(adapters, options, diagnostics),
+      initializeApplication(adapters, options, diagnostics, secrets),
     );
   } catch (error) {
     await diagnostics.log?.close().catch(() => {});
@@ -1010,6 +1021,7 @@ async function initializeApplication(
     failures?: Awaited<ReturnType<typeof createFeedbackLog>>;
     failure: FailureLogSink;
   },
+  secrets: string[],
 ) {
   let traceKeyFailure: unknown;
   if (adapters.traces) {
@@ -1099,7 +1111,6 @@ async function initializeApplication(
     }
   }
   await sweepArtifacts();
-  const secrets = environmentSecrets(process.env);
   const redactIntegrationFailure = createErrorRedactor(secrets);
   const safeIntegrationFailure = (error: unknown, limit = 600) => {
     const status =
@@ -3661,7 +3672,7 @@ async function initializeApplication(
     analytics: captureAnalytics,
   });
   registerPrivacyNotice(app, privacyNotice);
-  if (turnTraceIds.has(ownerId)) {
+  if (testCopy || turnTraceIds.has(ownerId)) {
     const turnTraces = createTurnTraces({ pool, ownerId });
     turnTraces.registerRoutes(app);
     adapters.traces?.configure({ capture: turnTraces.record });
