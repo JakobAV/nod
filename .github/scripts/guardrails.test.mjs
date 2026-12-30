@@ -141,6 +141,24 @@ test('a new effect is a rise, also under another name or in a shared hook folder
   assert.deepEqual(risen({ [page]: plain + effect, 'src/server/a.ts': effect }), []);
 });
 
+test('a new timer or deferral in web code is a rise', (t) => {
+  const page = 'src/web/pages/a.tsx';
+  const kept = 'let handle: ReturnType<typeof setTimeout>;\nsetTimeout(run, 300);\n';
+  const base = tree(t, { [page]: kept, 'src/server/a.ts': '' });
+  const risen = (added, server = '') =>
+    countRises(base, tree(t, { [page]: kept + added, 'src/server/a.ts': server }));
+  assert.deepEqual(risen('window.setInterval(run, 5_000);\n'), [
+    { rule: 'timer', key: `${page}#calls`, was: 1, now: 2 },
+  ]);
+  assert.deepEqual(risen('const later = setTimeout;\n'), [
+    { rule: 'timer', key: `${page}#renamed`, was: 0, now: 1 },
+  ]);
+  assert.deepEqual(risen('requestAnimationFrame(run);\n'), [
+    { rule: 'defer', key: `${page}#calls`, was: 0, now: 1 },
+  ]);
+  assert.deepEqual(risen('', 'setTimeout(run, 0);\n'), []);
+});
+
 test('accepting a rise needs the label and a reason', () => {
   const label = { name: 'guardrail-rise' };
   const body = 'Summary\r\nGuardrail reason: the generated client needs it\r\nMore';
