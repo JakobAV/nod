@@ -111,7 +111,7 @@ function chatConfirmationSql(match: string, delivered = false) {
   FROM approvals a JOIN turns u ON u.id=a.turn_id
   WHERE ${match}
     AND a.owner_id=$2 AND u.owner_id=$2 AND a.thread_id=$3 AND u.thread_id=$3
-    AND ($4='web' OR u.channel=$4 OR a.confirmation_message_id=COALESCE((SELECT m.reply_to_message_id FROM messages m
+    AND ($4='web' OR (u.channel=$4 AND to_jsonb(u)->>'bot_id' IS NULL) OR a.confirmation_message_id=COALESCE((SELECT m.reply_to_message_id FROM messages m
       WHERE m.id=$5::uuid AND m.owner_id=$2 AND m.thread_id=$3 AND m.role='assistant' AND m.turn_id IS NULL AND m.hidden_at IS NULL),$5::uuid)${
         delivered ? ` OR ${deliveredSql('a.confirmation_message_id', '$2', '$4')}` : ''
       })

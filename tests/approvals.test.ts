@@ -7179,6 +7179,54 @@ test(
             playApproval,
           ),
       );
+
+      await t.test(
+        'a chat app yes never matches the approval of a bot schedule that runs for that chat app',
+        async () => {
+          const botId = randomUUID();
+          await db.pool.query(
+            "INSERT INTO bots(id,owner_id,name,job,model,uid) VALUES($1,$2,'Synthetic Penny','Bills','{}',100009)",
+            [botId, ownerId],
+          );
+          const scheduled = await begin('Synthetic bot bill check', { source: 'schedule' });
+          await db.pool.query("UPDATE turns SET bot_id=$2,channel='telegram:fixture' WHERE id=$1", [
+            scheduled.turnId,
+            botId,
+          ]);
+          await approvals.request(
+            scheduled,
+            'OUTLOOK_LIST_MESSAGES',
+            { top: 200 },
+            { allowed: false },
+          );
+          const approvalId = (await proposal(scheduled.turnId)).id as string;
+          await finish(scheduled.turnId);
+          const input = { threadId: scheduled.threadId, text: 'Yes', botId };
+          assert.equal(
+            await approvals.chat.answer({ ...input, channel: 'telegram:fixture' }),
+            undefined,
+          );
+          const client = await db.pool.connect();
+          try {
+            assert.equal(
+              await approvals.chat.accept(client, {
+                ...input,
+                channel: 'telegram:fixture',
+                answer: { approvalId, approved: true },
+              }),
+              undefined,
+            );
+          } finally {
+            client.release();
+          }
+          assert.equal((await stored(approvalId)).status, 'pending');
+          assert.deepEqual(await approvals.chat.answer({ ...input, channel: 'web' }), {
+            approvalId,
+            approved: true,
+          });
+          await thread.stopThread();
+        },
+      );
     } finally {
       await app.close();
       await thread.stopThreadWorkers();
