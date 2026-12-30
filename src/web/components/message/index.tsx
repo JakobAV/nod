@@ -1605,7 +1605,7 @@ export const MessageBubble = memo(function MessageBubble({
           >
             {onReply && (
               <ActionMenuItem onClick={() => reply('context_menu')}>
-                <ArrowBendUpLeftIcon aria-hidden="true" />
+                <ArrowBendUpLeftIcon size="nav" aria-hidden="true" />
                 Reply
               </ActionMenuItem>
             )}
@@ -1614,19 +1614,23 @@ export const MessageBubble = memo(function MessageBubble({
                 disabled={reacting}
                 onClick={(event) => openReactions(true, event.detail === 0)}
               >
-                <SmileyIcon aria-hidden="true" />
+                <SmileyIcon size="nav" aria-hidden="true" />
                 React
               </ActionMenuItem>
             )}
             {canCopy && (
               <>
                 <ActionMenuItem onClick={() => void copy('context_menu')}>
-                  {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+                  {copied ? (
+                    <CheckIcon size="nav" aria-hidden="true" />
+                  ) : (
+                    <CopyIcon size="nav" aria-hidden="true" />
+                  )}
                   Copy
                 </ActionMenuItem>
                 {!(panel?.kind === 'menu' && panel.compact) && (
                   <ActionMenuItem onClick={() => void copy('context_menu', true)}>
-                    <CopyIcon aria-hidden="true" />
+                    <CopyIcon size="nav" aria-hidden="true" />
                     Copy Markdown
                   </ActionMenuItem>
                 )}

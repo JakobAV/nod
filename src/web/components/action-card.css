@@ -5,14 +5,12 @@
   min-width: 0;
   max-width: 680px;
   margin-top: 8px;
+  padding: 1px;
   overflow: hidden;
-  border: 1px solid var(--border-light);
   border-radius: var(--chat-radius);
+  box-shadow: var(--edge), var(--shadow-card);
   color: var(--color-text);
   background: var(--surface-raised);
-}
-.choice-card {
-  box-shadow: var(--shadow-sm);
 }
 .action-card-header {
   display: flex;
@@ -104,9 +102,6 @@
   font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 20px;
-}
-.action-card-settled {
-  box-shadow: none;
 }
 .action-card-settled :is(.action-card-title, .action-card-body) {
   color: var(--color-text-tertiary);

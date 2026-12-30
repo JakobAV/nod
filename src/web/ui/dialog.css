@@ -24,8 +24,7 @@ body:has(> .dialog-portal > .dialog-content[data-open]) {
   max-height: min(90dvh, calc(var(--dialog-viewport-height) - 24px));
   overflow: auto;
   background: var(--surface-overlay);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-dialog);
+  box-shadow: var(--edge), var(--shadow-dialog);
   border-radius: var(--dialog-radius);
   padding: 24px;
 }

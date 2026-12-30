@@ -261,15 +261,15 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
               }
             >
               <ActionMenuItem onClick={() => start('login')}>
-                <GlobeIcon aria-hidden="true" />
+                <GlobeIcon size="nav" aria-hidden="true" />
                 Login
               </ActionMenuItem>
               <ActionMenuItem onClick={() => start('card')}>
-                <CreditCardIcon aria-hidden="true" />
+                <CreditCardIcon size="nav" aria-hidden="true" />
                 Payment card
               </ActionMenuItem>
               <ActionMenuItem onClick={() => setImporting(true)}>
-                <TrayArrowDownIcon aria-hidden="true" />
+                <TrayArrowDownIcon size="nav" aria-hidden="true" />
                 Import passwords
               </ActionMenuItem>
             </ActionMenu>

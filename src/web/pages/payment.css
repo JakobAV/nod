@@ -18,11 +18,10 @@
 }
 .credential-card {
   width: min(440px, 100%);
-  border: 1px solid var(--border);
   background: var(--surface-raised);
   border-radius: 16px;
   padding: 24px;
-  box-shadow: var(--shadow-composer);
+  box-shadow: var(--edge), var(--shadow-composer);
 }
 .credential-page > .credential-card {
   margin-block: auto;
@@ -35,7 +34,6 @@
 .credential-embedded .credential-card {
   width: 100%;
   padding: 0;
-  border: 0;
   border-radius: 0;
   box-shadow: none;
   background: transparent;

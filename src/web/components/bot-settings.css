@@ -69,10 +69,9 @@
   gap: 10px;
   width: min(320px, calc(100vw - 16px));
   padding: 12px;
-  border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface-raised);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--edge), var(--shadow-menu);
   animation: bot-menu-in 180ms var(--ease-enter);
 }
 .avatar-upload {
@@ -220,18 +219,15 @@ button.panel-row-head {
   height: 25px;
   border-radius: 999px;
   background: var(--surface-raised);
-  border: 1px solid var(--border);
   color: var(--color-text-tertiary);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--edge), var(--shadow-card);
   transition:
     color 140ms ease,
-    border-color 140ms ease,
     transform 140ms ease;
 }
 
 .avatar-button:hover .avatar-edit-badge {
   color: var(--color-text);
-  border-color: var(--border);
   transform: scale(1.06);
 }
 
@@ -253,7 +249,7 @@ button.panel-row-head {
 }
 :is(.panel-tabs, .avatar-tabs) .tabs-tab[aria-selected='true'] {
   background: var(--segment-selected);
-  box-shadow: 0 1px 3px var(--shadow-color);
+  box-shadow: var(--shadow-control);
 }
 @media (prefers-reduced-motion: reduce) {
   .avatar-menu {

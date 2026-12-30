@@ -136,7 +136,7 @@
 .feedback-image-tools [data-pressed] {
   background: var(--surface-overlay);
   color: var(--color-text);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 9%);
+  box-shadow: var(--shadow-control);
 }
 .feedback-image-colors {
   display: flex;
@@ -193,7 +193,7 @@
   touch-action: none;
   user-select: none;
   cursor: crosshair;
-  box-shadow: 0 1px 6px rgb(0 0 0 / 12%);
+  box-shadow: var(--shadow-card);
 }
 .feedback-image-area canvas[data-ready='false'] {
   visibility: hidden;
@@ -277,10 +277,9 @@
   gap: 8px;
   padding: 12px;
   overflow: auto;
-  border: 1px solid var(--border);
   border-radius: 9px;
   background: var(--surface-overlay);
-  box-shadow: 0 4px 18px var(--shadow-overlay);
+  box-shadow: var(--edge), var(--shadow-menu);
 }
 .feedback-comment-editor > label {
   color: var(--color-text);

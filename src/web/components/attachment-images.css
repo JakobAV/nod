@@ -220,7 +220,7 @@
   flex: none;
   overflow: hidden;
   background: white;
-  box-shadow: 0 1px 4px #0002;
+  box-shadow: var(--shadow-card);
 }
 
 .attachment-pdf-pages canvas {

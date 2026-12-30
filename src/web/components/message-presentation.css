@@ -5,9 +5,10 @@
   container-type: inline-size;
   width: 100%;
   margin: 14px 0 6px;
+  padding: 1px;
   overflow: hidden;
-  border: 1px solid var(--border);
   border-radius: var(--chat-radius);
+  box-shadow: var(--edge), var(--shadow-card);
   color: var(--color-text);
   background: var(--surface-raised);
   font-size: var(--font-size-chat);
@@ -31,19 +32,27 @@
   top: 8px;
   right: 8px;
   z-index: 2;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-full);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--shadow-card);
   transition: opacity 120ms var(--ease-enter);
+}
+@media (forced-colors: active) {
+  .presentation-expand.button {
+    border: 1px solid;
+  }
 }
 .presentation-expand.button:hover:not(:disabled) {
   background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 .presentation-flights,
 .presentation-booking {
+  padding: 0;
+  overflow: visible;
   border: 0;
   border-radius: 0;
+  box-shadow: none;
   background: transparent;
 }
 .presentation-flights .flight-actions > .presentation-expand {
@@ -347,8 +356,10 @@
 .message-presentation.presentation-apps {
   max-width: 640px;
   margin: 8px 0 0;
+  padding: 0;
   overflow: visible;
   border: 0;
+  box-shadow: none;
   background: none;
 }
 .pass-body {
@@ -389,8 +400,10 @@
   font-size: var(--font-size-body);
 }
 .message-presentation.presentation-pass {
+  padding: 0;
   overflow: visible;
   border: 0;
+  box-shadow: none;
   background: none;
 }
 .presentation-pass .message-schedule {

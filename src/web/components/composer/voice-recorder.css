@@ -141,10 +141,9 @@
 .microphone-setup {
   width: min(280px, calc(100vw - 24px));
   padding: 12px;
-  border: 1px solid var(--border);
   border-radius: var(--menu-radius);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--edge), var(--shadow-menu);
 }
 .voice-setup {
   display: grid;

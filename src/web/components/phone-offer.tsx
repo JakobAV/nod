@@ -52,7 +52,7 @@ export function PhoneOfferCard({
   return (
     <section
       ref={root}
-      className="action-card choice-card phone-offer"
+      className="action-card phone-offer"
       aria-labelledby={`${id}-question`}
       aria-busy={busy}
     >

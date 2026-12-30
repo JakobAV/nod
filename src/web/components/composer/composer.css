@@ -1,6 +1,5 @@
 .composer:focus-within {
-  border-color: var(--border-composer-focus);
-  box-shadow: var(--shadow-composer-focus);
+  box-shadow: var(--edge-focus), var(--shadow-composer-focus);
 }
 .composer.has-recording .composer-left {
   flex: 1;
@@ -14,7 +13,7 @@
 }
 .button.send-button {
   border: 0;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--black) 12%, transparent);
+  box-shadow: var(--shadow-control);
 }
 .button.send-button:active:not([data-disabled]) {
   background: var(--brand-pressed);

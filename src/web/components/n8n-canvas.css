@@ -165,9 +165,14 @@
 }
 
 .n8n-canvas-controls .button {
-  border-color: var(--border);
+  border: 0;
   background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--shadow-card);
+}
+@media (forced-colors: active) {
+  .n8n-canvas-controls .button {
+    border: 1px solid;
+  }
 }
 
 .n8n-canvas-controls .button:hover:not([data-disabled]) {
@@ -183,10 +188,9 @@
   width: min(360px, calc(100% - 24px));
   max-height: calc(100% - 24px);
   overflow: hidden;
-  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--edge), var(--shadow-menu);
 }
 
 .n8n-canvas-details header {

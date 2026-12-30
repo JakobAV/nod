@@ -39,7 +39,7 @@ export function ChoiceAnswer({
   title: ReactNode;
 }) {
   return (
-    <section className="action-card action-card-settled choice-card" data-analytics-private>
+    <section className="action-card action-card-settled" data-analytics-private>
       {title && (
         <div className="choice-card-heading">
           <div className="choice-card-title">{title}</div>

@@ -99,16 +99,21 @@
   --chart-line-2: var(--gray-90);
   --chart-line-3: color-mix(in srgb, var(--pink-70) 30%, var(--brand-pink));
   --scrim: color-mix(in srgb, var(--black) 30%, transparent);
-  --shadow-overlay: color-mix(in srgb, var(--black) 12%, transparent);
-  --shadow-color: color-mix(in srgb, var(--black) 4%, transparent);
+  --shadow-color-soft: color-mix(in srgb, var(--black) 4%, transparent);
+  --shadow-color-strong: color-mix(in srgb, var(--black) 10%, transparent);
   --image-overlay: color-mix(in srgb, var(--black) 85%, transparent);
   --image-foreground: var(--white);
-  --shadow-sm: 0 1px 3px var(--shadow-color);
-  --shadow-composer: 0 4px 20px color-mix(in srgb, var(--black) 4%, transparent);
-  --shadow-composer-focus: 0 4px 20px color-mix(in srgb, var(--black) 8%, transparent);
-  --border-composer-focus: color-mix(in srgb, var(--border), var(--color-text) 8%);
-  --shadow-menu: 0 12px 32px var(--shadow-overlay), 0 2px 8px var(--shadow-color);
-  --shadow-dialog: 0 24px 80px var(--shadow-overlay);
+  --edge-width: 1px;
+  --edge: 0 0 0 var(--edge-width) var(--border);
+  --edge-focus: 0 0 0 var(--edge-width) var(--border-strong);
+  --shadow-control: 0 1px 2px var(--shadow-color-strong);
+  --shadow-card: 0 2px 8px var(--shadow-color-soft);
+  --shadow-composer: 0 4px 20px var(--shadow-color-soft);
+  --shadow-composer-focus: 0 4px 20px var(--shadow-color-strong);
+  --shadow-menu:
+    0 8px 20px -2px var(--shadow-color-strong), 0 2px 6px -2px var(--shadow-color-strong);
+  --shadow-dialog:
+    0 16px 32px -4px var(--shadow-color-strong), 0 4px 8px -2px var(--shadow-color-strong);
   --control-radius: 8px;
   --input-radius: 7px;
   --radius-full: 400px;
@@ -131,7 +136,6 @@
   --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
-  --glass: color-mix(in srgb, var(--surface-raised) 78%, transparent);
 }
 
 [data-size='sm'] {
@@ -183,7 +187,6 @@
   --input-background: var(--surface-base);
   --switch-off: var(--gray-60);
   --switch-on-shift: 0;
-  --switch-thumb: var(--black);
   --ring: var(--brand-pink);
   --selection: var(--pink-80);
   --dot-grid: var(--gray-80);
@@ -210,14 +213,20 @@
   --chart-line-2: var(--gray-60);
   --chart-line-3: var(--pink-10);
   --scrim: #00000080;
-  --shadow-overlay: #00000059;
-  --shadow-color: #00000026;
-  --shadow-composer: 0 4px 20px #00000033;
-  --shadow-composer-focus: 0 4px 20px #00000059;
+  --shadow-color-soft: rgb(0 0 0 / 16%);
+  --shadow-color-strong: rgb(0 0 0 / 36%);
+  --edge: inset 0 0 0 var(--edge-width) var(--border-light);
+  --edge-focus: inset 0 0 0 var(--edge-width) var(--border-strong);
 }
 
 :root[data-theme='dark'] :is(.menu, .dialog-content) {
   --color-bg-subtle: var(--gray-85);
+}
+
+@media (min-resolution: 2dppx) {
+  :root {
+    --edge-width: 0.5px;
+  }
 }
 
 @media (max-width: 640px) {

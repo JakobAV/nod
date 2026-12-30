@@ -23,6 +23,7 @@
 
 .chat-page {
   --chat-inline: clamp(16px, calc(16px + (100cqi - 560px) / 5), 32px);
+  --chat-overlap: 24px;
   position: relative;
   container-type: inline-size;
   height: 100%;
@@ -30,6 +31,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.chat-page:has(
+  > .conversation-scroll[data-drop-files],
+  > .chat-bottom :is(.notice, .chat-model-check, .composer-reply)
+) {
+  --chat-overlap: 0px;
 }
 :where(.chat-page) > * {
   grid-column: 1;
@@ -42,7 +49,8 @@
   scrollbar-gutter: stable both-edges;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
-  padding-top: 16px;
+  padding-block: 16px var(--chat-overlap);
+  scroll-padding-bottom: var(--chat-overlap);
   mask-image: linear-gradient(to bottom, transparent 0, black 24px);
 }
 .chat-surface .conversation-scroll {
@@ -74,40 +82,19 @@
 .chat-bottom.conversation-column {
   position: relative;
   grid-row: 3;
-  margin-top: -16px;
+  margin-top: calc(-16px - var(--chat-overlap));
+  pointer-events: none;
   padding-block: 16px 24px;
   max-width: calc(var(--chat-width) + var(--chat-scrollbar-width, 0px));
-  padding-inline-end: calc(var(--chat-inline) + var(--chat-scrollbar-width, 0px));
+  padding-inline: calc(var(--chat-inline) + var(--chat-scrollbar-width, 0px) / 2);
+}
+:where(.chat-bottom) > * {
+  pointer-events: auto;
 }
 @media (max-width: 540px) {
   .chat-bottom.conversation-column {
     padding-bottom: 16px;
   }
-}
-.chat-bottom-fade {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(100% - 16px);
-  height: 48px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    color-mix(in srgb, var(--surface-base) 2%, transparent) 10%,
-    color-mix(in srgb, var(--surface-base) 7.4%, transparent) 19.1%,
-    color-mix(in srgb, var(--surface-base) 15.6%, transparent) 27.4%,
-    color-mix(in srgb, var(--surface-base) 25.9%, transparent) 35.3%,
-    color-mix(in srgb, var(--surface-base) 37.6%, transparent) 42.7%,
-    color-mix(in srgb, var(--surface-base) 50%, transparent) 50%,
-    color-mix(in srgb, var(--surface-base) 62.4%, transparent) 57.3%,
-    color-mix(in srgb, var(--surface-base) 74.1%, transparent) 64.7%,
-    color-mix(in srgb, var(--surface-base) 84.4%, transparent) 72.6%,
-    color-mix(in srgb, var(--surface-base) 92.6%, transparent) 80.9%,
-    color-mix(in srgb, var(--surface-base) 98%, transparent) 90%,
-    var(--surface-base) 100%
-  );
-  pointer-events: none;
-  z-index: 2;
 }
 .welcome {
   background-image: radial-gradient(circle, var(--dot-grid) 1px, transparent 1px);

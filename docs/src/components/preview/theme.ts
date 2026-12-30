@@ -39,9 +39,15 @@ function topLevelRules(css: string) {
   return rules;
 }
 
-export const previewTokens = topLevelRules(appTheme)
-  .flatMap((rule) => {
-    const selector = scope(rule.selector);
-    return selector ? [`${selector}{${rule.body}}`] : [];
-  })
-  .join('\n');
+function scopeRules(css: string): string {
+  return topLevelRules(css)
+    .flatMap((rule) => {
+      if (rule.selector.startsWith('@media (min-resolution'))
+        return [`${rule.selector}{${scopeRules(rule.body)}}`];
+      const selector = scope(rule.selector);
+      return selector ? [`${selector}{${rule.body}}`] : [];
+    })
+    .join('\n');
+}
+
+export const previewTokens = scopeRules(appTheme);

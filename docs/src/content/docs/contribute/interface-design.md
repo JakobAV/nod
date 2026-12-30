@@ -53,7 +53,7 @@ The palette lives in [`src/web/theme.css`](https://github.com/n8n-io/nod/blob/ma
 | Page                 | `--surface-base`           | #fdfdfd                  | `--black` (#191919)    |
 | Sidebar              | `--surface-sunken`         | #f5f5f5                  | #131313                |
 | Cards, panels        | `--surface-raised`         | `--gray-0` (#fff)        | #202020                |
-| Menus, dialogs       | `--surface-overlay`        | `--gray-0` (#fff)        | #262626                |
+| Menus, dialogs, bars | `--surface-overlay`        | `--gray-0` (#fff)        | #262626                |
 | Behind a dialog      | `--scrim`                  | 30% black                | 50% #000               |
 | Quiet background     | `--color-bg-subtle`        | `--gray-15` (#f1f1f1)    | `--gray-90` (#242424)  |
 | Strong background    | `--color-bg-strong`        | `--gray-20` (#eaeaea)    | `--gray-85` (#353535)  |
@@ -195,11 +195,32 @@ Turn on standard ligatures, balance short headings, and let paragraphs wrap natu
 | Corners        | 8 px for controls, 12 px for content, 16 px for dialogs; fully round for dots, avatars and switches |
 | Content width  | Pages up to 1184 px, chat up to 880 px                                                              |
 | Phone inset    | 16 px                                                                                               |
-| Depth          | Borders and space for lists; shadows for menus, dialogs and the composer                            |
+| Depth          | Borders and space for lists; a [shadow](#shadows) for anything that sits above the page             |
 
 Page padding changes with the available width. Pages share one title size, and actions align with the page heading.
 
 Leave 8 px before a file preview that follows reply text or an action card in the same message.
+
+### Shadows
+
+Things that sit above the page get a shadow, and most also get a thin edge. Write both in one line: `box-shadow: var(--edge), var(--shadow-menu)`. Cards that only have a border keep the border.
+
+| Variable                  | Edge with it   | Use for                                                                          |
+| ------------------------- | -------------- | -------------------------------------------------------------------------------- |
+| `--shadow-control`        | None           | The selected segment or tab, the switch knob, Send and small buttons over images |
+| `--shadow-card`           | `--edge`       | Task chips, cards in chat, map pins, page and slide previews                     |
+| `--shadow-composer`       | `--edge`       | The message field                                                                |
+| `--shadow-composer-focus` | `--edge-focus` | The message field with focus                                                     |
+| `--shadow-menu`           | `--edge`       | Menus, popovers, tooltips, toasts and floating bars                              |
+| `--shadow-dialog`         | `--edge`       | Dialogs                                                                          |
+
+The edge is 0.5 px wide, or 1 px on screens below 2x. It sits outside the box in light and inside it in dark, and takes no space. The shadow and edge variables change with the theme, so a component needs no dark rule of its own. Only `theme.css` uses `--shadow-color-soft`, `--shadow-color-strong` and `--edge-width`.
+
+- Don't combine `--edge` with a border. Set `border: 0` on a button that uses it, because `.button` has a transparent border that would move the dark edge inward.
+- Keep a real border when the edge has its own color, such as a task chip in a Nod's color.
+- A panel that touches the window keeps its `border-left` and uses the shadow without the edge.
+- Leave the edge off images, because they cover the inside edge in dark. If other content fills the box, give the box 1 px of padding.
+- Windows high contrast mode hides shadows. Add a new floating surface to the `forced-colors` rule in `styles.css` so it gets a border there.
 
 ## Icons and brand details
 
@@ -213,15 +234,15 @@ Leave 8 px before a file preview that follows reply text or an action card in th
 
 An icon's `size` takes a name, not a number. The names live in `src/web/ui/icon-scale.ts`, and service and model logos use them too.
 
-| Size  | Pixels | Use for                                                                                                                                                             |
-| ----- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `xs`  | 12     | Marks inside a small control or a line of small text                                                                                                                |
-| `sm`  | 14     | Small buttons, carets, inline details and compact rows                                                                                                              |
-| `nav` | 16     | Links in the app sidebar and the Settings sidebar, chat header and message buttons, search fields, checks in action menus, and edit icons in Settings and schedules |
-| `md`  | 20     | Buttons, menus, rows and card headings. The default, so leave `size` out                                                                                            |
-| `lg`  | 24     | Service logos and attachments                                                                                                                                       |
-| `xl`  | 32     | Empty states and file previews                                                                                                                                      |
-| `2xl` | 48     | One large mark, such as a finished setup                                                                                                                            |
+| Size  | Pixels | Use for                                                                                                                                                                       |
+| ----- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `xs`  | 12     | Marks inside a small control or a line of small text                                                                                                                          |
+| `sm`  | 14     | Small buttons, carets, inline details and compact rows                                                                                                                        |
+| `nav` | 16     | Links in the app sidebar and the Settings sidebar, chat header and message buttons, search fields, icons and checks in action menus, and edit icons in Settings and schedules |
+| `md`  | 20     | Buttons, rows and card headings. The default, so leave `size` out                                                                                                             |
+| `lg`  | 24     | Service logos and attachments                                                                                                                                                 |
+| `xl`  | 32     | Empty states and file previews                                                                                                                                                |
+| `2xl` | 48     | One large mark, such as a finished setup                                                                                                                                      |
 
 Icons have one weight. A Nod icon is a line 1.25 wide in its 16 by 16 box, set by `nodIcon` in `src/web/ui/core-icons.tsx`. The Phosphor drawings are in `src/web/ui/phosphor-icons.ts`.
 
