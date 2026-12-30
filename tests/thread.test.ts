@@ -8744,6 +8744,7 @@ test(
             dependencies.runTurn = run;
             dependencies.settleTask = settle;
             await waitFor(settledThread);
+            await thread.stopThread(undefined, { all: true });
             await db.pool.query('DELETE FROM bots WHERE id=ANY($1::uuid[])', [allBotIds]);
           }
         },
