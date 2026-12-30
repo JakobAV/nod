@@ -835,7 +835,11 @@ export function createPiAgent(options: {
           return result;
         const saved = await output.save(
           result.content,
-          previewCharacters,
+          !input.restricted &&
+            result.content.every((part) => part.type === 'text') &&
+            input.workspace.available?.() !== false
+            ? Math.floor(budget.toolOutput.savedTextPreviewCharacters / toolCallCount)
+            : previewCharacters,
           signal,
           'outputs',
           name === 'bash',
@@ -954,7 +958,9 @@ export function createPiAgent(options: {
         if (prior.some(isOwnerContext)) dropSupersededContext(manager, input.ownerContext);
         startRequest(manager);
       }
-      const sandboxTools = input.restricted ? [] : createSandbox(input.workspace, input.timeZone);
+      const sandboxTools = input.restricted
+        ? []
+        : createSandbox(input.workspace, input.timeZone, budget.compact);
       const byName = new Map(input.tools.map((tool) => [tool.name, tool]));
       const activate = (names: string[]) => {
         if (!activation || !names.length) return;

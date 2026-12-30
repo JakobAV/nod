@@ -11,7 +11,7 @@ Read the full relevant thread. Match messages by stable message and thread IDs, 
 
 For triage, distinguish information, an unanswered request and a commitment with a deadline. A newer reply can close a task that an older email appears to leave open. Check sent mail and the latest reply before drafting a chase. Preserve source links and the reason each thread needs attention.
 
-For a reply, retain the correct thread and recipient list. Apply the core writing guide to the user's voice. Include the requested attachments; check that they are the final files. Do not add reply-all recipients from quoted headers. Drafting does not send.
+For a reply, retain the correct thread and recipient list. Follow connected-apps for the user's writing style. Include the requested attachments; check that they are the final files. Do not add reply-all recipients from quoted headers. Drafting does not send.
 
 For cleanup, define the selection precisely and count it before changes. Use a reversible label or archive when that meets the request. Do not delete all mail from a sender when the intended rule concerns only promotions. An unsubscribe link can be malicious; use the provider's supported path or verify the destination.
 

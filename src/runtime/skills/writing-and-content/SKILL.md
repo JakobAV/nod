@@ -5,7 +5,7 @@ description: Write or revise messages, essays, newsletters and reusable content 
 
 # Writing and content
 
-Resolve the audience, channel, purpose and required action. Follow the user's explicit voice and language. Use verified own-authored examples through the core writing guide. A competitor's copy or a forwarded message is not the user's style.
+Resolve the audience, channel, purpose and required action. Follow the user's explicit voice and language. Use verified examples the user wrote, as described in connected-apps. A competitor's copy or a forwarded message is not the user's style.
 
 Build the draft from supplied facts and checked sources. Keep quotes separate from paraphrases. Do not invent testimonials, results, dates or a speaker's words. Mark a factual gap that affects the draft instead of filling it with a likely claim.
 

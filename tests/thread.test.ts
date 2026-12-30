@@ -3244,6 +3244,26 @@ test(
           ).rows[0].count,
           1,
         );
+        const preferences = createPreferencesStore(db.pool, ownerId);
+        const original = await preferences.get();
+        try {
+          for (const proactivePaused of [true, false]) {
+            await preferences.update({ notificationRule: '', proactivePaused });
+            const question = await thread.submitUserMessage('Is automatic preparation paused?');
+            await waitFor(settled(question.turnId));
+            const context = ran(question.turnId)!;
+            for (const compact of [false, true]) {
+              const request = firstInstruction(context, false, new Set(), undefined, compact);
+              const data = JSON.parse(
+                request.split('Request data (JSON):\n')[1]!.split('\n\n')[0]!,
+              );
+              assert.equal(data.notificationRule, '');
+              assert.equal(data.proactivePaused, proactivePaused);
+            }
+          }
+        } finally {
+          await preferences.update(original);
+        }
         failConnectedApps = true;
         const unavailable = await thread.submitUserMessage('connection inventory unavailable');
         await waitFor(settled(unavailable.turnId));

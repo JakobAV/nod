@@ -70,7 +70,7 @@ Nod compiles a deterministic recall plan with no model calls. It extracts entiti
 
 Words are split by script, so languages written without spaces work too. A word that few notes contain counts for more, which lets short words such as "TV" find their note. In a message over 200 characters, Nod also ranks notes and searches for the last question and the closing sentence on their own, so the surrounding text doesn't hide what the owner asks.
 
-When a request touches people, dates, IDs or external actions across multiple connected personal channels, the packet also includes a read-only cross-channel `precheck` hint so Pi checks connected sources for newer updates or privacy, custody and do-not-share restrictions before proposing an external write.
+When a request touches people, dates, IDs or external actions across multiple connected personal channels, the packet also includes a read-only cross-channel `precheck` hint so Pi checks connected sources for newer updates or privacy, custody and do-not-share restrictions before proposing an external write. In compact mode, Nod keeps these checks and the relevant channels ahead of search statistics, even when the searches found no matches.
 
 The full note index stays available. The selected evidence appears next to the current request, with sources and dates. A note marked **Not sure** can still have an exact source. That label records repetition; it does not prove the note is false.
 

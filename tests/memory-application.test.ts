@@ -41,7 +41,7 @@ import {
   memoryForPrompt,
   prepareSentMemory,
   steeredInstruction,
-  systemPrompt,
+  compactMemory,
   type SentMemoryStore,
 } from '../src/runtime/prompt.ts';
 import { extractEmails } from '../src/shared/text.ts';
@@ -4930,7 +4930,7 @@ test('memory recall tells apart IDs, amounts and addresses that differ by one ch
   }
 });
 
-test('memory v2 approach B emits cross-channel precheck only for multi-channel personal requests and includes prompt rule', () => {
+test('memory v2 approach B emits cross-channel precheck only for multi-channel personal requests and keeps the precheck under compact memory pressure', () => {
   const precheck = buildCrossChannelPrecheck(
     {
       prompt: 'Email Jordan the pickup schedule for Maya tomorrow',
@@ -4984,22 +4984,37 @@ test('memory v2 approach B emits cross-channel precheck only for multi-channel p
     undefined,
   );
 
-  const fullPrompt = systemPrompt(
-    fakeWorkspace().open({ workspacePath: '/workspace' } as never),
-  ).systemPrompt;
-  assert.match(fullPrompt, /privacy, custody, confidentiality or do-not-share restrictions/i);
+  const brief = compactMemory({
+    mode: 'recall',
+    facts: [],
+    messages: [],
+    searches: [{ query: 'x'.repeat(2000), totalMatches: 1, complete: false, nextCursor: null }],
+    precheck,
+  });
+  assert.ok(JSON.stringify(brief).length <= 1024);
+  assert.deepEqual(brief.precheck, precheck);
 
-  const compactPrompt = systemPrompt(
-    fakeWorkspace().open({ workspacePath: '/workspace' } as never),
-    undefined,
-    undefined,
-    undefined,
-    true,
-  ).systemPrompt;
-  assert.doesNotMatch(
-    compactPrompt,
-    /privacy, custody, confidentiality or do-not-share restrictions/i,
-  );
+  const prompt = [
+    'Send Jordan a short summary of the Project Redwood meeting after checking the latest files.',
+    'Has the deadline for Project Meadow changed since Maya emailed Robin about Project Orchard and Project Redwood?',
+    'Verify that the Project Pine budget is still current before including it in the email.',
+  ].join(' ');
+  const plan = compileRecallPlan(prompt, []);
+  const crowded = compactMemory({
+    mode: plan.mode,
+    facts: [],
+    messages: [],
+    searches: [...plan.queries, '[newest] ' + plan.updateQuery].map((query) => ({
+      query,
+      totalMatches: 0,
+      complete: true,
+      nextCursor: null,
+    })),
+    precheck,
+  });
+  assert.ok(JSON.stringify(crowded).length <= 1024);
+  assert.deepEqual(crowded.precheck, precheck);
+  assert.ok(crowded.searches.length > 0);
 });
 
 const ledgerPrompt = (prompt: string, extra: Partial<RuntimeContext> = {}) => ({
@@ -5274,6 +5289,7 @@ test('memory v2 extractEmails runs in linear time and memoryForPrompt enforces c
   assert.ok(JSON.stringify(compact).length <= 1_024);
   assert.equal(compact.facts.length, 1);
   assert.equal(compact.messages.length, 1);
+  assert.ok(compact.precheck?.checkFor.some((item) => item.includes('confidentiality')));
 });
 
 test('memory v2 personalization excludes assistant messages from update_check search', async () => {

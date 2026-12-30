@@ -11,6 +11,8 @@ When you ask, Nod also notices new email and activity in your connected apps and
 
 ## Create a schedule
 
+If you describe a recurring problem, Nod may offer to keep helping with it, even the first time you ask. The offer alone doesn’t set anything up.
+
 Ask in chat. For example:
 
 - "Every weekday at 8:00, summarize my calendar and anything urgent in my inbox."
@@ -18,7 +20,7 @@ Ask in chat. For example:
 
 A schedule runs **One time** or is **Recurring**. When it's saved, Nod confirms in a short message: the schedule's name in bold, when it runs and runs next, its expected monthly cost and a link to **Scheduled**. There's no card, and each detail appears once. When a schedule reports what changed, such as a price or a web page, Nod also checks it once while saving it, tells you what it found and keeps that as the baseline, so the first run can already report changes. If you ask for a schedule that's already active with the same name or instruction, timing and watched apps, Nod keeps the one you have instead of adding a copy, and uses the model you named for it, if any.
 
-When you hand Nod a job that needs follow-up, you don't have to give it a date. For example, if you ask Nod to stay on top of an unpaid invoice and the customer expects to pay in two days, Nod schedules a one-time check for a reply and tells you when. It reuses an existing check if one already covers the job. Asking for advice alone doesn't schedule anything.
+When you hand Nod a job that needs follow-up, you don't have to give it a date. For example, if you ask Nod to stay on top of an unpaid invoice and the customer expects to pay in two days, Nod schedules a one-time check for a reply and tells you when. It reuses an existing check if one already covers the job. Asking again about the same invoice or saying when the job is done does not start a recurring watch. Asking for advice alone doesn't schedule anything.
 
 When you tell Nod a check is part of your routine, ask about a change you are waiting for, such as a price drop, or ask for the same check again, Nod can suggest a schedule at the end of the result, such as “Want me to check every weekday at 8?” Reply to accept it or give a different time. It doesn't suggest one the first time you ask for an ordinary check, after quick lookups such as the weather, after one-off questions, or when a saved schedule already does that check.
 

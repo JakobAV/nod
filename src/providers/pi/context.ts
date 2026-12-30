@@ -228,6 +228,7 @@ export function modelContext<
       maxBytes: Math.min(64_000, Math.floor(window / 2)),
       maxTokens: Math.min(16_000, Math.floor(window / 8)),
       previewCharacters: 1000,
+      savedTextPreviewCharacters: Math.min(1000, Math.floor(window / 16)),
     },
   };
 }
