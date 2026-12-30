@@ -1553,7 +1553,18 @@ export async function createPiModelRuntime(
     let requestFailure: ModelFailure | undefined;
     let completeRequest: ((error?: string, status?: number) => Promise<void>) | undefined;
     let settleBudget: ((spentUsd: number | null) => Promise<void>) | undefined;
+    let cancelledBeforeDispatch = false;
+    let dispatched = false;
+    let settled = false;
+    const settle = async (spentUsd: number | null) => {
+      if (settled || !settleBudget) return;
+      settled = true;
+      await settleBudget(spentUsd);
+    };
     const silence = new AbortController();
+    const requestSignal = options?.signal
+      ? AbortSignal.any([options.signal, silence.signal])
+      : silence.signal;
     const quiet = { ms: 0, streaming: false };
     let silenceTimer: ReturnType<typeof setTimeout> | undefined;
     const heard = () => clearTimeout(silenceTimer);
@@ -1590,10 +1601,25 @@ export async function createPiModelRuntime(
       ? { ...sent, messages: portableToolCallIds(sent.messages, target.id) }
       : sent;
     const output = Math.min(options?.maxTokens ?? target.maxTokens, target.maxTokens);
+    const wrapsFetch =
+      guardedFetch ||
+      (
+        [
+          'openai-completions',
+          'openai-responses',
+          'openai-codex-responses',
+          'azure-openai-responses',
+          'anthropic-messages',
+          'mistral-conversations',
+          'pi-messages',
+          'openrouter-images',
+        ] as const
+      ).some((api) => hasApi(target, api));
+    const undispatched = () => cancelledBeforeDispatch || (wrapsFetch && !dispatched);
     const upstream = stream(target, replay, {
       ...options,
       ...(claudeCli ? {} : { identity: nodIdentity }),
-      signal: options?.signal ? AbortSignal.any([options.signal, silence.signal]) : silence.signal,
+      signal: requestSignal,
       maxTokens: output,
       maxRetries: 0,
       ...(access.provider === 'compatible' ? { timeoutMs: localModelSilenceMs } : {}),
@@ -1614,25 +1640,16 @@ export async function createPiModelRuntime(
       ...(companion
         ? { reasoning: access.textModel!.effort === 'off' ? undefined : access.textModel!.effort }
         : {}),
-      ...(guardedFetch ||
-      (
-        [
-          'openai-completions',
-          'openai-responses',
-          'openai-codex-responses',
-          'azure-openai-responses',
-          'anthropic-messages',
-          'mistral-conversations',
-          'pi-messages',
-          'openrouter-images',
-        ] as const
-      ).some((api) => hasApi(target, api))
+      ...(wrapsFetch
         ? {
             fetch: async (input: string | URL | Request, init?: RequestInit) => {
+              requestSignal.throwIfAborted();
+              init?.signal?.throwIfAborted();
               const headers = new Headers(init?.headers);
               if (headers.get('authorization') === `Bearer ${keyless}`)
                 headers.delete('authorization');
               if (headers.get('x-api-key') === keyless) headers.delete('x-api-key');
+              dispatched = true;
               phase = 'request';
               const response = await (claudeTransport ?? options?.fetch ?? nodFetch)(input, {
                 ...init,
@@ -1702,11 +1719,16 @@ export async function createPiModelRuntime(
                   requestedOutput(prepared, output) * prices.output) /
                   1_000_000
               : null;
-          });
+          }, requestSignal);
         } catch (error) {
           if (error instanceof PreparationLimitError)
             requestFailure = { kind: 'preparation_limit' };
           throw error;
+        }
+        if (requestSignal.aborted) {
+          cancelledBeforeDispatch = true;
+          await settle(0);
+          requestSignal.throwIfAborted();
         }
         phase = 'payload';
         if (!claudeTransport) armSilence(false);
@@ -1767,7 +1789,8 @@ export async function createPiModelRuntime(
           }
           if (event.type === 'done' || event.type === 'error') {
             const message = event.type === 'done' ? event.message : event.error;
-            await settleBudget?.(piUsageMetrics(message.usage).costUsd ?? null);
+            const metrics = piUsageMetrics(message.usage);
+            await settle(metrics.costUsd ?? (undispatched() ? 0 : null));
             requestFacts.set(message, {
               requestPhase: phase,
               requestKind: cacheWarm ? 'cache_warm' : 'regular',
@@ -1779,6 +1802,7 @@ export async function createPiModelRuntime(
         events.end(await upstream.result());
       } finally {
         heard();
+        if (!settled && undispatched()) await settle(0).catch(() => {});
       }
     })();
     if (reportCacheUsage && options?.maxTokens === 1 && options.maxRetries === 0) {

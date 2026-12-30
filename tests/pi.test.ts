@@ -17343,6 +17343,120 @@ test('preparation reserves model cost before dispatch and blocks a request witho
   assert.equal(reservedOutput, sent[0]);
 });
 
+test('Pi preparation reservations release only requests that did not reach dispatch', async () => {
+  const closed = createServer();
+  await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
+  const closedPort = (closed.address() as { port: number }).port;
+  await new Promise<void>((resolve) => closed.close(() => resolve()));
+
+  for (const scenario of [
+    'before dispatch during reserve',
+    'before dispatch after reserve',
+    'provider error',
+    'transport error',
+    'after dispatch',
+    'google cancelled during reserve',
+    'google failure after payload',
+  ] as const) {
+    const controller = new AbortController();
+    const settled: Array<number | null> = [];
+    const seenSignals: Array<AbortSignal | undefined> = [];
+    let calls = 0;
+    const isGoogle = scenario.startsWith('google ');
+    const base = isGoogle
+      ? ({
+          provider: 'google',
+          method: 'api_key',
+          effort: 'off',
+          read: async () => ({ type: 'api_key', key: 'fixture-google-key' }),
+          definition: {
+            choice: {
+              id: 'gemini-fixture-budget',
+              name: 'gemini-fixture-budget',
+              efforts: ['off'],
+              images: false,
+              contextWindow: 131_072,
+            },
+            spec: {
+              id: 'gemini-fixture-budget',
+              name: 'gemini-fixture-budget',
+              provider: 'google',
+              api: 'google-generative-ai',
+              baseUrl: `http://127.0.0.1:${closedPort}`,
+              reasoning: false,
+              input: ['text'],
+              contextWindow: 131_072,
+              maxTokens: 1024,
+              cost: { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 2 },
+            },
+          },
+        } satisfies ModelAccess)
+      : smallContextAccess('compatible', 'fixture-budget-cancel', 8192);
+    if (!isGoogle)
+      base.definition.spec.cost = { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 2 };
+    const access: ModelAccess = {
+      ...base,
+      reserve: async (_estimate, signal) => {
+        seenSignals.push(signal);
+        if (
+          scenario === 'before dispatch during reserve' ||
+          scenario === 'google cancelled during reserve'
+        )
+          controller.abort();
+        if (scenario === 'before dispatch after reserve')
+          queueMicrotask(() => queueMicrotask(() => controller.abort()));
+        return async (spent) => {
+          settled.push(spent);
+        };
+      },
+    };
+    const { runtime, model, requestFacts } = await createPiModelRuntime(access);
+    const result = await runtime.completeSimple(
+      model,
+      { messages: [{ role: 'user', content: 'Synthetic cancellation check', timestamp: 1 }] },
+      {
+        maxTokens: 100,
+        maxRetries: 0,
+        signal: controller.signal,
+        fetch: async () => {
+          calls++;
+          if (scenario === 'after dispatch') {
+            controller.abort();
+            throw new DOMException('Synthetic abort after dispatch.', 'AbortError');
+          }
+          if (scenario === 'transport error')
+            throw new Error('Synthetic connection lost after dispatch.');
+          return Response.json(
+            { error: { message: 'Synthetic provider failure' } },
+            { status: 503 },
+          );
+        },
+      },
+    );
+    const undispatched =
+      scenario === 'before dispatch during reserve' ||
+      scenario === 'before dispatch after reserve' ||
+      scenario === 'google cancelled during reserve';
+    assert.equal(seenSignals.length, 1);
+    assert.ok(seenSignals[0] instanceof AbortSignal);
+    assert.equal(calls, undispatched ? 0 : 1, scenario);
+    assert.deepEqual(settled, [undispatched ? 0 : null], scenario);
+    if (
+      scenario === 'before dispatch during reserve' ||
+      scenario === 'google cancelled during reserve'
+    ) {
+      assert.equal(result.stopReason, 'aborted', scenario);
+      assert.equal(requestFacts(result)?.requestPhase, 'prepare', scenario);
+    }
+    if (scenario === 'before dispatch after reserve' || scenario === 'after dispatch')
+      assert.equal(result.stopReason, 'aborted', scenario);
+    if (scenario === 'before dispatch after reserve')
+      assert.equal(requestFacts(result)?.requestPhase, 'payload', scenario);
+    if (scenario === 'provider error' || scenario === 'transport error')
+      assert.equal(result.stopReason, 'error', scenario);
+  }
+});
+
 test('Ollama discovery uses the loaded context for model registration and completion limits', async (t) => {
   const { createServer } = await import('node:http');
   const calls: string[] = [];

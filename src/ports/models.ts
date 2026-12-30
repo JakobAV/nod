@@ -84,6 +84,7 @@ export interface ModelAccess {
   read(): Promise<ModelCredential | undefined>;
   reserve?(
     maximumUsd: number | null | (() => number | null),
+    signal?: AbortSignal,
   ): Promise<(spentUsd: number | null) => Promise<void>>;
   prepareRequest?(
     modelId: string,

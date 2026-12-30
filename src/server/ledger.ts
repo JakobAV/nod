@@ -493,9 +493,10 @@ export function createLedger({
       .catch((error) => logFailure('preparation_decline_clear', error));
   }
 
-  async function reserve(maximum: number | null | (() => number | null)) {
+  async function reserve(maximum: number | null | (() => number | null), signal?: AbortSignal) {
     const scope = preparation.getStore();
     if (scope?.closed) throw new Error('This proactive work has stopped.');
+    signal?.throwIfAborted();
     await flushUsage();
     if (!scope) return async () => {};
     const maximumUsd = typeof maximum === 'function' ? maximum() : maximum;
@@ -524,6 +525,7 @@ export function createLedger({
         [ownerId, maximumUsd],
       );
       if (scope.closed) throw new Error('This proactive work has stopped.');
+      signal?.throwIfAborted();
       if (rows[0].paused && activeTurn.getStore()?.automatic !== false)
         throw new Error('Proactive work is paused.');
       month = rows[0].month;
