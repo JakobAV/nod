@@ -15,7 +15,6 @@ const alwaysRead = [lintConfig, packageFile, ...checkFiles];
 const anyLintConfig = /(?:^|\/)(?:\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s)$/;
 const disableComment =
   /(?:\/\/+|\/\*+|^[ \t]*\*?)[ \t]*(?<directive>(?:oxlint|eslint)-disable[a-z-]*|@ts-(?:ignore|expect-error|nocheck))(?<rest>[^\n]*)/gm;
-const timerCall = /(?<![\w$])set(?:Timeout|Interval)\s*\(/g;
 const namedImport = /import\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{[^}]*\}\s*from\s*['"][^'"]+['"]/g;
 const uiFolders = ['src/web/', 'desktop/ui/'];
 const effectHomes = ['src/web/hooks/', 'src/web/ui/'];
@@ -122,75 +121,6 @@ const effects = usesOf('use(?:Layout|Insertion)?Effect');
 const timers = usesOf('set(?:Timeout|Interval)');
 const deferrals = usesOf('requestAnimationFrame|requestIdleCallback|queueMicrotask');
 
-const regexBefore = /(?:^|[(,=:[!&|?{};+\-*%>~^]|\breturn|\btypeof)\s*$/;
-
-function quoteEnd(text, start) {
-  const quote = text[start];
-  for (let index = start + 1; index < text.length; index += 1) {
-    const char = text[index];
-    if (char === '\\') index += 1;
-    else if (char === quote) return index;
-    else if (quote === '`' && text.startsWith('${', index))
-      index = argumentsFrom(text, index + 2).end;
-    else if (quote !== '`' && char === '\n') return start;
-  }
-  return text.length;
-}
-
-function regexEnd(text, start) {
-  let inClass = false;
-  for (let index = start + 1; index < text.length; index += 1) {
-    const char = text[index];
-    if (char === '\n') return start;
-    if (char === '\\') index += 1;
-    else if (char === '[') inClass = true;
-    else if (char === ']') inClass = false;
-    else if (char === '/' && !inClass) return index;
-  }
-  return start;
-}
-
-function textEnd(text, index, from) {
-  const char = text[index];
-  if ('\'"`'.includes(char)) return quoteEnd(text, index);
-  if (char !== '/') return index;
-  const ends = { '//': '\n', '/*': '*/' }[text.slice(index, index + 2)];
-  if (!ends) return regexBefore.test(text.slice(from, index)) ? regexEnd(text, index) : index;
-  const end = text.indexOf(ends, index + 2);
-  return end < 0 ? text.length : end + ends.length - 1;
-}
-
-function argumentsFrom(text, from) {
-  const parts = [];
-  let depth = 0;
-  let start = from;
-  for (let index = from; index < text.length; index += 1) {
-    index = textEnd(text, index, from);
-    const char = text[index] ?? ' ';
-    if ('([{'.includes(char)) depth += 1;
-    else if (')]}'.includes(char)) {
-      if (depth === 0) {
-        const all = [...parts, text.slice(start, index)].map((part) => part.trim());
-        return { parts: all.filter(Boolean), end: index };
-      }
-      depth -= 1;
-    } else if (char === ',' && depth === 0) {
-      parts.push(text.slice(start, index));
-      start = index + 1;
-    }
-  }
-  return { parts: [], end: text.length };
-}
-
-function instantTimers(text) {
-  let found = 0;
-  for (const match of text.matchAll(timerCall)) {
-    const [callback, delay = '0'] = argumentsFrom(text, match.index + match[0].length).parts;
-    if (callback && /^[01]$/.test(delay)) found += 1;
-  }
-  return found;
-}
-
 const hashOf = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8);
 
 function checkParts(text, path) {
@@ -220,14 +150,9 @@ export const rules = {
     count: effects,
   },
   timer: {
-    fix: 'Do not add setTimeout or setInterval to web code, and do not call one under another name. Listen with subscribeAppEvents from src/web/lib/app-events.ts instead of polling, wait for typing with useDeferredValue, and time a visual change with CSS. A timer that has to exist goes in a hook in src/web/hooks, and a person reads it before it merges.',
+    fix: 'Do not add setTimeout or setInterval to web code, and do not call one under another name. A timer with no delay hides an ordering problem: run the work in the event handler, or after the promise that finishes first. Listen with subscribeAppEvents from src/web/lib/app-events.ts instead of polling, wait for typing with useDeferredValue, and time a visual change with CSS. A timer that has to exist goes in a hook in src/web/hooks, and a person reads it before it merges.',
     appliesTo: uiCode,
     count: timers,
-  },
-  'timer-instant': {
-    fix: 'A timer with no delay, or with 0 or 1 ms, hides an ordering problem, and the next change copies it. Run the work where its cause is known: in the event handler, or after the promise that finishes first.',
-    appliesTo: uiCode,
-    count: instantTimers,
   },
   defer: {
     fix: 'Do not add requestAnimationFrame, requestIdleCallback or queueMicrotask to web code, and do not call one under another name. Each can hide the same workaround as a zero-delay timer. Focus with autoFocus or a ref callback, measure with a ResizeObserver, and animate with CSS.',

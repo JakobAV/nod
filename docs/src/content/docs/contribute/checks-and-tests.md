@@ -148,7 +148,6 @@ The **Guardrails** workflow compares each pull request with its base branch. It 
 | `effect`        | `useEffect`, `useLayoutEffect`, and `useInsertionEffect` calls under `src/web` and `desktop/ui`, outside `src/web/hooks` and `src/web/ui`. Any other use of these names counts too, such as a renamed import. |
 | `effect-shared` | The same calls inside `src/web/hooks` and `src/web/ui`.                                                                                                                                                       |
 | `timer`         | `setTimeout` and `setInterval` calls under `src/web` and `desktop/ui`. Any other use of these names counts too, except in a `typeof` check.                                                                   |
-| `timer-instant` | The same timers with no delay, or with a delay of 0 or 1 ms.                                                                                                                                                  |
 | `defer`         | `requestAnimationFrame`, `requestIdleCallback`, and `queueMicrotask` calls under `src/web` and `desktop/ui`, counted like timers.                                                                             |
 | `check`         | A change to `scripts/check-guardrails.mjs`, to the Guardrails workflow, or to the `lint` script in `package.json`.                                                                                            |
 
@@ -165,7 +164,7 @@ Without `.oxlintrc.json`, every category counts as off.
 
 Effects are counted per file. The ones already in a page or component stay, and a pull request can't add one. Work the value out while rendering, do the work in the event handler that causes it, or use a hook from `src/web/hooks`. A new effect in `src/web/hooks` or `src/web/ui` also raises a count, so a person reads each one before it merges. Moving effects into a new file raises that file's count, even when the total stays the same.
 
-Timers and deferrals are counted the same way. The ones already there stay, and a pull request can't add one. A timer with no delay often hides an ordering problem, and the next change copies it, so it has its own count. Run the work where its cause is known: in the event handler, or after the promise that finishes first.
+Timers and deferrals are counted the same way. The ones already there stay, and a pull request can't add one. A timer with no delay often hides an ordering problem, and the next change copies it. Run the work where its cause is known: in the event handler, or after the promise that finishes first.
 
 The workflow compares each entry on its own. A new violation in one file fails even when the pull request removes one from another file. So does a comment that switches off a different check than the one it replaces. A renamed file keeps its count.
 

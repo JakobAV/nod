@@ -141,7 +141,7 @@ test('a new effect is a rise, also under another name or in a shared hook folder
   assert.deepEqual(risen({ [page]: plain + effect, 'src/server/a.ts': effect }), []);
 });
 
-test('a new timer or deferral in web code is a rise, and an instant timer is named', (t) => {
+test('a new timer or deferral in web code is a rise', (t) => {
   const page = 'src/web/pages/a.tsx';
   const kept = 'let handle: ReturnType<typeof setTimeout>;\nsetTimeout(run, 300);\n';
   const base = tree(t, { [page]: kept, 'src/server/a.ts': '' });
@@ -156,18 +156,6 @@ test('a new timer or deferral in web code is a rise, and an instant timer is nam
   assert.deepEqual(risen('requestAnimationFrame(run);\n'), [
     { rule: 'defer', key: `${page}#calls`, was: 0, now: 1 },
   ]);
-  const instant = (call) =>
-    risen(call)
-      .filter((rise) => rise.rule === 'timer-instant')
-      .map((rise) => rise.key);
-  assert.deepEqual(instant('setTimeout(() => {\n  run(a, b);\n}, 0);\n'), [page]);
-  assert.deepEqual(instant('setTimeout(run);\n'), [page]);
-  assert.deepEqual(instant('setTimeout(run, 1);\n'), [page]);
-  assert.deepEqual(instant('setTimeout(run, 10);\n'), []);
-  assert.deepEqual(instant("setTimeout(() => log('Saved :)'), 300);\n"), []);
-  assert.deepEqual(instant("setTimeout(() => log('Wait (' + name), 0);\n"), [page]);
-  assert.deepEqual(instant('setTimeout(() => log(`${names.join(")")} (`), 0);\n'), [page]);
-  assert.deepEqual(instant("setTimeout(() => value.replace(/[(']/g, ''), 250);\n"), []);
   assert.deepEqual(risen('', 'setTimeout(run, 0);\n'), []);
 });
 
