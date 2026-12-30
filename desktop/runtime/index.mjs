@@ -53,7 +53,14 @@ import {
   repairable,
   withRepairs,
 } from '../../src/shared/failures.mjs';
-import { movePath, readState, removePath, setAside, writeState } from './files.mjs';
+import {
+  keepDamagedFile,
+  movePath,
+  readState,
+  removePath,
+  setAside,
+  writeState,
+} from './files.mjs';
 import { startupErrorFacts } from '../../src/shared/startup-feedback-facts.mjs';
 import { execute } from './commands.mjs';
 import { containerFacts } from './computer-facts.mjs';
@@ -218,9 +225,11 @@ async function prepare(options, onComputerStart, progress = {}) {
   }
   const configPath = join(controlRoot, 'state.json');
   const saved = await readComputer(dataRoot, homedir());
-  if (!Number.isInteger(saved.port) || saved.port < 1 || saved.port > 65535)
-    saved.port = await availablePort();
-  if (!/^[a-f0-9]{64}$/.test(saved.password)) saved.password = randomBytes(32).toString('hex');
+  const validPort = Number.isInteger(saved.port) && saved.port >= 1 && saved.port <= 65535;
+  const validPassword = /^[a-f0-9]{64}$/.test(saved.password);
+  if (!validPort || !validPassword) await keepDamagedFile(configPath);
+  if (!validPort) saved.port = await availablePort();
+  if (!validPassword) saved.password = randomBytes(32).toString('hex');
   const identity = computerIdentity(saved);
   const { limaHome } = saved;
   await mkdir(limaHome, { recursive: true, mode: 0o700 });
@@ -1308,6 +1317,7 @@ export async function replaceComputer({ dataRoot }) {
   const path = join(dataRoot, 'desktop-runtime/state.json');
   const saved = await readState(path, ({ version }) => version === 1);
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  if (!saved) await keepDamagedFile(path);
   await writeState(path, { version: 1, ...saved, guest: undefined, initializing: true });
 }
 

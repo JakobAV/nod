@@ -177,6 +177,7 @@ Nod repairs its small files in the profile when a disk error or a cleanup tool d
 - **Settings:** Nod keeps every setting it can still read, including your server connection and the encrypted keys. The others go back to their defaults. If the server address or token is gone, Nod asks you to reconnect instead of opening a new local assistant.
 - **Profile identity:** Nod finds the owner of your conversations in the database again. It creates a new owner only when the database is empty.
 - **Preferences and read positions:** Nod starts them again. Your preferences come back from the database.
+- **Private computer settings:** Nod writes them again and opens the same private computer with its files. It keeps one copy of each damaged version as `state.json.damaged-<time>` in `desktop-runtime`. An older copy that Nod can't read doesn't stop the start. On a Mac or Linux, Nod can't find a second private computer that an older version set up after a reinstall. It then starts with a new one, and the old disk stays in `~/.nod-desktop`.
 
 ### Not enough free space to install the runtime
 

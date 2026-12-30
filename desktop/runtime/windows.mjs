@@ -22,7 +22,14 @@ import { assetHash, gigabytes, resumableDownload } from './assets.mjs';
 import { execute } from './commands.mjs';
 import { savedDataMissing, startedFresh } from './computer.mjs';
 import { failureReason, ownerAction, repairable, withRepairs } from '../../src/shared/failures.mjs';
-import { movePath, readState, removePath, setAside, writeState } from './files.mjs';
+import {
+  keepDamagedFile,
+  movePath,
+  readState,
+  removePath,
+  setAside,
+  writeState,
+} from './files.mjs';
 import { rebuildStore } from './guest-config.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 
@@ -421,6 +428,7 @@ async function prepareWindows(options, onComputerStart, progress) {
     await protectWindowsProfile(dataRoot, resourcesPath).catch((error) =>
       options.onNote?.(`Nod could not change the permissions of its own folder. ${error.message}`),
     );
+  if (saved.password !== found?.password) await keepDamagedFile(configPath);
   let stored = found;
   const save = async () => {
     if (isDeepStrictEqual(saved, stored)) return;
