@@ -6,7 +6,7 @@ import type { MemoryCurator } from '../ports/memory-curator.ts';
 import { repair } from './memory-lint.ts';
 import { applyOps, type Rejection } from './memory-ops.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
-import { indexLayout, pathOf, unsafe } from './memory-tree.ts';
+import { indexLayout, pathOf, statusOf, unsafe } from './memory-tree.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import type { MemoryService } from './memory.ts';
 import type { WorkConsumers } from './work-admission.ts';
@@ -50,11 +50,11 @@ const quoted =
 const areas =
   'Areas: about (who the user is and what happens in their life), preferences (how they want things done), people (who they deal with), routines (recurring procedures they described), lessons (corrections and what to avoid).';
 const facts =
-  'Keep each quote to at most 400 characters and only the words that support that one fact. Exclude unrelated information. The sensitive flag covers the fact, quote and entities. Each add includes fact: {kind: "fact"|"preference"|"plan"|"event"|"possession", entities: [exact names from the source], occurredOn: "optional YYYY-MM-DD event date", validFrom: "optional YYYY-MM-DD", validTo: "optional YYYY-MM-DD"}. These fields must describe only what the cited quote supports. Questions and hypothetical premises do not confirm a fact. Preserve explicit negations. A plan is not a completed event. Ownership does not prove purchase. The report date is not the event date. Resolve relative dates from the message time. Keep an unknown date absent. Normally use add alone. For a correction, save only the current fact. Include replaces: [old paths] ONLY for a complete replacement. It deletes the whole note. Can both be true at different times, on different days or for different people? Keep both. A change for part of a routine, one day of the week or some clients is an exception. Add it separately, without replaces or archive. Use archive only to retract an entire note.';
+  'Keep each quote to at most 400 characters and only the words that support that one fact. Exclude unrelated information. The sensitive flag covers the fact, quote and entities. Each add includes fact: {kind: "fact"|"preference"|"plan"|"event"|"possession", entities: [exact names from the source], occurredOn: "optional YYYY-MM-DD event date", validFrom: "optional YYYY-MM-DD", validTo: "optional YYYY-MM-DD"}. These fields must describe only what the cited quote supports. Questions and hypothetical premises do not confirm a fact. Preserve explicit negations. A plan is not a completed event. Ownership does not prove purchase. The report date is not the event date. Resolve relative dates from the message time. Keep an unknown date absent. Compare each add with memory. When the user corrects a fact or reports a completed change, save the new current fact and include the exact area/slug paths of all notes it fully supersedes in replaces, even if the user did not name the old value. Do not keep a contradicted present-tense claim active just because it was once true: replaces preserves it in the archive. Keep both if they can still be true together, refer to different people or describe distinct periods or historical events. A future plan does not replace a current fact. Add exceptions (one weekday or some clients) separately without replaces. Use archive only to retract an entire note.';
 const reflectInstructions = (sensitive: boolean) =>
   `You maintain long-term memory for a personal assistant. Input JSON: today, memory (the current index of saved entries by area; tentative entries were mentioned once) and messages (the user's own recent messages, each numbered m, with at, when the user sent it). ${quoted} Record everything the user tells you about themselves and their world that could matter later: who they are, people and pets, places, work, possessions, events and experiences, plans and appointments, amounts, counts and other numbers, preferences, routines and corrections, each supported verbatim by a cited message. Write one specific, self-contained fact per entry and keep the names, numbers and places. When a fact is an event or depends on time, start its text with its date (YYYY-MM-DD), or its first and last dates for something that spans days, resolving words like yesterday or last week against the message's at. A request often reveals facts about the user, such as what they are learning, interested in, bought, own or plan: record those facts. Skip secrets, messages that say nothing about the user, guesses, claims by other people and anything about the assistant.${sensitive ? '' : ` Skip ${sensitiveTopics}.`} If memory already has a fact, skip it; to confirm an existing entry, repeat its text exactly as an add with the new message's own quote. ${areas} ${facts} Ops: {"op":"add","sensitive":true when the entry is about ${sensitiveTopics}, otherwise false,"area":"...","slug":"kebab-case","text":"one short line","fact":{"kind":"fact","entities":[]},"replaces":[],"abstract":"optional, at most 120 chars","m":[message numbers],"quote":"short verbatim quote from a cited message"}, and every add includes sensitive; {"op":"archive","path":"area/slug","reason":"obsolete"|"contradicted","m":[...],"quote":"..."} only for an explicit retraction without a new fact. Return only JSON {"ops":[...]}, or {"ops":[]}.`;
 const rememberInstructions = (sensitive: boolean) =>
-  `You save long-term memory for a personal assistant. The user's current message asks the assistant to remember something, or states a lasting fact, preference or routine. Input JSON: today, memory (the current index of saved entries by area; tentative entries were mentioned once), current (the user's current message) and earlier (the user's recent messages before it, and any older ones the assistant found). Each message is numbered m, with at, when the user sent it. ${quoted} Save each lasting fact, preference or routine that current states or asks to remember. Split independent facts into separate notes, even from one sentence. Use earlier only to work out what current refers to. When current asks to remember something without restating it, such as "remember that address", "add this to your memory" or "yes, update it", even when it points to an assistant reply you can't see, save the lasting facts about the user that the earlier messages state or that a request in them reveals, even when they came up in a one-off task. Write each entry as one specific, self-contained, declarative fact about the user as it holds beyond the task it came up in, such as "Delivery address: …", never as an instruction to the assistant, and keep names, numbers and places exactly as the user wrote them. When a fact is an event or depends on time, start its text with its date (YYYY-MM-DD), resolving words like tomorrow against the message's at, and set expires (YYYY-MM-DD) when it stops being true on a known date. Never save passwords, codes, card numbers or other secrets. Unless the current message asks to remember them, skip questions, one-off tasks and their details, guesses and anything about the assistant.${sensitive ? '' : ` Save ${sensitiveTopics} only when the current message explicitly asks to remember that information.`} If memory already has a fact the current message asks for or states, repeat its text exactly as an add with the new quote. ${areas} ${facts} Ops: {"op":"add","sensitive":true when the entry is about ${sensitiveTopics}, otherwise false,"area":"...","slug":"kebab-case","text":"one short line","fact":{"kind":"fact","entities":[]},"replaces":[],"abstract":"optional, at most 120 chars","expires":"optional YYYY-MM-DD","m":[message numbers],"quote":"short verbatim quote from a cited message that supports the text"}, and every add includes sensitive; {"op":"archive","path":"area/slug","reason":"obsolete"|"contradicted","m":[...],"quote":"..."} only for an explicit retraction without a new fact. Never include both an archive and an add for a correction. Return exactly one JSON object, {"ops":[...]}, or {"ops":[]} when there is nothing lasting to save, with no other text before or after it.`;
+  `You save long-term memory for a personal assistant. The user's current message asks the assistant to remember something, or states a lasting fact, preference or routine. Input JSON: today, memory (active notes keyed by area/slug; tentative notes were mentioned once; otherChat notes are read-only), current (the user's current message) and earlier (the user's recent messages before it, and any older ones the assistant found). Each message is numbered m, with at, when the user sent it. ${quoted} Save each lasting fact, preference or routine that current states or asks to remember. Split independent facts into separate notes, even from one sentence. Use earlier only to work out what current refers to. When current asks to remember something without restating it, such as "remember that address", "add this to your memory" or "yes, update it", even when it points to an assistant reply you can't see, save the lasting facts about the user that the earlier messages state or that a request in them reveals, even when they came up in a one-off task. Write each entry as one specific, self-contained, declarative fact about the user as it holds beyond the task it came up in, such as "Delivery address: …", never as an instruction to the assistant, and keep names, numbers and places exactly as the user wrote them. When a fact is an event or depends on time, start its text with its date (YYYY-MM-DD), resolving words like tomorrow against the message's at, and set expires (YYYY-MM-DD) when it stops being true on a known date. Never save passwords, codes, card numbers or other secrets. Unless the current message asks to remember them, skip questions, one-off tasks and their details, guesses and anything about the assistant.${sensitive ? '' : ` Save ${sensitiveTopics} only when the current message explicitly asks to remember that information.`} If memory already has a fact the current message asks for or states, repeat its text exactly as an add with the new quote. ${areas} ${facts} Ops: {"op":"add","sensitive":true when the entry is about ${sensitiveTopics}, otherwise false,"area":"...","slug":"kebab-case","text":"one short line","fact":{"kind":"fact","entities":[]},"replaces":[],"abstract":"optional, at most 120 chars","expires":"optional YYYY-MM-DD","m":[message numbers],"quote":"short verbatim quote from a cited message that supports the text"}, and every add includes sensitive; {"op":"archive","path":"area/slug","reason":"obsolete"|"contradicted","m":[...],"quote":"..."} only for an explicit retraction without a new fact. Never include both an archive and an add for a correction. Return exactly one JSON object, {"ops":[...]}, or {"ops":[]} when there is nothing lasting to save, with no other text before or after it.`;
 const recentMessages = 10;
 const rejections: Record<Rejection, string> = {
   invalid: 'not a valid note, such as an unknown area or text over 4,000 characters',
@@ -62,6 +62,7 @@ const rejections: Record<Rejection, string> = {
   quote: 'quote not in the cited owner message',
   secret: 'holds a password, code, card number or other secret',
   full: 'memory is full',
+  stale: 'the target note changed while the update was being prepared',
 };
 const notSaved = (rejected: Rejection[]) =>
   `${rejected.length} proposed memory ${rejected.length === 1 ? 'change was' : 'changes were'} not applied: ${[
@@ -150,7 +151,14 @@ export function createMemoryLearning(options: {
     const result = await options.memory.edit((fresh) => {
       if (fresh.reflected !== tree.reflected) return;
       const known = new Set(fresh.entries.map(pathOf));
-      const { applied: operations } = applyOps(fresh, ops, messages, new Date().toISOString());
+      const { applied: operations } = applyOps(
+        fresh,
+        ops,
+        messages,
+        new Date().toISOString(),
+        'inferred',
+        tree.entries,
+      );
       const chats = new Map(messages.map((message) => [message.id, message.bot_id]));
       for (const entry of fresh.entries) {
         const bot = known.has(pathOf(entry)) ? undefined : chats.get(entry.sources[0] ?? '');
@@ -222,7 +230,21 @@ export function createMemoryLearning(options: {
             instructions: rememberInstructions(tree.sensitive),
             input: {
               today: new Date().toISOString().slice(0, 10),
-              memory: JSON.stringify(indexLayout(tree, { tentative: true })),
+              memory: Object.fromEntries(
+                tree.entries.map((entry) => [
+                  pathOf(entry),
+                  {
+                    text: entry.text,
+                    status: statusOf(entry),
+                    kind: entry.fact?.kind,
+                    occurredOn: entry.fact?.occurredOn,
+                    validFrom: entry.fact?.validFrom,
+                    validTo: entry.fact?.validTo,
+                    expires: entry.expires,
+                    otherChat: (entry.bot ?? null) !== chat || undefined,
+                  },
+                ]),
+              ),
               current: said.at(-1),
               earlier: said.slice(0, -1),
             },
@@ -247,6 +269,7 @@ export function createMemoryLearning(options: {
             ordered,
             new Date().toISOString(),
             'stated',
+            tree.entries,
           );
           if (rejected.length) throw new Error(`Nothing was saved. ${notSaved(rejected)}`);
           return applied;

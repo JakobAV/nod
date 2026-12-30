@@ -1,5 +1,8 @@
 import type { Pool } from 'pg';
-import type { IntegrationIdentityCheckpoint } from '../ports/integration-identity.ts';
+import {
+  type IntegrationIdentityCheckpoint,
+  LostIdentityError,
+} from '../ports/integration-identity.ts';
 import { lockSetup } from './locks.ts';
 import { transaction } from './transaction.ts';
 
@@ -37,8 +40,11 @@ export function createIntegrationIdentityCheckpoint(
          WHERE integration_identities.public_key=excluded.public_key RETURNING public_key`,
         [ownerId, publicKey],
       );
-      if (result.rowCount !== 1)
-        throw new Error('Nod’s saved app identity changed. Restore its app data to reconnect.');
+      if (result.rowCount !== 1) throw new LostIdentityError('CHANGED');
+    },
+    async clear() {
+      await ready();
+      await pool.query('DELETE FROM integration_identities WHERE owner_id=$1', [ownerId]);
     },
   };
 }

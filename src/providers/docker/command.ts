@@ -7,13 +7,17 @@ import {
 import { createHash } from 'node:crypto';
 import { serviceEnvironment } from '../process.ts';
 import type { ConnectedCli } from '../../ports/computer.ts';
-import { botIdentity, threadIdentity } from '../../ports/thread-identity.ts';
+import {
+  botIdentity,
+  firstBotUser,
+  isBotUser,
+  threadIdentity,
+} from '../../ports/thread-identity.ts';
 import {
   appEnvironmentNamePattern,
   appEnvironmentNameMaxLength,
 } from '../../shared/app-definitions.ts';
-import type { CommandProcess } from '../command-process.ts';
-import { redactSecretText } from '../../shared/secret-text.ts';
+import { excerpt, readToolText, type CommandProcess } from '../command-process.ts';
 
 const cliInstallProgram = `import bz2,fcntl,gzip,hashlib,json,lzma,os,shutil,subprocess,sys
 prefix=os.path.realpath(sys.argv[1])
@@ -83,8 +87,7 @@ export interface BotAccount {
 }
 
 export function botAccount(bot: BotAccount): BotAccount {
-  if (!Number.isInteger(bot.uid) || bot.uid < 100_000 || bot.uid > 1_000_000_000)
-    throw new Error('Invalid bot user.');
+  if (!isBotUser(bot.uid)) throw new Error('Invalid bot user.');
   return { id: botIdentity(bot.id), uid: bot.uid };
 }
 
@@ -124,6 +127,26 @@ def sealed(path):
   if info.st_uid not in (0,os.getuid()) or info.st_mode&0o022 and not info.st_mode&0o1000: raise ValueError()
   if part=='/': return path
   part=os.path.dirname(part)
+def account():
+ uid=os.getuid()
+ home=os.environ.get('HOME','')
+ if not ${firstBotUser}<=uid<=1000000000 or not home.startswith('/') or ':' in home or '\\n' in home or not glob.glob('/usr/lib/*/libnss_wrapper.so'): return {}
+ try: fd=os.open(home,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+ except OSError: return {}
+ try:
+  if os.fstat(fd).st_uid!=uid: return {}
+  entries=open('/etc/passwd').read().rstrip('\\n')+f'\\nbot-{uid}:x:{uid}:{os.getgid()}::{home}:/bin/bash\\n'
+  temp=f'.nod-passwd-{os.urandom(8).hex()}'
+  try:
+   with os.fdopen(os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd),'w') as file: file.write(entries)
+   os.replace(temp,'.nod-passwd',src_dir_fd=fd,dst_dir_fd=fd)
+  except OSError:
+   try: os.unlink(temp,dir_fd=fd)
+   except OSError: pass
+   return {}
+ except OSError: return {}
+ finally: os.close(fd)
+ return {'LD_PRELOAD':'libnss_wrapper.so','NSS_WRAPPER_PASSWD':home+'/.nod-passwd','NSS_WRAPPER_GROUP':'/etc/group'}
 try:
  line,control=read_request()
  if not line: raise ValueError('empty_request')
@@ -137,7 +160,7 @@ try:
  cli=r.get('cli')
  if cli is None:
   if not r['args'] or env: raise ValueError()
-  steps=[(r['args'],os.environ.copy(),timeout)]
+  steps=[(r['args'],{**os.environ,**account()},timeout)]
  else:
   install=float(r['installTimeoutMs'])/1000
   if not re.fullmatch(r'[0-9a-f-]{36}',cli['id']) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,63}',cli['command']) or not env or not 0<install: raise ValueError()
@@ -347,14 +370,6 @@ const refusals: Array<[string, RegExp]> = [
   ['oci', /oci runtime|unable to start container process/i],
 ];
 
-function excerpt(text: string, tail = false) {
-  const line = redactSecretText(text)
-    .replace(/[\s\p{Cc}]+/gu, ' ')
-    .trim();
-  if (line.length <= 300) return line;
-  return tail ? `…${line.slice(-299)}` : `${line.slice(0, 299)}…`;
-}
-
 function described(reason: string, details: string[]) {
   const shown = details
     .map((detail) => excerpt(detail))
@@ -369,19 +384,19 @@ function refusal(details: string[]) {
   return { reason: refusals.find(([, pattern]) => pattern.test(text))?.[0] ?? 'other' };
 }
 
-const daemonUnavailable =
-  /cannot connect to the docker daemon|failed to connect to the docker api|is the docker daemon running|error during connect|runtime unavailable\b|(?:write|unexpected) eof|\b(?:EPIPE|ECONNRESET)\b|connection (?:refused|reset by peer)|container .* is not running|no such container|container .* is restarting/i;
-
 export class WorkspaceCommandError extends Error {
   stop?: (signal?: AbortSignal) => Promise<void>;
   constructor(
     readonly uncertain: boolean,
     message: string,
-    readonly daemonUnavailable = false,
+    readonly disconnected = false,
   ) {
     super(message);
   }
 }
+
+export const neverStarted = (error: unknown) =>
+  error instanceof WorkspaceCommandError && error.disconnected && !error.uncertain;
 
 export type WorkspaceCommandLauncher = (
   command: string,
@@ -623,7 +638,7 @@ else:
          try:
           uid=os.fstat(b_fd).st_uid
           if uid==os.geteuid(): prune_workspace(b_fd)
-          elif 100000<=uid<=1000000000: bots.append([thread,bot,uid])
+          elif ${firstBotUser}<=uid<=1000000000: bots.append([thread,bot,uid])
          finally: os.close(b_fd)
       finally: os.close(bots_fd)
     finally: os.close(t_fd)
@@ -678,7 +693,7 @@ export async function pruneWorkspaceToolOutputs(options: {
   };
   let removed = typeof parsed.removed === 'number' ? parsed.removed : 0;
   for (const [thread, bot, uid] of parsed.bots ?? []) {
-    if (!Number.isInteger(uid) || uid < 100_000 || uid > 1_000_000_000) continue;
+    if (!isBotUser(uid)) continue;
     try {
       const id = threadIdentity(thread);
       const botId = botIdentity(bot);
@@ -701,6 +716,28 @@ export async function pruneWorkspaceToolOutputs(options: {
   return removed;
 }
 
+type WorkspaceTarget = {
+  container: string;
+  threadId: string;
+  spawn?: WorkspaceCommandLauncher;
+};
+
+export async function unmappedBotUser(options: WorkspaceTarget, uid: number) {
+  const { stdout } = await runSupervisedCommand({
+    args: ['/bin/cat', '/proc/self/uid_map'],
+    timeoutMs: 30_000,
+    maxBytes: 65_536,
+    launch: launcher({ ...options, bot: undefined })('/var/tmp'),
+  });
+  const ranges = stdout
+    .toString()
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/).map(Number));
+  const mapped = (id: number) =>
+    ranges.some(([first, , count]) => id >= first! && id < first! + count!);
+  return !mapped(uid) && mapped(firstBotUser);
+}
+
 export async function retireWorkspaceBot(options: {
   container: string;
   threadId: string;
@@ -708,7 +745,9 @@ export async function retireWorkspaceBot(options: {
   spawn?: WorkspaceCommandLauncher;
 }) {
   const bot = botAccount(options.bot);
-  await stopUser(launcher(options)('/var/tmp'));
+  await stopUser(launcher(options)('/var/tmp')).catch(async (error) => {
+    if (!neverStarted(error) || !(await unmappedBotUser(options, bot.uid))) throw error;
+  });
   const removed = await runSupervisedCommand({
     args: [
       '/bin/rm',
@@ -765,6 +804,7 @@ function runSupervisedCommand(options: {
         new WorkspaceCommandError(
           false,
           `The workspace command did not run: Docker could not be started (${error instanceof Error ? error.message : String(error)}).`,
+          true,
         ),
       );
     }
@@ -794,6 +834,7 @@ function runSupervisedCommand(options: {
       options.signal?.removeEventListener('abort', cancel);
     };
     let stderr = '';
+    let disconnected = false;
     const transportError = () => excerpt(stderr, true);
     const fail = (uncertain: boolean, message: string) => {
       if (settled) return;
@@ -801,27 +842,26 @@ function runSupervisedCommand(options: {
       cleanup();
       child.stdin.destroy();
       child.kill('SIGKILL');
-      reject(
-        new WorkspaceCommandError(
-          uncertain,
-          message,
-          daemonUnavailable.test(`${message}\n${stderr}`),
-        ),
-      );
+      reject(new WorkspaceCommandError(uncertain, message, disconnected));
     };
     const notRun = (reason: string, ...details: string[]) => {
       logFailure('workspace_command_not_run', new Error(reason), refusal(details));
       fail(false, `The workspace command did not run: ${described(reason, details)}.`);
     };
     const unavailable = (reason: string, ...details: string[]) => {
+      disconnected ||= !started;
       if (!started) return notRun(reason, ...details);
       logFailure('workspace_command_failed', new Error(reason), refusal(details));
       fail(true, `The workspace command did not stop safely: ${described(reason, details)}.`);
     };
+    const disconnect = (reason: string, ...details: string[]) => {
+      disconnected = true;
+      unavailable(reason, ...details);
+    };
     function cancel() {
       if (!started) {
         if (exceeded !== 'timeout' || options.signal?.aborted) fail(false, 'Task cancelled.');
-        else notRun('its supervisor did not start in time');
+        else unavailable('its supervisor did not start in time', transportError());
         return;
       }
       if (settled || cancelling) return;
@@ -839,16 +879,14 @@ function runSupervisedCommand(options: {
       );
     }
     options.signal?.addEventListener('abort', cancel, { once: true });
-    child.on('error', (error) => unavailable('its command stream failed', error.message));
-    child.stdin.on('error', (error) => unavailable('its command stream failed', error.message));
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (chunk: string) => {
-      stderr = (stderr + chunk).slice(-4000);
+    child.on('error', (error) => disconnect('its command stream failed', error.message));
+    child.stdin.on('error', (error) => disconnect('its command stream failed', error.message));
+    child.stderr.on('data', (chunk: Buffer | string) => {
+      stderr = (stderr + readToolText(chunk)).slice(-4000);
     });
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
+    child.stdout.on('data', (chunk: Buffer | string) => {
       if (settled) return;
-      incoming += chunk;
+      incoming += started ? chunk.toString() : readToolText(chunk);
       for (let end = incoming.indexOf('\n'); end >= 0; end = incoming.indexOf('\n')) {
         const line = incoming.slice(0, end);
         incoming = incoming.slice(end + 1);
@@ -915,7 +953,7 @@ function runSupervisedCommand(options: {
     child.on('close', (code) => {
       if (settled) return;
       if (code !== 0 || !response || incoming)
-        return unavailable(
+        return disconnect(
           started
             ? 'its command stream closed before the command confirmed it finished'
             : 'its command stream closed before the supervisor started',

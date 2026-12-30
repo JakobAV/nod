@@ -43,6 +43,15 @@
 .is-resizing-sidebar :is(iframe, video) {
   pointer-events: none;
 }
+@media (pointer: coarse) {
+  .sidebar-resize {
+    width: 24px;
+    margin: 0 -12px;
+  }
+  .sidebar-resize::after {
+    inset: 0 11.5px;
+  }
+}
 @media (max-width: 760px) {
   .sidebar-resize {
     display: none;

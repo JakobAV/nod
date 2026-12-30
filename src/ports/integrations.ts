@@ -274,15 +274,15 @@ export class ScheduledAppReadError extends Error {
 }
 export class ScheduledEmailError extends Error {
   readonly unsent: boolean;
-  readonly outage: boolean;
-  constructor(reason: string, unsent: boolean, outage: boolean) {
+  readonly remedy: 'correct' | 'later' | 'owner';
+  constructor(reason: string, unsent: boolean, remedy: 'correct' | 'later' | 'owner') {
     super(
       unsent
         ? `The email was not sent. ${reason}`
         : `The email may have reached its recipient, but Nod got no confirmation. Check the Sent folder before sending it again. ${reason}`,
     );
     this.unsent = unsent;
-    this.outage = outage;
+    this.remedy = remedy;
   }
 }
 export function sendsEmail(action: string) {
@@ -356,6 +356,8 @@ export interface IntegrationProvider {
   configurationId?: string;
   ownsConnectionUrl?(url: string): boolean;
   connectionBackoff?(): IntegrationBackoff | undefined;
+  unavailable?(): Promise<Error | undefined>;
+  renew?(): Promise<void>;
   supportedServices?: readonly IntegrationService[];
   listServices?(): Promise<IntegrationServiceInfo[]>;
   webhooksConfigured: boolean;

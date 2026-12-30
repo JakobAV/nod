@@ -351,7 +351,7 @@ flowchart TD
 
 A daily CI run at 03:17 UTC uses every check, including both Mac architectures and full Windows update acceptance. A manual CI run also uses every check, except a run on `release/desktop`, which compares that branch with `main`. The shared runner fetches two commits to read the merge base. A manual run on `release/desktop` fetches full history. If that base is unavailable, CI runs every check. New pull request commits cancel older runs for that pull request. Main runs stay bound to each commit because releases require CI to pass on their exact source. Daily runs have a separate group so a push cannot cancel them.
 
-The daily and manual Windows startup job also tests WSL errors, unfinished registrations, occupied disk folders, and a computer that lost its WSL registration but kept its disk.
+The daily and manual Windows startup job also tests WSL errors, unfinished registrations, occupied disk folders, a computer that lost its WSL registration but kept its disk, and a damaged record of a working computer.
 
 On a restart with a disposable chat profile, Windows UI Automation opens chat search, types a digit and clears it repeatedly. It checks that the clear button appears and disappears and that focus returns to search. It never sends a message. The check runs for two minutes after an upgrade, or 30 seconds on a fresh installation for pull requests that change desktop startup, chat, avatars or the probe. A gap over two seconds fails the check. A separate watchdog stops the probe if Windows stops answering.
 

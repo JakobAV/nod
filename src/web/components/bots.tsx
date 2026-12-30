@@ -1,6 +1,7 @@
 import {
   Suspense,
   createContext,
+  type ComponentType,
   lazy,
   useContext,
   useEffect,
@@ -36,7 +37,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { Loading } from '../ui/loading';
 import { ActionMenuItem, ActionMenuPopup } from '../ui/action-menu';
-import { sortSchedules, sortWork, type WorkView } from './bot-work';
+import { sortSchedules, sortWork, type WorkDialogProps, type WorkView } from './bot-work';
 import { RemoveBotDialog } from './remove-bot-dialog';
 import { usePageData } from '../hooks/use-page-data';
 import { schedulesPath } from '../lib/schedule-reconciliation';
@@ -56,7 +57,6 @@ const CreateBotDialog = lazy(() =>
 const BotPanelContent = lazy(() =>
   import('./bot-settings').then((m) => ({ default: m.BotPanelContent })),
 );
-const WorkDialog = lazy(() => import('./work-dialog'));
 
 function plain(event: MouseEvent) {
   return !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
@@ -551,6 +551,7 @@ export function PanelProvider({
   tasks,
   activity,
   onAsk,
+  workDialog: WorkDialog,
   children,
 }: {
   path: string;
@@ -561,6 +562,7 @@ export function PanelProvider({
   tasks: Task[];
   activity: Activity[];
   onAsk(text: string): void;
+  workDialog: ComponentType<WorkDialogProps>;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);

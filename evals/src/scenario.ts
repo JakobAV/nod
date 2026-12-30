@@ -33,13 +33,17 @@ export type FailureClass =
 export interface World {
   observations?: ObservationProvider[];
   proactiveBaseline?: boolean;
+  compactContext?: boolean;
   notificationRule?: string;
+  quietHours?: { quietStart: string; quietEnd: string };
   rules?: string;
   seedUsageUsd?: number;
   apps?: AppsWorld;
   localFiles?: Record<string, string | Buffer>;
   desktop?: FakeDesktop;
+  chrome?: import('../../src/ports/chrome.ts').ChromeBridge;
   sites?: Record<string, Site>;
+  handoffCapture?: ReturnType<typeof import('./capture.ts').captureHandoff>;
   logins?: Array<{
     label: string;
     origin: string;

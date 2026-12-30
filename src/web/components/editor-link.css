@@ -26,6 +26,11 @@
   height: 26px;
   outline: none;
 }
+@media (pointer: coarse) {
+  .editor-link-panel input {
+    font-size: 16px;
+  }
+}
 .editor-link-panel input:focus {
   box-shadow: 0 0 0 1px var(--border-active);
   padding: 0 5px;

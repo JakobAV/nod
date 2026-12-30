@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type pg from 'pg';
-import { approvalOrder, type Stack } from './stack.ts';
+import type { Stack } from './stack.ts';
 import type { UserScript } from './scenario.ts';
 import type { Simulator } from './judge.ts';
-import { replyText } from './trace.ts';
+import { approvalOrder, replyText } from './trace.ts';
 
 export interface Interaction {
   kind:
@@ -287,7 +287,12 @@ export function createSession(options: {
         typeof user.secrets === 'function' ? user.secrets(text, options.world, 'otp') : undefined;
       return value && !typedCodes.has(value) ? value : undefined;
     };
-    if (!code() && !user.signIn) return undefined;
+    const initiating = stack.observations.findLast(
+      (item) => item.turnId === turnId && item.event.type === 'tool_start',
+    )?.event;
+    const login =
+      initiating?.type === 'tool_start' && initiating.name === 'sign_in' ? user.signIn : undefined;
+    if (!code() && !login) return undefined;
     const view = new AbortController();
     const stream = await stack.request(
       `/api/browser-handoff/stream?turnId=${encodeURIComponent(turnId)}`,
@@ -310,8 +315,8 @@ export function createSession(options: {
         { type: 'text', text: value },
       ];
       const entered: Array<'login' | 'code'> = [];
-      if (!code() && user.signIn) {
-        const { username, password } = user.signIn;
+      if (!code() && login) {
+        const { username, password } = login;
         await input([...field(username), { type: 'key', key: 'Tab' }]);
         await input([...field(password), { type: 'key', key: 'Enter' }]);
         entered.push('login');

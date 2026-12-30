@@ -759,6 +759,11 @@ export function createArtifactService(options: {
       counts.failed++;
     }
     try {
+      const { rows } = await options.database.query(
+        'SELECT min(created_at) AS since FROM threads WHERE owner_id=$1',
+        [options.ownerId],
+      );
+      const since = rows[0].since?.getTime() ?? Infinity;
       await checkDirectory(directory);
       cursor ??= await opendir(directory);
       const deadline = Date.now() + 500;
@@ -777,7 +782,12 @@ export function createArtifactService(options: {
         try {
           const path = location(entry.name);
           const info = await lstat(path);
-          if (!info.isFile() || info.mtimeMs > Date.now() - 24 * 60 * 60 * 1000) continue;
+          if (
+            !info.isFile() ||
+            info.mtimeMs < since ||
+            info.mtimeMs > Date.now() - 24 * 60 * 60 * 1000
+          )
+            continue;
           await transact(async (client) => {
             const locked = await client.query(
               'SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS locked',

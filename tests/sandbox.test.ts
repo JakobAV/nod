@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { existsSync, type BigIntStats } from 'node:fs';
 import fs from 'node:fs/promises';
 import {
@@ -22,6 +22,7 @@ import {
 } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
+import type { IncomingMessage } from 'node:http';
 import { PassThrough } from 'node:stream';
 import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
@@ -490,6 +491,87 @@ test('a bot session runs every command as its own user in its own folder', async
   );
 });
 
+function mappedDocker(ids: number) {
+  const started: Array<{ user: string; script: string }> = [];
+  const spawnDocker: WorkspaceCommandLauncher = (_command, args) => {
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      kill: () => true,
+    });
+    const user = args[args.indexOf('--user') + 1]!;
+    child.stdin.once('data', (chunk: Buffer) => {
+      const request = JSON.parse(chunk.toString()) as { args: string[] };
+      started.push({ user, script: request.args.at(-1)! });
+      if (request.args.includes('/proc/self/uid_map'))
+        child.stdout.emit(
+          'data',
+          `${JSON.stringify({ type: 'stdout', data: Buffer.from(`         0     100000 ${String(ids).padStart(10)}\n`).toString('base64') })}\n`,
+        );
+      child.stdout.emit('data', '{"type":"exit","code":0,"reason":null}\n');
+      child.emit('close', 0);
+    });
+    setImmediate(() => {
+      if (user === 'node' || Number(user.split(':')[0]) < ids)
+        return child.stdout.emit('data', '{"type":"ready"}\n');
+      child.stdout.emit(
+        'data',
+        'OCI runtime exec failed: exec failed: unable to start container process: unable to setup user: chown /dev/stdin: invalid argument\r\n',
+      );
+      child.emit('close', 128);
+    });
+    return child as unknown as ReturnType<WorkspaceCommandLauncher>;
+  };
+  return { started, spawnDocker };
+}
+
+test('a bot whose user ID the host does not map gets one that works, and every other bot keeps its ID', async () => {
+  const bot = { id: randomUUID(), uid: 100_007 };
+  const replaced: number[] = [];
+  const open = (ids: number) => {
+    const docker = mappedDocker(ids);
+    const workspace = createDockerWorkspace({
+      container: 'nod-workspace-fixture',
+      workspaceRoot: '/synthetic',
+      spawn: docker.spawnDocker,
+      replaceBotUser: async ({ uid }) => {
+        replaced.push(uid);
+        return 60_004;
+      },
+    });
+    const session = workspace.open({
+      threadId: 'fixture',
+      workspacePath: '/synthetic/fixture',
+      signal: new AbortController().signal,
+      bot,
+    });
+    return { ...docker, workspace, session };
+  };
+  const wide = open(1_000_000_000);
+  assert.equal((await wide.session.exec('echo wide')).exitCode, 0);
+  assert.deepEqual(replaced, []);
+  assert.equal(wide.started.at(-1)!.user, '100007:1003');
+
+  const narrow = open(65_536);
+  assert.equal((await narrow.session.exec('echo narrow')).exitCode, 0);
+  assert.equal((await narrow.session.exec('echo again')).exitCode, 0);
+  assert.deepEqual(replaced, [100_007]);
+  assert.deepEqual(
+    narrow.started
+      .filter(({ script }) => /echo (?:narrow|again)$/.test(script))
+      .map((run) => run.user),
+    ['60004:1003', '60004:1003'],
+  );
+  await narrow.workspace.retireBot!('fixture', bot);
+  assert.match(narrow.started.at(-1)!.script, new RegExp(`team/${bot.id}\\.md$`));
+
+  const tiny = open(1100);
+  await assert.rejects(tiny.session.exec('echo tiny'), /did not run: .*unable to setup user/);
+  assert.deepEqual(replaced, [100_007]);
+  for (const { workspace } of [wide, narrow, tiny]) await workspace.dispose();
+});
+
 test('connected CLIs run only their sealed install with a clean environment', async () => {
   const root = await mkdtemp('/tmp/nod-connected-');
   const home = join(root, 'home');
@@ -728,6 +810,169 @@ test('workspace commands wait for the private computer and fail with its reason'
   }
 });
 
+test('a command asks for a failed computer once, waits for it and runs once, and keeps the reason when it stays down', async (t) => {
+  const { createComputerReadiness } = await import('../src/server/computer-readiness.ts');
+  const requests: string[] = [];
+  const computer = createComputerReadiness((need) => requests.push(need));
+  const docker = fakeDocker(async () => ({ code: 0 }), computer.ready);
+  const error = { code: 'NOD_CONTAINER_STOPPED', message: 'The browser stopped during setup.' };
+  try {
+    computer.update({ error });
+    const commands = [execute(docker.session, 'ok'), execute(docker.session, 'ok')];
+    await new Promise(setImmediate);
+    assert.deepEqual(requests, ['start']);
+    computer.update({ preparing: true });
+    await new Promise(setImmediate);
+    assert.equal(docker.launches.length, 0);
+    computer.update({ ready: true });
+    await Promise.all(commands);
+    assert.equal(docker.launches.length, 2);
+
+    computer.update({ error });
+    const failing = assert.rejects(
+      execute(docker.session, 'ok'),
+      /The browser stopped during setup/,
+    );
+    await new Promise(setImmediate);
+    computer.update({ error });
+    await failing;
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const waiting = assert.rejects(computer.ready(), { code: 'NOD_CONTAINER_STOPPED' });
+    computer.update({ preparing: true });
+    t.mock.timers.tick(30_000);
+    await waiting;
+    assert.deepEqual(requests, ['start', 'start', 'start']);
+    assert.equal(docker.launches.length, 2);
+  } finally {
+    t.mock.timers.reset();
+    await docker.workspace.dispose();
+  }
+});
+
+test('a lost computer runs a command that never started once it is back, and never repeats one that did', async () => {
+  const { createComputerReadiness } = await import('../src/server/computer-readiness.ts');
+  const requests: string[] = [];
+  const computer = createComputerReadiness((need) => requests.push(need));
+  let alive = true;
+  const started: string[] = [];
+  const children: EventEmitter[] = [];
+  const workspace = createDockerWorkspace({
+    container: 'nod-workspace-fixture',
+    workspaceRoot: '/synthetic',
+    ready: computer.ready,
+    lost: computer.lost,
+    spawn: () => {
+      const child = Object.assign(new EventEmitter(), {
+        stdin: new PassThrough(),
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+        kill: () => true,
+      });
+      children.push(child);
+      child.stdin.once('data', (chunk: Buffer) => {
+        const { args } = JSON.parse(chunk.toString()) as { args: string[] };
+        const name = args.at(-1)!.split('\n').at(-1)!;
+        started.push(name);
+        if (name === 'long') return;
+        if (name.startsWith('fail: ')) {
+          child.stdout.emit(
+            'data',
+            `${JSON.stringify({ type: 'stderr', data: Buffer.from(name).toString('base64') })}\n{"type":"exit","code":1,"reason":null}\n`,
+          );
+          return child.emit('close', 0);
+        }
+        child.stdout.emit('data', '{"type":"exit","code":0,"reason":null}\n');
+        child.emit('close', 0);
+      });
+      setImmediate(() => {
+        if (alive) return child.stdout.emit('data', '{"type":"ready"}\n');
+        child.stderr.emit('data', 'Cannot connect to the Docker daemon at unix:///fixture.sock.');
+        child.emit('close', 1);
+      });
+      return child as unknown as ReturnType<WorkspaceCommandLauncher>;
+    },
+  });
+  const session = workspace.open({
+    threadId: 'fixture',
+    workspacePath: '/synthetic/fixture',
+    signal: new AbortController().signal,
+  });
+  const settle = async () => {
+    for (let turn = 0; turn < 10; turn++) await new Promise(setImmediate);
+  };
+  try {
+    computer.update({ ready: true });
+    alive = false;
+    const waiting = session.exec('first');
+    await settle();
+    assert.deepEqual(requests, ['check']);
+    assert.equal(children.length, 1);
+    alive = true;
+    computer.update({ ready: true });
+    assert.equal((await waiting).exitCode, 0);
+    assert.deepEqual(started, ['first']);
+
+    const running = session.exec('long');
+    await settle();
+    alive = false;
+    children.at(-1)!.emit('close', 1);
+    const uncertain = assert.rejects(running, /its result is unknown/);
+    await settle();
+    assert.deepEqual(requests, ['check', 'check']);
+    const next = session.exec('next');
+    await settle();
+    assert.deepEqual(started, ['first', 'long']);
+    alive = true;
+    computer.update({ ready: true });
+    await uncertain;
+    assert.equal((await next).exitCode, 0);
+    assert.deepEqual(started, ['first', 'long', '/proc', 'next']);
+
+    for (const damage of ['Read-only file system', 'Input/output error']) {
+      requests.length = 0;
+      assert.equal((await session.exec(`fail: ${damage}`)).exitCode, 1);
+      assert.deepEqual(requests, ['check'], damage);
+      computer.update({ ready: true });
+    }
+  } finally {
+    await workspace.dispose();
+  }
+});
+
+test('a Stop ends lost and waiting commands at once, and nothing runs until the repaired computer is checked', async () => {
+  const { createComputerReadiness } = await import('../src/server/computer-readiness.ts');
+  const computer = createComputerReadiness(() => {});
+  const docker = fakeDocker(async () => ({ code: 0 }), computer.ready);
+  const stop = new AbortController();
+  try {
+    computer.update({ ready: true });
+    const lost = docker.session.exec('first', { signal: stop.signal });
+    await new Promise(setImmediate);
+    await docker.launches[0]!.request;
+    computer.update({ preparing: true });
+    docker.launches[0]!.child.emit('close', 1);
+    await new Promise(setImmediate);
+    const waiting = docker.session.exec('second', { signal: stop.signal });
+    const next = execute(docker.session, 'ok');
+    await new Promise(setImmediate);
+    stop.abort(new Error('Stopped by the owner.'));
+    const ended = await Promise.race([Promise.allSettled([lost, waiting]), delay(1000)]);
+    computer.update({ ready: true });
+    assert.equal(await next, '');
+    assert.ok(ended, 'The stopped commands waited for the repair.');
+    const [first, second] = ended.map((result) => (result as PromiseRejectedResult).reason);
+    assert.equal(first.uncertain, true);
+    assert.equal(second.message, 'Stopped by the owner.');
+    const requests = await Promise.all(docker.launches.map(({ request }) => request));
+    assert.deepEqual(
+      requests.map(({ args }) => args.at(-1)?.split('\n').at(-1)),
+      ['first', '/proc', 'ok'],
+    );
+  } finally {
+    await docker.workspace.dispose();
+  }
+});
+
 test('an uncertain command is stopped once and the workspace keeps working', async () => {
   const docker = fakeDocker(async () => ({ code: 0 }));
   const first = execute(docker.session, 'first');
@@ -876,7 +1121,12 @@ test('workspace command failures keep supervisor reasons, transport stderr and g
 });
 
 test('workspace command failures before the supervisor starts never write the request', async () => {
-  const run = (frames: string[], timeoutMs?: number) => {
+  const run = (
+    frames: Array<string | Buffer>,
+    timeoutMs?: number,
+    stderr?: string,
+    exitCode = 1,
+  ) => {
     let written = '';
     const result = runWorkspaceCommand({
       container: 'nod-workspace-fixture',
@@ -893,10 +1143,15 @@ test('workspace command failures before the supervisor starts never write the re
         child.stdout = new PassThrough() as never;
         child.stderr = new PassThrough() as never;
         child.kill = () => true;
-        if (frames.length)
+        if (frames.length || stderr)
           setImmediate(() => {
-            for (const frame of frames) child.stdout!.emit('data', `${frame}\n`);
-            child.emit('close', 1);
+            for (const frame of frames)
+              child.stdout!.emit(
+                'data',
+                Buffer.from(typeof frame === 'string' ? `${frame}\n` : frame),
+              );
+            if (stderr) child.stderr!.emit('data', Buffer.from(stderr));
+            child.emit('close', exitCode);
           });
         return child;
       },
@@ -927,6 +1182,30 @@ test('workspace command failures before the supervisor starts never write the re
   });
   assert.equal(silent.written(), '');
 
+  const refused = 'OCI runtime exec failed: exec failed: unable to start container process: ';
+  for (const { stdout, stderr, message } of [
+    {
+      stdout: `${refused}error setting up user: setuid to unmapped uid\r`,
+      message: `its supervisor sent an invalid response (${refused}error setting up user: setuid to unmapped uid)`,
+    },
+    {
+      stderr: `${refused}no space left on device\n`,
+      message: `its command stream closed before the supervisor started (exit code 126: ${refused}no space left on device)`,
+    },
+    {
+      stdout: Buffer.from('Wsl/Service/E_UNEXPECTED: Le système ne répond pas.\r\n', 'utf16le'),
+      message:
+        'its supervisor sent an invalid response (Wsl/Service/E_UNEXPECTED: Le système ne répond pas.)',
+    },
+  ] as Array<{ stdout?: string | Buffer; stderr?: string; message: string }>) {
+    const start = run(stdout === undefined ? [] : [stdout], undefined, stderr, 126);
+    await assert.rejects(start.result, {
+      uncertain: false,
+      disconnected: true,
+      message: `The workspace command did not run: ${message}.`,
+    });
+    assert.equal(start.written(), '');
+  }
   const notReady = run([JSON.stringify({ type: 'exit', code: 0, reason: null })]);
   await assert.rejects(notReady.result, {
     uncertain: false,
@@ -1479,6 +1758,15 @@ test('workspace uploads transfer binary chunks atomically and reject symlink dir
       workspace.readArtifact('fixture', 'nested', bytes.length),
       /not a regular file/,
     );
+    await symlink(join(f.directory, 'nested/file.bin'), join(f.directory, 'linked.bin'));
+    await assert.rejects(
+      workspace.readArtifact('fixture', 'linked.bin', bytes.length),
+      /symlink blocked/,
+    );
+    await assert.rejects(
+      workspace.readArtifact('fixture', 'nested/file.bin/child', bytes.length),
+      /parent path is not a directory/,
+    );
   } finally {
     await workspace.dispose();
     await f.close();
@@ -1564,6 +1852,81 @@ if (process.env.NOD_TEST_WORKSPACE_IMAGE)
           }
         }
       }
+    },
+  );
+
+if (process.env.NOD_TEST_WORKSPACE_IMAGE)
+  test(
+    "a bot gets its own account entry, so LibreOffice converts files, and still cannot write account files or another bot's home",
+    { timeout: 300_000 },
+    async (t) => {
+      const container = `nod-workspace-account-${randomUUID().slice(0, 8)}`;
+      const docker = async (...args: string[]) =>
+        (await promisify(execFile)('docker', args, { timeout: 30_000 })).stdout.trim();
+      t.after(() => docker('rm', '-f', container).catch(() => {}));
+      await docker(
+        'run',
+        '-d',
+        '--init',
+        '--network',
+        'none',
+        '--cap-drop',
+        'ALL',
+        '--security-opt',
+        'no-new-privileges:true',
+        '--name',
+        container,
+        '--entrypoint',
+        '/usr/bin/sleep',
+        process.env.NOD_TEST_WORKSPACE_IMAGE!,
+        'infinity',
+      );
+      const threadId = randomUUID();
+      await docker('exec', '--user', 'node', container, 'mkdir', `/workspace/${threadId}`);
+      const workspace = createDockerWorkspace({
+        container,
+        workspaceRoot: '/tmp/synthetic-account-root',
+      });
+      t.after(() => workspace.dispose());
+      const run = async (bot: { id: string; uid: number }, script: string) => {
+        const chunks: Buffer[] = [];
+        const { exitCode } = await workspace
+          .open({
+            threadId,
+            workspacePath: `/tmp/synthetic-account-root/${threadId}`,
+            signal: new AbortController().signal,
+            bot,
+          })
+          .exec(script, { timeoutMs: 240_000, onData: (chunk) => chunks.push(chunk) });
+        const text = Buffer.concat(chunks).toString().trim();
+        assert.equal(exitCode, 0, text);
+        return text;
+      };
+      const bot = { id: randomUUID(), uid: 100_011 };
+      const other = { id: randomUUID(), uid: 60_001 };
+      const otherHome = `/workspace/${threadId}/bots/${other.id}/.home`;
+      assert.equal(await run(other, 'id -u; whoami'), `${other.uid}\nbot-${other.uid}`);
+      assert.equal(
+        await run(
+          bot,
+          'whoami; id -gn; python3 -c "import getpass; print(getpass.getuser())"; node -e "console.log(require(\'os\').userInfo().username)"',
+        ),
+        [`bot-${bot.uid}`, 'nod-bot', `bot-${bot.uid}`, `bot-${bot.uid}`].join('\n'),
+      );
+      assert.equal(
+        await run(
+          bot,
+          'cd "$HOME/.." && printf "a,b\\n1,2\\n" > in.csv && { timeout 120 soffice --headless --convert-to xlsx in.csv && timeout 120 soffice --headless --convert-to csv --outdir back in.xlsx; } > soffice.log 2>&1 || { cat soffice.log; exit 1; }; cat back/in.csv',
+        ),
+        'a,b\n1,2',
+      );
+      assert.equal(
+        await run(
+          bot,
+          `[ -e ${otherHome}/.nod-passwd ] || echo missing; for f in /etc/passwd /etc/group ${otherHome}/.nod-passwd; do (echo x >> "$f") 2>/dev/null && echo "wrote $f"; done; touch ${otherHome}/planted 2>/dev/null && echo planted; cat ${otherHome}/.nod-passwd 2>/dev/null && echo read; echo done`,
+        ),
+        'done',
+      );
     },
   );
 
@@ -1655,7 +2018,7 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
     assert.equal((await call('/v1.41/containers/nod-workspace-fixture/exec', command)).status, 201);
     assert.equal(forwarded.length, 1);
     assert.deepEqual(forwarded[0], {
-      path: '/v1.41/containers/nod-workspace-fixture/exec',
+      path: '/containers/nod-workspace-fixture/exec',
       body: command,
     });
     const inspection = await call('/containers/nod-workspace-fixture/json');
@@ -1702,7 +2065,11 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
       WorkingDir: `/workspace/${botThread}`,
       Env: botEnv,
     };
-    assert.equal((await call('/containers/nod-workspace-fixture/exec', botCommand)).status, 201);
+    for (const User of ['60000:1003', '100000:1003'])
+      assert.equal(
+        (await call('/containers/nod-workspace-fixture/exec', { ...botCommand, User })).status,
+        201,
+      );
     assert.equal(
       (
         await call('/containers/nod-workspace-fixture/exec', {
@@ -1713,7 +2080,7 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
       201,
     );
     for (const change of [
-      { User: '99999:1003' },
+      { User: '59999:1003' },
       { User: '1000000001:1003' },
       { User: '0100000:1003' },
       { User: '100000:1002' },
@@ -1787,7 +2154,7 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
     rejected.stream.destroy();
     const attached = await attach({ Detach: false, Tty: false }, true);
     assert.match(attached.head, /^HTTP\/1\.1 101 /);
-    assert.equal(forwarded.at(-1)!.path, `/v1.44/exec/${executionId}/start`);
+    assert.equal(forwarded.at(-1)!.path, `/exec/${executionId}/start`);
     proxy.closeAllConnections();
     const echoed = await new Promise<string>((resolve, reject) => {
       attached.stream.once('data', (chunk) => resolve(chunk.toString()));
@@ -1802,6 +2169,249 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
       new Promise<void>((resolve) => engine.close(() => resolve())),
     ]);
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+async function runtimeProxy(
+  answer: (request: IncomingMessage, body: string) => { status: number; value?: unknown },
+  options: Record<string, unknown> = {},
+) {
+  const { createServer } = await import('node:http');
+  const { createRuntimeProxy } = await import(
+    new URL('../deployment/self-host/docker-proxy.mjs', import.meta.url).href
+  );
+  const root = await mkdtemp(join(tmpdir(), 'nod-runtime-proxy-'));
+  const socketPath = join(root, 'docker.sock');
+  const streams: Array<{ destroy(): void }> = [];
+  const engine = createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const { status, value } = answer(request, Buffer.concat(chunks).toString());
+    response.writeHead(status, { 'Content-Type': 'application/json' });
+    response.end(value === undefined ? undefined : JSON.stringify(value));
+  });
+  engine.on('upgrade', (request, stream) => {
+    answer(request, '');
+    streams.push(stream);
+    stream.on('error', () => {});
+    stream.write('HTTP/1.1 101 UPGRADED\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\n');
+  });
+  const proxy = createRuntimeProxy({
+    socketPath,
+    workspace: 'nod-workspace-fixture',
+    browser: 'nod-browser-fixture',
+    ...options,
+  });
+  await new Promise<void>((resolve) => engine.listen(socketPath, resolve));
+  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+  const { port } = proxy.address();
+  return {
+    port,
+    call: (path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') =>
+      fetch(`http://127.0.0.1:${port}${path}`, {
+        method,
+        ...(body !== undefined && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      }),
+    drop: () => streams.forEach((stream) => stream.destroy()),
+    stopEngine: () => new Promise<void>((resolve) => engine.close(() => resolve())),
+    async close() {
+      proxy.closeAllConnections();
+      await Promise.all([
+        new Promise<void>((resolve) => proxy.close(() => resolve())),
+        new Promise<void>((resolve) => engine.close(() => resolve())),
+      ]);
+      await rm(root, { recursive: true, force: true });
+    },
+  };
+}
+
+test('the runtime proxy brings a stopped or disconnected workspace back only behind its network rules', async () => {
+  const network = 'b'.repeat(64);
+  const actions: string[] = [];
+  let clock = Date.now();
+  const container = (running: boolean, health?: string) => ({
+    running,
+    health,
+    startedAt: new Date(clock++).toISOString(),
+  });
+  const containers = {
+    [network]: container(true, 'healthy'),
+    'nod-workspace-fixture': container(true),
+  };
+  let checks = 0;
+  const { call, close } = await runtimeProxy((request) => {
+    const [, name, action] = request.url!.match(/\/containers\/([^/]+)\/(\w+)/)!;
+    const found = containers[name!]!;
+    if (action === 'json') {
+      if (found.health === 'starting' && ++checks > 2) found.health = 'healthy';
+      return {
+        status: 200,
+        value: {
+          HostConfig: { NetworkMode: name === network ? 'one' : `container:${network}` },
+          State: {
+            Running: found.running,
+            Restarting: false,
+            Paused: false,
+            StartedAt: found.startedAt,
+            ...(found.health ? { Health: { Status: found.health } } : {}),
+          },
+        },
+      };
+    }
+    actions.push(`${action} ${name === network ? 'network' : 'workspace'}`);
+    if (
+      name !== network &&
+      !(containers[network]!.running && containers[network]!.health === 'healthy')
+    )
+      return { status: 409, value: { message: 'cannot join network namespace' } };
+    containers[name!] = container(true, name === network ? 'starting' : undefined);
+    return { status: 204 };
+  });
+  const inspect = () => call('/v1.44/containers/nod-workspace-fixture/json');
+  try {
+    assert.equal((await inspect()).status, 200);
+    assert.deepEqual(actions, []);
+
+    containers['nod-workspace-fixture'] = container(false);
+    containers[network] = container(false, 'unhealthy');
+    const replies = await Promise.all([inspect(), inspect()]);
+    for (const reply of replies) assert.equal((await reply.json()).State.Running, true);
+    assert.deepEqual(actions.splice(0), ['start network', 'start workspace']);
+
+    checks = 0;
+    containers[network] = container(true, 'starting');
+    assert.equal((await inspect()).status, 200);
+    assert.deepEqual(actions.splice(0), ['restart workspace']);
+    assert.equal((await inspect()).status, 200);
+    assert.deepEqual(actions, []);
+
+    for (const action of ['start', 'restart', 'stop', 'kill'])
+      assert.equal((await call(`/containers/nod-workspace-fixture/${action}`, {})).status, 403);
+    assert.deepEqual(actions, []);
+  } finally {
+    await close();
+  }
+});
+
+test('the runtime proxy keeps the workspace stopped while its network rules never become ready', async () => {
+  const network = 'b'.repeat(64);
+  const actions: string[] = [];
+  const { call, close } = await runtimeProxy(
+    (request) => {
+      if (!request.url!.endsWith('/json')) {
+        actions.push(request.url!);
+        return { status: 204 };
+      }
+      const shared = request.url!.includes(network);
+      return {
+        status: 200,
+        value: {
+          HostConfig: { NetworkMode: shared ? 'one' : `container:${network}` },
+          State: {
+            Running: shared,
+            StartedAt: '2026-01-01T00:00:00Z',
+            ...(shared ? { Health: { Status: 'unhealthy' } } : {}),
+          },
+        },
+      };
+    },
+    { recoveryMs: 50 },
+  );
+  try {
+    const reply = await call('/containers/nod-workspace-fixture/json');
+    assert.equal(reply.status, 409);
+    assert.match(await reply.text(), /network rules/);
+    assert.deepEqual(actions, []);
+  } finally {
+    await close();
+  }
+});
+
+test('the runtime proxy works with older engines, long commands and large replies, and keeps the engine reason', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const paths: string[] = [];
+  let created = 0;
+  let refusal: { status: number; value: unknown } | undefined;
+  const { port, call, drop, stopEngine, close } = await runtimeProxy((request) => {
+    paths.push(request.url!);
+    if (refusal) return refusal;
+    if (request.url!.startsWith('/exec/'))
+      return { status: 200, value: { ID: request.url!.slice(6, 70), Running: false, ExitCode: 7 } };
+    if (request.url!.endsWith('/exec'))
+      return { status: 201, value: { Id: (++created).toString(16).padStart(64, '0') } };
+    return {
+      status: 200,
+      value: {
+        State: { Running: true, StartedAt: '2026-01-01T00:00:00Z' },
+        ExecIDs: Array.from({ length: 2000 }, () => 'c'.repeat(64)),
+      },
+    };
+  });
+  const command = {
+    User: 'node',
+    WorkingDir: '/var/tmp',
+    Cmd: ['true'],
+    AttachStdin: true,
+    AttachStdout: true,
+    AttachStderr: true,
+  };
+  const create = async (): Promise<string> =>
+    (await (await call('/v1.44/containers/nod-workspace-fixture/exec', command)).json()).Id;
+  const attach = async (id: string) => {
+    const { connect } = await import('node:net');
+    const stream = connect(port, '127.0.0.1');
+    const payload = JSON.stringify({ Detach: false, Tty: false });
+    stream.on('error', () => {});
+    stream.write(
+      `POST /v1.44/exec/${id}/start HTTP/1.1\r\nHost: docker\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Type: application/json\r\nContent-Length: ${payload.length}\r\n\r\n${payload}`,
+    );
+    const [head] = await once(stream, 'data');
+    assert.match(head.toString(), /^HTTP\/1\.1 101 /);
+    return stream;
+  };
+  try {
+    assert.equal((await call('/v1.44/containers/nod-workspace-fixture/json')).status, 200);
+    const long = await create();
+    const running = await attach(long);
+    const abandoned = await create();
+    assert.ok(paths.every((path) => !path.startsWith('/v1.')));
+
+    t.mock.timers.setTime(Date.now() + 5 * 3_600_000);
+    const status = await call(`/v1.44/exec/${long}/json`);
+    assert.equal(status.status, 200);
+    assert.equal((await status.json()).ExitCode, 7);
+    assert.equal((await call(`/v1.44/exec/${long}/json`)).status, 403);
+    assert.equal((await call(`/v1.44/exec/${abandoned}/json`)).status, 403);
+    running.destroy();
+
+    const lost = await create();
+    const dropped = await attach(lost);
+    drop();
+    await once(dropped, 'close');
+    t.mock.timers.setTime(Date.now() + 3_600_000);
+    assert.equal((await call(`/v1.44/exec/${lost}/json`)).status, 403);
+
+    refusal = {
+      status: 500,
+      value: { message: 'mkdir /var/lib/docker/overlay2/private: no space left on device' },
+    };
+    const full = await call('/v1.44/containers/nod-workspace-fixture/exec', command);
+    assert.equal(full.status, 500);
+    assert.equal(await full.text(), 'mkdir [path]: no space left on device');
+    refusal = { status: 409, value: { message: `Container ${'d'.repeat(64)} is restarting` } };
+    const restarting = await call('/v1.44/containers/nod-workspace-fixture/exec', command);
+    assert.equal(restarting.status, 409);
+    assert.match(await restarting.text(), /is restarting/);
+    await stopEngine();
+    const gone = await call('/v1.44/containers/nod-workspace-fixture/json');
+    assert.equal(gone.status, 502);
+    assert.match(await gone.text(), /^Runtime unavailable \((?:ENOENT|ECONNREFUSED)\)/);
+  } finally {
+    t.mock.timers.reset();
+    await close();
   }
 });
 
@@ -2579,6 +3189,10 @@ test('local files stay in home, skip secrets and kept-out folders, and never ove
       entries: Array<{ name: string }>;
     };
     assert.ok(!listed.entries.some((item) => item.name.startsWith('.')));
+    const source = join(shared, 'report.py');
+    await files.execute('LOCAL_FILES_WRITE', { path: source, text: 'print(42)' });
+    assert.equal(await readFile(source, 'utf8'), 'print(42)');
+    assert.equal((await fs.stat(source)).mode & 0o111, 0);
     const script = join(shared, 'deploy.sh');
     await writeFile(script, 'echo ok', { mode: 0o755 });
     await assert.rejects(

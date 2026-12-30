@@ -1,29 +1,34 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import {
   access,
+  link,
   lstat,
   mkdtemp,
   mkdir,
   readdir,
   readFile,
-  rename,
   rm,
-  rmdir,
   stat,
   statfs,
-  writeFile,
 } from 'node:fs/promises';
-import { basename, isAbsolute, join, resolve } from 'node:path';
+import { tmpdir, uptime } from 'node:os';
+import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path';
 import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { createGunzip } from 'node:zlib';
-import { assetHash, execute, resumableDownload } from './assets.mjs';
+import { isDeepStrictEqual } from 'node:util';
+import { assetHash, gigabytes, resumableDownload } from './assets.mjs';
+import { execute } from './commands.mjs';
+import { savedDataMissing, startedFresh } from './computer.mjs';
+import { failureReason, ownerAction, repairable, withRepairs } from '../../src/shared/failures.mjs';
+import { movePath, readState, removePath, setAside, writeState } from './files.mjs';
+import { rebuildStore } from './guest-config.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 
 const holders = new Map();
-const distributionName = (root) =>
+const rebuilt = new Set();
+export const distributionName = (root) =>
   `nod-${createHash('sha256').update(resolve(root).toLowerCase()).digest('hex').slice(0, 12)}`;
 const generatedComputerPath = (path, distribution) =>
   typeof path === 'string' &&
@@ -70,88 +75,132 @@ export async function protectWindowsProfile(root, resourcesPath) {
 }
 
 async function readComputerState(path, distribution) {
-  let saved;
-  try {
-    saved = JSON.parse(await readFile(path, 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT' || error instanceof SyntaxError) return;
-    throw error;
-  }
-  if (
-    saved?.version === 1 &&
-    saved.distribution === distribution &&
-    (saved.initializing === undefined || typeof saved.initializing === 'boolean') &&
-    (saved.computerPath === undefined ||
-      (typeof saved.computerPath === 'string' && isAbsolute(saved.computerPath))) &&
-    /^[a-f0-9]{64}$/.test(saved.password)
-  )
-    return saved;
+  const found = await readState(path);
+  const known = (found?.distribution ?? distribution) === distribution ? (found ?? {}) : {};
+  const folder = (value) => typeof value === 'string' && isAbsolute(value);
+  const keptPaths = [known.keptPaths ?? []].flat().filter(folder);
+  return {
+    found,
+    unfinished: known.initializing === true && !('guest' in known),
+    saved: {
+      version: 1,
+      distribution,
+      password: /^[a-f0-9]{64}$/.test(known.password)
+        ? known.password
+        : randomBytes(32).toString('hex'),
+      ...(folder(known.computerPath) && { computerPath: known.computerPath }),
+      ...(keptPaths.length && { keptPaths }),
+      ...(typeof known.notice === 'string' && { notice: known.notice }),
+      ...(known.used === true && { used: true }),
+      ...(known.refused > 0 && { refused: known.refused }),
+      ...(known.unproven === true && !('guest' in known) && { unproven: true }),
+      initializing: false,
+    },
+  };
 }
 
-async function removeStaging(saved, distribution) {
-  const folder = saved?.staging;
-  if (!generatedComputerPath(folder, `${distribution}-extract`)) return;
-  try {
-    if ((await lstat(folder)).isDirectory()) {
-      await rm(join(folder, 'guest.tar'), { force: true });
-      await rmdir(folder);
-    }
-  } catch (error) {
-    if (error.code !== 'ENOENT' && error.code !== 'ENOTEMPTY') throw error;
-  }
-  delete saved.staging;
+async function registeredFolder(distribution, env, signal) {
+  const letters = await execute(
+    join(env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "$ErrorActionPreference = 'Stop'; Get-ChildItem 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss' | Get-ItemProperty | Where-Object { $_.DistributionName -eq $env:NOD_DISTRIBUTION } | ForEach-Object { ([int[]][char[]]$_.BasePath) -join ',' }",
+    ],
+    { env: { ...env, NOD_DISTRIBUTION: distribution }, signal },
+  );
+  const path = String.fromCharCode(...letters.split(',').map(Number)).replace(/^\\\\\?\\/, '');
+  if (!isAbsolute(path)) throw new Error('Windows did not say where the private computer is.');
+  return path;
 }
 
-const unrepairableWslCodes = new Set([
-  'ERROR_FILE_EXISTS',
-  'ERROR_ALREADY_EXISTS',
-  'E_ILLEGAL_STATE_CHANGE',
-  'E_ACCESSDENIED',
-  'ERROR_ACCESS_DENIED',
-  'ERROR_DISK_FULL',
-  'WSL_E_IMPORT_FAILED',
-  '0x80072747',
-  '0x800705b4',
-  'ERROR_TIMEOUT',
-  'WSAETIMEDOUT',
-]);
+const computerUsed = `case "$(LC_ALL=C stat /var/lib/docker 2>&1)" in *'No such file'*) exit 65 ;; esac
+`;
 
-async function runWsl(wsl, args, options, source = 'host') {
+const absent = (error) => {
+  if (error.code !== 'ENOENT') throw error;
+};
+
+async function computerDisk(folder) {
+  const disk = join(folder, 'ext4.vhdx');
+  await stat(disk)
+    .catch(async (error) => {
+      absent(error);
+      await movePath(`${disk}.kept`, disk);
+    })
+    .catch(absent);
+  return stat(disk).then(
+    ({ size, mtimeMs }) => ({ disk, folder, size, modified: mtimeMs }),
+    absent,
+  );
+}
+
+async function diskFolders({ controlRoot, distribution, known, parents }) {
+  const generated = await Promise.all(
+    [...new Set([controlRoot, ...parents, ...known.map(dirname)].filter(Boolean))].map(
+      async (parent) =>
+        (await readdir(parent).catch(() => []))
+          .map((name) => join(parent, name))
+          .filter((path) => generatedComputerPath(path, distribution)),
+    ),
+  );
+  return [...new Set([...known, ...generated.flat(), join(controlRoot, 'wsl')])];
+}
+
+const wslAdvice = {
+  HCS_E_HYPERV_NOT_INSTALLED:
+    'WSL is installed, but Windows can’t start virtual machines. Turn on virtualization in your PC’s firmware (BIOS or UEFI) settings and the Virtual Machine Platform Windows feature. If Windows runs in a virtual machine, turn on nested virtualization for it. Then restart your PC.',
+  HCS_E_SERVICE_NOT_AVAILABLE:
+    'WSL is installed, but Windows can’t start its virtual machine. Restart your PC. If that doesn’t help, check that the Virtual Machine Platform Windows feature is on and that the Hyper-V Host Compute Service (vmcompute) can start.',
+  ERROR_SERVICE_DISABLED:
+    'The Windows Subsystem for Linux service (WslService) is turned off. Open Services in Windows and set it to Manual.',
+};
+
+async function runWsl(wsl, args, options) {
   try {
     return await execute(wsl, args, options);
   } catch (error) {
     options.signal?.throwIfAborted();
-    const wslCode = startupWslCode(error.details?.match(/\bWsl\/(?:\w+\/)*(\w+)\b/)?.[1]);
+    const details = error.details ?? '';
+    const wslCode = startupWslCode(details.match(/\bWsl\/(?:\w+\/)*(\w+)\b/)?.[1]);
     if (wslCode) error.wslCode = wslCode;
-    if (wslCode === 'E_ACCESSDENIED' && /\bWsl\/CallMsi\//.test(error.details))
-      error.message = `Windows denied WSL access while WSL was installing or updating itself (E_ACCESSDENIED). A device policy or missing administrator rights can cause this. Run wsl.exe --update in a terminal opened as administrator, or ask whoever manages this PC. Then select Try again. ${error.message}`;
-    if (
-      unrepairableWslCodes.has(wslCode) ||
-      (source === 'guest'
-        ? error.exitCode !== 4294967295
-        : source === 'host' && !Number.isInteger(error.exitCode))
+    const explain = (message, code) =>
+      Object.assign(error, { message: `${message} ${error.message}` }, code && { code });
+    const inGuest = args[0] === '--distribution' && !/\/CreateVm\//.test(details);
+    if (!inGuest && failureReason(error) === 'timeout')
+      explain(
+        'WSL did not answer in time. Nod tries again by itself. If this continues, restart your PC.',
+        'NOD_WSL_FAILED',
+      );
+    else if (
+      (error.exitCode === 50 && !inGuest) ||
+      error.errno === 'ENOENT' ||
+      ['WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED', '0x8007019e'].includes(wslCode)
     )
-      throw error;
-    throw Object.assign(
-      new Error(
-        `Nod could not start WSL 2. Select Install WSL, then restart Windows and open Nod. ${error.message}`,
-      ),
-      {
-        code: 'NOD_WSL_REQUIRED',
-        wslReason: error.message,
-        exitCode: error.exitCode,
-        ...(wslCode && { wslCode }),
-        details: [error.code, error.stack || error.message, error.details]
-          .filter(Boolean)
-          .join('\n'),
-      },
-    );
+      explain('Nod needs WSL 2, which isn’t installed on this PC.', 'NOD_WSL_REQUIRED');
+    else if (wslAdvice[wslCode]) explain(wslAdvice[wslCode], 'NOD_WSL_FAILED');
+    else if (wslCode === 'ERROR_SHARING_VIOLATION')
+      explain(
+        'Another program, such as a backup or a virus scan, has the disk of Nod’s private computer open. Nod continues by itself once that program is done.',
+      );
+    else if (/\bWsl\/CallMsi\//.test(details))
+      explain(
+        'Windows could not finish installing or updating WSL. A device policy or missing administrator rights can cause this. Select Install WSL to try it as an administrator, or ask whoever manages this PC.',
+        'NOD_WSL_FAILED',
+      );
+    else if (/^--(?:status|list)$/.test(args[0]) || /\/CreateVm\//.test(details))
+      explain(
+        'WSL is installed but doesn’t work. Select Install WSL to repair it.',
+        'NOD_WSL_FAILED',
+      );
+    throw error;
   }
 }
 
-async function distributions(wsl, env, signal) {
+async function distributions(host) {
   const list = async (...scope) =>
-    (await runWsl(wsl, ['--list', '--quiet', ...scope], { env, signal }))
+    (await host(['--list', '--quiet', ...scope]))
       .split(/\r?\n/)
       .map((value) => value.trim())
       .filter(Boolean);
@@ -159,18 +208,33 @@ async function distributions(wsl, env, signal) {
   return { ready, registered: [...new Set([...ready, ...(await list('--all'))])] };
 }
 
-export async function installWsl({ signal } = {}) {
+export async function installWsl({ signal, update = false } = {}) {
   const env = windowsEnvironment();
-  await execute(
-    join(env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      "$ErrorActionPreference='Stop'; try { $p=Start-Process -FilePath (Join-Path $env:SYSTEMROOT 'System32/wsl.exe') -ArgumentList '--install','--no-distribution','--web-download' -Verb RunAs -Wait -PassThru } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1223 }; exit $p.ExitCode",
-    ],
-    { env, signal, timeout: 1_200_000 },
-  );
+  const folder = await mkdtemp(join(tmpdir(), 'nod-wsl-'));
+  const log = join(folder, 'install.log');
+  try {
+    await execute(
+      join(env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `$ErrorActionPreference='Stop'; $system = Join-Path $env:SYSTEMROOT 'System32'; try { $p=Start-Process -FilePath (Join-Path $system 'cmd.exe') -ArgumentList ('/d /s /c ""' + (Join-Path $system 'wsl.exe') + '" ${update ? '--update' : '--install --no-distribution'} --web-download > "' + $env:NOD_WSL_LOG + '" 2>&1"') -Verb RunAs -WindowStyle Hidden -Wait -PassThru } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1223 }; exit $p.ExitCode`,
+      ],
+      { env: { ...env, NOD_WSL_LOG: log }, signal, timeout: 1_200_000 },
+    );
+  } catch (error) {
+    const output = await readFile(log).catch(() => Buffer.alloc(0));
+    const text = output.toString(output.includes(0) ? 'utf16le' : 'utf8').replace(/\s+/g, ' ');
+    throw text.trim()
+      ? Object.assign(error, {
+          message: `Windows could not install WSL (${error.exitCode}). ${text.trim().slice(-500)}`,
+          details: text.trim(),
+        })
+      : error;
+  } finally {
+    await rm(folder, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 async function download(
@@ -322,269 +386,429 @@ export async function stageWindowsUpdate(
   return target;
 }
 
-export async function prepareWindowsRuntime(options, onComputerStart) {
-  const progress = { step: 'wsl' };
+export async function prepareWindowsRuntime(options, onComputerStart, progress = {}) {
+  progress.step = 'wsl';
   try {
     return await prepareWindows(options, onComputerStart, progress);
   } catch (error) {
+    await progress.explain?.(error).catch(() => {});
     throw Object.assign(error, { step: error.step ?? progress.step });
   }
 }
 
 async function prepareWindows(options, onComputerStart, progress) {
-  const dataRoot = resolve(options.dataRoot || options.root);
-  const resourcesPath = resolve(options.resourcesPath || options.resources);
+  const dataRoot = resolve(options.dataRoot);
+  const resourcesPath = resolve(options.resourcesPath);
   const signal = options.signal;
-  const onStatus = options.onStatus || options.onProgress || (() => {});
+  const onStatus = options.onStatus || (() => {});
   const status = (value) => onStatus({ stage: 'computer', ...value });
   const hostEnvironment = windowsEnvironment();
   const wsl = join(hostEnvironment.SYSTEMROOT, 'System32/wsl.exe');
-  const host = (args, extra) => runWsl(wsl, args, { env: hostEnvironment, signal, ...extra });
-  await runWsl(wsl, ['--status'], { env: hostEnvironment, signal, timeout: 15_000 }, 'probe');
-  progress.step = 'profile';
-  await protectWindowsProfile(dataRoot, resourcesPath);
+  const host = (args, extra) =>
+    runWsl(wsl, args, { env: hostEnvironment, signal, timeout: 300_000, ...extra });
+  await host(['--status']);
   progress.step = 'assets';
   const controlRoot = join(dataRoot, 'desktop-runtime');
   await mkdir(controlRoot, { recursive: true });
   const assets = join(resourcesPath, 'windows-runtime');
   const manifest = JSON.parse(await readFile(join(assets, 'manifest.json'), 'utf8'));
-  if (
-    manifest.version !== 1 ||
-    manifest.platform !== 'win32-x64' ||
-    !/^[a-f0-9]{64}$/.test(manifest.guest?.sha256) ||
-    manifest.guest.file !== 'guest.tar.gz' ||
-    !Number.isSafeInteger(manifest.guest.bytes) ||
-    manifest.guest.bytes < 1 ||
-    manifest.guest.bytes > 8 * 1024 ** 3 ||
-    !Number.isSafeInteger(manifest.guest.expandedBytes) ||
-    manifest.guest.expandedBytes < manifest.guest.bytes ||
-    manifest.guest.expandedBytes > 12 * 1024 ** 3 ||
-    !Array.isArray(manifest.images) ||
-    manifest.images.length !== 3 ||
-    new Set(manifest.images.map((image) => image.name)).size !== 3 ||
-    manifest.images.some(
-      (image) =>
-        !['workspace', 'browser', 'postgres'].includes(image.name) ||
-        !/^sha256:[a-f0-9]{64}$/.test(image.id) ||
-        !Number.isSafeInteger(image.size) ||
-        image.size < 1 ||
-        image.size > 24 * 1024 ** 3,
-    )
-  )
-    throw new Error('The Windows runtime is incompatible. Reinstall Nod.');
-  if (
-    manifest.transport?.file !== 'bin/docker.exe' ||
-    !/^[a-f0-9]{64}$/.test(manifest.transport.sha256)
-  )
-    throw new Error('The Windows transport manifest is invalid.');
-  const transportHash = createHash('sha256');
-  for await (const bytes of createReadStream(join(assets, manifest.transport.file), { signal }))
-    transportHash.update(bytes);
-  if (transportHash.digest('hex') !== manifest.transport.sha256)
-    throw new Error('The Windows transport failed its integrity check.');
-  const distribution = distributionName(dataRoot);
-  const configPath = join(controlRoot, 'state.json');
-  let saved = await readComputerState(configPath, distribution);
-  await removeStaging(saved, distribution);
-  progress.step = 'wsl';
-  const { ready, registered } = await distributions(wsl, hostEnvironment, signal);
-  const finished = saved !== undefined && saved.initializing !== true;
-  let existing = finished && ready.includes(distribution);
-  if (registered.includes(distribution) && !existing)
-    await host(['--unregister', distribution], { timeout: 300_000 });
-  else if (finished && !existing)
-    existing = await execute(
-      wsl,
-      [
-        '--import-in-place',
-        distribution,
-        join(saved.computerPath ?? join(controlRoot, 'wsl'), 'ext4.vhdx'),
-      ],
-      { env: hostEnvironment, signal, timeout: 300_000 },
-    ).then(
-      () => true,
-      (error) => {
-        signal?.throwIfAborted();
-        status({
-          phase: 'installing',
-          message: `Nod could not reopen its private computer, so it is setting up a new one. The old disk was kept. ${error.message}`,
-        });
-        return false;
-      },
-    );
-  if (saved?.initializing === true && generatedComputerPath(saved.computerPath, distribution))
-    await rm(saved.computerPath, { recursive: true, force: true });
-  progress.step = 'assets';
-  saved ??= {
-    version: 1,
-    distribution,
-    password: randomBytes(32).toString('hex'),
-    guest: manifest.guest.sha256,
-  };
-  saved.initializing = !existing;
-  const computerPath = existing
-    ? (saved.computerPath ?? controlRoot)
-    : options.computerDirectory
-      ? resolve(options.computerDirectory)
-      : controlRoot;
-  const guestArgs = ['--distribution', distribution, '--user', 'root', '--exec'];
-  const guest = (command, extra) =>
-    runWsl(wsl, [...guestArgs, ...command], { env: hostEnvironment, signal, ...extra }, 'guest');
-  const temporaryState = `${configPath}.${randomBytes(6).toString('hex')}.tmp`;
-  const save = async () => {
-    await writeFile(temporaryState, JSON.stringify(saved), { flag: 'wx' });
-    await rename(temporaryState, configPath);
-  };
-  await save();
-  onComputerStart();
-  if (!existing || saved.guest !== manifest.guest.sha256) {
-    status({ phase: 'installing', message: 'Installing your private computer…' });
-    const placed = join(assets, manifest.guest.file);
-    const present = await stat(placed).then(
-      async (file) =>
-        file.size === manifest.guest.bytes &&
-        (await assetHash(placed, signal)) === manifest.guest.sha256,
-      () => false,
-    );
-    if (!present) await rm(placed, { force: true });
-    const archiveName = `guest-${manifest.guest.sha256.slice(0, 12)}.tar.gz`;
-    for (const name of await readdir(controlRoot))
-      if (/^guest-[a-f0-9]{12}\.tar\.gz$/.test(name) && name !== archiveName)
-        await rm(join(controlRoot, name), { force: true });
-    const archive = present ? placed : join(controlRoot, archiveName);
-    const partial = present ? 0 : ((await stat(archive).catch(() => undefined))?.size ?? 0);
-    const elsewhere = computerPath !== controlRoot;
-    if (elsewhere && !existing) await mkdir(computerPath, { recursive: true });
-    const free = async (path) => {
-      const space = await (options.inspectDisk ?? statfs)(path);
-      return {
-        bytes: Number(space.bavail) * Number(space.bsize),
-        device: space.dev ?? (await stat(path)).dev,
-      };
-    };
-    const computer =
-      manifest.guest.expandedBytes +
-      manifest.images.reduce((bytes, image) => bytes + image.size, 0);
-    const reserve = 2 * 1024 ** 3;
-    const downloadBytes = present ? 0 : Math.max(0, manifest.guest.bytes - partial);
-    const sourceSpace = await free(controlRoot);
-    const targetSpace = elsewhere ? await free(computerPath) : sourceSpace;
-    const separateDrive = sourceSpace.device !== targetSpace.device;
-    const extractOnTarget =
-      separateDrive && sourceSpace.bytes < reserve + downloadBytes + manifest.guest.expandedBytes;
-    const sourceNeeded =
-      reserve +
-      downloadBytes +
-      (extractOnTarget ? 0 : manifest.guest.expandedBytes) +
-      (separateDrive ? 0 : computer);
-    const targetNeeded = reserve + computer + (extractOnTarget ? manifest.guest.expandedBytes : 0);
-    if (sourceSpace.bytes < sourceNeeded || (separateDrive && targetSpace.bytes < targetNeeded))
-      throw Object.assign(
-        new Error(
-          existing
-            ? 'Nod needs more free disk space to prepare its private computer. Free space, then select Try again.'
-            : 'Nod needs more free disk space to prepare its private computer. Free space, or select Choose folder to keep the private computer on another drive.',
-        ),
-        existing ? {} : { code: 'NOD_COMPUTER_STORAGE_FULL' },
-      );
-    if (extractOnTarget)
-      saved.staging = await mkdtemp(join(computerPath, `${distribution}-extract-`));
-    const image = join(extractOnTarget ? saved.staging : controlRoot, 'guest.tar');
-    try {
-      if (extractOnTarget) {
-        await protectWindowsProfile(saved.staging, resourcesPath);
-        await save();
-      }
-      if (!present) {
-        if (!options.resolveDownloadUrl)
-          throw new Error(
-            'Put nod-Runtime-win32-x64.tar.gz next to nod-Setup-x64.exe, then run the installer again.',
-          );
-        const message = 'Downloading your private computer…';
-        progress.step = 'download';
-        status({ phase: 'downloading', message, progress: 0 });
-        await download(
-          { ...manifest.guest, url: await options.resolveDownloadUrl(manifest, signal) },
-          archive,
-          {
-            signal,
-            fetch: options.fetch,
-            onProgress: (progress, secondsLeft) =>
-              status({ phase: 'downloading', message, progress, secondsLeft }),
-          },
-        );
-        status({ phase: 'installing', message: 'Installing your private computer…' });
-      }
-      progress.step = 'extract';
-      let expanded = 0;
-      const gunzip = createGunzip();
-      gunzip.on('data', (bytes) => {
-        expanded += bytes.length;
-        if (expanded > manifest.guest.expandedBytes)
-          gunzip.destroy(new Error('The Windows computer image is too large.'));
-      });
-      await pipeline(createReadStream(archive), gunzip, createWriteStream(image), { signal });
-      if (expanded !== manifest.guest.expandedBytes)
-        throw new Error('The Windows computer image has an unexpected size.');
-      if (!existing) {
-        progress.step = 'import';
-        await mkdir(computerPath, { recursive: true });
-        saved.initializing = true;
-        saved.computerPath = await mkdtemp(join(computerPath, `${distribution}-`));
-        if (elsewhere) await protectWindowsProfile(saved.computerPath, resourcesPath);
-        await save();
-        await host(['--import', distribution, saved.computerPath, image, '--version', '2'], {
-          timeout: 1_200_000,
-        });
-        saved.initializing = false;
-      } else {
-        progress.step = 'update';
-        if ((await guest(['/bin/cat', '/var/lib/nod/identity'])) !== distribution.slice(4))
-          throw new Error('The Nod computer identity changed.');
-        await guest(
-          [
-            '/bin/tar',
-            '-xf',
-            '-',
-            '-C',
-            '/',
-            'opt/nod-assets',
-            'usr/local/lib/nod/windows-guest.py',
-          ],
-          { timeout: 900_000, input: createReadStream(image) },
-        );
-      }
-      saved.guest = manifest.guest.sha256;
-      await save();
-      await rm(archive, { force: true });
-    } catch (error) {
-      if (!existing && (error.wslCode === 'ERROR_DISK_FULL' || error.code === 'ENOSPC')) {
-        error.code = 'NOD_COMPUTER_STORAGE_FULL';
-        error.message = `Nod ran out of disk space. Free space or choose another drive for the private computer. ${error.message}`;
-      }
-      throw error;
-    } finally {
-      if (extractOnTarget) await removeStaging(saved, distribution);
-      else await rm(image, { force: true });
-    }
-    if (extractOnTarget) await save();
-  }
-  progress.step = 'start';
-  status({ phase: 'starting', message: 'Starting your private computer…' });
-  const runGuest = (input) => guest(['/bin/bash', '-s'], { input });
-  await guest(['/usr/bin/python3', '/usr/local/lib/nod/windows-guest.py', 'start'], {
-    input: JSON.stringify({ identity: distribution.slice(4) }),
-    timeout: 900_000,
-  });
-  if (!holders.has(distribution)) {
-    const holder = spawnDistributionHolder(wsl, guestArgs, hostEnvironment);
-    holder.on('exit', () => {
-      if (holders.get(distribution) === holder) holders.delete(distribution);
-    });
-    holders.set(distribution, holder);
-  }
   const docker = join(assets, 'bin/docker.exe');
   await access(docker);
+  const distribution = distributionName(dataRoot);
+  const configPath = join(controlRoot, 'state.json');
+  const { found, unfinished, saved } = await readComputerState(configPath, distribution);
+  if (!found)
+    await protectWindowsProfile(dataRoot, resourcesPath).catch((error) =>
+      options.onNote?.(`Nod could not change the permissions of its own folder. ${error.message}`),
+    );
+  let stored = found;
+  const save = async () => {
+    if (isDeepStrictEqual(saved, stored)) return;
+    await writeState(configPath, saved);
+    stored = structuredClone(saved);
+  };
+  const guestArgs = ['--distribution', distribution, '--user', 'root', '--exec'];
+  const guest = (command, extra) => host([...guestArgs, ...command], extra);
+  const runGuest = (input, extra) => guest(['/bin/bash', '-s'], { input, ...extra });
+  const inspect = options.inspectDisk ?? statfs;
+  const chosen = options.computerDirectory && resolve(options.computerDirectory);
+  const generated = (folder) => generatedComputerPath(folder, distribution);
+  const keep = async (folder) => {
+    saved.keptPaths = [...new Set([...(saved.keptPaths ?? []), folder])];
+    await save();
+  };
+  const removeFolder = async (folder) => {
+    if (generated(folder) && !saved.keptPaths?.includes(folder)) await removePath(folder);
+  };
+  const keepUnmoved = (folder, error) => {
+    if (!options.database?.pendingMove) return;
+    throw Object.assign(error, {
+      code: 'NOD_DATABASE_MOVE_FAILED',
+      message: `Your saved conversations are still in Nod’s private computer in ${folder}, and Windows can’t open it. Nod keeps that computer and tries again by itself. ${error.message}`,
+    });
+  };
+  const report = (repair, worked, error) =>
+    options.onEvent?.({ event: 'repair', repair, worked, error });
+
+  progress.step = 'wsl';
+  const { ready, registered } = await distributions(host);
+  let listed = registered.includes(distribution);
+
+  const missingDrive = (folder) =>
+    inspect(parse(folder).root).then(
+      () => false,
+      () => true,
+    );
+
+  const fresh = options.database?.keepComputer === true;
+  let current;
+  const findDisks = async () => {
+    progress.step = 'start';
+    current = listed && (await registeredFolder(distribution, hostEnvironment, signal));
+    const known = [...new Set([saved.computerPath, current])].filter(Boolean);
+    for (const folder of known) {
+      if (!(await missingDrive(folder))) continue;
+      const { root } = parse(folder);
+      if (options.database?.pendingMove)
+        throw Object.assign(
+          new Error(
+            `Your conversations are still in Nod’s private computer on drive ${root}, which isn’t connected. Connect it. Nod continues by itself.`,
+          ),
+          { code: 'NOD_DATABASE_MOVE_FAILED' },
+        );
+      if (!fresh && (!chosen || (await missingDrive(chosen))))
+        throw Object.assign(
+          new Error(
+            `Nod’s private computer is on drive ${root}, which isn’t connected. Connect it and Nod continues by itself. To set up a new private computer on another drive, select Choose folder.`,
+          ),
+          { code: 'NOD_COMPUTER_FOLDER_UNAVAILABLE' },
+        );
+      await keep(folder);
+    }
+    const parents = [chosen, ...(saved.keptPaths ?? []).map(dirname)];
+    const folders = await diskFolders({ controlRoot, distribution, known, parents });
+    const disks = (await Promise.all(folders.map(computerDisk))).filter(Boolean);
+    return { known, disks };
+  };
+  const release = async () => {
+    if (!listed) return;
+    const disk = join(current, 'ext4.vhdx');
+    if (!(await missingDrive(current)))
+      await link(disk, `${disk}.kept`).catch((error) => {
+        if (!['ENOENT', 'EEXIST'].includes(error.code)) return movePath(disk, `${disk}.kept`);
+      });
+    await host(['--unregister', distribution]);
+    listed = false;
+    await movePath(`${disk}.kept`, disk).catch(absent);
+  };
+
+  const keepComputer = async () => {
+    const { disks } = await findDisks();
+    const folders = disks.map(({ folder }) => folder);
+    if (folders.length) saved.keptPaths = [...new Set([...(saved.keptPaths ?? []), ...folders])];
+    saved.notice = startedFresh(saved, dataRoot);
+    await save();
+    if (ready.includes(distribution)) await host(['--terminate', distribution]);
+    await release();
+    for (const { disk } of disks) await setAside(disk);
+    delete saved.computerPath;
+    delete saved.refused;
+    await save();
+    if (saved.notice) options.onNote?.(saved.notice);
+    await options.database.computerKept();
+  };
+
+  const recoverComputer = async () => {
+    const { known, disks: found } = await findDisks();
+    const rank = ({ folder }) =>
+      known.includes(folder) ? known.length - known.indexOf(folder) : 0;
+    const usable = (folder) =>
+      options.database?.pendingMove ? !known.length : !saved.keptPaths?.includes(folder);
+    const disks = found
+      .filter(({ folder }) => known.includes(folder) || usable(folder))
+      .sort((a, b) => rank(b) - rank(a) || b.modified - a.modified);
+    if (options.database?.pendingMove && !disks.length && !saved.keptPaths)
+      throw savedDataMissing(known[0] ?? join(controlRoot, 'wsl'));
+    const wanted = saved.computerPath;
+    for (const { disk, folder } of disks) {
+      await release();
+      try {
+        await host(['--import-in-place', distribution, disk]);
+      } catch (error) {
+        report('computer-adopted', false, error);
+        if (failureReason(error) !== 'corrupt') throw error;
+        keepUnmoved(folder, error);
+        await keep(folder);
+        await setAside(disk);
+        continue;
+      }
+      listed = true;
+      current = folder;
+      saved.computerPath = folder;
+      if (wanted && folder !== wanted)
+        saved.notice = `Nod could not open its private computer in ${wanted}, so it opened an earlier one in ${folder}. Newer workspace files may be missing.`;
+      await save();
+      const used = await runGuest(computerUsed).then(
+        () => true,
+        (error) => {
+          if (error.exitCode !== 65) throw error;
+          return false;
+        },
+      );
+      if (used) {
+        report('computer-adopted', true);
+        return true;
+      }
+      await host(['--unregister', distribution]);
+      listed = false;
+      await removeFolder(folder);
+    }
+    await release();
+    delete saved.computerPath;
+    if (wanted) report('computer-replaced', true);
+    if (wanted)
+      saved.notice = saved.keptPaths?.includes(wanted)
+        ? `Nod could not open its private computer, so it set up a new one. The old one is kept in ${wanted}.`
+        : `Nod’s private computer in ${wanted} was gone, so Nod set up a new one. Workspace files and browser sign-ins start empty.`;
+    return false;
+  };
+
+  const freeSpace = ({ bavail, bsize }) => Number(bavail) * Number(bsize);
+  const requireSpace = async (folder, bytes, downloadBytes) => {
+    const drives = new Map();
+    for (const [path, needed] of [
+      [folder, bytes],
+      [controlRoot, downloadBytes],
+    ]) {
+      if (!needed) continue;
+      const space = await inspect(path);
+      const device = space.dev ?? (await stat(path)).dev;
+      const free = freeSpace(space);
+      const drive = drives.get(device) ?? { path, free, needed: 2 * 1024 ** 3 };
+      drive.needed += needed;
+      drives.set(device, drive);
+    }
+    for (const { path, free, needed } of drives.values())
+      if (free < needed)
+        throw storageError(
+          path,
+          Object.assign(
+            new Error(
+              `Nod needs ${gigabytes(needed)} GB of free space on drive ${parse(path).root} for its private computer, and ${gigabytes(free)} GB is free.`,
+            ),
+            { freeBytes: free, neededBytes: needed },
+          ),
+        );
+  };
+  const storageError = (path, error) => {
+    const movable = !listed && path === newFolder;
+    const { root } = parse(path);
+    const { freeBytes, neededBytes } = error;
+    const reason =
+      !neededBytes && freeBytes < 1024 ** 3
+        ? `Drive ${root} has only ${gigabytes(freeBytes)} GB of free space left for Nod’s private computer.`
+        : error.message;
+    return Object.assign(error, {
+      details: [error.message, error.details].filter(Boolean).join('\n'),
+      code: movable ? 'NOD_COMPUTER_STORAGE_FULL' : 'RUNTIME_DISK_SPACE',
+      drive: path === controlRoot ? 'profile' : 'computer',
+      message: `${reason} Free space on drive ${root}${movable ? ', or select Choose folder to keep the private computer on another drive' : ''}. Nod then continues by itself.`,
+    });
+  };
+  progress.explain = async (error) => {
+    const target = { download: controlRoot, import: newFolder }[progress.step];
+    const path = target ?? saved.computerPath ?? newFolder;
+    const freeBytes = await inspect(path).then(freeSpace, () => undefined);
+    const full = target && failureReason(error) === 'no-space';
+    if (full || (!ownerAction(error) && freeBytes < 1024 ** 3))
+      return storageError(path, Object.assign(error, { freeBytes }));
+    if (error.code || error.wslCode !== 'E_FAIL') return;
+    saved.refused ??= Date.now();
+    await save();
+    if (saved.refused > Date.now() - uptime() * 1000)
+      Object.assign(error, {
+        code: 'NOD_WSL_RESTART_REQUIRED',
+        message: `Windows could not start Nod’s private computer. This can happen after its drive was full. Nod tries again by itself. If this stays, restart your PC. Your files stay. ${error.message}`,
+      });
+  };
+
+  const placedPack = join(assets, manifest.guest.file);
+  const packName = `guest-${manifest.guest.sha256.slice(0, 12)}.tar.gz`;
+  const removePacks = async (keepName) => {
+    for (const name of await readdir(controlRoot))
+      if (/^guest(?:-[a-f0-9]{12}\.tar\.gz|\.tar)$/.test(name) && name !== keepName)
+        await rm(join(controlRoot, name), { force: true });
+  };
+  const openPack = async (folder, bytes) => {
+    const placed = await stat(placedPack).then(
+      async ({ size }) =>
+        size === manifest.guest.bytes &&
+        (await assetHash(placedPack, signal)) === manifest.guest.sha256,
+      () => false,
+    );
+    await removePacks(packName);
+    const pack = placed ? placedPack : join(controlRoot, packName);
+    const partial = placed ? 0 : ((await stat(pack).catch(() => undefined))?.size ?? 0);
+    await requireSpace(folder, bytes, placed ? 0 : Math.max(0, manifest.guest.bytes - partial));
+    if (placed) return pack;
+    if (!options.resolveDownloadUrl)
+      throw new Error(
+        'Put nod-Runtime-win32-x64.tar.gz next to nod-Setup-x64.exe, then run the installer again.',
+      );
+    progress.step = 'download';
+    const message = 'Downloading your private computer…';
+    status({ phase: 'downloading', message, progress: 0 });
+    await download(
+      { ...manifest.guest, url: await options.resolveDownloadUrl(manifest, signal) },
+      pack,
+      {
+        signal,
+        fetch: options.fetch,
+        onProgress: (progress, secondsLeft) =>
+          status({ phase: 'downloading', message, progress, secondsLeft }),
+      },
+    );
+    progress.step = 'assets';
+    return pack;
+  };
+  const imageBytes = (images) =>
+    images
+      .filter(({ name }) => name !== 'postgres' || options.database?.pendingMove)
+      .reduce((bytes, { size }) => bytes + size, 0);
+
+  const newFolder = chosen ?? controlRoot;
+  const createComputer = async () => {
+    progress.step = 'assets';
+    status({ phase: 'installing', message: 'Installing your private computer…' });
+    await useFolder(async () => {
+      await stat(newFolder).catch(() => mkdir(newFolder, { recursive: true }));
+      await inspect(newFolder);
+    });
+    const pack = await openPack(
+      newFolder,
+      manifest.guest.expandedBytes + imageBytes(manifest.images),
+    );
+    status({ phase: 'installing', message: 'Installing your private computer…' });
+    progress.step = 'import';
+    saved.computerPath = await useFolder(() => mkdtemp(join(newFolder, `${distribution}-`)));
+    saved.initializing = true;
+    delete saved.used;
+    await save();
+    if (chosen) await useFolder(() => protectWindowsProfile(saved.computerPath, resourcesPath));
+    await host(['--import', distribution, saved.computerPath, pack, '--version', '2'], {
+      timeout: 1_200_000,
+    });
+    listed = true;
+    saved.initializing = false;
+    saved.unproven = true;
+    await save();
+  };
+  const useFolder = (action) =>
+    action().catch(async (error) => {
+      signal?.throwIfAborted();
+      if (!chosen) throw error;
+      const reason = (await missingDrive(newFolder))
+        ? `Drive ${parse(newFolder).root} isn’t connected.`
+        : error.message;
+      throw Object.assign(
+        new Error(
+          `Nod can’t keep its private computer in ${newFolder}. ${reason} Select Choose folder to use another one.`,
+          { cause: error },
+        ),
+        { code: 'NOD_COMPUTER_FOLDER_UNAVAILABLE', details: error.details },
+      );
+    });
+
+  const discardComputer = async () => {
+    saved.initializing = true;
+    delete saved.unproven;
+    await save();
+    if (listed) await host(['--unregister', distribution]);
+    listed = false;
+    await removeFolder(saved.computerPath);
+    delete saved.computerPath;
+  };
+  if (fresh) await keepComputer();
+  const unused = fresh || unfinished || (saved.unproven && !ready.includes(distribution));
+  if (unused) await discardComputer();
+  onComputerStart();
+  if (unused || !(ready.includes(distribution) || (await recoverComputer())))
+    await createComputer();
+  else
+    saved.computerPath ??= await registeredFolder(distribution, hostEnvironment, signal).catch(
+      () => undefined,
+    );
+  await save();
+
+  status({ phase: 'starting', message: 'Starting your private computer…' });
+  const guestScript = '/usr/local/lib/nod/windows-guest.py';
+  const startGuest = async () => {
+    progress.step = 'start';
+    await guest(
+      [
+        '/bin/bash',
+        '-ec',
+        `mkdir -p /usr/local/lib/nod /var/lib/nod; printf %s ${distribution.slice(4)} > /var/lib/nod/identity; cat > ${guestScript}.new; mv -f ${guestScript}.new ${guestScript}; exec /usr/bin/python3 ${guestScript} start`,
+      ],
+      {
+        input: await readFile(join(resourcesPath, 'desktop/runtime/windows-guest.py')),
+        timeout: 900_000,
+      },
+    ).catch((error) => {
+      if (error.details?.includes('Docker did not start'))
+        error.code = 'NOD_COMPUTER_DOCKER_UNAVAILABLE';
+      throw error;
+    });
+  };
+  const stopGuest = async () => {
+    status({ phase: 'starting', message: 'Restarting your private computer…' });
+    holders.delete(distribution);
+    await host(['--terminate', distribution]);
+  };
+  const engineDown = (error, ...others) =>
+    error.code === 'NOD_COMPUTER_DOCKER_UNAVAILABLE' && repairable(error, signal, ...others);
+  const startEngine = () =>
+    withRepairs(
+      startGuest,
+      [
+        { name: 'guest-restart', when: (error) => engineDown(error), run: stopGuest },
+        {
+          name: 'store-rebuild',
+          when: (error) => !rebuilt.has(distribution) && engineDown(error, 'read-only'),
+          run: async () => {
+            status({ phase: 'starting', message: 'Repairing your private computer…' });
+            rebuilt.add(distribution);
+            await runGuest(rebuildStore, { timeout: 1_200_000 });
+          },
+        },
+      ],
+      options.onEvent,
+    );
+  await startEngine().catch(async (error) => {
+    const { unproven } = saved;
+    const replaceable = unproven
+      ? !rebuilt.has(distribution) && repairable(error, signal, 'timeout', 'permission')
+      : /\/CreateInstance\/(?:MountDisk\/|WSL_E_DISK_CORRUPTED)/.test(error.details) &&
+        ['corrupt', 'not-found'].includes(failureReason(error));
+    if (!replaceable) throw error;
+    if (unproven) await discardComputer();
+    if (unproven || !(await recoverComputer())) await createComputer();
+    await save();
+    if (unproven) rebuilt.add(distribution);
+    await startEngine();
+    if (unproven) report('computer-replaced', true, error);
+  });
+  const hold = () => {
+    if (holders.has(distribution)) return;
+    const holder = spawnDistributionHolder(wsl, guestArgs, hostEnvironment);
+    holder.on('exit', () => {
+      if (holders.get(distribution) !== holder) return;
+      holders.delete(distribution);
+      options.onLost?.('holder-exit');
+    });
+    holders.set(distribution, holder);
+  };
+  hold();
   const dockerEnvironment = {
     ...hostEnvironment,
     TEMP: join(controlRoot, 'temp'),
@@ -596,70 +820,122 @@ async function prepareWindows(options, onComputerStart, progress) {
   };
   await mkdir(dockerEnvironment.TEMP, { recursive: true });
   await mkdir(dockerEnvironment.DOCKER_CONFIG, { recursive: true });
-  if (typeof options.finishRuntime !== 'function')
-    throw new Error('Nod runtime finisher is unavailable.');
-  return options.finishRuntime({
+  const runDocker = (args, extra) =>
+    execute(docker, args, { env: dockerEnvironment, signal, ...extra });
+  let packing;
+  const installPack = async () => {
+    const missing = await Promise.all(
+      manifest.images.map(async (image) =>
+        (await runDocker(['image', 'inspect', '--format', '{{.Id}}', image.id]).catch(() => '')) ===
+        image.id
+          ? []
+          : image,
+      ),
+    );
+    const folder = saved.computerPath ?? controlRoot;
+    const { size = 0 } = (await computerDisk(folder)) ?? {};
+    const used = await runGuest('df --block-size=1 --output=used / | tail -n 1\n');
+    const pack = await openPack(
+      folder,
+      Math.max(0, manifest.guest.bytes + imageBytes(missing.flat()) - Math.max(0, size - used)),
+    );
+    status({ phase: 'installing', message: 'Updating your private computer…' });
+    await guest(['/bin/bash', '-ec', 'tar -xzf - -C / opt/nod-assets; sync'], {
+      input: createReadStream(pack),
+      timeout: 1_800_000,
+    });
+  };
+  const runtime = await options.finishRuntime({
     dataRoot,
     resourcesPath,
     assets,
     manifest,
     identity: distribution.slice(4),
     saved,
+    save,
     controlRoot,
     docker,
     path: `${join(assets, 'bin')};${hostEnvironment.PATH}`,
     dockerEnvironment,
-    runDocker: (args, extra = {}) =>
-      execute(docker, args, { env: dockerEnvironment, signal, ...extra }),
+    runDocker,
     runGuest,
+    hold,
+    startGuest: async () => {
+      if (!holders.has(distribution)) await startGuest();
+      hold();
+    },
+    stopGuest,
     signal,
     status: (phase, message, stage) => {
       if (stage) progress.step = stage;
       status({ phase, message, stage });
     },
-    prepareImage: async (name) => {
-      await guest(['/usr/bin/python3', '/usr/local/lib/nod/windows-guest.py', 'image'], {
-        input: JSON.stringify({ identity: distribution.slice(4), name }),
-        timeout: 600_000,
+    prepareImage: async (name, load) => {
+      const input = JSON.stringify(manifest.images.find((image) => image.name === name));
+      const run = () =>
+        load((extra) => guest(['/usr/bin/python3', guestScript, 'image'], { input, ...extra }));
+      await run().catch(async (error) => {
+        if (error.exitCode !== 65) throw error;
+        await (packing ??= installPack()).catch((cause) => {
+          throw Object.assign(cause, { step: 'assets' });
+        });
+        await run();
       });
     },
     database: options.database,
+    onMoving: options.onMoving,
     onMoved: options.onMoved,
+    onEvent: options.onEvent,
+    onNote: options.onNote,
   });
+  rebuilt.delete(distribution);
+  await removePacks().catch(() => {});
+  await rm(placedPack, { force: true }).catch(() => {});
+  return runtime;
 }
 
-export async function stopWindowsRuntime(options) {
-  const dataRoot = resolve(options.dataRoot || options.root);
-  const distribution = distributionName(dataRoot);
+const installedComputers = async (timeout) => {
   const env = windowsEnvironment();
   const wsl = join(env.SYSTEMROOT, 'System32/wsl.exe');
+  const host = (args) => runWsl(wsl, args, { env, timeout });
+  const computers = await host(['--status']).then(
+    () => distributions(host),
+    (error) => {
+      if (error.code !== 'NOD_WSL_REQUIRED') throw error;
+      return { ready: [], registered: [] };
+    },
+  );
+  return { host, ...computers };
+};
+
+export async function stopWindowsRuntime(options) {
+  const dataRoot = resolve(options.dataRoot);
+  const distribution = distributionName(dataRoot);
+  const holder = holders.get(distribution);
   try {
     await stat(join(dataRoot, 'desktop-runtime/state.json'));
-    if ((await distributions(wsl, env)).ready.includes(distribution)) {
-      await execute(
-        wsl,
-        [
-          '--distribution',
-          distribution,
-          '--user',
-          'root',
-          '--exec',
-          '/usr/local/bin/docker',
-          'stop',
-          '--time',
-          '20',
-          ...['workspace', 'browser', 'postgres'].map(
-            (role) => `nod-${role}-${distribution.slice(4)}`,
-          ),
-        ],
-        { env, timeout: 90_000 },
-      ).catch(() => {});
-      await execute(wsl, ['--terminate', distribution], { env, timeout: 90_000 });
+    const { host, ready } = await installedComputers(90_000);
+    if (ready.includes(distribution)) {
+      await host([
+        '--distribution',
+        distribution,
+        '--user',
+        'root',
+        '--exec',
+        '/usr/local/bin/docker',
+        'stop',
+        '--time',
+        '20',
+        ...['workspace', 'browser', 'postgres'].map(
+          (role) => `nod-${role}-${distribution.slice(4)}`,
+        ),
+      ]).catch(() => {});
+      holders.delete(distribution);
+      await host(['--terminate', distribution]);
     }
-    const holder = holders.get(distribution);
+    holders.delete(distribution);
     holder?.stdin?.end();
     holder?.kill();
-    holders.delete(distribution);
   } catch (error) {
     if (error.code === 'ENOENT') return;
     throw Object.assign(
@@ -672,22 +948,41 @@ export async function stopWindowsRuntime(options) {
   }
 }
 
+export async function windowsComputerPlaces({ dataRoot, computerDirectory }) {
+  const root = resolve(dataRoot);
+  const controlRoot = join(root, 'desktop-runtime');
+  const distribution = distributionName(root);
+  const { saved } = await readComputerState(join(controlRoot, 'state.json'), distribution);
+  const registered = await registeredFolder(
+    distribution,
+    windowsEnvironment(),
+    AbortSignal.timeout(30_000),
+  ).catch(() => undefined);
+  const { keptPaths = [] } = saved;
+  const folders = await diskFolders({
+    controlRoot,
+    distribution,
+    known: [...new Set([saved.computerPath, registered])].filter(Boolean),
+    parents: [computerDirectory, ...keptPaths.map(dirname)],
+  });
+  const names = await Promise.all(folders.map((folder) => readdir(folder).catch(() => [])));
+  const found = folders.filter((_, index) =>
+    names[index].some((name) => /^ext4\.vhdx(?:\.kept)?$/.test(name)),
+  );
+  return [...new Set([...found, ...keptPaths])];
+}
+
 export async function removeWindowsComputer(dataRoot) {
   const distribution = distributionName(dataRoot);
-  const env = windowsEnvironment();
-  const wsl = join(env.SYSTEMROOT, 'System32/wsl.exe');
-  const saved = await readComputerState(join(dataRoot, 'desktop-runtime/state.json'), distribution);
-  await removeStaging(saved, distribution);
-  const listed = await distributions(wsl, env);
-  if (listed.registered.includes(distribution))
-    await execute(wsl, ['--unregister', distribution], { env, timeout: 300_000 });
-  if (
-    saved?.distribution === distribution &&
-    typeof saved.computerPath === 'string' &&
-    (basename(saved.computerPath) === distribution ||
-      generatedComputerPath(saved.computerPath, distribution))
-  )
-    await rm(saved.computerPath, { recursive: true, force: true });
+  const { host, registered } = await installedComputers(300_000);
+  const { saved } = await readComputerState(
+    join(dataRoot, 'desktop-runtime/state.json'),
+    distribution,
+  );
+  if (registered.includes(distribution)) await host(['--unregister', distribution]);
+  for (const path of [saved.computerPath, saved.keptPaths].flat())
+    if (path && (basename(path) === distribution || generatedComputerPath(path, distribution)))
+      await removePath(path);
 }
 
 export function spawnDistributionHolder(wsl, guestArgs, env, spawnFn = spawn) {

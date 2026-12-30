@@ -22,6 +22,7 @@ import {
   type IntegrationSession,
   type SentEmail,
 } from '../ports/integrations.ts';
+import { LostIdentityError } from '../ports/integration-identity.ts';
 import { managedAddress, managedAddressError } from '../shared/managed-callback.ts';
 import { integrationMetadata, integrationServiceIds } from '../shared/integrations.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
@@ -431,6 +432,23 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
     );
   }
 
+  function identityFailure(error: Error) {
+    return Object.assign(
+      new IntegrationError(`Your connected apps are unavailable. ${error.message}`, 503),
+      { notRun: true },
+    );
+  }
+
+  let identityError: Error | undefined;
+  async function checkIdentity() {
+    return (identityError = await provider.unavailable?.());
+  }
+
+  async function requireIdentity() {
+    const error = await checkIdentity();
+    if (error) throw identityFailure(error);
+  }
+
   function assertOwner(ownerId: string) {
     if (ownerId !== configuredOwner)
       throw new IntegrationError('This account is unavailable.', 403);
@@ -522,6 +540,11 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
 
   async function providerCatalog() {
     if (!provider.configured) return new Map<string, IntegrationServiceInfo>();
+    if (await checkIdentity())
+      return (
+        serviceCatalog ??
+        new Map((provider.supportedServices ?? []).map((slug) => [slug, serviceInfo(slug)]))
+      );
     let entries: IntegrationServiceInfo[];
     try {
       entries = provider.listServices
@@ -728,6 +751,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
     listing: { refresh?: boolean; client?: PoolClient } = {},
   ): Promise<Connection[]> {
     assertOwner(ownerId);
+    const lost = listing.client ? identityError : await checkIdentity();
     const [rows, browserAccounts, discovered] = await Promise.all([
       connectionRows(ownerId, listing.client),
       options.browserAccounts?.(listing.client) ?? [],
@@ -845,13 +869,15 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
                 ? 'unavailable'
                 : 'pending',
           supportsTriggers: supported,
-          description: changed
-            ? "Nod's app connection settings changed since this account was connected. Connect it again to use it."
-            : row?.inbox_reconnect_required
-              ? 'Inbox history expired. Reconnect this account to resume new email updates. Review the missing interval separately; reconnecting does not recover it.'
-              : row && !row.revoked && !row.account_active
-                ? 'This account is inactive. Reconnect it to use it again.'
-                : service.description,
+          ...(changed && lost ? { unavailable: identityFailure(lost).message } : {}),
+          description:
+            changed && !lost
+              ? "Nod's app connection settings changed since this account was connected. Connect it again to use it."
+              : row?.inbox_reconnect_required
+                ? 'Inbox history expired. Reconnect this account to resume new email updates. Review the missing interval separately; reconnecting does not recover it.'
+                : row && !row.revoked && !row.account_active
+                  ? 'This account is inactive. Reconnect it to use it again.'
+                  : service.description,
         });
       }
     }
@@ -948,6 +974,12 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
     includeRevoked = false,
     client?: PoolClient,
   ) {
+    const lost =
+      includeRevoked || directApps.has(slug)
+        ? undefined
+        : client
+          ? identityError
+          : await checkIdentity();
     const rows = (await connectionRows(ownerId, client)).filter(
       (row) =>
         row.slug === slug &&
@@ -955,6 +987,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
         (!row.revoked || includeRevoked) &&
         ((row.account_active && configurationMatches(row)) || includeRevoked),
     );
+    if (lost && (!client || !rows.length)) throw identityFailure(lost);
     if (connectionId) {
       const row = rows.find((item) => item.id === connectionId);
       if (!row) throw new IntegrationError('This connected account is unavailable.', 404);
@@ -987,6 +1020,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
   ) {
     if (slug === retiredNotionMcp) throw new IntegrationError(retiredNotionMessage, 409);
     const { nonce, hash, callbackUrl } = signInCallback();
+    await requireIdentity();
     await requireService(slug);
     await pool.query(
       `DELETE FROM app_connections WHERE owner_id=$1 AND account_id IS NULL AND callback_expires<now()
@@ -1166,6 +1200,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
   ) {
     if (slug === retiredNotionMcp) throw new IntegrationError(retiredNotionMessage, 409);
     const { nonce, hash, callbackUrl } = signInCallback();
+    await requireIdentity();
     const row = await selectConnection(configuredOwner, slug, connectionId, true);
     if (protectedCallback(row))
       throw new IntegrationError(
@@ -1494,6 +1529,8 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
   }
 
   async function disconnect(slug: Slug, connectionId: string) {
+    const failed = await checkIdentity();
+    if (failed && !(failed instanceof LostIdentityError)) throw identityFailure(failed);
     let row = await selectConnection(configuredOwner, slug, connectionId, true);
     await transaction(async (client) => {
       await options.lockActivity?.(client);
@@ -1621,6 +1658,12 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
   }
   async function assertOffered(ownerId: string, action: string, signal?: AbortSignal) {
     assertOwner(ownerId);
+    const failed = await checkIdentity();
+    if (failed) {
+      const service = matchingService(action, knownServices(await connectionRows(ownerId)));
+      if (service && !directApps.has(service)) throw identityFailure(failed);
+      return;
+    }
     if (offeredActions.has(action) || !provider.configured || provider.connectionBackoff?.())
       return;
     let offered: boolean;
@@ -1850,8 +1893,10 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
               );
             }
           }
-          if (!inventory.some((connection) => connection.connectionId === connectionId))
+          if (!inventory.some((connection) => connection.connectionId === connectionId)) {
+            if (ownerRows.some((row) => row.id === connectionId)) await requireIdentity();
             throw new IntegrationError('This connected account is unavailable.', 404);
+          }
         } else if (!connectionId && provider.configured && !closed) {
           const staleInactive = ownerRows.filter(
             (row) =>
@@ -1918,6 +1963,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
         };
         if (provider.configured && (!connectionId || rows.length)) {
           try {
+            await requireIdentity();
             serviceWait(work);
             const found = await searchManagedRows(rows);
             tools = found.tools;
@@ -2668,7 +2714,9 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
       lastPruneAt = Date.now() - 3_600_000 + 60_000;
     }
   }
+  await checkIdentity().catch(() => {});
   const timer = setInterval(() => {
+    void checkIdentity().catch(() => {});
     void background(drain)?.catch(() => {});
     void background(pruneEvents)?.catch(() => {});
     void background(syncWatches)?.catch(() => {});
@@ -2944,13 +2992,13 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
               409,
             );
         }
-        if (input.connectionId)
-          return reconnect(
-            slugSchema.parse(request.params.slug),
-            input.connectionId,
-            input.returnTo,
-          );
-        return connect(slugSchema.parse(request.params.slug), input.returnTo);
+        const slug = slugSchema.parse(request.params.slug);
+        await provider.renew?.().catch((error: Error) => {
+          throw identityFailure(error);
+        });
+        return input.connectionId
+          ? reconnect(slug, input.connectionId, input.returnTo)
+          : connect(slug, input.returnTo);
       });
       const callback = async (request: FastifyRequest, reply: FastifyReply) => {
         let returnTo: ReturnTarget = 'apps';

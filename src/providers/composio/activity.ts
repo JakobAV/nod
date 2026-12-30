@@ -7,6 +7,7 @@ import {
   type ObservationBatch,
 } from '../../ports/proactivity.ts';
 import type { ActivityReader } from '../../ports/integrations.ts';
+import { abortable } from '../../shared/abortable.ts';
 import { messageSchema, messageText } from './gmail-message.ts';
 import { composioEmailIdentity } from './metadata.ts';
 
@@ -58,14 +59,8 @@ function reader(client: Client, accountId: string, input: Query, signal: AbortSi
       10000,
     );
     const stop = AbortSignal.any([operation, deadline.signal]);
-    let onAbort = () => {};
     try {
-      const aborted = new Promise<never>((_, reject) => {
-        onAbort = () => reject(stop.reason);
-        stop.addEventListener('abort', onAbort, { once: true });
-        if (stop.aborted) onAbort();
-      });
-      const result = await Promise.race([
+      const result = await abortable(
         client.proxyExecute(
           {
             connectedAccountId: accountId,
@@ -75,8 +70,8 @@ function reader(client: Client, accountId: string, input: Query, signal: AbortSi
           },
           { signal: stop },
         ),
-        aborted,
-      ]);
+        stop,
+      );
       stop.throwIfAborted();
       if (result.status === 404 || result.status === 410) return null;
       if (result.status === 400 && parameters.some(([name]) => name === 'pageToken'))
@@ -106,7 +101,6 @@ function reader(client: Client, accountId: string, input: Query, signal: AbortSi
       return result.data;
     } finally {
       clearTimeout(timer);
-      stop.removeEventListener('abort', onAbort);
       active--;
       waiting.shift()?.();
     }

@@ -21,6 +21,13 @@
   background: transparent;
   cursor: pointer;
 }
+@media (pointer: coarse) {
+  .copy-block {
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+  }
+}
 .message .message-text {
   font-size: var(--font-size-chat);
   line-height: 1.5;

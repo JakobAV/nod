@@ -357,6 +357,10 @@ test('chrome browser enforces site allowlist, owner-only turns, resume-turn bind
     chrome.prepare(turn, 'CHROME_OPEN', { url: 'https://vercel.com/billing' }),
     /requests you started/,
   );
+  await assert.rejects(
+    chrome.prepare(turn, 'CHROME_NAVIGATE', { tabId: 7, url: 'https://vercel.com/billing' }),
+    /requests you started/,
+  );
   pool.setOriginSource('user');
 
   const removed = (
@@ -370,6 +374,11 @@ test('chrome browser enforces site allowlist, owner-only turns, resume-turn bind
 
   await assert.rejects(
     chrome.prepare(turn, 'CHROME_OPEN', { url: 'https://vercel.com/billing' }),
+    /SITE_ACCESS_REQUIRED/,
+  );
+
+  await assert.rejects(
+    chrome.prepare(turn, 'CHROME_NAVIGATE', { tabId: 7, url: 'https://vercel.com/billing' }),
     /SITE_ACCESS_REQUIRED/,
   );
 

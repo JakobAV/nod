@@ -1,153 +1,60 @@
-export type StartupReason =
-  | 'status_regular'
-  | 'status_changed'
-  | 'status_large'
-  | 'status_json'
-  | 'status_fields'
-  | 'status_read'
-  | 'status_check'
-  | 'preserve_large'
-  | 'disabled'
-  | 'previous_status'
-  | 'report_large'
-  | 'review_required'
-  | 'previous_send'
-  | 'rollback_failed'
-  | 'original_required'
-  | 'partial_required'
-  | 'bytes_unavailable'
-  | 'helper_initialized'
-  | 'action_unavailable'
-  | 'collector_https'
-  | 'collector_prefix'
-  | 'collector_required';
-export type StartupPhase =
-  | 'idle'
-  | 'preparing'
-  | 'starting'
-  | 'ready'
-  | 'error'
-  | 'updating'
-  | 'stopping'
-  | 'downloading'
-  | 'verifying'
-  | 'install'
-  | 'installing'
-  | 'unknown';
-export type StartupStage =
-  | 'computer'
-  | 'runtime'
-  | 'engine'
-  | 'storage'
-  | 'download'
-  | 'extract'
-  | 'install'
-  | 'update'
-  | 'connect'
-  | 'health'
-  | 'ready'
-  | 'unknown';
-export type StartupEvent =
-  | 'database_ready'
-  | 'database_failed'
-  | 'database_restarted'
-  | 'database_moved'
-  | 'database_restart_failed'
-  | 'runtime_prepare'
-  | 'runtime_ready'
-  | 'runtime_failed'
-  | 'engine_start'
-  | 'engine_exit'
-  | 'health_timeout'
-  | 'renderer_timeout'
-  | 'renderer_load_failed'
-  | 'renderer_unresponsive'
-  | 'renderer_responsive'
-  | 'wake_recovery'
-  | 'startup_failed'
-  | 'update'
-  | 'diagnostic_text_omitted';
-export type StartupSyscall =
-  | 'open'
-  | 'read'
-  | 'write'
-  | 'rename'
-  | 'unlink'
-  | 'mkdir'
-  | 'rmdir'
-  | 'stat'
-  | 'lstat'
-  | 'fsync'
-  | 'close'
-  | 'connect'
-  | 'getaddrinfo'
-  | 'spawn'
-  | 'kill';
-export type StartupSignal =
-  | 'SIGINT'
-  | 'SIGTERM'
-  | 'SIGKILL'
-  | 'SIGABRT'
-  | 'SIGSEGV'
-  | 'SIGBUS'
-  | 'SIGILL'
-  | 'SIGFPE'
-  | 'SIGHUP'
-  | 'SIGQUIT'
-  | 'SIGPIPE';
-export type StartupStep =
-  | 'wsl'
-  | 'profile'
-  | 'assets'
-  | 'download'
-  | 'extract'
-  | 'import'
-  | 'update'
-  | 'start'
-  | 'storage'
-  | 'workspace'
-  | 'browser'
-  | 'ready'
-  | 'loading'
-  | 'loaded'
-  | 'database'
-  | 'threads'
-  | 'memory'
-  | 'apps'
-  | 'listening'
-  | 'check'
-  | 'create';
 export function startupWslCode(value: unknown): string | undefined;
+export function startupCommand(...words: unknown[]): string | undefined;
 export type StartupErrorFacts = {
   detailsOmitted: true;
   class?: string;
   errno?: string;
-  syscall?: StartupSyscall;
+  syscall?: string;
   httpStatus?: number;
   exitCode?: number;
-  signal?: StartupSignal;
+  signal?: string;
   code?: string;
-  step?: StartupStep;
+  sqlState?: string;
+  reason?: string;
+  step?: string;
+  source?: string;
+  command?: string;
   wslCode?: string;
-  library?: string;
+  nativeCode?: number;
+  nativeDomain?: string;
+  drive?: string;
+  freeMb?: number;
+  neededMb?: number;
+  bootStage?: string;
+  container?: string;
+  containerState?: string;
+  containerExitCode?: number;
+  outOfMemory?: boolean;
 };
 export type StartupEventFacts = {
-  event: StartupEvent;
+  event: string;
   textOmitted: true;
   error?: StartupErrorFacts;
-  phase?: StartupPhase;
-  stage?: StartupStage;
-  step?: StartupStep;
+  phase?: string;
+  stage?: string;
+  step?: string;
+  repair?: string;
+  worked?: boolean;
+  automatic?: boolean;
+  dataInComputer?: boolean;
+  steps?: Record<string, number>;
+  host?: Record<string, string | number | boolean>;
+  pageLoaded?: boolean;
+  lost?: string;
+  update?: string;
+  applied?: boolean;
   durationMs?: number;
+  firstDurationMs?: number;
+  firstAgeMs?: number;
   count?: number;
   exitCode?: number;
-  signal?: StartupSignal;
+  signal?: string;
   httpStatus?: number;
 };
 export type StartupStatusFacts = {
-  phase: StartupPhase;
-  stage: StartupStage;
-  runtimePhase: StartupPhase;
+  phase: string;
+  stage: string;
+  runtimePhase: string;
   errorPresent: boolean;
   detailsOmitted: true;
   failure?: StartupErrorFacts;
@@ -160,19 +67,23 @@ export function startupLogFacts(value: unknown): {
   truncated?: boolean;
   entries: Array<StartupEventFacts & { ageMs: number }>;
 };
-export class StartupFeedbackError extends Error {
-  startupReason?: StartupReason;
-  detailsOmitted: true;
-  class?: string;
-  errno?: string;
-  syscall?: StartupSyscall;
-  httpStatus?: number;
-  exitCode?: number;
-  signal?: StartupSignal;
-  code?: string;
-  step?: StartupStep;
-  wslCode?: string;
-  library?: string;
+export function createStartupRecord(options?: {
+  now?: () => number;
+  limit?: number;
+  bytes?: number;
+}): {
+  add(details?: unknown): StartupEventFacts;
+  snapshot(): { truncated: boolean; entries: Array<StartupEventFacts & { ageMs: number }> };
+};
+export function startupLine(text: string, facts: StartupEventFacts): string;
+export function startupLineFacts(line: string): StartupEventFacts | undefined;
+export function collapseStartupLines<T>(
+  rows: T[],
+  text?: (row: T) => string,
+): Array<{ row: T; first: T; count: number }>;
+declare const FactsError: new (message?: string) => Error & StartupErrorFacts;
+export class StartupFeedbackError extends FactsError {
+  startupReason?: string;
   errors?: StartupErrorFacts[];
   constructor(reason: string, cause?: unknown);
 }

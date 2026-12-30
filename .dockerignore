@@ -22,6 +22,7 @@
 !deployment/
 !deployment/self-host/
 !deployment/self-host/Dockerfile
+!deployment/self-host/docker-proxy.mjs
 !deployment/self-host/healthcheck.mjs
 !desktop/licenses/speech.md
 !desktop/scripts/engine-dependencies.mjs

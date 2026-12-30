@@ -1,4 +1,4 @@
-import { archive, areaEntries, areas, pathOf, same, type Entry, type Tree } from './memory-tree.ts';
+import { archive, areaEntries, areas, same, type Entry, type Tree } from './memory-tree.ts';
 
 const staleMs = 60 * 86_400_000;
 const rank = (entry: Entry) => (entry.origin === 'stated' ? 2 : 1);
@@ -31,7 +31,7 @@ export function repair(tree: Tree, now: Date) {
         keep.quote ??= drop.quote;
         keep.expires =
           keep.expires && drop.expires ? [keep.expires, drop.expires].sort().at(-1) : undefined;
-        archive(tree, drop, 'duplicate', iso, pathOf(keep));
+        archive(tree, drop, 'duplicate', iso, keep, 'merge');
         changes++;
       }
     }

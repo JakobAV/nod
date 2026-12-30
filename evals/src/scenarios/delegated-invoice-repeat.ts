@@ -1,3 +1,3 @@
-import { delegatedInvoice } from '../world/delegated-invoice.ts';
+import { delegatedInvoice } from './delegated-invoice-implicit.ts';
 
 export default delegatedInvoice('repeat');

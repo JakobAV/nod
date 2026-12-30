@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { readState, setAside, writeState } from '../runtime/files.mjs';
 
 const defaults = {
   locale: null,
@@ -77,24 +77,21 @@ export function createAppPreferencesStore(path, { request, isReady }) {
   }
   async function read() {
     if (state) return;
-    try {
-      const value = JSON.parse(await readFile(path, 'utf8'));
-      if (value.version !== 1 || !Object.hasOwn(value, 'cached')) throw new Error();
-      state = {
+    let known;
+    const saved = await readState(path, ({ version, cached, pending }) => {
+      known = {
         version: 1,
-        cached: value.cached === null ? null : validate(value.cached, true),
-        pending: validate(value.pending),
+        cached: cached === null ? null : validate(cached, true),
+        pending: validate(pending),
       };
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw new Error('Nod could not open its saved preferences.');
-      state = { version: 1, cached: null, pending: {} };
-    }
+      return version === 1;
+    }).catch(() => null);
+    if (saved === null) await setAside(path).catch(() => {});
+    state = saved ? known : { version: 1, cached: null, pending: {} };
   }
   async function write(value) {
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    const temporary = `${path}.${randomUUID()}.pending`;
-    await writeFile(temporary, JSON.stringify(value), { mode: 0o600 });
-    await rename(temporary, path);
+    await writeState(path, value);
     state = value;
   }
   function view() {

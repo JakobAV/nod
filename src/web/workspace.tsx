@@ -42,6 +42,7 @@ const PreparedWork = lazy(() =>
   import('./pages/prepared').then((m) => ({ default: m.PreparedWork })),
 );
 const MeetNods = lazy(() => import('./components/meet-nods'));
+const WorkDialog = lazy(() => import('./pages/work-dialog'));
 
 function useSavedDateFormat() {
   const { data } = usePageData<AccountPreferences>('/api/preferences');
@@ -290,6 +291,7 @@ export default function WorkspaceView({
         tasks={state?.tasks ?? []}
         activity={connected ? (state?.activity ?? []) : []}
         onAsk={(text) => askInChat(text, path === '/' ? undefined : openBot?.id)}
+        workDialog={WorkDialog}
       >
         <a href="#workspace" className="skip-link">
           Skip to content

@@ -97,26 +97,22 @@ export function Onboarding({
   }>(() => {
     const url = new URL(window.location.href);
     const replay = url.searchParams.get('replay') === '1';
-    const nativePreferences =
-      desktop && url.searchParams.get('preferences') === 'required' && !replay;
     const welcomed = desktop && url.searchParams.get('welcome') === 'complete' && !replay;
     if (replay) {
       clearStored();
       url.searchParams.delete('replay');
     }
     if (welcomed) url.searchParams.delete('welcome');
-    if (nativePreferences) url.searchParams.delete('preferences');
-    if (replay || welcomed || nativePreferences)
+    if (replay || welcomed)
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     const stored = readStep<{ owner: string; step: string; version?: number }>();
     const savedStep = stored?.step;
-    const step: SetupStep = nativePreferences
-      ? 'preferences'
-      : stored?.owner === user.id &&
-          stored.version === onboardingVersion &&
-          (onboardingSteps.includes(savedStep as OnboardingStep) ||
-            (desktop && savedStep === 'preferences')) &&
-          savedStep !== 'welcome'
+    const step: SetupStep =
+      stored?.owner === user.id &&
+      stored.version === onboardingVersion &&
+      (onboardingSteps.includes(savedStep as OnboardingStep) ||
+        (desktop && savedStep === 'preferences')) &&
+      savedStep !== 'welcome'
         ? (savedStep as SetupStep)
         : welcomed
           ? 'email'

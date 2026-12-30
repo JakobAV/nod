@@ -4,7 +4,7 @@ import type {
   DecisionSelection,
   ModelReview,
 } from '../ports/decisions.ts';
-import { trustDecision, type TrustWords } from './trust-basis.ts';
+import { readAllowed, trustDecision, type TrustWords } from './trust-basis.ts';
 import { trustDimensions } from './trust-dimensions.ts';
 import { trustFacts } from './trust-facts.ts';
 import { checkJevEffects, checkJevModel, checkJevTrust, isJev, jevRequest } from './trust-jev.ts';
@@ -25,14 +25,17 @@ export function createTrustReview(options: {
 }): ModelReview {
   return async (instructions, input, signal, question, responseSchema) => {
     signal?.throwIfAborted();
-    const llmQuestion =
-      question && question.name !== 'readOnly'
-        ? {
-            name: question.name,
-            choices: question.choices,
-            ...(question.instructions ? { instructions: question.instructions } : {}),
-          }
-        : undefined;
+    if (question?.name === 'readOnly') {
+      const { action } = input as Parameters<typeof trustDecision>[0];
+      if (action && !readAllowed(action.name, action.arguments ?? {})) return { readOnly: false };
+    }
+    const llmQuestion = question
+      ? {
+          name: question.name,
+          choices: question.choices,
+          ...(question.instructions ? { instructions: question.instructions } : {}),
+        }
+      : undefined;
     const decisions = options.decisions?.select
       ? await options.decisions.select(signal)
       : options.decisions;
@@ -81,7 +84,8 @@ export function createTrustReview(options: {
       input = Object.fromEntries(entries);
     }
     const gate = question ? undefined : trustDecision(input as TrustWords);
-    const policy = instructions.replace(/^Reply with only JSON\..*\n/m, '');
+    if (gate && gate.question.choices.every(({ value }) => value === 'ask')) return { run: false };
+    const policy = instructions.replace(/^Reply with only JSON\.\s*$/m, '');
     let jev: DecisionSelection | undefined;
     const request: DecisionRequest = {
       instructions: gate ? '' : instructions,

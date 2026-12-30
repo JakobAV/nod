@@ -33,7 +33,6 @@ const inputs = [
 const windowsInputs = [
   'desktop/licenses/speech.md',
   'desktop/runtime/Dockerfile.windows',
-  'desktop/runtime/windows-guest.py',
   'desktop/scripts/engine-dependencies.mjs',
   'desktop/scripts/prepare-windows-runtime.mjs',
   'desktop/scripts/speech-sources.mjs',

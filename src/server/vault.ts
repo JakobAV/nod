@@ -6,6 +6,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { parse as parseDomain } from 'tldts';
 import { openVaultValue, sealVaultValue } from './vault-crypto.ts';
+import { existingTables } from './vault-rotate.ts';
 import { authenticatorCode } from './authenticator.ts';
 import { authenticatorKey } from '../shared/authenticator-key.ts';
 import { createVaultUses, VaultUseError } from './vault-use.ts';
@@ -140,23 +141,16 @@ type CardRow = {
   updated_at: Date;
 };
 
+const sealedTables = [
+  'vault_entries',
+  'vault_cards',
+  'vault_app_grants',
+  'channel_settings',
+  'channel_session_keys',
+];
+
 export async function sealedDataExists(pool: Pick<Pool, 'query'>) {
-  const tables = (
-    await pool.query<{ name: string }>(
-      `SELECT c.relname AS name FROM pg_class c WHERE c.relkind='r' AND pg_table_is_visible(c.oid)
-       AND c.relname = ANY($1::text[])`,
-      [
-        [
-          'vault_entries',
-          'vault_cards',
-          'vault_app_grants',
-          'channel_settings',
-          'channel_session_keys',
-        ],
-      ],
-    )
-  ).rows.map((row) => row.name);
-  for (const table of tables)
+  for (const table of await existingTables(pool, sealedTables))
     if (
       (
         await pool.query(
@@ -170,7 +164,19 @@ export async function sealedDataExists(pool: Pick<Pool, 'query'>) {
 
 const keyCheck = { id: 'key-check', owner_id: owner, origin: 'nod:vault' };
 
-async function verifyKey(pool: Pool, key: Buffer) {
+const lostKeyChanges: Record<string, string> = {
+  channel_settings: 'UPDATE channel_settings SET enabled=false,ciphertext=NULL',
+  channel_session_keys: 'DELETE FROM channel_session_keys',
+  discovered_connections: 'UPDATE discovered_connections SET reconnect_required=true',
+  integration_identities: 'DELETE FROM integration_identities',
+};
+
+async function releaseLostKey(client: PoolClient) {
+  for (const name of await existingTables(client, Object.keys(lostKeyChanges)))
+    await client.query(lostKeyChanges[name]!);
+}
+
+async function verifyKey(pool: Pool, key: Buffer, replaced = false) {
   await cancellationTransaction(async (client) => {
     await lockSetup(client, `nod-vault-key:${owner}`);
     await client.query(
@@ -187,25 +193,12 @@ async function verifyKey(pool: Pool, key: Buffer) {
         openCredential(key, { ...keyCheck, ciphertext: row.ciphertext });
         return;
       } catch {
-        if (await sealedDataExists(client)) throw new Error('The Vault key does not match.');
+        if (replaced) await releaseLostKey(client);
+        else if (await sealedDataExists(client)) throw new Error('The Vault key does not match.');
       }
     } else if (await sealedDataExists(client)) {
-      const tables = (
-        await client.query<{ name: string }>(
-          `SELECT c.relname AS name FROM pg_class c WHERE c.relkind='r' AND pg_table_is_visible(c.oid) AND c.relname=ANY($1::text[])`,
-          [
-            [
-              'vault_entries',
-              'vault_cards',
-              'vault_app_grants',
-              'channel_settings',
-              'channel_session_keys',
-            ],
-          ],
-        )
-      ).rows;
       let verified = false;
-      for (const { name } of tables) {
+      for (const name of await existingTables(client, sealedTables)) {
         const entries = (
           await client.query<Record<string, string>>(
             `SELECT * FROM ${name} WHERE ciphertext IS NOT NULL AND ciphertext<>''`,
@@ -228,7 +221,8 @@ async function verifyKey(pool: Pool, key: Buffer) {
           } catch {}
         }
       }
-      if (!verified) throw new Error('The Vault key does not match existing data.');
+      if (!verified && replaced) await releaseLostKey(client);
+      else if (!verified) throw new Error('The Vault key does not match existing data.');
     }
     await client.query(
       `INSERT INTO vault_key_check(owner_id,ciphertext) VALUES($1,$2) ON CONFLICT(owner_id) DO UPDATE SET ciphertext=excluded.ciphertext`,
@@ -245,7 +239,7 @@ export function checkedKeyStore(pool: Pool, keyStore: CredentialKeyStore): Crede
       (checked ??= keyStore
         .getKey()
         .then(async (key) => {
-          await verifyKey(pool, key);
+          await verifyKey(pool, key, keyStore.replaced);
           return key;
         })
         .catch((error: unknown) => {

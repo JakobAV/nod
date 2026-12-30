@@ -16,6 +16,11 @@
   font-size: var(--font-size-body);
   line-height: 20px;
 }
+@media (pointer: coarse) {
+  .choice-card-input input {
+    font-size: 16px;
+  }
+}
 .choice-card-input input::placeholder {
   color: var(--color-text-placeholder);
 }

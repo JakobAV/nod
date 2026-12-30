@@ -76,7 +76,10 @@ export function runProcess(
     options.signal?.addEventListener('abort', stop, { once: true });
     child.stdout.on('data', (chunk: Buffer) => recordChunk(chunks, chunk));
     child.stderr.on('data', (chunk: Buffer) => recordChunk(errors, chunk));
-    child.on('error', () => reject(new Error('The required runtime executable is unavailable.')));
+    child.on('error', ({ code = 'unknown' }: NodeJS.ErrnoException) => {
+      const error = new Error(`A program Nod needs could not start (${code}).`);
+      reject(Object.assign(error, { code, syscall: 'spawn' }));
+    });
     child.on('close', (code) => {
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', stop);

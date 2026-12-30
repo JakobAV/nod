@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,14 +11,17 @@ import { changedLines, type MemoryView } from '../src/shared/memory.ts';
 import { createPostgresObjectStore } from '../src/server/object-storage.ts';
 import { memoryObjectStore } from './fixtures/object-store.ts';
 import { createIntegrationFixture } from '../scripts/e2e-fixtures.ts';
+import { createMemoryLearning } from '../src/server/memory-learning.ts';
 import { repair } from '../src/server/memory-lint.ts';
 import { applyOps } from '../src/server/memory-ops.ts';
 import {
   emptyTree,
   fits,
   parse,
+  pathOf,
   render,
   unsafe,
+  view,
   type Entry,
   type Tree,
 } from '../src/server/memory-tree.ts';
@@ -916,6 +919,8 @@ const entry = (overrides: Partial<Entry> = {}): Entry => ({
   ...overrides,
 });
 const treeOf = (...entries: Entry[]): Tree => ({ ...emptyTree(), entries });
+const archiveView = (tree: Tree) =>
+  view(tree, (id) => ({ id, text: null, at: null, channel: null })).archive;
 
 test('a full memory file sheds the oldest archive entries before refusing a save', () => {
   const large = (index: number) =>
@@ -3052,6 +3057,698 @@ test('memory corrections keep their evidence, type and dates and do not archive 
   }
 });
 
+test('a batch can correct its own confirmation but not a concurrent change', () => {
+  const email = entry({ origin: 'inferred', slug: 'updates', text: 'Prefers email.' });
+  const messages = [
+    { id: ids[1], text: 'Send updates by email.' },
+    { id: ids[2], text: 'Use SMS instead.' },
+  ];
+  const confirm = {
+    op: 'add',
+    area: email.area,
+    slug: email.slug,
+    text: email.text,
+    sensitive: false,
+    quote: messages[0].text,
+    m: [1],
+  };
+  const replace = {
+    ...confirm,
+    text: 'Prefers SMS.',
+    quote: messages[1].text,
+    m: [2],
+    replaces: [pathOf(email)],
+  };
+  const apply = (tree: Tree) =>
+    applyOps(tree, [confirm, replace], messages, when, 'inferred', [email]);
+  const fresh = treeOf(structuredClone(email));
+  assert.deepEqual(apply(fresh).rejected, []);
+  assert.deepEqual(
+    fresh.entries.map((note) => note.text),
+    [replace.text],
+  );
+  assert.deepEqual(fresh.archive[0].sources, [ids[0], ids[1]]);
+  const changed = treeOf({ ...email, sources: [ids[3]] });
+  assert.deepEqual(apply(changed).rejected, ['stale']);
+  assert.deepEqual(changed.archive, []);
+});
+
+test('bringing back a chat correction swaps only the linked note and keeps both versions’ evidence', async (t) => {
+  const original = entry({
+    area: 'preferences',
+    slug: 'updates',
+    text: 'Prefers email updates.',
+    quote: 'Send updates by email.',
+    fact: { kind: 'preference', entities: [] },
+  });
+  const other = entry({ slug: 'team', text: 'Works on the Atlas team.' });
+  const add = {
+    op: 'add',
+    area: 'preferences',
+    slug: 'updates',
+    text: 'Prefers SMS updates.',
+    quote: 'Send updates by SMS.',
+    fact: original.fact,
+    m: [1],
+    sensitive: false,
+    replaces: ['preferences/updates'],
+  };
+  const corrected = async (ops: unknown[] = [add], origin: 'stated' | 'inferred' = 'stated') => {
+    const memory = createMemoryService({
+      pool: {} as pg.Pool,
+      ownerId: 'owner',
+      store: memoryObjectStore(),
+    });
+    await memory.edit(
+      (tree) => {
+        tree.entries.push({ ...original, origin }, other);
+        const result = applyOps(tree, ops, [{ id: ids[1], text: add.quote }], when, origin);
+        assert.deepEqual(result.rejected, []);
+      },
+      { chat: null },
+    );
+    return memory;
+  };
+  const previous = { path: 'preferences/updates', archived: when };
+  const current = 'preferences/updates-2';
+  const memory = await corrected();
+  await memory.restate([{ area: 'preferences', slug: 'updates', text: 'Uses metric units.' }]);
+  const repeat = (id: string, service = memory) =>
+    service.edit(
+      (tree) =>
+        applyOps(tree, [add], [{ id, text: add.quote }], '2026-01-02T00:00:00.000Z', 'stated'),
+      { chat: null },
+    );
+  await t.test(
+    'forgetting a restored note keeps unrelated archives at the replacement path',
+    async () => {
+      const service = await corrected();
+      await service.change(current, { text: 'Prefers paper updates.' });
+      await service.restore(previous);
+      await service.restate([
+        { area: 'preferences', slug: 'updates-2', text: 'Uses metric units.' },
+      ]);
+      await service.archiveNote(current);
+      const unrelated = (await service.load()).archive.at(-1)!;
+      await service.forget(previous.path);
+      assert.deepEqual((await service.load()).archive, [unrelated]);
+    },
+  );
+  await t.test(
+    'forgetting a middle version does not attach its history to a reused path',
+    async () => {
+      const service = await corrected();
+      await service.change(current, { text: 'Prefers paper updates.' });
+      await service.restore(previous);
+      await service.forgetArchived({
+        path: current,
+        archived: (await service.load()).archive.at(-1)!.archived,
+      });
+      await service.archiveNote(previous.path);
+      const before = await service.load();
+      await service.restate([{ area: 'preferences', slug: 'updates', text: 'Uses metric units.' }]);
+      await service.forget(previous.path);
+      assert.deepEqual(await service.load(), before);
+    },
+  );
+  await t.test('replaying the original correction cannot undo Bring back', async () => {
+    const service = await corrected();
+    await service.restore(previous);
+    const before = await service.load();
+    await repeat(ids[1], service);
+    assert.deepEqual(await service.load(), before);
+    await service.edit((tree) => applyOps(tree, [add], [{ id: ids[1], text: add.quote }], when));
+    assert.deepEqual(await service.load(), before);
+    await repeat(ids[2], service);
+    assert.deepEqual(
+      (await service.load()).entries.map((note) => note.text),
+      [other.text, add.text],
+    );
+  });
+  for (const merge of ['restate', 'repair', 'edit after merge']) {
+    await t.test('Bring back rejects replay after ' + merge, async () => {
+      const service = await corrected();
+      await service.restore(previous);
+      if (merge === 'repair') {
+        await service.edit((tree) => {
+          tree.entries.push({ ...original, slug: 'duplicate', origin: 'inferred' });
+          repair(tree, new Date(when));
+        });
+      } else {
+        const note = { area: 'preferences', slug: 'calls' };
+        await service.restate([{ ...note, text: 'Prefers calls.' }]);
+        await service.restate([{ ...note, text: original.text }]);
+      }
+      if (merge === 'edit after merge') await service.change(previous.path, { text: 'Email me.' });
+      const before = await service.load();
+      const replacement = archiveView(before).find((item) => item.text === add.text);
+      assert.equal(replacement?.recovery, 'copy');
+      await repeat(ids[1], service);
+      assert.deepEqual(await service.load(), before);
+      await repeat(ids[2], service);
+      assert.deepEqual(
+        (await service.load()).entries.map((item) => item.text),
+        [other.text, add.text],
+      );
+    });
+  }
+  await t.test('a new supporting message counts even when the old one is also cited', async () => {
+    const service = await corrected();
+    const { area, slug, text } = original;
+    await service.restate([{ area, slug, text }]);
+    await service.edit((tree) =>
+      applyOps(
+        tree,
+        [{ ...add, m: [1, 2], quote: undefined }],
+        [
+          { id: ids[1], text: add.quote },
+          { id: ids[3], text: 'I joined the Atlas team.' },
+        ],
+        when,
+        'stated',
+      ),
+    );
+    assert.ok((await service.load()).entries.some((note) => note.text === text));
+    const messages = [ids[1], ids[2]].map((id) => ({ id, text: add.quote }));
+    const correct = () =>
+      service.edit((tree) => applyOps(tree, [{ ...add, m: [1, 2] }], messages, when, 'stated'));
+    await correct();
+    assert.deepEqual(
+      (await service.load()).entries.map((note) => note.text),
+      [other.text, add.text],
+    );
+    await service.restate([{ area, slug, text }]);
+    await correct();
+    assert.ok((await service.load()).entries.some((note) => note.text === text));
+  });
+  await t.test(
+    'only a fresh correction can replace the same note after it is re-added',
+    async () => {
+      const fresh = await corrected();
+      const { area, slug, text } = original;
+      await fresh.restate([{ area, slug, text }]);
+      await repeat(ids[1], fresh);
+      assert.equal((await fresh.load()).entries.length, 3);
+      await repeat(ids[2], fresh);
+      const saved = await fresh.load();
+      assert.deepEqual(
+        saved.entries.map((item) => item.text),
+        [other.text, add.text],
+      );
+      assert.deepEqual(saved.entries[1].sources, [ids[1], ids[2]]);
+      assert.deepEqual(
+        saved.archive.map((item) => item.text),
+        [text, text],
+      );
+    },
+  );
+  await t.test('older grouped evidence still protects a reused path', async () => {
+    const legacy = await corrected();
+    await legacy.edit((tree) => {
+      const saved = tree.entries.find((item) => pathOf(item) === current)!;
+      saved.corrections = saved.corrections?.map((prior) =>
+        typeof prior === 'string' ? prior : { cited: prior.cited, support: prior.support },
+      );
+    });
+    await legacy.restate([{ area: 'preferences', slug: 'updates', text: 'Uses metric units.' }]);
+    await repeat(ids[2], legacy);
+    assert.ok((await legacy.load()).entries.some((note) => note.text === 'Uses metric units.'));
+  });
+  await repeat(ids[2]);
+  const repeated = await memory.load();
+  assert.equal(repeated.archive.length, 1);
+  assert.equal(repeated.archive[0].by, current);
+  assert.equal(archiveView(repeated)[0].recovery, 'restore');
+  assert.deepEqual(
+    repeated.entries.map((note) => note.text),
+    [other.text, 'Uses metric units.', add.text],
+  );
+  assert.deepEqual(repeated.entries[2].sources, [ids[1], ids[2]]);
+  await memory.archiveNote('about/team');
+  await memory.restore({
+    path: 'about/team',
+    archived: (await memory.load()).archive.at(-1)!.archived,
+  });
+  const team = (await memory.load()).entries[0];
+  assert.equal(team.text, other.text);
+  const restored = await memory.restore(previous);
+  const before = await memory.load();
+  assert.deepEqual(
+    before.entries.map((note) => note.text),
+    [other.text, 'Uses metric units.', original.text],
+  );
+  assert.deepEqual(before.entries[2].sources, original.sources);
+  assert.equal(before.entries[2].quote, original.quote);
+  assert.deepEqual(before.entries[2].fact, original.fact);
+  assert.equal(before.archive.length, 1);
+  assert.equal(before.archive[0].by, restored);
+  assert.equal(before.archive[0].text, add.text);
+  assert.deepEqual(before.archive[0].sources, [ids[1], ids[2]]);
+  await memory.restore({ path: current, archived: before.archive[0].archived });
+  const after = await memory.load();
+  assert.deepEqual(
+    after.entries.map((note) => note.text),
+    [other.text, 'Uses metric units.', add.text],
+  );
+  assert.deepEqual(after.entries[0], team);
+  assert.deepEqual(after.entries[2].sources, [ids[1], ids[2]]);
+  assert.equal(after.entries[2].quote, add.quote);
+  assert.equal(after.archive[0].text, original.text);
+  await repeat(ids[3]);
+  const replay = await memory.load();
+  assert.deepEqual(replay.archive, after.archive);
+  assert.deepEqual(replay.entries.slice(0, 2), after.entries.slice(0, 2));
+  assert.deepEqual(replay.entries[2].sources, [ids[1], ids[2], ids[3]]);
+  await memory.restore({ path: restored, archived: replay.archive[0].archived });
+  const again = await memory.load();
+  assert.deepEqual(again.entries[1], after.entries[1]);
+  assert.deepEqual(again.entries[2].sources, original.sources);
+  assert.deepEqual(again.archive[0].sources, replay.entries[2].sources);
+
+  const refused = async (service: typeof memory) => {
+    const snapshot = await service.load();
+    const item = archiveView(snapshot).find(
+      (note) => note.path === previous.path && note.archived === previous.archived,
+    );
+    assert.equal(item?.recovery, 'copy');
+    await assert.rejects(service.restore(previous), { statusCode: 409 });
+    assert.deepEqual(await service.load(), snapshot);
+  };
+  await t.test(
+    'forgetting a merged note deletes both histories but not a reused path',
+    async () => {
+      const service = await corrected();
+      const note = { area: 'preferences', slug: 'calls' } as const;
+      await service.restate([{ ...note, text: 'Prefers calls.' }]);
+      await service.edit((tree) =>
+        applyOps(
+          tree,
+          [{ ...add, replaces: [pathOf(note)] }],
+          [{ id: ids[2], text: add.quote }],
+          when,
+          'stated',
+        ),
+      );
+      const merged = await service.load();
+      assert.deepEqual(
+        merged.archive.map((item) => item.text),
+        [original.text, 'Prefers calls.'],
+      );
+      assert.deepEqual(
+        archiveView(merged).map((item) => item.recovery),
+        ['copy', 'copy'],
+      );
+      await refused(service);
+      await service.restate([{ ...note, text: 'Uses metric units.' }]);
+      await service.archiveNote(pathOf(note));
+      const unrelated = (await service.load()).archive.at(-1)!;
+      await service.forget(current);
+      const after = await service.load();
+      assert.deepEqual(after.entries, [other]);
+      assert.deepEqual(after.archive, [unrelated]);
+    },
+  );
+  const edited = await corrected([add], 'inferred');
+  await edited.change(current, { confirm: true });
+  await edited.change(current, { expires: '2099-01-01' });
+  await edited.change(current, { text: 'Prefers phone calls.' });
+  await edited.change(current, { text: 'Prefers paper updates.' });
+  assert.equal(archiveView(await edited.load()).at(-1)?.recovery, 'restore');
+  await edited.restore(previous);
+  const undone = await edited.load();
+  assert.deepEqual(
+    undone.entries.map((note) => note.text),
+    [other.text, original.text],
+  );
+  assert.deepEqual(
+    undone.archive.map((note) => note.text),
+    [add.text, 'Prefers phone calls.', 'Prefers paper updates.'],
+  );
+  assert.equal(undone.archive[0].expires, '2099-01-01');
+  assert.equal(undone.archive[0].origin, 'stated');
+  assert.deepEqual(undone.archive[0].sources, [ids[1]]);
+  assert.notEqual(undone.archive[0].archived, undone.archive[1].archived);
+  await edited.restore({ path: current, archived: undone.archive[0].archived });
+  assert.deepEqual(
+    (await edited.load()).entries.map((note) => note.text),
+    [other.text, add.text],
+  );
+  const archived = await corrected();
+  await archived.archiveNote(current);
+  assert.equal(archiveView(await archived.load()).at(-1)?.recovery, 'restore');
+  await archived.restore(previous);
+  const recovered = await archived.load();
+  assert.deepEqual(
+    recovered.entries.map((note) => note.text),
+    [other.text, original.text],
+  );
+  assert.deepEqual(
+    recovered.archive.map((note) => note.text),
+    [add.text],
+  );
+  const broken = await corrected();
+  await broken.change(current, { text: 'Prefers phone calls.' });
+  await broken.forgetArchived({
+    path: current,
+    archived: (await broken.load()).archive.at(-1)!.archived,
+  });
+  await refused(broken);
+  const reused = await corrected();
+  await reused.archiveNote(current);
+  await reused.restate([{ area: 'preferences', slug: 'updates-2', text: 'Uses metric units.' }]);
+  await refused(reused);
+  await refused(await corrected([{ ...add, replaces: [previous.path, 'about/team'] }]));
+  await refused(await corrected([add, { ...add, slug: 'alerts', text: 'Only urgent alerts.' }]));
+  const legacy = await corrected();
+  await legacy.edit((tree) => {
+    delete tree.archive[0].successor;
+  });
+  await refused(legacy);
+});
+
+test('a correction of a restored note does not also count as correcting the note at its old path', async () => {
+  const memory = createMemoryService({
+    pool: {} as pg.Pool,
+    ownerId: 'owner',
+    store: memoryObjectStore(),
+  });
+  const note = { area: 'preferences', slug: 'updates' };
+  const path = 'preferences/updates';
+  await memory.restate([{ ...note, text: 'Prefers email updates.' }]);
+  await memory.archiveNote(path);
+  const archived = (await memory.load()).archive[0].archived;
+  await memory.restate([{ ...note, text: 'Prefers phone updates.' }]);
+  const restored = await memory.restore({ path, archived });
+  assert.notEqual(restored, path);
+  const correct = (target: string, id: string, text: string, quote = text) =>
+    memory.edit(
+      (tree) =>
+        applyOps(
+          tree,
+          [
+            {
+              op: 'add',
+              area: 'preferences',
+              slug: 'sms',
+              text: 'Prefers SMS updates.',
+              replaces: [target],
+              m: [1],
+              quote,
+              sensitive: false,
+            },
+          ],
+          [{ id, text }],
+          when,
+          'stated',
+        ),
+      { chat: null },
+    );
+  await correct(restored, ids[1], 'Use SMS instead of email.');
+  const first = await memory.load();
+  assert.deepEqual(
+    first.archive.map((item) => item.text),
+    ['Prefers email updates.'],
+  );
+  assert.ok(first.entries.some((item) => item.text === 'Prefers phone updates.'));
+  await correct(path, ids[2], 'Use SMS instead of phone too.');
+  const second = await memory.load();
+  assert.deepEqual(
+    second.entries.map((item) => item.text),
+    ['Prefers SMS updates.'],
+  );
+  assert.deepEqual(second.entries[0].sources, [ids[1], ids[2]]);
+  assert.deepEqual(
+    second.archive.map((item) => item.text),
+    ['Prefers email updates.', 'Prefers phone updates.'],
+  );
+  await memory.restate([{ ...note, text: 'Prefers weekly summaries.' }]);
+  await correct(path, ids[2], 'Use SMS instead of phone too.', 'Use SMS');
+  const replay = await memory.load();
+  assert.deepEqual(replay.archive, second.archive);
+  assert.ok(replay.entries.some((item) => item.text === 'Prefers weekly summaries.'));
+  await correct(path, ids[3], 'Use SMS rather than weekly summaries.', 'Use SMS');
+  const final = await memory.load();
+  assert.deepEqual(
+    final.entries.map((item) => item.text),
+    ['Prefers SMS updates.'],
+  );
+  assert.deepEqual(final.entries[0].sources, [ids[1], ids[2], ids[3]]);
+});
+
+test('changing citations on a repeated correction preserves the reused note and restore link', async (t) => {
+  const messages = [
+    { id: ids[1], text: 'Use SMS instead of email.' },
+    { id: ids[2], text: 'I work on the Atlas team.' },
+    { id: ids[3], text: 'Use SMS for updates.' },
+    { id: ids[4], text: 'Replace the weekly summary with SMS too.' },
+  ];
+  for (const [name, first, repeat, quote] of [
+    ['added context', [1], [1, 2], messages[0].text],
+    ['removed context', [1, 2], [1], messages[0].text],
+    ['changed context', [1, 2], [3, 1], messages[0].text],
+    ['broader match', [1], [1, 3], 'Use SMS'],
+    ['narrower match', [1, 3], [1], 'Use SMS'],
+  ] as const) {
+    await t.test(name, async () => {
+      const memory = createMemoryService({
+        pool: {} as pg.Pool,
+        ownerId: 'owner',
+        store: memoryObjectStore(),
+      });
+      const note = { area: 'preferences', slug: 'updates' };
+      const path = 'preferences/updates';
+      const correct = (m: readonly number[], quote: string) =>
+        memory.edit(
+          (tree) =>
+            applyOps(
+              tree,
+              [
+                {
+                  op: 'add',
+                  area: 'preferences',
+                  slug: 'sms',
+                  text: 'Prefers SMS updates.',
+                  replaces: [path],
+                  m,
+                  quote,
+                  sensitive: false,
+                },
+              ],
+              messages,
+              when,
+              'stated',
+            ),
+          { chat: null },
+        );
+      await memory.restate([{ ...note, text: 'Prefers email updates.' }]);
+      await correct(first, quote);
+      await memory.restate([{ ...note, text: 'Prefers weekly summaries.' }]);
+      const before = await memory.load();
+      const result = await correct(repeat, quote);
+      assert.deepEqual(result.rejected, []);
+      const after = await memory.load();
+      assert.deepEqual(after.archive, before.archive);
+      assert.deepEqual(
+        after.entries.find((item) => item.slug === 'updates'),
+        before.entries.find((item) => item.slug === 'updates'),
+      );
+      await memory.restore({ path, archived: when });
+      const undone = await memory.load();
+      assert.deepEqual(
+        undone.entries.map((item) => item.text),
+        ['Prefers weekly summaries.', 'Prefers email updates.'],
+      );
+      await memory.restore({ path: 'preferences/sms', archived: undone.archive[0].archived });
+      await correct([1, 4], messages[3].text);
+      const final = await memory.load();
+      assert.deepEqual(
+        final.entries.map((item) => item.text),
+        ['Prefers SMS updates.'],
+      );
+      assert.equal(final.archive.at(-1)?.text, 'Prefers weekly summaries.');
+    });
+  }
+});
+
+test('corrections at a reused path compare complete evidence groups, not individual shared messages', async () => {
+  const memory = createMemoryService({
+    pool: {} as pg.Pool,
+    ownerId: 'owner',
+    store: memoryObjectStore(),
+  });
+  const messages = [
+    'Use SMS instead of email.',
+    'Use SMS for updates.',
+    'Use SMS instead of weekly summaries.',
+    'Use SMS instead of phone calls.',
+    'Send updates by SMS.',
+  ].map((text, index) => ({ id: ids[index], text }));
+  const note = (text: string) => memory.restate([{ area: 'preferences', slug: 'updates', text }]);
+  const correct = async (m: number[], quote = 'Use SMS') => {
+    const result = await memory.edit(
+      (tree) =>
+        applyOps(
+          tree,
+          [
+            {
+              op: 'add',
+              area: 'preferences',
+              slug: 'sms',
+              text: 'Prefers SMS updates.',
+              replaces: ['preferences/updates'],
+              m,
+              quote,
+              sensitive: false,
+            },
+          ],
+          messages,
+          when,
+          'stated',
+        ),
+      { chat: null },
+    );
+    assert.deepEqual(result.rejected, []);
+    return memory.load();
+  };
+  await note('Prefers email updates.');
+  const first = await correct([1, 2, 5]);
+  await note('Prefers weekly summaries.');
+  const requoted = await correct([5, 2, 1], 'Send updates by SMS');
+  assert.deepEqual(requoted.archive, first.archive);
+  const changed = await correct([2, 3]);
+  assert.deepEqual(
+    changed.entries.map((entry) => entry.text),
+    ['Prefers SMS updates.'],
+  );
+  assert.deepEqual(
+    changed.archive.map((entry) => entry.text),
+    ['Prefers email updates.', 'Prefers weekly summaries.'],
+  );
+  assert.deepEqual(changed.entries[0].sources, [ids[0], ids[1], ids[4], ids[2]]);
+  await note('Prefers phone calls.');
+  const before = await memory.load();
+  for (const m of [[2, 1], [3, 2, 5], [2], [3, 1, 2]]) {
+    const replay = await correct(m);
+    assert.deepEqual(replay.archive, before.archive);
+    assert.deepEqual(
+      replay.entries.find((entry) => entry.slug === 'updates'),
+      before.entries.find((entry) => entry.slug === 'updates'),
+    );
+  }
+  const last = await correct([3, 4, 5]);
+  assert.deepEqual(
+    last.entries.map((entry) => entry.text),
+    ['Prefers SMS updates.'],
+  );
+  assert.equal(last.archive.at(-1)?.text, 'Prefers phone calls.');
+});
+
+test('a persisted pre-grouping correction still protects a reused path on replay', () => {
+  const path = 'preferences/updates';
+  const quote = 'Use SMS instead of email.';
+  const oldKey = createHash('sha256')
+    .update(JSON.stringify([path, [quote.toLowerCase()]]))
+    .digest('hex');
+  const tree = treeOf(
+    entry({
+      area: 'preferences',
+      slug: 'sms',
+      text: 'Prefers SMS updates.',
+      corrections: [oldKey],
+    }),
+  );
+  tree.entries.push(
+    entry({ area: 'preferences', slug: 'updates', text: 'Prefers weekly summaries.' }),
+  );
+  const fresh = parse(render(tree));
+  const { applied, rejected } = applyOps(
+    fresh,
+    [
+      {
+        op: 'add',
+        area: 'preferences',
+        slug: 'sms',
+        text: 'Prefers SMS updates.',
+        replaces: [path],
+        m: [1, 2],
+        quote: 'Use SMS',
+        sensitive: false,
+      },
+    ],
+    [
+      { id: ids[1], text: quote },
+      { id: ids[2], text: 'Use SMS for updates.' },
+    ],
+    when,
+    'stated',
+  );
+  assert.deepEqual(rejected, []);
+  assert.deepEqual(
+    applied.map((op) => op.operation),
+    ['save'],
+  );
+  assert.deepEqual(fresh.entries[1], tree.entries[1]);
+  assert.deepEqual(fresh.archive, []);
+});
+
+test('a correction without a version link needs a reviewed copy even after its path is vacated', async () => {
+  const store = memoryObjectStore();
+  const tree = treeOf(entry({ slug: 'updates', text: 'Prefers phone updates.' }));
+  tree.archive.push({
+    ...entry({ slug: 'updates', text: 'Prefers email updates.' }),
+    reason: 'superseded',
+    archived: when,
+  });
+  await store.write('memory/MEMORY.md', render(tree), { expectedVersion: null });
+  const memory = createMemoryService({ pool: {} as pg.Pool, ownerId: 'owner', store });
+  const previous = { path: 'about/updates', archived: when };
+  await assert.rejects(memory.restore(previous), { statusCode: 409 });
+  await memory.edit((fresh) => {
+    applyOps(
+      fresh,
+      [
+        {
+          op: 'add',
+          area: 'about',
+          slug: 'alerts',
+          text: 'Prefers SMS updates.',
+          replaces: [previous.path],
+          m: [1],
+          sensitive: false,
+        },
+      ],
+      [{ id: ids[1], text: 'Use SMS for updates.' }],
+      '2026-01-02T00:00:00.000Z',
+      'stated',
+    );
+  });
+  const before = await memory.load();
+  assert.deepEqual(
+    before.entries.map((note) => note.text),
+    ['Prefers SMS updates.'],
+  );
+  await assert.rejects(memory.restore(previous), { statusCode: 409 });
+  assert.deepEqual(await memory.load(), before);
+  const item = archiveView(before).find(
+    (note) => note.path === previous.path && note.archived === previous.archived,
+  )!;
+  assert.equal(item.recovery, 'copy');
+  const path = await memory.add({
+    area: item.area,
+    text: 'Prefers email updates for receipts only.',
+  });
+  const saved = await memory.load();
+  assert.deepEqual(saved.archive, before.archive);
+  assert.deepEqual(
+    saved.entries.filter((note) => pathOf(note) !== path),
+    before.entries,
+  );
+  const copy = saved.entries.find((note) => pathOf(note) === path)!;
+  assert.equal(copy.text, 'Prefers email updates for receipts only.');
+  assert.equal(copy.origin, 'stated');
+  assert.deepEqual(copy.sources, []);
+});
+
 test('manual archive preserves facts and evidence, restores the note and stays separate from forgetting', async () => {
   const original = entry({
     slug: 'workshop',
@@ -3080,6 +3777,7 @@ test('manual archive preserves facts and evidence, restores the note and stays s
   assert.equal(archived.archive.length, 2);
   const last = archived.archive.at(-1)!;
   assert.deepEqual(last, { ...original, reason: 'manual', archived: last.archived });
+  assert.equal(archiveView(archived)[0].recovery, 'restore');
   await assert.rejects(memory.archiveNote('about/workshop'), { statusCode: 404 });
   await assert.rejects(memory.archiveNote('../workshop'));
   const restoredPath = await memory.restore({ path: 'about/workshop', archived: last.archived });
@@ -3122,7 +3820,7 @@ test(
       await admin.end();
     });
     await pool.query(`CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text,archived_at timestamptz);
-      CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text,thread_id uuid,turn_id uuid,role text,text text,hidden_at timestamptz,bot_id uuid,created_at timestamptz);
+      CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text,thread_id uuid,turn_id uuid,role text,text text,hidden_at timestamptz,bot_id uuid,created_at timestamptz,approval_answer boolean,suggestions jsonb);
       CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text,thread_id uuid,message_id uuid,prompt text,status text,source text,channel text,withdrawn boolean NOT NULL DEFAULT false,created_at timestamptz);
       CREATE TABLE bots(id uuid PRIMARY KEY,owner_id text,name text,archived_at timestamptz);
       CREATE TABLE preferences(owner_id text,time_zone text);`);
@@ -3418,6 +4116,72 @@ test(
       afterReset.notes.find((note) => note.path === 'about/maple')!.sources[0].text,
       records[0].text,
     );
+    await t.test('a correction after reset can replace only the current note by path', async () => {
+      await memory.edit((tree) => {
+        tree.entries.push(
+          entry({ slug: 'friend', text: 'Sam prefers amber light.' }),
+          entry({ slug: 'studio', text: 'Prefers amber light in the studio.' }),
+          entry({
+            slug: 'winter',
+            text: 'Preferred amber light last winter.',
+            fact: { kind: 'preference', entities: [], validTo: '2025-03-01' },
+          }),
+        );
+      });
+      const thread = randomUUID();
+      const source = randomUUID();
+      const text = 'Actually, I switched to white light last month.';
+      await pool.query("INSERT INTO threads VALUES($1,'owner-a',NULL)", [thread]);
+      await pool.query(
+        "INSERT INTO messages(id,owner_id,thread_id,role,text,created_at) VALUES($1,'owner-a',$2,'user',$3,now())",
+        [source, thread, text],
+      );
+      const learning = createMemoryLearning({
+        pool,
+        ownerId: 'owner-a',
+        memory,
+        curator: {
+          id: 'fixture',
+          configured: true,
+          async curate({ input }) {
+            const { memory: notes, earlier } = input as {
+              memory: Record<string, { text: string; validTo?: string }>;
+              earlier: unknown[];
+            };
+            assert.deepEqual(earlier, []);
+            assert.equal(notes['about/winter'].validTo, '2025-03-01');
+            assert.ok(!JSON.stringify(notes).includes(old.id));
+            const replaces = Object.keys(notes).filter(
+              (path) => notes[path].text === 'Prefers amber light.',
+            );
+            return {
+              ops: [
+                {
+                  op: 'add',
+                  area: 'about',
+                  slug: 'white',
+                  text: 'Prefers white light.',
+                  replaces,
+                  m: [1],
+                  quote: text,
+                  sensitive: false,
+                },
+              ],
+            };
+          },
+        },
+      });
+      assert.deepEqual((await learning.remember({}, source)).archived, ['about/amber']);
+      assert.equal((await memory.load()).archive.at(-1)?.by, 'about/white');
+      await pool.query('UPDATE threads SET archived_at=now() WHERE id=$1', [thread]);
+      const next = await recall.prepare({ ...context, prompt: 'What light do I prefer?' });
+      assert.deepEqual(next?.facts.map((fact) => fact.path).sort(), [
+        'about/friend',
+        'about/studio',
+        'about/white',
+        'about/winter',
+      ]);
+    });
   },
 );
 
@@ -4656,6 +5420,7 @@ test('memory v2 action-ledger takes outcomes from status and Nod’s own notices
       'pending',
     ],
     ['browser_run', {}, { steps: ['open'], result: 'done' }, false, 'unknown'],
+    ['send_message', {}, { delivered: false, quiet: true }, false, 'skipped'],
     [
       'bash',
       {},

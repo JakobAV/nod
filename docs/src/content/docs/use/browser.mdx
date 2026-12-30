@@ -9,7 +9,7 @@ import { CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
 
 Nod has its own browser, so it can use websites the way you would.
 
-Nod can click and type in its own browser. With [computer use](/connect/computer-use/), Nod can read Chrome, Safari and other browsers on your computer, but it can't click, type or send keyboard shortcuts there. Granting more permissions won't change that.
+Nod can click and type in its own browser. Through [computer use](/connect/computer-use/), it can only view browsers on your computer, including Chrome and Safari. To let Nod click and type in Chrome, [connect your Chrome browser](#using-your-own-chrome-browser) separately.
 
 Nod's browser doesn't share your tabs, cookies or saved passwords. Even if you're signed in on your computer, you may need to sign in again in Nod's browser.
 
@@ -55,7 +55,9 @@ Changing the view or selecting **Return to Nod** waits for pending input to reac
 
 ## CAPTCHAs and human checks
 
-Nod tries a challenge first. It reads the instructions, looks at fresh screenshots and makes up to three informed attempts. It stops at a block, rate limit or lockout. Then it hands the browser to you and says what it tried.
+If a site blocks a public lookup, Nod can try your connected Chrome or another public source.
+
+For a CAPTCHA in its own browser, Nod reads the instructions, looks at fresh screenshots and makes up to three attempts. It stops at a block, rate limit or lockout. If a page never loads and nothing could have been submitted, Nod can try an existing sign-in in your connected Chrome. If a check blocks a checkout already in progress, Nod hands you the current page instead of starting over.
 
 :::caution
 Solving a challenge is up to the model. Some challenges block automated browsers, and Nod won't always succeed.
@@ -81,7 +83,7 @@ flowchart LR
   t1 -- Hands over --> you([You]):::accent
 ```
 
-When you ask for several independent things, such as prices from three shops, Nod can split the work between subagents that browse at the same time, then combine what they found.
+When you ask for several independent things, such as prices from three shops, Nod can split the work between subagents that browse at the same time, then combine what they found. These research helpers can read your settings, memory and skills, but can't change them or start other helpers.
 
 The chat or a background task can hand its tab to you. Each view belongs to that specific question. **Return to Nod** continues that task in its original channel. Subagents return blockers to the parent.
 
@@ -105,7 +107,9 @@ When you sign in once, Nod's browser stays signed in for later tasks.
 
 ## Using your own Chrome browser
 
-When a task needs a website you are already signed into in Chrome, you can connect personal Chrome from **Settings > Computer use** in the Nod desktop app. Nod keeps its own isolated browser for public web research, Vault logins, and scheduled work. See [Computer use](/connect/computer-use/#your-chrome-browser).
+In the Nod desktop app, go to **Settings > Computer use**, turn on **Use your Chrome browser** and [connect the extension](/connect/computer-use/#your-chrome-browser). Nod can then use your existing sign-ins to read, click and type on sites you allow. It opens new tabs in the **Nod** tab group. You can also ask it to use an existing tab.
+
+Personal Chrome is only for work you start. When it's off or unavailable, Nod can still use its own browser. Nod uses its own browser for Vault logins and scheduled work.
 
 ## Related resources
 

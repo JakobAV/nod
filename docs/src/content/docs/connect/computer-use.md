@@ -63,7 +63,7 @@ Nod refuses these, without a judgment call. It recognizes apps by their ID and p
 - System shortcuts, such as Spotlight, Force Quit, Log Out and Lock Screen, any shortcut with the Windows or Super key, Alt+Tab, Ctrl+Alt+Delete and Ctrl+Alt+T.
 - Any app you keep Nod out of.
 
-Web browsers, such as Chrome and Safari, and code editors, such as VS Code, are view-only: Nod can read them but never presses, types or chooses anything there. For websites Nod uses [its own browser](/use/browser/), with your Vault and its safety checks.
+Through computer use, Nod can only view browsers and code editors such as Chrome, Safari and VS Code. It can click and type in [its own browser](/use/browser/) or, if you connect it separately, [your Chrome browser](#your-chrome-browser). If a public lookup is blocked, Nod can try your connected Chrome or another public source. If a page never loads and nothing could have been submitted, Nod can use an existing sign-in in Chrome. If a sign-in, form or checkout gets stuck partway through, Nod hands you the current page instead of starting over.
 
 Nod never reads or types into password fields: it checks the field again right before input, and sends no shortcut and takes no picture of an app while a password field has focus. To sign in somewhere, Nod uses [Vault](/trust/vault/) in its own browser.
 

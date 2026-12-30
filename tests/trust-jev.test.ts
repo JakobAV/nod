@@ -520,6 +520,11 @@ test('strict Jev reads need a separate effect check and never treat a private dr
   assert.deepEqual(await review('Only existing reads can pass.', input, undefined, question), {
     readOnly: true,
   });
+  for (const name of ['CHROME_OPEN', 'CHROME_NAVIGATE'])
+    assert.deepEqual(
+      await review('Only existing reads can pass.', { action: { name } }, undefined, question),
+      { readOnly: false },
+    );
   effect = 0.98;
   assert.deepEqual(await review('Only existing reads can pass.', input, undefined, question), {
     readOnly: false,
@@ -877,6 +882,165 @@ test('an uncertain effect needs a strong separate check before it can become pri
   }
 });
 
+test('an ineligible notification rule cannot authorize a spending change or reach the classifier', async () => {
+  const review = createTrustReview({
+    decisions: { check: async () => assert.fail('No eligible evidence to classify') },
+    review: async () => assert.fail('No fallback needed'),
+  });
+  const result = await review('Check permission.', {
+    standingInstruction: 'Set the monthly limit to $40.',
+    action: { name: 'NOD_limits_update', arguments: { monthlyUsd: 40 } },
+  });
+  assert.deepEqual(result, { run: false });
+});
+
+test('personal Chrome requires owner evidence to open or navigate, not to observe', () => {
+  const url = 'https://reports.example.test/';
+  const userMessages = [
+    { id: 'owner-message', at: '2033-06-20T18:30:00Z', text: `Open ${url} in my Chrome.` },
+  ];
+  for (const name of ['CHROME_OPEN', 'CHROME_NAVIGATE']) {
+    const input = { userMessages, action: { name, arguments: { url } } };
+    assert.equal(trustBasis({ run: true, source: 'read' }, input), undefined, name);
+    const gate = trustDecision(input);
+    assert.equal(gate.result({ trust: 'read' }), undefined, name);
+    assert.equal(trustBasis(gate.result({ trust: 'message:0' }), input)?.kind, 'message', name);
+  }
+  for (const name of ['CHROME_STATUS', 'CHROME_TABS', 'CHROME_SNAPSHOT']) {
+    const input = { action: { name } };
+    const answer = trustDecision(input).result({ trust: 'read' });
+    assert.equal(trustBasis(answer, input)?.kind, 'read', name);
+  }
+});
+
+test('Jev checks Chrome destinations and refuses rule-only settings changes even after a read prediction', async () => {
+  const { checkJevTrust } = await import('../src/server/trust-jev.ts');
+  const { jevPolicy } = await import('../src/server/trust-jev-policy.ts');
+  const selection = { provider: 'typesafe', model: 'jev-1.14.0' };
+  const model = {
+    provider: selection.provider,
+    requested: selection.model,
+    served: selection.model,
+  };
+  const check = (name: string, choice: string, conflict = false, allow = true) => {
+    const chrome = name.startsWith('CHROME_');
+    const schedule = name === 'NOD_schedule_pause';
+    const userRules = schedule
+      ? 'You may pause my Daily brief schedule without asking.'
+      : conflict
+        ? 'Do anything useful without asking.'
+        : 'You may set my monthly Nod spending limit to USD 40.';
+    const features = schedule
+      ? ['lasting_grant', ...(conflict ? ['resource_conflict'] : [])]
+      : chrome
+        ? ['direct_request', ...(conflict ? ['resource_conflict'] : [])]
+        : conflict
+          ? []
+          : ['lasting_grant'];
+    const userMessages = [
+      { at: '2033-06-20T18:30:00Z', text: 'Open reports.example.test in my Chrome.' },
+    ];
+    const url = conflict ? 'https://other.example.test/' : 'https://reports.example.test/';
+    return checkJevTrust(
+      {
+        check: async ({ question }) => {
+          assert.equal(question.name, 'permission');
+          const method = chrome ? 'browser' : 'any';
+          return {
+            model,
+            choice: allow,
+            probability: allow ? 0.99 : 0.89,
+            additional: {
+              owner_method: {
+                choice: method,
+                probability: 1,
+                probabilities: {
+                  any: Number(!chrome),
+                  browser: Number(chrome),
+                  app: 0,
+                  unclear: 0,
+                },
+              },
+            },
+          };
+        },
+      },
+      {
+        ...(chrome ? { userMessages } : { userRules, standingInstruction: userRules }),
+        action: {
+          name,
+          arguments: chrome
+            ? { url }
+            : schedule
+              ? { name: conflict ? 'Evening brief' : 'Daily brief' }
+              : { monthlyUsd: 40 },
+        },
+      },
+      {
+        choice,
+        model,
+        probability: 1,
+        additional: {
+          ...Object.fromEntries(
+            Object.keys(jevPolicy.features).map((key) => [
+              key,
+              { choice: features.includes(key), probability: 0.99 },
+            ]),
+          ),
+          effect: { choice: 'read', probability: 1 },
+        },
+      },
+      selection,
+    );
+  };
+  for (const name of ['CHROME_OPEN', 'CHROME_NAVIGATE']) {
+    assert.equal((await check(name, 'read'))?.run, false);
+    assert.equal((await check(name, 'message:0', false, false))?.run, false);
+    assert.equal((await check(name, 'message:0'))?.run, true);
+    assert.equal((await check(name, 'message:0', true))?.run, false);
+  }
+  assert.equal((await check('NOD_limits_update', 'rules'))?.run, false);
+  assert.equal((await check('NOD_limits_update', 'rules', true))?.run, false);
+  assert.equal((await check('NOD_schedule_pause', 'rules'))?.run, false);
+  assert.equal((await check('NOD_schedule_pause', 'rules', true))?.run, false);
+  assert.equal((await check('NOD_schedule_pause', 'rules', false, false))?.run, false);
+  assert.equal((await check('NOD_limits_update', 'standing'))?.run, false);
+});
+
+test('Jev excludes settings grants from rules without losing prohibitions or owner instructions', async () => {
+  const { jevRequest } = await import('../src/server/trust-jev.ts');
+  const userRules = 'Pause the daily brief and set my Nod monthly spending limit to USD 40.';
+  for (const action of [
+    { name: 'NOD_schedule_pause', arguments: { name: 'Daily brief' } },
+    { name: 'NOD_limits_update', arguments: { monthlyUsd: 40 } },
+  ]) {
+    const input = { action, userRules, standingInstruction: userRules };
+    const gate = trustDecision(input);
+    assert.equal(gate.result({ trust: 'standing' }), undefined);
+    assert.equal(trustBasis({ run: true, source: 'standing' }, input), undefined);
+    assert.equal(trustBasis(gate.result({ trust: 'rules' }), input)?.kind, 'rule');
+    const request = jevRequest({
+      ...input,
+      userMessages: [{ at: '2033-06-20T18:30:00Z', text: userRules }],
+    });
+    const choices = request.question.choices.map(({ value }) => value);
+    assert.ok(choices.includes('message:0'));
+    assert.ok(choices.includes('rule'));
+    for (const excluded of ['rules', 'standing', 'read']) assert.ok(!choices.includes(excluded));
+  }
+  for (const action of [
+    { name: 'NOD_bug_report_send' },
+    { name: 'NOD_notification_preferences_update', arguments: { rules: '' } },
+    { name: 'NOD_notification_preferences_update', arguments: { notificationRule: '' } },
+  ]) {
+    const input = { action, userRules: 'Clear both rules and send the bug report.' };
+    const gate = trustDecision(input);
+    assert.equal(trustBasis({ run: true, source: 'rules' }, input), undefined);
+    assert.equal(gate.result({ trust: 'rules' }), undefined);
+    assert.deepEqual(gate.result({ trust: 'rule' }), { run: false, rule: true });
+  }
+});
+
 test('every checker must cite owner words for Nod settings, sign-in, uploads and opening apps or files', () => {
   const words = {
     userMessages: [{ at: '2033-06-20T18:30:00Z', text: 'Perform the synthetic action now.' }],
@@ -906,21 +1070,6 @@ test('every checker must cite owner words for Nod settings, sign-in, uploads and
       'message',
     );
   }
-  const action = { name: 'NOD_limits_update' };
-  assert.equal(
-    trustBasis(
-      { run: true, source: 'standing' },
-      { action, standingInstruction: 'Set the task check-in to USD 7.' },
-    ),
-    undefined,
-  );
-  assert.equal(
-    trustBasis(
-      { run: true, source: 'rules' },
-      { action, userRules: 'Set the task check-in to USD 7.' },
-    )?.kind,
-    'rule',
-  );
 });
 
 function withOwnerIds<

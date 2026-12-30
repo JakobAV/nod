@@ -18,8 +18,12 @@ import {
 import { managedAddress, managedAddressError } from '../../shared/managed-callback.ts';
 import { parseComposioProxyOrigin } from './metadata.ts';
 import type { CredentialKeyStore } from '../../ports/key-store.ts';
-import type { IntegrationIdentityCheckpoint } from '../../ports/integration-identity.ts';
-import { loadIntegrationIdentity } from './identity.ts';
+import {
+  type IntegrationIdentityCheckpoint,
+  LostIdentityError,
+} from '../../ports/integration-identity.ts';
+import { loadIntegrationIdentity, renewIntegrationIdentity } from './identity.ts';
+import { abortable } from '../../shared/abortable.ts';
 
 const stateSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const refusalCode = z.enum([
@@ -69,17 +73,32 @@ export function createComposioProxy(options: {
   const origin = parseComposioProxyOrigin(options.url);
   let identity: Awaited<ReturnType<typeof loadIntegrationIdentity>> | undefined;
   let initializing: Promise<void> | undefined;
-  async function initialize() {
+  let failure: { error: Error; at: number } | undefined;
+  async function initialize(load = loadIntegrationIdentity) {
     if (identity) return;
-    initializing ??= loadIntegrationIdentity(options)
+    initializing ??= load(options)
       .then((value) => {
         identity = value;
       })
-      .catch((error: unknown) => {
+      .catch((error: Error) => {
         initializing = undefined;
+        failure = { error, at: Date.now() };
         throw error;
       });
     await initializing;
+  }
+  async function unavailable() {
+    if (!identity && (!failure || Date.now() - failure.at >= 60_000))
+      await initialize().catch(() => {});
+    return identity ? undefined : failure?.error;
+  }
+  async function renew() {
+    try {
+      await initialize();
+    } catch (error) {
+      if (!(error instanceof LostIdentityError)) throw error;
+      await initialize(renewIntegrationIdentity);
+    }
   }
   let pause: IntegrationBackoff | undefined;
   let refusals = 0;
@@ -117,13 +136,15 @@ export function createComposioProxy(options: {
       pause = { ...pause, code: code.data };
   }
   function requiredIdentity() {
-    if (!identity) throw new Error('The integration identity has not been initialized.');
+    if (!identity)
+      throw failure?.error ?? new Error('The integration identity has not been initialized.');
     return identity;
   }
   const request: typeof fetch = async (input, init) => {
     const value = new Request(input, init);
     value.signal.throwIfAborted();
-    await initialize();
+    await unavailable();
+    const current = requiredIdentity();
     value.signal.throwIfAborted();
     const url = new URL(value.url);
     if (url.pathname.startsWith('/api/v3.1/')) url.pathname = `/v2${url.pathname}`;
@@ -134,7 +155,6 @@ export function createComposioProxy(options: {
     value.signal.throwIfAborted();
     if (body.length > (url.pathname === '/v2/files/upload' ? 21 : 16) * 1024 * 1024)
       throw new Error('The integration request is too large.');
-    const current = requiredIdentity();
     const bodyHash = createHash('sha256').update(body).digest('hex');
     const send = () => {
       const timestamp = String(Math.floor((Date.now() + clockOffset) / 1000));
@@ -218,26 +238,11 @@ export function createComposioProxy(options: {
       controller.signal.addEventListener('abort', cleanup, { once: true });
       signal?.addEventListener('abort', abort, { once: true });
       if (signal?.aborted) abort();
-      const active = async <TResult>(work: PromiseLike<TResult>): Promise<TResult> => {
-        let stop = () => {};
-        try {
-          return await Promise.race([
-            work,
-            new Promise<never>((_resolve, reject) => {
-              stop = () => reject(controller.signal.reason);
-              controller.signal.addEventListener('abort', stop, { once: true });
-              if (controller.signal.aborted) stop();
-            }),
-          ]);
-        } finally {
-          controller.signal.removeEventListener('abort', stop);
-        }
-      };
       const failure = (error: unknown) => {
         throw controller.signal.aborted ? controller.signal.reason : error;
       };
       let operation!: APIPromise<T>;
-      const exchange = active(
+      const exchange = abortable(
         new Promise<Response>((resolve, reject) => {
           try {
             controller.signal.throwIfAborted();
@@ -255,6 +260,7 @@ export function createComposioProxy(options: {
             reject(error);
           }
         }),
+        controller.signal,
       ).then(
         (response) => {
           if (!response.body) cleanup();
@@ -268,7 +274,7 @@ export function createComposioProxy(options: {
       return new APIPromise<T>(exchange, async () => {
         try {
           controller.signal.throwIfAborted();
-          return await active(operation);
+          return await abortable(operation, controller.signal);
         } catch (error) {
           refused(error);
           return failure(error);
@@ -358,32 +364,24 @@ export function createComposioProxy(options: {
       enrolling = undefined;
       throw error;
     });
-    let abort = () => {};
-    try {
-      await Promise.race([
-        enrolling,
-        new Promise<never>((_, reject) => {
-          abort = () => reject(signal.reason);
-          signal.addEventListener('abort', abort, { once: true });
-        }),
-      ]);
-      signal.throwIfAborted();
-    } finally {
-      signal.removeEventListener('abort', abort);
-    }
+    await abortable(enrolling, signal);
+    signal.throwIfAborted();
   }
   return {
     client,
     ownerId: options.ownerId,
-    initialize,
+    initialize: () => initialize(),
+    unavailable,
+    renew,
     ownsConnectionUrl: (url: string) => options.browser?.owns(url) ?? false,
     backoff: () => (pause && pause.until > Date.now() ? { ...pause } : undefined),
     get userId() {
       return requiredIdentity().userId;
     },
     get configurationId() {
+      if (!identity) return 'unavailable';
       return createHash('sha256')
-        .update(JSON.stringify(['proxy-v2', origin, requiredIdentity().userId]))
+        .update(JSON.stringify(['proxy-v2', origin, identity.userId]))
         .digest('hex');
     },
     async upload(

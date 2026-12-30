@@ -47,3 +47,8 @@ textarea.input {
   outline: 1px solid var(--error);
   outline-offset: 0;
 }
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px;
+  }
+}

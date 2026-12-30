@@ -10,6 +10,7 @@ import type { RequestOptions } from '@modelcontextprotocol/sdk/shared/protocol.j
 import { isPublicAddress, publicUrl } from '../agent-browser/network.ts';
 import type { DiscoveredTool, DiscoveredTransport } from '../../ports/discovered.ts';
 import { appFile, mcpFiles } from '../app-files.ts';
+import { abortable } from '../../shared/abortable.ts';
 import { fileBytes } from '../../shared/files.ts';
 import { withoutSchemaPatterns } from '../../shared/json-schema.ts';
 
@@ -361,14 +362,7 @@ async function withRemoteMcp<T>(
   clearTimeout(current.timer);
   let client: Client | undefined;
   try {
-    client = await (signal
-      ? Promise.race([
-          current.ready,
-          new Promise<never>((_resolve, reject) =>
-            signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
-          ),
-        ])
-      : current.ready);
+    client = await abortable(current.ready, signal);
     signal?.throwIfAborted();
     const result = await operation(client, {
       ...(signal ? { signal } : {}),

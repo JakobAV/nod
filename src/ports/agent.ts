@@ -78,6 +78,12 @@ export interface ConnectedMcpServer {
   tools: DiscoveredTool[];
 }
 
+export type IntegrationAdmission = (
+  asks: boolean,
+  read?: boolean,
+  effectiveAction?: string,
+) => Promise<void>;
+
 export interface RuntimeContext {
   proactivity?: {
     instructions: string;
@@ -272,7 +278,7 @@ export interface RuntimeContext {
     action: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
-    admit?: (asks: boolean, read?: boolean) => Promise<void>,
+    admit?: IntegrationAdmission,
     nested?: boolean,
     onReadResult?: (succeeded: boolean) => void,
   ): Promise<unknown>;

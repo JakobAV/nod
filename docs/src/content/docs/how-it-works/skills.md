@@ -85,6 +85,7 @@ Restart after you change the catalog or any metadata. Task guide bodies and refe
 The library reads only the task-guide folder and the app-guide folders loaded from the server source tree. Pi's default skill discovery is off. It never searches the workspace, the home folder, `.pi` folders, or connected accounts.
 
 - Hidden folders and folder symlinks are ignored.
+- When Nod starts, it skips a guide whose `SKILL.md` is missing, damaged, outside its folder or named like another guide, and records the reason. The other guides still load. `pnpm run check:apps` refuses such a guide, so a release never contains one.
 - Each read must stay inside the selected skill folder after the real path is resolved.
 - Only regular Markdown files can be read.
 

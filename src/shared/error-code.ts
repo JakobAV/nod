@@ -5,3 +5,10 @@ export function errorCode(error: unknown) {
       return code;
   }
 }
+
+export function withoutPath(error: unknown, message: string) {
+  const { path, syscall } = (error ?? {}) as { path?: unknown; syscall?: unknown };
+  if (typeof path !== 'string') return error;
+  const code = errorCode(error) ?? 'unknown';
+  return Object.assign(new Error(`${message}: the system reported ${code}.`), { code, syscall });
+}

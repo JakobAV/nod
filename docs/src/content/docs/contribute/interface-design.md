@@ -305,7 +305,7 @@ flowchart TD
 
 - Run `pnpm run check:ui` to catch missing relative style sheet imports and classes or `@keyframes` that a component uses before they load. It also checks for conflicting selectors across independent sheets, including those loaded at startup.
 - Run `pnpm style-guide`, or open `/style-guide.html` while `pnpm dev` runs, to see the colour tokens, the surfaces, each border on each surface, the text sizes, and every shared component with its variants and its hover, focus, pressed and disabled states, in light and dark. The style guide lives in `src/web/style-guide` and uses made-up data. Each component has its own page, and the sidebar groups the pages. Each group has its own file, and `pages.tsx` lists the groups and their pages. When you add a component to `src/web/ui`, add a page for it. Show a new variant as a section on its component's page. Production builds only include `index.html`, `chat.html` and `access.html`, so the style guide never ships.
-- Check light and dark themes at desktop and phone sizes.
+- Check light and dark themes at desktop, tablet and phone sizes, on an unfolded foldable (about 724 × 784 px) and on a phone held sideways. The message box must stay visible in a long chat.
 - Open menus and dialogs. Check selected tabs, keyboard focus, disabled controls, long text, tables and errors.
 - Check empty and populated states.
 - Check that you can scroll to the setup buttons in a short desktop window.

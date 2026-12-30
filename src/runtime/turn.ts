@@ -8,6 +8,8 @@ export interface ReplyDelivery {
   delivered: boolean;
   presentation: 'none' | 'original';
   withheld?: true;
+  quiet?: true;
+  held?: true;
 }
 
 export interface Turn {

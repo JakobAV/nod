@@ -10,27 +10,27 @@ import {
   useState,
 } from 'react';
 import { ArrowUpRightIcon, CheckIcon, CopyIcon } from '../ui/icons';
-import type { AccountControls, AccountTab } from './account-menu';
+import type { AccountControls, AccountTab } from '../components/account-menu';
 import { Switch } from '../ui/switch';
 import { Button } from '../ui/button';
 import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Notice } from '../ui/notice';
-import { DataSharing } from './data-sharing';
+import { DataSharing } from '../components/data-sharing';
 import { SettingRow } from '../ui/setting-row';
-import { ToolOutputRetention } from './tool-output-retention';
-import { LocalFilesSettings } from './local-files-settings';
-import { ComputerUseSettings } from './computer-use-settings';
-import { ModelSettings } from './models';
-import { VoiceSettings } from './voice-settings';
-import { Memory, type MemoryNavigationState } from '../pages/memory';
-import { GeneralPreferences, QuietHours } from './settings-preferences';
+import { ToolOutputRetention } from '../components/tool-output-retention';
+import { LocalFilesSettings } from '../components/local-files-settings';
+import { ComputerUseSettings } from '../components/computer-use-settings';
+import { ModelSettings } from '../components/models';
+import { VoiceSettings } from '../components/voice-settings';
+import { Memory, type MemoryNavigationState } from './memory';
+import { GeneralPreferences, QuietHours } from '../components/settings-preferences';
 import {
   SettingsDraftContext,
   useSettingsDrafts,
   type RegisteredSettingsDraft,
-} from './settings-drafts';
-import { BrowserNotificationSettings } from './browser-notifications';
-import { useDesktopSettings } from './desktop-settings';
+} from '../components/settings-drafts';
+import { BrowserNotificationSettings } from '../components/browser-notifications';
+import { useDesktopSettings } from '../components/desktop-settings';
 import {
   clientPlatform,
   desktopRuntimeAvailable,
@@ -38,17 +38,17 @@ import {
   removeDesktopData,
 } from '../lib/desktop';
 import { guardNavigation, navigate } from '../lib/navigation';
-import { SettingsNav } from './settings-nav';
+import { SettingsNav } from '../components/settings-nav';
 import { captureAnalytics, type AnalyticsProperties } from '../lib/analytics';
 import { errorMessage } from '../lib/api';
 
 import { isSettingsPage, settingsSections } from '../lib/settings-sections';
-import './account-region.css';
-import './account-settings.css';
-import '../pages/usage.css';
+import '../components/account-region.css';
+import '../components/account-settings.css';
+import './usage.css';
 
-const Usage = lazy(() => import('../pages/usage').then((m) => ({ default: m.Usage })));
-const Vault = lazy(() => import('../pages/vault').then((m) => ({ default: m.Vault })));
+const Usage = lazy(() => import('./usage').then((m) => ({ default: m.Usage })));
+const Vault = lazy(() => import('./vault').then((m) => ({ default: m.Vault })));
 
 export function AccountSettings({
   account,

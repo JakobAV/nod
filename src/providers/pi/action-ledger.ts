@@ -195,7 +195,7 @@ function classifyToolOutcome(
     return 'error';
   if (String(action).toUpperCase() === 'CONNECTED_CLI' && result.exitCode !== 0) return 'unknown';
   if (name === 'apps' || name.startsWith('mcp__')) return 'ok';
-  if (result.withheld === true) return 'skipped';
+  if (result.withheld === true || result.quiet === true) return 'skipped';
   return typeof result.status === 'string' && notDone.has(result.status) ? result.status : 'ok';
 }
 

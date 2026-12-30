@@ -94,11 +94,17 @@ Note edits appear in the Settings save review. Save or discard them before selec
 | Keep a note only for a while | Open the note, select **Edit**, then set **Keep until**           |
 | Stop using a note for now    | Open the note, then **Archive**                                   |
 | Remove a note for good       | Open the note, then **Forget**                                    |
-| Restore an older note        | Open it under **Archived**, then **Bring back**                   |
+| Recover an older note        | Open **Archived**, then select **Bring back** or **Review copy**  |
 | Add something yourself       | Select **Add**                                                    |
 | Bring notes from ChatGPT     | Select **Import**                                                 |
 | Download everything          | Select **Download** next to **Export memory** for a Markdown file |
 | Stop saving new notes        | Turn off **Save memories from chats**                             |
+
+When you select **Bring back** on a corrected note, Nod moves the latest linked version to **Archived**, including any edits you made. You can bring that version back too. Each version keeps its own sources.
+
+If Nod can’t verify which version replaced your note, you’ll see **Review copy** instead. This can happen with older notes or when one correction replaced several notes.
+
+Select **Review copy** to compare the archived text with your current notes. Edit the copy so it doesn’t conflict with them, then select **Add note**. This adds a new confirmed note without changing your current notes. The original stays in **Archived** with its sources. To update an existing note instead, select **Cancel** and edit that note.
 
 You can also tell Nod in chat, for example "forget my old address" or "stop remembering things".
 

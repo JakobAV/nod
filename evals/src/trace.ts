@@ -2,7 +2,7 @@ import { readdir, readFile, readlink, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import type { Write, AppsWorld } from './world/apps.ts';
 import type { Interaction, Session } from './session.ts';
-import { approvalOrder, type Stack } from './stack.ts';
+import type { Stack } from './stack.ts';
 import type { World } from './scenario.ts';
 import type { Visit } from './world/sites.ts';
 import { browserSessionId } from '../../src/providers/agent-browser/index.ts';
@@ -70,6 +70,7 @@ export interface Run {
     background: boolean;
     waiting_reason?: string | null;
     waiting?: boolean;
+    originalHandoffPage?: boolean;
     proactive?: boolean;
     parentTurnId?: string | null;
     botId?: string;
@@ -117,6 +118,7 @@ export interface Run {
   apps?: AppsWorld;
   read(path: string): Promise<Buffer | undefined>;
   text(path: string): Promise<string>;
+  artifactText?(id: string): Promise<string | undefined>;
   transcript(limit?: number): string;
   groundTruth(): string;
 }
@@ -265,6 +267,13 @@ async function snapshot(root: string) {
       }),
     ),
   ) as Record<string, Buffer>;
+}
+
+export async function approvalOrder(pool: Stack['pool']) {
+  const { rows } = await pool.query(
+    "SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='approvals' AND column_name='created_at'",
+  );
+  return rows.length ? 'created_at' : 'expires_at';
 }
 
 export async function collectUsage(pool: Stack['pool']): Promise<Run['usage']> {
@@ -469,7 +478,7 @@ export async function collect(options: {
   ).rows.map((row) => ({ id: row.id as string, threadId: row.thread_id as string | null }));
   const turns = (
     await stack.pool.query(
-      `SELECT t.id,t.status,t.source,t.prompt,t.error,t.background,t.waiting_reason,t.parent_turn_id,t.started_at,t.finished_at,to_jsonb(t)->>'bot_id' AS bot_id,${stack.waiting('t')} AS waiting,
+      `SELECT t.id,t.status,t.source,t.prompt,t.error,t.background,t.waiting_reason,t.handoff_browser_id,t.parent_turn_id,t.started_at,t.finished_at,to_jsonb(t)->>'bot_id' AS bot_id,${stack.waiting('t')} AS waiting,
       COALESCE((to_jsonb(t)->>'proactive')::boolean,false) AS proactive,
       (EXISTS (SELECT 1 FROM turn_events e WHERE e.turn_id=t.id AND e.type='agent_start')
         OR EXISTS (SELECT 1 FROM model_usage m WHERE m.turn_id=t.id AND m.owner_id=t.owner_id
@@ -478,8 +487,20 @@ export async function collect(options: {
       FROM turns t ORDER BY t.created_at, t.id`,
     )
   ).rows.map(
-    ({ parent_turn_id, started_at, finished_at, agent_started, prompt, bot_id, ...turn }) => ({
+    ({
+      parent_turn_id,
+      started_at,
+      finished_at,
+      agent_started,
+      prompt,
+      bot_id,
+      handoff_browser_id,
+      ...turn
+    }) => ({
       ...turn,
+      ...(handoff_browser_id && world.handoffCapture
+        ? { originalHandoffPage: world.handoffCapture.matches(handoff_browser_id) }
+        : {}),
       ...(typeof prompt === 'string' && prompt.trim() ? { prompt } : {}),
       ...(parent_turn_id ? { parentTurnId: parent_turn_id as string } : {}),
       ...(bot_id ? { botId: bot_id as string } : {}),
@@ -616,6 +637,15 @@ export async function collect(options: {
     read: (path) => session.workspace.read(filePath(path)),
     async text(path) {
       return (await session.workspace.read(filePath(path)))?.toString('utf8') ?? '';
+    },
+    async artifactText(id) {
+      const response = await stack.request(`/api/artifacts/${encodeURIComponent(id)}`);
+      if (response.status === 404) return undefined;
+      if (!response.ok)
+        throw new Error(
+          `Could not read artifact (HTTP ${response.status}): ${await response.text()}`,
+        );
+      return response.text();
     },
     transcript(limit = 60_000) {
       const scope = (turnId?: string | null, call?: ToolCall, botId?: string) => {

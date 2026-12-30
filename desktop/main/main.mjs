@@ -24,17 +24,7 @@ import {
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import {
-  access,
-  appendFile,
-  mkdir,
-  open,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises';
+import { access, appendFile, mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { homedir, uptime } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -63,7 +53,6 @@ import { chromiumFetch } from './chromium-fetch.mjs';
 import { registerArtifactFileHandlers } from './artifact-file-handlers.mjs';
 import { saveArtifactDownload } from './downloads.mjs';
 import {
-  computerNeedsReset,
   createDesktopLifecycle,
   startRuntimeWakeMonitor,
   startupErrorDetails,
@@ -77,7 +66,13 @@ import {
   startDesktopUpdateChecks,
 } from './updates.mjs';
 import { connectFlatpakPortal, createFlatpakUpdater } from './flatpak-update.mjs';
-import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
+import {
+  clearInstalledWindowsUpdates,
+  failedWindowsInstall,
+  startWindowsInstall,
+  windowsInstallPending,
+} from './windows-update.mjs';
+import { installedFilesFailure } from './installed-files.mjs';
 import { appOpenPath, appWindowPath } from './app-links.mjs';
 import { trustSystemCertificates } from './system-certificates.mjs';
 import {
@@ -89,8 +84,9 @@ import {
 } from './login-item.mjs';
 import { createStartupFeedbackClient } from './feedback-client.mjs';
 import { createSystemAwake } from './system-awake.mjs';
+import { readState, setAside, writeState } from '../runtime/files.mjs';
 
-trustSystemCertificates();
+const certificatesFailure = trustSystemCertificates();
 
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const engineRoot = app.isPackaged
@@ -110,7 +106,7 @@ app.on('open-url', (event, value) => {
   const path = appOpenPath(value, appPages);
   if (!path) return;
   pendingAppPath = path;
-  if (appLinksReady) showEngine();
+  openAgain();
 });
 const setupPath = app.isPackaged
   ? join(desktopRoot, 'ui', 'index.html')
@@ -240,11 +236,18 @@ const freshLocalProfile = await stat(profileRoot).then(
 const resumePath = join(profileRoot, 'update-resume.json');
 const resumeRead = readFile(resumePath, 'utf8').catch(() => undefined);
 const windowsUpdates = join(process.env.LOCALAPPDATA || app.getPath('temp'), 'nod', 'updates');
+const windowsRepair = join(windowsUpdates, 'repair.json');
 const settings = createSettingsStore(
   join(profileRoot, 'settings.json'),
   process.platform === 'darwin' && app.isPackaged && !testInstall
     ? createMacEncryption(safeStorage)
     : safeStorage,
+  process.platform,
+  () =>
+    void writeDiagnostic('Damaged settings replaced.', {
+      event: 'repair',
+      repair: 'settings-reset',
+    }).catch(() => {}),
 );
 const analyticsConfiguration = createDesktopAnalytics(join(profileRoot, 'analytics-id'), {
   packaged: app.isPackaged,
@@ -281,6 +284,7 @@ function deferAppOpening() {
 }
 let setupWindow;
 let setupWindowLoaded;
+let setupFailed = false;
 let setupFocusRequested = false;
 let engineWindow;
 let engineFocusRequested = false;
@@ -302,9 +306,12 @@ let computerState;
 let enginePreferencesReady = false;
 let preparing;
 let onboardingCompleted = false;
-let nativePreferencesPending = false;
 let guidedStartup = false;
 let quitting = false;
+let resetOffer;
+let reopening = false;
+let openRequested = false;
+let closingNotice;
 let installingUpdate = false;
 let macInstallerBusy = false;
 let macInstallerWait;
@@ -320,6 +327,7 @@ let updateStep = 'checking';
 let updateProgress;
 let updateFailure;
 let nextUpdateFailureId = 0;
+let failedInstallVersion;
 let installUpdateOnQuit = true;
 let dismissedUpdateVersion;
 let pendingPreload;
@@ -342,7 +350,6 @@ let resumeHidden = false;
 let resumedFromUpdate = false;
 let screenLocked = false;
 const idleUpdateSeconds = 5 * 60;
-let engineRestarts = [];
 let connectionSettingsOpen = false;
 let onboardingSetupOpen = false;
 let connectionReturnsToOnboarding = false;
@@ -368,7 +375,6 @@ let status = {
     phase: 'idle',
     stage: 'computer',
     message: 'Your computer will prepare in the background.',
-    needsRuntimeArchive: false,
   },
 };
 const { environmentSecrets } = await import(
@@ -377,9 +383,20 @@ const { environmentSecrets } = await import(
 const { createLiteralMasker } = await import(
   pathToFileURL(join(engineRoot, 'src/shared/literal-masks.mjs')).href
 );
-const { startupStatusFacts, startupEventFacts, startupErrorFacts } = await import(
-  pathToFileURL(join(engineRoot, 'src/shared/startup-feedback-facts.mjs')).href
+const {
+  createStartupRecord,
+  startupStatusFacts,
+  startupEventFacts,
+  startupErrorFacts,
+  startupLine,
+} = await import(pathToFileURL(join(engineRoot, 'src/shared/startup-feedback-facts.mjs')).href);
+const { failureReason, ownerAction, resettable } = await import(
+  pathToFileURL(join(engineRoot, 'src/shared/failures.mjs')).href
 );
+const failureFacts = (error) => ({ ...startupErrorFacts(error), reason: failureReason(error) });
+const startupRecord = createStartupRecord();
+const recordEvent = (details) =>
+  startupRecord.add(details?.error ? { ...details, error: failureFacts(details.error) } : details);
 const knownSecrets = new Set(environmentSecrets(process.env));
 const startupFeedback = createStartupFeedbackClient({
   fork: (...args) => utilityProcess.fork(...args),
@@ -390,11 +407,15 @@ const startupFeedback = createStartupFeedbackClient({
     ),
   ),
   input: async () => {
+    await Promise.race([
+      recordComputerFacts(),
+      new Promise((resolve) => setTimeout(resolve, 3_000).unref?.()),
+    ]);
     return {
       dataRoot: profileRoot,
       context: await feedbackContext(),
       status: startupStatusFacts(status),
-      startupLog: startupLogSnapshot(),
+      startupLog: startupRecord.snapshot(),
     };
   },
 });
@@ -408,16 +429,118 @@ let bounceWhenReady = false;
 const pendingRenderers = new Map();
 const stalledRenderers = new WeakMap();
 const launchWindowMs = 30_000;
+const engineStallMs = 600_000;
+const longestPollMs = 30_000;
 let appPreferences = createAppPreferencesStore(join(profileRoot, 'preferences.json'), {
   request: (path, options) => engineRequest(path, options),
   isReady: () => Boolean(engine) && enginePreferencesReady && !closingEngine && !quitting,
 });
+let localOwner;
 let chatReadCursors = createChatReadCursorStore(join(profileRoot, 'chat-read-cursors.json'), {
-  owner: async () => JSON.parse(await readFile(join(profileRoot, 'profile.json'), 'utf8')).ownerId,
+  owner: async () => localOwner,
 });
 
+let computerFacts;
+
+function recordComputerFacts() {
+  computerFacts ??= (async () => {
+    const { computerFacts: readComputerFacts } = await import(
+      pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'computer-facts.mjs')).href
+    );
+    const facts = await readComputerFacts({
+      dataRoot: profileRoot,
+      computerDirectory: await settings.computerDirectory().catch(() => undefined),
+      osVersion: process.getSystemVersion(),
+      remote: Boolean(remoteConnection || status.remote),
+    });
+    void writeDiagnostic(['Computer facts.', facts.error?.message].filter(Boolean).join(' '), {
+      event: 'computer_facts',
+      ...facts,
+    }).catch(() => {});
+  })().catch(
+    (error) =>
+      void writeDiagnostic(`Computer facts could not be read. ${error.message}`, {
+        event: 'computer_facts',
+        error,
+      }).catch(() => {}),
+  );
+  return computerFacts;
+}
+
+const loggedFailures = new Set();
+
+function failureLogged(error) {
+  const text = `${error.code} ${error.message}`.replace(/\d+/g, '0');
+  return loggedFailures.has(text) || !loggedFailures.add(text);
+}
+
+async function logFailure(title, fields, { started, ...facts }) {
+  const { error, automatic } = facts;
+  const details = { ...facts, durationMs: Date.now() - started };
+  void recordComputerFacts();
+  const logged = failureLogged(error);
+  if (logged && automatic) return void recordEvent(details);
+  const line = `${title} ${diagnosticFields({ ...fields, code: error.code, reason: failureReason(error), ms: details.durationMs })}`;
+  await writeDiagnostic(logged ? line : `${line}\n${startupErrorDetails(error)}`, details).catch(
+    () => {},
+  );
+}
+
+let repairingFiles;
+let repairReady = false;
+let repairFailure;
+let repairOffered = false;
+
+async function installedFilesError(cause, automatic) {
+  if (process.platform !== 'win32' || !app.isPackaged || testInstall || status.remote) return cause;
+  if (quitting || ownerAction(cause) || /^NOD_PROGRAM_/.test(cause?.code)) return cause;
+  const error = await installedFilesFailure(cause, dirname(process.execPath)).catch(() => {});
+  if (error?.code !== 'NOD_PROGRAM_FILES_MISSING') return error ?? cause;
+  if (repairReady && engineReady) {
+    error.message += ' Restart Nod to install them again.';
+    return error;
+  }
+  const repaired = await readFile(windowsRepair, 'utf8').then(
+    (text) => JSON.parse(text).version === app.getVersion(),
+    () => false,
+  );
+  if (repaired && (automatic || !repairOffered)) {
+    repairOffered = true;
+    error.message +=
+      ' Nod already installed them again once. Restore them in your security software and allow the Nod folder, then select Try again.';
+    return error;
+  }
+  error.message += repairFailure
+    ? ` Nod tries again to install them. The last try failed: ${repairFailure}`
+    : ' Nod downloads and installs them again.';
+  repairingFiles ??= repairFiles()
+    .catch((failure) => {
+      repairFailure = updateFailureDetails(failure);
+      return updateEvent('error', { phase: 'repair', message: repairFailure });
+    })
+    .finally(() => (repairingFiles = undefined));
+  return error;
+}
+
+async function repairFiles() {
+  await updateEvent('repair-started', { version: app.getVersion() });
+  await updates.repair();
+  repairReady = true;
+  repairFailure = undefined;
+  if (!engineReady) await updates.restart();
+}
+
 const lifecycle = createDesktopLifecycle({
-  openDatabase: async ({ signal }) => {
+  resume: async (options) => {
+    await preparing;
+    return prepare(options);
+  },
+  active: () => !quitting && !remoteConnection && !status.remote,
+  online: () => net.isOnline(),
+  failureReason,
+  ownerAction,
+  resettable,
+  openDatabase: async ({ signal, automatic }) => {
     await mkdir(profileRoot, { recursive: true, mode: 0o700 });
     const started = Date.now();
     const { openDatabase } = await import(
@@ -428,36 +551,42 @@ const lifecycle = createDesktopLifecycle({
         dataRoot: profileRoot,
         resourcesPath: engineRoot,
         signal,
-        onEvent: ({ event, error, details }) =>
+        onEvent: ({ event, repair, error, details }) =>
           void writeDiagnostic(
             [
-              event === 'database_restarted'
-                ? 'Database restarted after it stopped.'
-                : 'Database restart failed.',
+              event === 'repair'
+                ? `Database repaired. ${diagnosticFields({ repair })}`
+                : event === 'database_restarted'
+                  ? 'Database restarted after it stopped.'
+                  : 'Database restart failed.',
               details,
             ]
               .filter(Boolean)
               .join('\n'),
-            { event, ...(error ? { error } : {}) },
+            { event, repair, ...(error ? { error } : {}) },
           ).catch(() => {}),
       });
       knownSecrets.add(database.password);
+      if (database.replaced) void showReplacedDatabase(database).catch(() => {});
       await writeDiagnostic(`Database opened. ${diagnosticFields({ ms: Date.now() - started })}`, {
         event: 'database_ready',
         durationMs: Date.now() - started,
+        dataInComputer: database.pendingMove,
       }).catch(() => {});
       return database;
-    } catch (error) {
-      await writeDiagnostic(
-        `Database failed. ${diagnosticFields({ code: error.code, ms: Date.now() - started })}`,
-        { event: 'database_failed', error, durationMs: Date.now() - started },
-      ).catch(() => {});
+    } catch (cause) {
+      const error = await installedFilesError(cause, automatic);
+      const facts = { event: 'database_failed', automatic, error, started };
+      await logFailure('Database failed.', {}, facts);
       throw error;
     }
   },
-  prepareRuntime: async ({ signal, onStatus, database, onMoved }) => {
+  prepareRuntime: async ({ signal, automatic, onStatus, database, onMoving, onMoved, onLost }) => {
     await mkdir(profileRoot, { recursive: true, mode: 0o700 });
-    await writeDiagnostic('Preparing local runtime.', { event: 'runtime_prepare' }).catch(() => {});
+    if (!automatic)
+      await writeDiagnostic('Preparing local runtime.', { event: 'runtime_prepare' }).catch(
+        () => {},
+      );
     const started = Date.now();
     let phase = 'runtime';
     let step;
@@ -470,6 +599,7 @@ const lifecycle = createDesktopLifecycle({
         resourcesPath: engineRoot,
         preserveRuntimeCache: testInstall,
         computerDirectory: await settings.computerDirectory(),
+        onNote: (note) => void writeDiagnostic(note).catch(() => {}),
         resolveDownloadUrl: updateSource?.runtimeDownloadUrl,
         fetch: chromiumFetch,
         signal,
@@ -477,7 +607,25 @@ const lifecycle = createDesktopLifecycle({
           step = typeof value === 'string' ? value : value?.message;
           onStatus(value);
         },
+        onLost,
+        onEvent: ({ event, ...details }) => {
+          const { repair, worked, error, steps } = details;
+          const facts = { event, automatic, ...details };
+          if (automatic && !repair) return void recordEvent(facts);
+          void writeDiagnostic(
+            [
+              repair
+                ? `Private computer repair ${worked ? 'worked' : 'failed'}. ${diagnosticFields({ repair })}`
+                : `Private computer steps. ${diagnosticFields({ ...steps })}`,
+              startupErrorDetails(error),
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            facts,
+          ).catch(() => {});
+        },
         database,
+        onMoving,
         onMoved: async () => {
           phase = 'engine';
           await writeDiagnostic(
@@ -493,11 +641,10 @@ const lifecycle = createDesktopLifecycle({
         { event: 'runtime_ready', durationMs: Date.now() - started },
       ).catch(() => {});
       return prepared;
-    } catch (error) {
-      await writeDiagnostic(
-        `Local runtime failed. ${diagnosticFields({ phase, step, code: error.code, signal: error.signal, ms: Date.now() - started })}`,
-        { event: 'runtime_failed', stage: phase, error, durationMs: Date.now() - started },
-      ).catch(() => {});
+    } catch (cause) {
+      const error = await installedFilesError(cause, automatic);
+      const facts = { event: 'runtime_failed', stage: phase, automatic, error, started };
+      await logFailure('Local runtime failed.', { phase, step, signal: error.signal }, facts);
       throw error;
     }
   },
@@ -521,12 +668,10 @@ const lifecycle = createDesktopLifecycle({
       ...value,
       message: bounded(value.message),
       details: value.details ? bounded(value.details, 256 * 1024) : undefined,
-      failure: value.failure ? startupErrorFacts(value.failure) : undefined,
+      failure: value.failure ? failureFacts(value.failure) : undefined,
     };
-    if (value.phase === 'error')
-      void writeDiagnostic([runtime.message, runtime.details].filter(Boolean).join('\n')).catch(
-        () => {},
-      );
+    if (value.failure && !failureLogged(value.failure))
+      void writeDiagnostic(runtime.details).catch(() => {});
     if (
       !engineReady &&
       preparing &&
@@ -542,11 +687,19 @@ const lifecycle = createDesktopLifecycle({
         message: runtime.message,
         progress: value.progress,
         secondsLeft: value.secondsLeft,
-        needsRuntimeArchive: false,
       });
     else update({ runtime });
   },
   onRuntime: (value) => {
+    if (value.lost)
+      void writeDiagnostic(
+        `Private computer stopped. ${diagnosticFields({ seen: value.lost, reason: failureReason(value.cause) })}\n${startupErrorDetails(value.cause)}`,
+        { event: 'runtime_lost', lost: value.lost, error: value.cause },
+      ).catch(() => {});
+    if (value.preparing) {
+      computerState = { preparing: true };
+      return sendComputerState();
+    }
     computerState = value.error
       ? {
           error: {
@@ -555,15 +708,11 @@ const lifecycle = createDesktopLifecycle({
           },
         }
       : { environment: value.environment };
-    runtimeFailureFacts = value.error ? startupErrorFacts(value.error) : undefined;
-    wslStartFailure =
-      value.error?.code === 'NOD_WSL_REQUIRED'
-        ? bounded(value.error.wslReason || value.error.message)
-        : undefined;
+    runtimeFailureFacts = value.error ? failureFacts(value.error) : undefined;
     sendComputerState();
     captureWslFailure();
     preloadPendingUpdate();
-    if (engineReady && computerState.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+    if (engineReady) void explainWslFailure({ automatic: value.automatic });
     remindWslOnce();
     reportWslReady();
   },
@@ -571,6 +720,8 @@ const lifecycle = createDesktopLifecycle({
 
 let wslInstall;
 let wslInstalled = false;
+let wslInstallFailures = 0;
+let wslInstallFailure;
 let wslReadyReport;
 const bootedAt = Date.now() - secondsSinceBootAtLaunch * 1000;
 const wslTriggers = ['automatic', 'manual', 'installer', 'reminder'];
@@ -591,79 +742,55 @@ async function readWslInstall() {
   return JSON.parse(await readFile(wslInstallMarker(), 'utf8'));
 }
 
+const wslFailed = () =>
+  computerState?.error &&
+  (['NOD_WSL_REQUIRED', 'NOD_WSL_FAILED'].includes(computerState.error.code) ||
+    /^(?:HCS|WSL)_E_/.test(runtimeFailureFacts?.wslCode));
+
 function showWslStep(message, needsWsl = false) {
-  if (
-    computerState?.error?.code === 'NOD_WSL_REQUIRED' &&
-    computerState.error.message !== message
-  ) {
+  if (wslFailed() && computerState.error.message !== message) {
     computerState = { error: { ...computerState.error, message } };
     sendComputerState();
   }
-  if (engineReady) update({ runtime: { ...status.runtime, phase: 'error', message, needsWsl } });
-  else
-    update({
-      phase: 'error',
-      message,
-      error: message,
-      needsWsl,
-      runtime: { ...status.runtime, needsWsl },
-    });
+  const runtime = { ...status.runtime, phase: 'error', message, needsWsl };
+  update(engineReady ? { runtime } : { phase: 'error', message, error: message, runtime });
 }
 
-function showWslInstallFailed(exitCode) {
-  const message =
-    exitCode === 1223
-      ? 'WSL wasn’t installed because the Windows administrator prompt was cancelled. Select Install WSL to try again.'
-      : `Windows couldn’t install WSL${Number.isInteger(exitCode) ? ` (exit code ${exitCode})` : ''}. Select Install WSL to try again. If it fails again, run wsl.exe --install in Windows, then restart your PC.`;
+function showWslInstallFailed({ exitCode, details }) {
+  wslInstallFailures++;
+  const cancelled = exitCode === 1223;
+  const reason = details && !cancelled ? ` ${bounded(details, 500)}` : '';
+  const result = cancelled
+    ? 'WSL wasn’t installed because the Windows administrator prompt was cancelled.'
+    : `Windows couldn’t install WSL${Number.isInteger(exitCode) ? ` (exit code ${exitCode})` : ''}.`;
+  const final = wslInstallFailures > 1;
+  const message = `${result} ${
+    final
+      ? 'Ask whoever manages this PC to run wsl.exe --install as an administrator, then restart it. Nod’s browser and workspace start by themselves after that.'
+      : 'Select Install WSL to try again.'
+  }${reason}`;
+  if (final) wslInstallFailure = message;
   computerState = { error: { code: 'NOD_WSL_REQUIRED', message } };
   sendComputerState();
-  showWslStep(message, true);
+  showWslStep(message, !final);
 }
 
 const showWslRestart = () =>
   showWslStep(
-    'Restart your PC to finish installing WSL. Nod’s browser and workspace start after that.',
+    'Restart your PC to finish installing WSL. Choose Restart, not Shut down. Nod’s browser and workspace start after that.',
   );
 
-let wslInstalledBeforeBoot = false;
-let wslStartFailure;
-
-const wslRecoverySteps = {
-  HCS_E_HYPERV_NOT_INSTALLED:
-    'Turn on virtualization in your PC’s firmware (BIOS or UEFI) settings and check that the Virtual Machine Platform Windows feature is on. If Windows runs in a virtual machine, turn on nested virtualization for it. Then restart your PC.',
-  HCS_E_SERVICE_NOT_AVAILABLE:
-    'Select Try again. If it still fails, check that Virtual Machine Platform is on and Windows can start the Hyper-V Host Compute Service (vmcompute).',
-};
-
-function showWslRecovery() {
-  if (!wslStartFailure || quitting) return;
-  const code = runtimeFailureFacts?.wslCode;
-  const steps = wslRecoverySteps[code];
-  const guidance = steps
-    ? `WSL is installed, but Windows can’t start its virtual machine (${code}). ${steps}`
-    : 'WSL setup finished, but Nod still can’t start WSL after the restart. Run wsl.exe --status in a terminal and check for updates with wsl.exe --update.';
-  showWslStep(`${guidance} ${wslStartFailure}`, !steps);
-}
-
-async function installWslOnce() {
-  if (process.platform !== 'win32' || remoteConnection || quitting) return;
+async function explainWslFailure({ automatic = false } = {}) {
+  if (process.platform !== 'win32' || remoteConnection || !wslFailed()) return;
   if (!welcomePassed && !onboardingCompleted) return;
+  const marker = await readWslInstall().catch(() => undefined);
+  if (quitting || !wslFailed()) return;
+  if (!marker?.readyAt && Date.parse(marker?.installedAt) > bootedAt) wslInstalled = true;
   if (wslInstalled) return showWslRestart();
-  if (wslInstalledBeforeBoot) return showWslRecovery();
-  if (wslInstall) return;
-  wslInstall = (async () => {
-    const marker = await readWslInstall().catch(() => undefined);
-    if (marker && !marker.readyAt && Date.parse(marker.installedAt) > bootedAt) {
-      wslInstalled = true;
-      return showWslRestart();
-    }
-    if (marker?.installedAt && !marker.readyAt) {
-      wslInstalledBeforeBoot = true;
-      return showWslRecovery();
-    }
-    if (marker) return;
-    await installWslWith('automatic');
-  })().catch(
+  if (computerState.error.code !== 'NOD_WSL_REQUIRED') return;
+  if (wslInstallFailure) return showWslStep(wslInstallFailure);
+  if (automatic || marker || wslInstall) return;
+  wslInstall = installWslWith('automatic').catch(
     (error) => void writeDiagnostic(`WSL install failed. ${error.message}`).catch(() => {}),
   );
 }
@@ -672,7 +799,9 @@ async function installWslWith(trigger) {
   const { installWsl } = await import(
     pathToFileURL(join(engineRoot, 'desktop/runtime/windows.mjs')).href
   );
-  let failed;
+  const update =
+    computerState?.error?.code === 'NOD_WSL_FAILED' && runtimeFailureFacts?.wslCode !== undefined;
+  let failure;
   const installing = lifecycle.install(
     async (installOptions) => {
       const requestedAt = new Date().toISOString();
@@ -685,9 +814,9 @@ async function installWslWith(trigger) {
       });
       captureWslInstall({ status: 'started', trigger });
       try {
-        await installWsl(installOptions);
+        await installWsl({ ...installOptions, update });
       } catch (error) {
-        failed = { exitCode: error.exitCode };
+        failure = error;
         captureWslInstall(
           error.exitCode === 1223
             ? { status: 'not_started', trigger }
@@ -706,7 +835,7 @@ async function installWslWith(trigger) {
     { warmup: false },
   );
   await installing.catch((error) => {
-    if (failed && !quitting) showWslInstallFailed(failed.exitCode);
+    if (failure && !quitting) showWslInstallFailed(failure);
     throw error;
   });
   showWslRestart();
@@ -762,12 +891,11 @@ function reportWslReady() {
     process.platform !== 'win32' ||
     remoteConnection ||
     !engineReady ||
-    !computerState ||
-    computerState.error ||
+    !computerState?.environment ||
     wslReadyReport
   )
     return;
-  wslInstalledBeforeBoot = false;
+  wslInstalled = false;
   wslReadyReport = (async () => {
     const marker = await readWslInstall();
     if (marker.readyAt || !wslTriggers.includes(marker.trigger)) return;
@@ -790,7 +918,7 @@ function captureWslFailure() {
     remoteConnection ||
     !engineReady ||
     !(welcomePassed || onboardingCompleted) ||
-    !(failure?.wslCode || failure?.code === 'NOD_WSL_REQUIRED')
+    !(failure?.wslCode || failure?.code?.startsWith('NOD_WSL_'))
   )
     return;
   const properties = {
@@ -921,6 +1049,9 @@ function bounded(value, limit = 2000) {
 }
 
 function update(value) {
+  if (value.runtime?.needsComputerReset && !status.runtime.needsComputerReset)
+    void writeDiagnostic('Reset offered.', { event: 'reset_offered' }).catch(() => {});
+  if (value.runtime && !value.runtime.needsComputerReset) resetOffer?.abort();
   status = {
     ...status,
     ...value,
@@ -1120,9 +1251,8 @@ function synchronizeNotifications() {
     const badge = createUnreadBadge({
       initialCount: unreadBadge?.count,
       request: (path, options) => engineRequest(path, options),
-      readCursor: async (threadId) => cursors.get(owner ?? (await profileOwner()), threadId),
-      writeCursor: async (threadId, cursor) =>
-        cursors.set(owner ?? (await profileOwner()), threadId, cursor),
+      readCursor: (threadId) => cursors.get(owner ?? localOwner, threadId),
+      writeCursor: (threadId, cursor) => cursors.set(owner ?? localOwner, threadId, cursor),
       onCount: (count) => {
         if (unreadBadge === badge)
           app.dock?.setBadge(count ? (count >= 100 ? '99+' : String(count)) : '');
@@ -1210,30 +1340,9 @@ function showNotificationConfirmation() {
 }
 
 let diagnosticWrites = Promise.resolve();
-const startupEvents = [];
-let startupEventBytes = 0;
-let startupEventsTruncated = false;
-
-function startupLogSnapshot() {
-  const now = Date.now();
-  return {
-    entries: startupEvents.map(({ at, facts }) => ({
-      ageMs: Math.min(31_536_000_000, Math.max(0, Math.round(now - at))),
-      ...facts,
-    })),
-    truncated: startupEventsTruncated,
-  };
-}
 
 function writeDiagnostic(value, details) {
-  const facts = startupEventFacts(undefined, details);
-  const bytes = Buffer.byteLength(JSON.stringify(facts));
-  startupEvents.push({ at: Date.now(), facts });
-  startupEventBytes += bytes;
-  while (startupEvents.length > 100 || startupEventBytes > 48_000) {
-    startupEventBytes -= Buffer.byteLength(JSON.stringify(startupEvents.shift().facts));
-    startupEventsTruncated = true;
-  }
+  const text = startupLine(bounded(value, 256 * 1024), recordEvent(details));
   const written = diagnosticWrites.then(async () => {
     const directory = join(profileRoot, 'logs');
     const path = join(directory, 'startup.log');
@@ -1243,7 +1352,7 @@ function writeDiagnostic(value, details) {
       await writeFile(path, newest.subarray(newest.indexOf(10) + 1), { mode: 0o600 });
     }
     const home = homedir() || '<home>';
-    const line = bounded(value, 256 * 1024)
+    const line = text
       .replaceAll(home, '<home>')
       .replaceAll(home.replaceAll('\\', '/'), '<home>')
       .replace(/https?:\/\/\S+/g, '<url>')
@@ -1264,9 +1373,13 @@ function diagnosticFields(details) {
     .join(' ');
 }
 
-function updateEvent(stage, details = {}) {
+function updateEvent(stage, { error, ...details } = {}) {
   return writeDiagnostic(`update ${stage} ${diagnosticFields(details)}`.trimEnd(), {
+    ...details,
+    ...(error && { error }),
+    exitCode: details.exitCode ?? details.exit_code,
     event: 'update',
+    update: stage,
   }).catch(() => {});
 }
 
@@ -1460,19 +1573,57 @@ function protectWindow(window, origin) {
   window.webContents.on('will-attach-webview', (event) => event.preventDefault());
 }
 
-function waitForRenderer(window, present, onFailure) {
+function openPage(window, url, { present, waiting, failed }) {
   const name = window === setupWindow ? 'Setup' : 'Main';
-  const failed = (error) => {
-    if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
-    const reason = error
-      ? bounded(error.message || String(error)).replace(/\b(?:https?|nod-setup):\/\/\S+/gi, '<url>')
-      : `The window did not respond within ${launchWindowMs / 1000} seconds.`;
-    void writeDiagnostic(`${name} window failed to open. ${reason}`, {
-      event: error ? 'renderer_load_failed' : 'renderer_timeout',
-      phase: status.phase,
-    }).catch(() => {});
-    onFailure(reason);
+  let pageLoaded = false;
+  let reloaded = false;
+  let timer;
+  let loads = 0;
+  const pending = () => !quitting && !window.isDestroyed() && pendingRenderers.has(window);
+  const load = () => {
+    const current = ++loads;
+    pageLoaded = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!pending()) return;
+      void writeDiagnostic(
+        `${name} window is not ready after ${launchWindowMs / 1000} seconds. Nod keeps waiting.`,
+        { event: 'renderer_timeout', phase: status.phase, pageLoaded },
+      ).catch(() => {});
+      waiting();
+    }, launchWindowMs);
+    timer.unref?.();
+    return window.loadURL(url).catch((error) => {
+      if (pending() && loads === current && error?.code !== 'ERR_ABORTED') return broken(error);
+    });
   };
+  const broken = (error, event = 'renderer_load_failed') => {
+    const reason = bounded(error?.message || String(error)).replace(
+      /\b(?:https?|nod-setup):\/\/\S+/gi,
+      '<url>',
+    );
+    void writeDiagnostic(`${name} window failed. ${reason}`, {
+      event,
+      phase: status.phase,
+      pageLoaded,
+      error,
+    }).catch(() => {});
+    if (reloaded) return failed(reason);
+    reloaded = true;
+    return pendingRenderers.has(window) ? load() : window.webContents.reload();
+  };
+  window.webContents.on('did-finish-load', () => (pageLoaded = true));
+  window.webContents.on('render-process-gone', (_event, details) => {
+    if (quitting || window.isDestroyed() || details.reason === 'clean-exit') return;
+    stalledRenderers.delete(window);
+    broken(
+      Object.assign(
+        new Error(`The window stopped (${details.reason}, code ${details.exitCode}).`),
+        { exitCode: details.exitCode },
+      ),
+      'renderer_stopped',
+    );
+  });
   window.on('unresponsive', () => {
     if (quitting || stalledRenderers.has(window)) return;
     stalledRenderers.set(window, Date.now());
@@ -1493,17 +1644,21 @@ function waitForRenderer(window, present, onFailure) {
       durationMs,
     }).catch(() => {});
   });
-  const timeout = setTimeout(failed, launchWindowMs);
-  timeout.unref?.();
-  pendingRenderers.set(window, () => {
-    clearTimeout(timeout);
-    present();
+  pendingRenderers.set(window, {
+    present: () => {
+      clearTimeout(timer);
+      present();
+    },
+    reload: () => {
+      reloaded = false;
+      void load();
+    },
   });
   window.once('closed', () => {
-    clearTimeout(timeout);
+    clearTimeout(timer);
     pendingRenderers.delete(window);
   });
-  return failed;
+  return load();
 }
 
 function openingBounds(bounds) {
@@ -1575,44 +1730,54 @@ function showSettings(section = 'general', loading = false, { focus = true } = {
   setupWindowLoaded = new Promise((resolve) => {
     presented = resolve;
   });
-  const failed = waitForRenderer(
-    window,
-    () => {
-      if ((!quitting || status.phase === 'updating') && !window.isDestroyed()) {
-        if (focus || setupFocusRequested) window.show();
-        else window.showInactive();
-        if (
-          section === 'general' &&
-          !onboardingCompleted &&
-          !welcomePassed &&
-          !remoteConnection &&
-          !connectionSettingsOpen &&
-          !onboardingSetupOpen
-        ) {
-          appOpeningAt ??= Date.now();
-          captureFreshAppOpen();
-        }
-        if (resumed?.maximized) window.maximize();
+  setupFailed = false;
+  let shown = false;
+  const show = () => {
+    if (shown) return;
+    shown = true;
+    if (focus || setupFocusRequested) window.show();
+    else window.showInactive();
+  };
+  const present = () => {
+    if ((!quitting || status.phase === 'updating') && !window.isDestroyed()) {
+      show();
+      if (
+        section === 'general' &&
+        !onboardingCompleted &&
+        !welcomePassed &&
+        !remoteConnection &&
+        !connectionSettingsOpen &&
+        !onboardingSetupOpen
+      ) {
+        appOpeningAt ??= Date.now();
+        captureFreshAppOpen();
       }
-      presented();
-    },
-    (reason) => {
-      window.destroy();
-      const message = [
-        engineFailure && bounded(engineFailure),
-        `Nod could not open setup. ${reason}`,
-      ]
-        .filter(Boolean)
-        .join(' ');
-      update({ windowError: message });
-      void dialog.showMessageBox({
+      if (resumed?.maximized) window.maximize();
+    }
+    presented();
+  };
+  const failed = (reason) => {
+    setupFailed = true;
+    window.destroy();
+    void dialog
+      .showMessageBox({
         type: 'error',
-        message,
-        detail: 'Close and reopen Nod to try again. Your progress is saved.',
-        buttons: ['OK'],
+        message: `Nod could not open setup. ${reason}`,
+        detail: [
+          engineFailure && bounded(engineFailure),
+          'Your progress is saved. If Nod is already set up, chat opens when it is ready.',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+        buttons: ['Try again', 'Close'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      })
+      .then(({ response }) => {
+        if (response === 0 && !openWindow()) showSettings(section, true);
       });
-    },
-  );
+  };
   protectWindow(window);
   window.on('closed', () => {
     presented();
@@ -1625,18 +1790,22 @@ function showSettings(section = 'general', loading = false, { focus = true } = {
       resumeChatAfterFeedback = undefined;
     }
   });
-  void window
-    .loadURL(
-      `${setupURL}?${new URLSearchParams({
-        firstSetup: String(!onboardingCompleted && !welcomePassed),
-        ...(section === 'server' ? { server: 'true' } : {}),
-        ...(section === 'onboarding'
-          ? { onboarding: 'true', remote: String(Boolean(remoteConnection || status.remote)) }
-          : {}),
-        ...(status.unlockingKeys ? { unlocking: process.platform } : {}),
-      })}`,
-    )
-    .catch(failed);
+  const url = `${setupURL}?${new URLSearchParams({
+    firstSetup: String(!onboardingCompleted && !welcomePassed),
+    ...(section === 'server' ? { server: 'true' } : {}),
+    ...(section === 'onboarding'
+      ? { onboarding: 'true', remote: String(Boolean(remoteConnection || status.remote)) }
+      : {}),
+    ...(status.unlockingKeys ? { unlocking: process.platform } : {}),
+  })}`;
+  void openPage(window, url, {
+    present,
+    failed,
+    waiting: () => {
+      show();
+      presented();
+    },
+  });
   return setupWindowLoaded;
 }
 
@@ -1672,6 +1841,10 @@ function showEngine({ focus = true } = {}) {
   }
   if (engineWindow && !engineWindow.isDestroyed()) {
     if (pendingRenderers.has(engineWindow)) {
+      if (status.windowError) {
+        update({ windowError: undefined });
+        pendingRenderers.get(engineWindow).reload();
+      }
       if (focus && setupWindow) void showSettings('general', true);
       else if (focus) engineFocusRequested = true;
       return;
@@ -1718,32 +1891,12 @@ function showEngine({ focus = true } = {}) {
   if (process.platform === 'win32') overlayWindows.add(engineWindow);
   protectWindow(engineWindow, engineOrigin);
   const window = engineWindow;
-  window.webContents.on('render-process-gone', (_event, details) => {
-    if (quitting || window.isDestroyed() || details.reason === 'clean-exit') return;
-    void writeDiagnostic(
-      `Window renderer stopped (${details.reason}, code ${details.exitCode}).`,
-    ).catch(() => {});
-    window.destroy();
-    update({ windowError: 'Nod’s window stopped unexpectedly. Try again or report the bug.' });
-    void showSettings('general', true);
-  });
-  const failed = waitForRenderer(
-    window,
-    () => {
-      if (quitting || window.isDestroyed()) return;
-      if (!remoteConnection) observeMainRenderer(window, captureDesktopEvent);
-      if (startupFeedbackOpen) resumeChatAfterFeedback = presentChat;
-      else presentChat();
-    },
-    (reason) => {
-      welcomeNavigation ||= initialWelcome;
-      replayingProductOnboarding ||= initialReplay;
-      window.destroy();
-      update({ windowError: `Nod could not open. ${reason}` });
-      if (!setupWindow && (!previousSetup || engineFocusRequested))
-        void showSettings('general', true);
-    },
-  );
+  const explain = (message) => {
+    const presented = !pendingRenderers.has(window);
+    update({ windowError: message });
+    if (presented || (!setupWindow && (!previousSetup || engineFocusRequested)))
+      void showSettings('general', true);
+  };
   function presentChat() {
     const startup = setupWindow;
     if (startup && !startup.isDestroyed()) {
@@ -1784,16 +1937,41 @@ function showEngine({ focus = true } = {}) {
     if (resumeChatAfterFeedback === presentChat) resumeChatAfterFeedback = undefined;
     if (engineWindow === window) engineWindow = undefined;
   });
-  const destination = nativePreferencesPending
-    ? `${engineOrigin}/onboarding?preferences=required`
-    : welcomeNavigation
-      ? `${engineOrigin}/onboarding?welcome=complete`
-      : replayingProductOnboarding
-        ? `${engineOrigin}/onboarding?replay=1`
-        : engineOrigin;
+  const destination = welcomeNavigation
+    ? `${engineOrigin}/onboarding?welcome=complete`
+    : replayingProductOnboarding
+      ? `${engineOrigin}/onboarding?replay=1`
+      : engineOrigin;
   welcomeNavigation = false;
   replayingProductOnboarding = false;
-  const loaded = window.loadURL(destination).catch(failed);
+  const loaded = openPage(window, destination, {
+    present: () => {
+      if (quitting || window.isDestroyed()) return;
+      if (status.windowError) update({ windowError: undefined });
+      if (!remoteConnection) observeMainRenderer(window, captureDesktopEvent);
+      if (startupFeedbackOpen) resumeChatAfterFeedback = presentChat;
+      else presentChat();
+    },
+    waiting: () => explain(slowWindow()),
+    failed: (reason) => {
+      if (pendingRenderers.has(window)) {
+        welcomeNavigation ||= initialWelcome;
+        replayingProductOnboarding ||= initialReplay;
+      }
+      explain(`Nod could not open its window. ${reason} Try again or report the bug.`);
+      window.destroy();
+    },
+  });
+}
+
+function slowWindow() {
+  const waited = `${launchWindowMs / 1000} seconds`;
+  if (!remoteConnection)
+    return `Nod’s window has not opened after ${waited}. Nod keeps waiting. You can also try again.`;
+  const server = remoteConnection.version
+    ? `Your server runs Nod ${remoteConnection.version}`
+    : 'Your server did not report its version';
+  return `Your server’s page has not opened after ${waited}. ${server}, and this app is Nod ${app.getVersion()}. Nod keeps waiting. Check that the server is reachable and up to date, then try again.`;
 }
 
 function showStartupFeedback() {
@@ -1982,49 +2160,52 @@ async function moveToTrash(child, { id, path }) {
     child.postMessage({ type: 'nod-trash-result', id, ...(error ? { error } : {}) });
 }
 
-async function profileOwner() {
+async function profileOwner(database) {
+  if (localOwner) return localOwner;
   const path = join(profileRoot, 'profile.json');
-  async function published() {
-    if (process.platform === 'win32') return;
-    const directory = await open(profileRoot, 'r');
-    try {
-      await directory.sync();
-    } finally {
-      await directory.close();
-    }
-  }
+  const saved = await readState(path, ({ ownerId }) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(ownerId),
+  ).catch((error) => ({ error }));
+  if (saved?.ownerId) return (localOwner = saved.ownerId);
+  const known = await database.owner();
+  if (!known && saved?.error) throw saved.error;
+  const ownerId = known ?? randomUUID();
   try {
-    const file = await open(path, 'r+');
-    try {
-      const value = JSON.parse(await file.readFile('utf8'));
-      if (
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value.ownerId)
-      )
-        throw new Error('The local profile identity is invalid.');
-      await file.sync();
-      await published();
-      return value.ownerId;
-    } finally {
-      await file.close();
-    }
+    await setAside(path);
+    await writeState(path, { ownerId });
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    const ownerId = randomUUID();
-    const temporary = join(profileRoot, `.profile-${randomUUID()}`);
+    if (!known) throw error;
+    await writeDiagnostic(error.message, { error }).catch(() => {});
+  }
+  return (localOwner = ownerId);
+}
+
+async function vaultEnvironment(database, signal) {
+  for (;;) {
     try {
-      const file = await open(temporary, 'wx', 0o600);
-      try {
-        await file.writeFile(JSON.stringify({ ownerId }));
-        await file.sync();
-      } finally {
-        await file.close();
-      }
-      await rename(temporary, path);
-      await published();
-    } finally {
-      await rm(temporary, { force: true });
+      return await settings.environment({ sealed: () => database.sealed() });
+    } catch (error) {
+      if (error.code !== 'NOD_VAULT_KEY_LOST') throw error;
+      const parent = setupWindow && !setupWindow.isDestroyed() ? [setupWindow] : [];
+      const { response } = await Promise.race([
+        dialog.showMessageBox(...parent, {
+          type: 'warning',
+          message: 'Nod can’t read the key that protects your saved logins.',
+          detail:
+            'Your conversations, files and memories are safe. If you just refused access to your key store, choose Cancel, open Nod again and allow it.\n\nWith a new key, you connect your models, apps and channels again. Your saved logins and cards stay in the list, but you enter their secrets again.',
+          buttons: ['Try again', 'Create a new key', 'Cancel'],
+          defaultId: 0,
+          cancelId: 2,
+          noLink: true,
+          signal,
+        }),
+        new Promise((accept) =>
+          signal.addEventListener('abort', () => accept({ response: 2 }), { once: true }),
+        ),
+      ]);
+      if (signal.aborted || response === 2) throw error;
+      if (response === 1) await settings.replaceVaultKey();
     }
-    return ownerId;
   }
 }
 
@@ -2325,6 +2506,11 @@ function showConnectionSettings() {
   return showSettings('server', true);
 }
 
+const serverFailure = (message, facts) => Object.assign(new Error(message), facts);
+
+const serverMayReturn = (error) =>
+  ['network', 'refused', 'timeout'].includes(failureReason(error)) || error.httpStatus >= 500;
+
 async function checkRemoteConnection(connection) {
   const url = serverOrigin(connection.url);
   const token = serverToken(connection.token);
@@ -2338,22 +2524,29 @@ async function checkRemoteConnection(connection) {
     });
   } catch (error) {
     if (error?.name === 'TimeoutError')
-      throw new Error(
+      throw serverFailure(
         'Could not reach your server: no answer in 10 seconds. Check the address and that the server is running.',
+        { code: 'NOD_SERVER_TIMEOUT' },
       );
     const code = [error?.cause?.code, error?.code].find(
       (value) => typeof value === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(value),
     );
-    throw new Error(
+    throw serverFailure(
       `Could not reach your server${code ? ` (${code})` : ''}. Check its address and HTTPS certificate.`,
+      { code: code ?? 'NOD_SERVER_UNREACHABLE' },
     );
   }
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
-    throw new Error(
-      response.status === 401 || response.status === 403
+    const rejected = response.status === 401 || response.status === 403;
+    throw serverFailure(
+      rejected
         ? 'Your server rejected this token. Check its address and authentication token.'
         : `This address did not respond as a Nod server (HTTP ${response.status}).`,
+      {
+        code: rejected ? 'NOD_SERVER_TOKEN_REJECTED' : 'NOD_SERVER_RESPONSE',
+        httpStatus: response.status,
+      },
     );
   }
   let account;
@@ -2367,7 +2560,9 @@ async function checkRemoteConnection(connection) {
     account.user.id.length > 200 ||
     typeof account.settings?.onboardingCompleted !== 'boolean'
   )
-    throw new Error('This address did not respond as a Nod server.');
+    throw serverFailure('This address did not respond as a Nod server.', {
+      code: 'NOD_SERVER_RESPONSE',
+    });
   const revision = account.settings.usageDataRevision;
   const usageDataRevision =
     typeof revision === 'string' && /^(?:0|[1-9]\d{0,18})$/.test(revision) ? revision : null;
@@ -2375,6 +2570,9 @@ async function checkRemoteConnection(connection) {
     url,
     token,
     owner: account.user.id,
+    version: /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[\w.]{1,32})?$/.test(account.analytics?.appVersion)
+      ? account.analytics.appVersion
+      : undefined,
     usageDataRevision,
     analyticsAllowed:
       usageDataRevision !== null &&
@@ -2383,11 +2581,24 @@ async function checkRemoteConnection(connection) {
   };
 }
 
-async function startRemote(connection) {
-  update({ remote: true, phase: 'starting', message: 'Connecting to your server.' });
+async function startRemote(connection, automatic = false) {
+  lifecycle.serverConnecting({ automatic });
+  update({
+    remote: true,
+    ...(!automatic && {
+      phase: 'starting',
+      stage: 'connect',
+      message: 'Connecting to your server.',
+    }),
+  });
   const connected = await checkRemoteConnection(connection);
   if (quitting) return;
-  remoteConnection = { url: connected.url, token: connected.token, owner: connected.owner };
+  remoteConnection = {
+    url: connected.url,
+    token: connected.token,
+    owner: connected.owner,
+    version: connected.version,
+  };
   const activeConnection = remoteConnection;
   engineOrigin = connected.url;
   authToken = connected.token;
@@ -2420,7 +2631,7 @@ async function startRemote(connection) {
   const backgroundResume = resumedFromUpdate;
   resumedFromUpdate = false;
   if (!openedInBackground || openWindow())
-    showEngine({ focus: !backgroundResume || foregroundWindow() });
+    showEngine({ focus: !(automatic || backgroundResume) || foregroundWindow() });
   if (connected.analyticsAllowed && !testInstall)
     void analyticsConfiguration()
       .then((analytics) => {
@@ -2660,9 +2871,12 @@ async function updateWhenIdle(current) {
     !userIdleForUpdate()
   )
     return;
+  if (updates.ready.version === failedInstallVersion) return;
   if (
     !remoteConnection &&
     (!current ||
+      !computerState ||
+      computerState.preparing ||
       current.running.length ||
       (current.next && current.next.at.getTime() - Date.now() < 15 * 60_000))
   )
@@ -2750,13 +2964,13 @@ async function transferWelcome() {
     welcomeNavigation = true;
     welcomePassed = true;
     welcomeTransferError = undefined;
-    if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+    void explainWslFailure();
     update({
       phase: engineReady ? 'ready' : 'preparing',
       message: engineReady ? 'Nod is running on your computer.' : status.runtime.message,
       error: undefined,
     });
-    if (pendingFeedback || foregroundWindow()) showEngine();
+    if (pendingFeedback || setupFailed || foregroundWindow()) showEngine();
     else if (setupWindow && !setupWindow.isDestroyed()) showEngine({ focus: false });
   })()
     .catch((error) => {
@@ -2827,7 +3041,6 @@ async function saveRendererSettings(event, value) {
   }
   if (value.welcome?.usageData === false) deferAppOpening();
   if (value.welcome?.continued === false) captureStartupPath('local');
-  if (onboardingCompleted) nativePreferencesPending = false;
   const confirmNotifications = value.notifications === true && !preferences.notifications;
   applyPreferences(saved);
   if (confirmNotifications) showNotificationConfirmation();
@@ -2853,19 +3066,12 @@ async function reconcileLocalSetup(required = false) {
   const saved = await settings.get();
   if (quitting || engine !== activeEngine || remoteConnection)
     throw new Error(engineFailure || 'Local setup stopped before it could be checked.');
-  const preferencesComplete = saved.onboardingPreferenceStep === 'complete' || saved.launchAtLogin;
-  if (required && (!completed || !preferencesComplete))
-    throw new Error('Finish onboarding before continuing.');
-  if (completed && saved.launchAtLogin && saved.onboardingPreferenceStep !== 'complete')
+  if (required && !completed) throw new Error('Finish onboarding before continuing.');
+  if (completed && saved.onboardingPreferenceStep !== 'complete')
     await settings.save({ onboardingPreferenceStep: 'complete' });
   if (quitting || engine !== activeEngine || remoteConnection)
     throw new Error(engineFailure || 'Local setup stopped before it could be checked.');
-  onboardingCompleted = completed && preferencesComplete;
-  nativePreferencesPending = completed && !preferencesComplete;
-  if (nativePreferencesPending) {
-    welcomePassed = true;
-    welcomeNavigation = false;
-  }
+  onboardingCompleted = completed;
   updateReadinessNotice();
 }
 
@@ -2877,7 +3083,7 @@ async function finishEnginePreparation() {
   engineReady = true;
   sendComputerState();
   captureWslFailure();
-  if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+  void explainWslFailure({ automatic: quietPrepare });
   remindWslOnce();
   reportWslReady();
   update({
@@ -2893,7 +3099,7 @@ async function finishEnginePreparation() {
     update({ phase: 'error', error: welcomeTransferError, message: welcomeTransferError });
   resumedFromUpdate = false;
   if (onboardingCompleted || welcomePassed) {
-    if (pendingFeedback || foregroundWindow()) showEngine();
+    if (pendingFeedback || setupFailed || foregroundWindow()) showEngine();
     else if (setupWindow && !setupWindow.isDestroyed()) showEngine({ focus: false });
   }
   synchronizeNotifications();
@@ -3029,7 +3235,7 @@ async function openUpdateDownload() {
       return true;
     } catch (error) {
       const detail = updateFailureDetails(error);
-      await updateEvent('download-page-failed', { message: detail });
+      await updateEvent('download-page-failed', { message: detail, error });
       const { response } = await dialog.showMessageBox({
         type: 'info',
         message: 'Nod could not open the download page.',
@@ -3223,11 +3429,15 @@ async function checkForUpdates(
         });
         const candidate = await updates.check().catch((error) => {
           if (!restartReady || !updates.ready || quitting) throw error;
-          void updateEvent('error', { phase: updateStep, message: updateFailureDetails(error) });
+          void updateEvent('error', {
+            phase: updateStep,
+            message: updateFailureDetails(error),
+            error,
+          });
           return updates.ready;
         });
         void updateEvent('check-finished', { ready: candidate?.version ?? 'none' });
-        if (!restartReady) updateFailure = undefined;
+        if (!restartReady && updateFailure?.phase !== 'install') updateFailure = undefined;
         if (quitting) return;
         if (!candidate) {
           if (updatePrompts)
@@ -3272,6 +3482,7 @@ async function checkForUpdates(
         await updateEvent('error', {
           phase,
           message,
+          error,
         });
         if (quitting) return;
         if (!updateRequestedManually && !restarting) throw error;
@@ -3397,7 +3608,24 @@ async function rememberState(window, hidden = false) {
 }
 
 async function openedDuringUpdateRestart() {
-  if (process.platform !== 'darwin' || !app.isPackaged || testInstall) return false;
+  if (!app.isPackaged || testInstall) return false;
+  if (process.platform === 'win32') {
+    if (process.env.NOD_UPDATE_OPENED || !(await windowsInstallPending(process.execPath)))
+      return false;
+    await updateEvent('installer-running', { restart: true });
+    return startWindowsInstall({
+      appPath: process.execPath,
+      pid: process.pid,
+      systemRoot: process.env.SystemRoot,
+    }).then(
+      () => true,
+      async (error) => {
+        await updateEvent('error', { phase: 'install', message: updateFailureDetails(error) });
+        return false;
+      },
+    );
+  }
+  if (process.platform !== 'darwin') return false;
   const running = await macInstallerRunning('dev.nod.desktop.ShipIt').catch(async (error) => {
     await updateEvent('installer-check-failed', { code: error.code, signal: error.signal });
   });
@@ -3407,6 +3635,16 @@ async function openedDuringUpdateRestart() {
   const restart = typeof version === 'string' && version !== app.getVersion();
   await updateEvent('installer-running', { restart });
   return restart;
+}
+
+async function reportFailedInstall() {
+  const failed = await failedWindowsInstall(windowsUpdates, app.getVersion());
+  if (!failed) return;
+  const { version, exitCode } = failed;
+  const message = updateFailureDetails(failed);
+  failedInstallVersion = version;
+  updateFailure = { id: ++nextUpdateFailureId, phase: 'install', message };
+  await updateEvent('install-failed', { version, exit_code: exitCode, message });
 }
 
 async function resumeState() {
@@ -3473,6 +3711,7 @@ async function installUpdate({ relaunch = true } = {}) {
   const version = updates?.ready?.version;
   if (process.platform === 'win32') {
     await updateEvent('install-started', { method: 'windows-installer', version });
+    if (repairReady) await writeFile(windowsRepair, JSON.stringify({ version: app.getVersion() }));
     await startWindowsInstall({
       directory: join(windowsUpdates, updates.ready.version),
       appPath: process.execPath,
@@ -3509,7 +3748,7 @@ async function installUpdate({ relaunch = true } = {}) {
     const failed = (error) => {
       cleanup();
       installingUpdate = false;
-      void updateEvent('error', { phase: 'install', message: updateFailureDetails(error) });
+      void updateEvent('error', { phase: 'install', message: updateFailureDetails(error), error });
       reject(error);
     };
     const accepted = () => {
@@ -3529,8 +3768,78 @@ async function installUpdate({ relaunch = true } = {}) {
 
 async function quitApp() {
   if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready)
-    await quit(() => installUpdate({ relaunch: false }), undefined, true);
-  else await quit(() => app.exit());
+    await quit(() => installUpdate({ relaunch: reopening }), undefined, true);
+  else
+    await quit(() => {
+      if (reopening) relaunch();
+      app.exit();
+    });
+}
+
+function relaunch() {
+  const kept = process.argv
+    .slice(1)
+    .filter((value) => !launchedInBackground([value]) && !appOpenPath(value, appPages));
+  app.relaunch({
+    args: pendingAppPath ? [...kept, `nod://open${pendingAppPath}`] : kept,
+  });
+}
+
+function openAgain() {
+  if (!quitting) {
+    if (appLinksReady) showEngine();
+    else openRequested = true;
+    return;
+  }
+  if (reopening) return;
+  reopening = true;
+  closingNotice = setTimeout(() => {
+    if (reopening)
+      void dialog.showMessageBox({
+        message: 'Nod is still closing.',
+        detail: 'It opens again by itself when it has finished.',
+        buttons: ['OK'],
+        noLink: true,
+      });
+  }, 2_000);
+  closingNotice.unref?.();
+}
+
+async function launchFailed(error) {
+  const reason = bounded(error?.message || String(error));
+  await writeDiagnostic(`Nod could not open.\n${startupErrorDetails(error)}`, {
+    event: 'startup_failed',
+    error,
+  }).catch(() => {});
+  while (true) {
+    const { response } = await dialog.showMessageBox({
+      type: 'error',
+      message: 'Nod could not open.',
+      detail: `${reason}\n\nYour conversations and settings are kept.`,
+      buttons: ['Try again', 'Show startup log', 'Report bug', 'Quit'],
+      defaultId: 0,
+      cancelId: 3,
+      noLink: true,
+    });
+    if (response === 1) shell.showItemInFolder(join(profileRoot, 'logs', 'startup.log'));
+    else if (response === 2)
+      await shell.openExternal('https://github.com/n8n-io/nod/issues/new/choose').catch(() => {});
+    else {
+      reopening = response === 0;
+      return quitApp();
+    }
+  }
+}
+
+async function folderFailure() {
+  const probe = join(app.getPath('userData'), `.launch-${process.pid}`);
+  try {
+    await mkdir(dirname(probe), { recursive: true, mode: 0o700 });
+    await writeFile(probe, '');
+    await rm(probe, { force: true });
+  } catch (error) {
+    return error;
+  }
 }
 
 async function quit(complete, failure = 'Nod could not finish shutting down.', update = false) {
@@ -3606,12 +3915,16 @@ async function finishQuit(complete, failure, update = false) {
     try {
       await disposeArtifactFiles?.();
       await lifecycle.close();
+      clearTimeout(closingNotice);
       installing = update;
       await complete();
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
-      await writeDiagnostic(detail).catch(() => {});
+      await writeDiagnostic(detail, {
+        ...(installing && { event: 'update', update: 'error', phase: 'install' }),
+        error,
+      }).catch(() => {});
       const { response } = await dialog.showMessageBox({
         type: 'warning',
         message: installing ? 'Nod could not install the update.' : failure,
@@ -3625,6 +3938,7 @@ async function finishQuit(complete, failure, update = false) {
       });
       if (installing && response === 1) await openUpdateDownload();
       if (installing && response !== 0) {
+        if (reopening) relaunch();
         app.exit();
         return;
       }
@@ -3636,6 +3950,20 @@ async function finishQuit(complete, failure, update = false) {
   }
 }
 
+async function showReplacedDatabase({ replaced, told }) {
+  const { response } = await dialog.showMessageBox({
+    type: 'warning',
+    message: 'Nod started with a new database.',
+    detail: `Your earlier database is missing files that it needs to open. Nod kept it, with your earlier conversations, in this folder:\n\n${replaced}\n\nAny files from those conversations stay in ${join(profileRoot, 'artifacts')}.`,
+    buttons: ['Show folder', 'OK'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (response === 0) shell.showItemInFolder(replaced);
+  await told();
+}
+
 async function validateStart() {
   await settings.get();
   if (quitting) throw new Error('Nod is closing.');
@@ -3645,7 +3973,6 @@ async function startEngine({ database, signal }) {
   void writeDiagnostic('Starting the background service.', { event: 'engine_start' }).catch(
     () => {},
   );
-  if (engineFailure) throw new Error(engineFailure);
   if (engine && enginePreferencesReady) return finishEnginePreparation();
   if (engine) {
     if (!(await confirmRestart()))
@@ -3658,8 +3985,6 @@ async function startEngine({ database, signal }) {
   const startup = setupWindow;
   if (startup && pendingRenderers.has(startup)) await setupWindowLoaded;
   if (quitting || signal.aborted) throw new Error('Nod is closing.');
-  if (startup?.isDestroyed() || status.windowError)
-    throw new Error('Nod could not open setup. Reopen the window, then try again.');
   const port = await availablePort(resumePort).catch(() => availablePort());
   if (quitting || signal.aborted) throw new Error('Nod is closing.');
   engineBound = false;
@@ -3674,8 +3999,9 @@ async function startEngine({ database, signal }) {
   });
   await new Promise((accept) => setTimeout(accept, 50));
   if (quitting || signal.aborted) throw new Error('Nod is closing.');
-  const providerEnvironment = await settings.environment();
-  const owner = await profileOwner();
+  const providerEnvironment = await vaultEnvironment(database, signal);
+  if (quitting || signal.aborted) throw new Error('Nod is closing.');
+  const owner = await profileOwner(database);
   if (providerEnvironment.NOD_VAULT_KEY) knownSecrets.add(providerEnvironment.NOD_VAULT_KEY);
   knownSecrets.add(database.url);
   const { computerNames } = await import(
@@ -3719,11 +4045,10 @@ async function startEngine({ database, signal }) {
   update({
     phase: 'starting',
     message: 'Starting Nod.',
-    needsRuntimeArchive: false,
     unlockingKeys: false,
   });
   let step;
-  let deadline = started + 600_000;
+  let idle = 0;
   const child = utilityProcess.fork(join(engineRoot, 'desktop', 'main', 'engine.mjs'), [], {
     cwd: engineRoot,
     env: environment,
@@ -3734,21 +4059,27 @@ async function startEngine({ database, signal }) {
   child.on('message', (message) => {
     if (engine === child && message?.type === 'nod-ready' && message.port === port) {
       engineBound = true;
-      deadline = Date.now() + 120_000;
+      idle = 0;
     }
     if (engine === child && message?.type === 'nod-starting') {
       const next = startupEventFacts(undefined, { step: message.step }).step;
       if (next && next !== step) {
         step = next;
-        if (step !== 'loading') deadline = Date.now() + 120_000;
+        idle = 0;
         void writeDiagnostic(
           `Background service step: ${step} after ${((Date.now() - started) / 1000).toFixed(1)}s.`,
+          { event: 'engine_step', step, durationMs: Date.now() - started },
         ).catch(() => {});
       }
     }
     if (engine === child && message?.type === 'nod-trash') void moveToTrash(child, message);
     if (engine === child && message?.type === 'nod-computer') void answerComputer(child, message);
     if (engine === child && message?.type === 'nod-chrome') void answerChrome(child, message);
+    if (engine === child && message?.type === 'nod-runtime-request') {
+      if (message.need === 'check') lifecycle.computerLost('engine');
+      else lifecycle.needed();
+      sendComputerState();
+    }
     if (
       engine === child &&
       !closingEngine &&
@@ -3782,8 +4113,7 @@ async function startEngine({ database, signal }) {
       process.platform === 'win32' && unsignedCode >= 0xc0000000
         ? `0x${unsignedCode.toString(16).toUpperCase()}`
         : undefined;
-    const launching = pendingRenderers.has(engineWindow) || Date.now() - started < launchWindowMs;
-    const recover = engineReady && onboardingCompleted && !(windowsStatus && launching);
+    const wasReady = engineReady;
     const shown = [...engineWindows].some((window) => !window.isDestroyed() && window.isVisible());
     waiting = undefined;
     stayAwake(false);
@@ -3791,7 +4121,7 @@ async function startEngine({ database, signal }) {
       failure =
         (status.phase === 'error' && status.error) ||
         failure ||
-        `Nod’s background service stopped${engineReady ? '' : ' before it was ready'}${Number.isInteger(code) ? ` (code ${windowsStatus ?? code})` : ''}. Try again to restart it.`;
+        `Nod’s background service stopped${engineReady ? '' : ' before it was ready'}${Number.isInteger(code) ? ` (code ${windowsStatus ?? code})` : ''}. Nod starts it again by itself.`;
     stopNotifications?.({ clear: closingEngine || quitting });
     stopNotifications = undefined;
     if (!closingEngine)
@@ -3817,24 +4147,14 @@ async function startEngine({ database, signal }) {
       for (const window of engineWindows) if (!window.isDestroyed()) window.destroy();
       engineWindows.clear();
     }
-    if (!quitting && !closingEngine) {
-      if (recover && restartEngine(shown)) return;
-      engineFailure = failure;
-      update({
-        phase: 'error',
-        windowError: undefined,
-        message: failure,
-        error: failure,
-        failure: startupErrorFacts({ exitCode: code }),
-      });
-      showSettings('general', true);
-    }
+    if (!quitting && !closingEngine) engineStopped(failure, { shown, wasReady, exitCode: code });
   });
   let ready = false;
   let slow = false;
   let lastFailure = 'none';
   let lastHealthStatus;
-  while (Date.now() < deadline && engine === child && !signal.aborted) {
+  let polled = performance.now();
+  while (idle < engineStallMs && engine === child && !signal.aborted) {
     if (!slow && Date.now() - started > 20_000) {
       slow = true;
       update({ message: 'Starting Nod. This can take a few minutes.' });
@@ -3854,8 +4174,12 @@ async function startEngine({ database, signal }) {
         'error';
     }
     await new Promise((accept) => setTimeout(accept, 300));
+    const now = performance.now();
+    idle += Math.min(now - polled, longestPollMs);
+    polled = now;
   }
-  if (!ready && engine === child && !signal.aborted && Date.now() >= deadline) {
+  const stalled = !ready && engine === child && !signal.aborted;
+  if (stalled) {
     const waited = ((Date.now() - started) / 1000).toFixed(1);
     await writeDiagnostic(
       `Background service health check timed out after ${waited}s. Engine process still running: yes. Last health check: ${lastFailure}. Engine reported its port: ${engineBound ? 'yes' : 'no'}. Last startup step: ${step ?? 'none'}.`,
@@ -3869,45 +4193,68 @@ async function startEngine({ database, signal }) {
   }
   if (!ready || engine !== child || signal.aborted) {
     await stopEngine();
-    throw new Error(
-      failure || 'Nod’s background service did not respond. Try again to restart it.',
-    );
+    failure ||= 'Nod’s background service did not respond. Nod starts it again by itself.';
+    if (stalled && !quitting) engineStopped(failure);
+    throw new Error(failure);
   }
   enginePreferencesReady = true;
   return finishEnginePreparation();
 }
 
-function restartEngine(shown) {
-  const now = Date.now();
-  engineRestarts = engineRestarts.filter((at) => now - at < 10 * 60_000);
-  if (engineRestarts.length >= 3) return false;
-  engineRestarts.push(now);
-  update({ phase: 'starting', message: 'Nod stopped unexpectedly. Restarting…' });
-  if (shown) showSettings('general', true);
-  const timer = setTimeout(
-    () => {
-      if (quitting || engine) return;
-      void prepare({ retry: true }).then(() => {
-        if (status.phase === 'error' && !openWindow()) showSettings('general', true);
-      });
-    },
-    [2_000, 15_000, 60_000][engineRestarts.length - 1],
-  );
-  timer.unref?.();
-  return true;
+function engineStopped(failure, { shown = false, wasReady = false, exitCode } = {}) {
+  engineFailure = failure;
+  const stops = lifecycle.engineStopped();
+  update({
+    windowError: undefined,
+    ...(stops > 1
+      ? {
+          phase: 'error',
+          message: failure,
+          error: failure,
+          failure: startupErrorFacts({ exitCode }),
+        }
+      : {
+          phase: 'starting',
+          message: wasReady
+            ? 'Nod stopped unexpectedly. Restarting…'
+            : 'Nod’s background service did not start. Trying again…',
+        }),
+  });
+  if (shown || stops === 2) showSettings('general', true);
+}
+
+let quietPrepare = false;
+
+function showPreparing() {
+  update({
+    phase: 'preparing',
+    windowError: undefined,
+    needsServerConnection: false,
+    message: status.runtime.message,
+    progress: status.runtime.progress,
+    secondsLeft: status.runtime.secondsLeft,
+  });
 }
 
 async function prepare(options = {}) {
+  const automatic = options?.automatic === true;
   if (engineFailure && options?.retry !== true) return status;
+  if (preparing && quietPrepare && !automatic) {
+    quietPrepare = false;
+    showPreparing();
+    void lifecycle.warmup({ retry: options?.retry === true }).catch(() => {});
+    return preparing;
+  }
   if (preparing) {
     const retryAfterFailure = options?.retry === true && status.phase === 'error';
     await preparing;
     return retryAfterFailure ? prepare(options) : status;
   }
-  if (options?.retry === true) engineFailure = undefined;
+  engineFailure = undefined;
   const started = Date.now();
+  quietPrepare = automatic && !status.remote;
   preparing = (async () => {
-    if (status.remote)
+    if (status.remote && !automatic)
       update({
         phase: 'starting',
         unlockingKeys: true,
@@ -3916,33 +4263,18 @@ async function prepare(options = {}) {
     const connection = await settings.connection();
     if (quitting) return status;
     if (status.unlockingKeys) update({ unlockingKeys: false });
-    if (connection) return startRemote(connection);
-    update({
-      phase: 'preparing',
-      windowError: undefined,
-      needsServerConnection: false,
-      message: status.runtime.message,
-      progress: status.runtime.progress,
-      secondsLeft: status.runtime.secondsLeft,
-      needsRuntimeArchive: false,
-      needsStorage: false,
-      needsComputerReset: false,
-    });
-    await lifecycle.start({ retry: options?.retry === true });
+    if (connection) return startRemote(connection, automatic);
+    if (!automatic) showPreparing();
+    await lifecycle.start({ retry: options?.retry === true, automatic });
     return status;
   })()
-    .catch((error) => {
-      if (engineFailure) return status;
-      void writeDiagnostic(
-        `Startup failed. ${diagnosticFields({ phase: status.phase, stage: status.stage, code: error.code, ms: Date.now() - started })}\n${startupErrorDetails(error)}`,
-        {
-          event: 'startup_failed',
-          phase: status.phase,
-          stage: status.stage,
-          error,
-          durationMs: Date.now() - started,
-        },
-      ).catch(() => {});
+    .catch(async (cause) => {
+      const error = await installedFilesError(cause, automatic);
+      if (engineFailure && error === cause) return status;
+      if (engineFailure) engineFailure = bounded(error.message);
+      const { phase, stage } = status;
+      const facts = { event: 'startup_failed', phase, stage, automatic, error, started };
+      void logFailure('Startup failed.', { phase, stage }, facts);
       const deferred =
         error.code === 'NOD_RESTART_DEFERRED' &&
         engine &&
@@ -3953,18 +4285,16 @@ async function prepare(options = {}) {
         phase: deferred ? 'ready' : 'error',
         message: bounded(error.message),
         error: bounded(error.message),
-        failure: startupErrorFacts(error),
+        failure: failureFacts(error),
         details: startupErrorDetails(error),
-        needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
-        needsWsl: error.code === 'NOD_WSL_REQUIRED',
-        needsStorage: error.code === 'NOD_COMPUTER_STORAGE_FULL',
-        needsComputerReset: computerNeedsReset(error) && lifecycle.savedDataOutsideComputer,
         needsServerConnection: error.code === 'NOD_SERVER_TOKEN_UNAVAILABLE',
       });
+      if (status.remote && serverMayReturn(error)) lifecycle.serverUnreachable();
       return status;
     })
     .finally(() => {
       preparing = undefined;
+      quietPrepare = false;
     });
   return preparing;
 }
@@ -3999,49 +4329,89 @@ async function chooseComputerDirectory(parent = setupWindow) {
   )
     throw new Error('Choose a folder outside Nod’s own data.');
   await settings.save({ computerDirectory: directory });
+  await lifecycle.interrupt();
+  await preparing;
   return prepare({ retry: true });
 }
 
-let resettingComputer = false;
+async function freshStart() {
+  const { computerPlaces } = await import(
+    pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
+  );
+  const places = await computerPlaces({
+    dataRoot: profileRoot,
+    computerDirectory: await settings.computerDirectory(),
+  });
+  return {
+    message: 'Start fresh and keep the old data?',
+    detail: [
+      'Chat opens empty, and Nod sets up a new private computer. You connect your model and apps again.',
+      places.length
+        ? `Your earlier conversations, memory, saved logins and workspace files stay on the old disk. Nod doesn’t change it:\n${places.join('\n')}`
+        : 'Nod can’t find the old disk now. Keep the drive or the backup that has it.',
+      `Any files from those conversations stay in this folder:\n${join(profileRoot, 'artifacts')}`,
+      'Those conversations don’t come back into this Nod by themselves.',
+    ].join('\n\n'),
+    buttons: ['Start fresh', 'Cancel'],
+  };
+}
 
 async function resetComputer(parent = setupWindow) {
-  if (process.platform === 'win32' || quitting || !status.runtime.needsComputerReset)
+  if (quitting || !status.runtime.needsComputerReset)
     throw new Error('This setup action is unavailable.');
-  if (lifecycle.computerBusy || resettingComputer)
+  if (lifecycle.computerBusy || resetOffer)
     throw new Error('Wait for Nod to finish its current setup step.');
-  resettingComputer = true;
+  const { signal } = (resetOffer = new AbortController());
+  const keep = status.runtime.dataInComputer;
   try {
     const { response } = await dialog.showMessageBox(parent, {
       type: 'warning',
-      message: 'Reset your private computer?',
-      detail:
-        'Nod deletes its private computer and sets up a new one. This permanently deletes your workspace files, the tools Nod installed there and the browser profiles in Nod’s browser, including the sites you signed in to. You cannot undo this.\n\nYour conversations, memory, settings and connected apps stay.',
-      buttons: ['Reset private computer', 'Cancel'],
+      ...(keep
+        ? await freshStart()
+        : {
+            message: 'Reset your private computer?',
+            detail:
+              'Nod deletes its private computer and sets up a new one. This permanently deletes your workspace files, the tools Nod installed there and the browser profiles in Nod’s browser, including the sites you signed in to. You cannot undo this.\n\nYour conversations, memory, settings and connected apps stay.',
+            buttons: ['Reset private computer', 'Cancel'],
+          }),
       defaultId: 1,
       cancelId: 1,
       noLink: true,
+      signal,
     });
-    if (response !== 0 || quitting) return status;
-    if (!status.runtime.needsComputerReset) throw new Error('This setup action is unavailable.');
-    await lifecycle.replaceComputer();
+    if (response !== 0 || quitting || signal.aborted) return status;
+    await writeDiagnostic('Reset chosen.', { event: 'reset_chosen', dataInComputer: keep }).catch(
+      () => {},
+    );
+    try {
+      await lifecycle.replaceComputer({ keep });
+    } catch (error) {
+      await writeDiagnostic(`Reset failed.\n${startupErrorDetails(error)}`, {
+        event: 'reset_failed',
+        error,
+      }).catch(() => {});
+      throw error;
+    }
+    await writeDiagnostic('Reset finished.', { event: 'reset_finished' }).catch(() => {});
   } finally {
-    resettingComputer = false;
+    resetOffer = undefined;
   }
+  if (keep) await preparing;
+  update({
+    runtime: {
+      ...status.runtime,
+      phase: 'preparing',
+      stage: 'computer',
+      message: 'Setting up Nod on this computer…',
+      progress: undefined,
+      secondsLeft: undefined,
+      needsRuntimeArchive: false,
+      needsWsl: false,
+      needsStorage: false,
+      needsComputerReset: false,
+    },
+  });
   if (engineReady || preparing) {
-    update({
-      runtime: {
-        ...status.runtime,
-        phase: 'preparing',
-        stage: 'computer',
-        message: 'Setting up Nod on this computer…',
-        progress: undefined,
-        secondsLeft: undefined,
-        needsRuntimeArchive: false,
-        needsWsl: false,
-        needsStorage: false,
-        needsComputerReset: false,
-      },
-    });
     void lifecycle.warmup({ retry: true }).catch(() => {});
     return status;
   }
@@ -4074,17 +4444,20 @@ async function importRuntime(parent = setupWindow) {
   } catch (error) {
     void writeDiagnostic(error.message).catch(() => {});
     if (onboardingCompleted && !engineReady)
-      update({
-        phase: 'error',
-        message: bounded(error.message),
-        needsRuntimeArchive: status.runtime.needsRuntimeArchive,
-      });
+      update({ phase: 'error', message: bounded(error.message) });
   }
   return status;
 }
 
-if (!app.requestSingleInstanceLock()) app.exit();
-else if (process.argv.includes('--quit')) app.exit();
+if (!app.requestSingleInstanceLock()) {
+  const failure = process.argv.includes('--quit') ? undefined : await folderFailure();
+  if (failure)
+    dialog.showErrorBox(
+      'Nod could not open',
+      `Nod can’t save files in its own folder (${failure.code ?? failure.name}). Check that the disk has free space and that your account can change this folder, then open Nod again.\n\n${app.getPath('userData')}`,
+    );
+  app.exit();
+} else if (process.argv.includes('--quit')) app.exit();
 else if (await openedDuringUpdateRestart()) app.exit();
 else {
   ensureChromeBridge();
@@ -4093,14 +4466,15 @@ else {
   app.on('second-instance', (_event, argv) => {
     if (argv.includes('--quit')) {
       installUpdateOnQuit = false;
+      reopening = false;
       return void app.quit();
     }
     if (launchedInBackground(argv)) return;
     const path = argv.map((value) => appOpenPath(value, appPages)).find(Boolean);
     if (path) pendingAppPath = path;
-    showEngine();
+    openAgain();
   });
-  app.on('activate', () => showEngine());
+  app.on('activate', () => openAgain());
   app.on('window-all-closed', () => {});
   app.on('before-quit', (event) => {
     if (installingUpdate) return;
@@ -4113,6 +4487,10 @@ else {
     .then(async () => {
       app.setName(appName);
       await recordStart().catch(() => {});
+      if (certificatesFailure)
+        void writeDiagnostic(
+          `System certificates could not be used. ${startupErrorDetails(certificatesFailure)}`,
+        ).catch(() => {});
       const setupSession = session.fromPartition('nod-settings');
       setupSession.setPermissionCheckHandler(() => false);
       setupSession.setPermissionRequestHandler((_sender, _permission, callback) => callback(false));
@@ -4156,8 +4534,10 @@ else {
       if (app.isPackaged && !testInstall && ['darwin', 'win32'].includes(process.platform)) {
         const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
         const windows = process.platform === 'win32';
-        if (windows)
+        if (windows) {
+          await reportFailedInstall();
           await clearInstalledWindowsUpdates(windowsUpdates, app.getVersion()).catch(() => {});
+        }
         updateSource = createUpdateSource({
           sourceUrl: nodBuild?.updateSourceUrl,
           fetch: chromiumFetch,
@@ -4247,6 +4627,7 @@ else {
             (error) =>
               void updateEvent('native-error', {
                 message: updateFailureDetails(error),
+                error,
               }),
           );
         }
@@ -4294,7 +4675,10 @@ else {
       }
       nativeTheme.on('updated', publishPreferences);
       for (const name of ['on-ac', 'on-battery']) powerMonitor.on(name, holdAwake);
-      powerMonitor.on('resume', () => void checkWaiting());
+      powerMonitor.on('resume', () => {
+        void checkWaiting();
+        lifecycle.wake();
+      });
       powerMonitor.on('lock-screen', () => {
         screenLocked = true;
         void checkWaiting()
@@ -4342,7 +4726,7 @@ else {
             return;
           }
           if (quitting || remoteConnection) return;
-          await prepare({ retry: true });
+          await prepare({ retry: true, automatic: true });
           if (status.phase === 'error') {
             if (!openWindow()) showSettings('general', true);
           } else if (shown) showEngine({ focus: false });
@@ -4435,9 +4819,9 @@ else {
             ? [...engineWindows].find((candidate) => candidate.webContents === event.sender)
             : undefined;
         if (!window) throw new Error('This action is unavailable.');
-        const present = pendingRenderers.get(window);
+        const pending = pendingRenderers.get(window);
         pendingRenderers.delete(window);
-        present?.();
+        pending?.present();
         if (engineWindows.has(window)) remindWslOnce();
       });
       ipcMain.handle('nod:status', (event) => {
@@ -4467,7 +4851,7 @@ else {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (!updateFailure || updateFailure.id !== id || checkingUpdates || quitting)
           throw new Error('The update failure has changed. Check the update notice.');
-        const restart = updateFailure.phase === 'restart';
+        const restart = ['restart', 'install'].includes(updateFailure.phase);
         await checkForUpdates(true, restart, restart, false);
       });
       ipcMain.handle('nod:updates:restart', async (event) => {
@@ -4561,7 +4945,7 @@ else {
           if (action === 'review') {
             await startupFeedback.request('snapshot', {
               status: startupStatusFacts(status),
-              startupLog: startupLogSnapshot(),
+              startupLog: startupRecord.snapshot(),
             });
           }
           return startupFeedback.request(action, input);
@@ -4687,7 +5071,7 @@ else {
           return status;
         }
         if (engineReady || (!options?.retry && enginePreferencesReady && preparing)) return status;
-        return prepare(options);
+        return prepare({ retry: options?.retry === true });
       });
       ipcMain.handle('nod:warmup', async (event) => {
         allowSetup(event);
@@ -4764,6 +5148,7 @@ else {
         applyPreferences(saved);
         guidedStartup = !saved.serverUrl && saved.onboardingPreferenceStep !== 'complete';
         openedInBackground =
+          !openRequested &&
           (resumeHidden || openedAtLogin()) &&
           Boolean(saved.serverUrl || saved.onboardingPreferenceStep === 'complete');
         if (openedInBackground) app.dock?.hide();
@@ -4778,7 +5163,5 @@ else {
         update({ phase: 'error', message: bounded(error.message), error: bounded(error.message) });
       }
     })
-    .catch((error) => {
-      void writeDiagnostic(bounded(error.message)).finally(() => app.quit());
-    });
+    .catch(launchFailed);
 }

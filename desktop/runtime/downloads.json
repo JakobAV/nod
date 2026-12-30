@@ -63,33 +63,33 @@
       "sha256": "5c0d19f31fece1accd0358bb8cff591fe25d7b6cba19f0fd412cbfdc07f75ff6"
     },
     "guest": {
-      "url": "https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261017/ubuntu-26.04-minimal-cloudimg-amd64.img",
-      "sha256": "7bdaa53cf909472929f353e19efc9b7bbe30fb7acc05c033ce7b8d46dd62d38d"
+      "url": "https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261001/ubuntu-24.04-minimal-cloudimg-amd64.img",
+      "sha256": "a8eb6570f87a941f3de2e000c046b9367f8ab1423756a94830d454fae8ad80ff"
     },
     "guestPackages": [
       {
-        "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/iptables/iptables_1.8.11-2ubuntu3_amd64.deb",
-        "sha256": "187b16f9375f53ce6a1618a29de52bb177b620589ada29e4a3e25de5d594e66f"
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/iptables/iptables_1.8.10-3ubuntu2_amd64.deb",
+        "sha256": "d341e8ffc42ca035f5aa0fd9a798c8d2b2edb019225dc11f4dac16edf9c57840"
       },
       {
-        "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/iptables/libip4tc2_1.8.11-2ubuntu3_amd64.deb",
-        "sha256": "be25148d60125f6866dfa7940f3f1371fff4b0e8a1a9500780ad50cb8aaa0895"
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/iptables/libip4tc2_1.8.10-3ubuntu2_amd64.deb",
+        "sha256": "eb381f8ff0469534df3f1b146c3eb8baa6e36f8cfcdf2e3e039398322930d0a4"
       },
       {
-        "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/iptables/libip6tc2_1.8.11-2ubuntu3_amd64.deb",
-        "sha256": "3d9fdb3171f1167ab3f5182de11db63bcd27aae71838618f3d46806b3134428e"
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/iptables/libip6tc2_1.8.10-3ubuntu2_amd64.deb",
+        "sha256": "b98b88eb6aa14a902ea1aebc3b12ddd140572545ae1fc6428cb0868c31671d05"
       },
       {
-        "url": "https://archive.ubuntu.com/ubuntu/pool/main/libn/libnftnl/libnftnl11_1.3.1-1_amd64.deb",
-        "sha256": "a2f4d4a4ce3fac7e473c8de60a3d8948a58e9850cd8e2ced17263aa73dda7199"
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/libn/libnftnl/libnftnl11_1.2.6-2build1_amd64.deb",
+        "sha256": "e5bde5c9cbb95082700011f0b7ef2c0a41900b0a9fd7434f6e90448e2a7b4e50"
       },
       {
-        "url": "https://archive.ubuntu.com/ubuntu/pool/main/libn/libnfnetlink/libnfnetlink0_1.0.2-3build1_amd64.deb",
-        "sha256": "e76b638fef2c1ebf78260972a52c4716df5752b29a952aeddc0c091a74f179c2"
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/libn/libnfnetlink/libnfnetlink0_1.0.2-2build1_amd64.deb",
+        "sha256": "f557a287af2ca00df5dbf632c6b77d77479139ffb51c83e3de9766eb609b5d63"
       },
       {
-        "url": "https://archive.ubuntu.com/ubuntu/pool/main/libn/libnetfilter-conntrack/libnetfilter-conntrack3_1.1.1-1_amd64.deb",
-        "sha256": "facfd45a7cf6bab8ef30adbe693d6486f22e5253263f9d53b4e70b53f768970e"
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/libn/libnetfilter-conntrack/libnetfilter-conntrack3_1.0.9-6build1_amd64.deb",
+        "sha256": "6d32a4c4618eb7d6c0d989591d28637a9acdfa86dfe22e42e9ac9cc25d882a97"
       }
     ]
   },
@@ -112,7 +112,37 @@
       "guestagents": {
         "url": "https://github.com/lima-vm/lima/releases/download/v2.2.0/lima-additional-guestagents-2.2.0-Linux-x86_64.tar.gz",
         "sha256": "8d03b82a456e299813276c6ff532fce1848fee5e50527433fe3374cde9183175"
-      }
+      },
+      "guest": {
+        "url": "https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261017/ubuntu-26.04-minimal-cloudimg-amd64.img",
+        "sha256": "7bdaa53cf909472929f353e19efc9b7bbe30fb7acc05c033ce7b8d46dd62d38d"
+      },
+      "guestPackages": [
+        {
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/iptables/iptables_1.8.11-2ubuntu3_amd64.deb",
+          "sha256": "187b16f9375f53ce6a1618a29de52bb177b620589ada29e4a3e25de5d594e66f"
+        },
+        {
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/iptables/libip4tc2_1.8.11-2ubuntu3_amd64.deb",
+          "sha256": "be25148d60125f6866dfa7940f3f1371fff4b0e8a1a9500780ad50cb8aaa0895"
+        },
+        {
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/iptables/libip6tc2_1.8.11-2ubuntu3_amd64.deb",
+          "sha256": "3d9fdb3171f1167ab3f5182de11db63bcd27aae71838618f3d46806b3134428e"
+        },
+        {
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/libn/libnftnl/libnftnl11_1.3.1-1_amd64.deb",
+          "sha256": "a2f4d4a4ce3fac7e473c8de60a3d8948a58e9850cd8e2ced17263aa73dda7199"
+        },
+        {
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/libn/libnfnetlink/libnfnetlink0_1.0.2-3build1_amd64.deb",
+          "sha256": "e76b638fef2c1ebf78260972a52c4716df5752b29a952aeddc0c091a74f179c2"
+        },
+        {
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/libn/libnetfilter-conntrack/libnetfilter-conntrack3_1.1.1-1_amd64.deb",
+          "sha256": "facfd45a7cf6bab8ef30adbe693d6486f22e5253263f9d53b4e70b53f768970e"
+        }
+      ]
     }
   }
 }

@@ -1,7 +1,7 @@
 .composer-editor {
   --message-paragraph-gap: 8px;
   min-height: 40px;
-  max-height: 240px;
+  max-height: min(240px, 36dvh);
   overflow-y: auto;
   scrollbar-gutter: stable;
   padding: 0 4px 8px;
@@ -9,6 +9,11 @@
   font-size: var(--font-size-chat);
   line-height: 1.6;
   cursor: text;
+}
+@media (pointer: coarse) {
+  .composer-editor {
+    font-size: 16px;
+  }
 }
 
 .composer-editor,

@@ -1,16 +1,27 @@
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, resolve, sep } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { loadSkills, parseFrontmatter } from '@earendil-works/pi-coding-agent';
 import type { SkillLibrary } from '../../ports/agent.ts';
 
 export function createSkillLibrary(
   directory: string | readonly string[],
   excluded: readonly string[] = [],
+  skip?: (error: unknown) => void,
 ): SkillLibrary {
-  const roots = (typeof directory === 'string' ? [directory] : directory).map((path) =>
-    realpathSync(path),
-  );
-  if (!roots.length) throw new Error('At least one skill directory is required.');
+  const attempt = <T>(load: () => T) => {
+    try {
+      return load();
+    } catch (error) {
+      if (!skip) throw error;
+      skip(error);
+    }
+  };
+  const [core, ...others] = typeof directory === 'string' ? [directory] : directory;
+  if (!core) throw new Error('At least one skill directory is required.');
+  const roots = [
+    realpathSync(core),
+    ...others.flatMap((path) => attempt(() => realpathSync(path)) ?? []),
+  ];
   const checkedPath = (base: string, file: string) => {
     const path = realpathSync(resolve(base, file));
     if (!path.startsWith(base + sep) || !path.endsWith('.md'))
@@ -18,37 +29,38 @@ export function createSkillLibrary(
     if (!statSync(path).isFile()) throw new Error('The skill file must be a regular file.');
     return path;
   };
-  const skillPaths = roots.flatMap((root, index) =>
-    readdirSync(root, { withFileTypes: true })
+  const load = (root: string, name: string) => {
+    const path = checkedPath(resolve(root, name), 'SKILL.md');
+    const { skills, diagnostics } = loadSkills({
+      cwd: root,
+      agentDir: root,
+      skillPaths: [path],
+      includeDefaults: false,
+    });
+    if (diagnostics.length || skills[0]?.name !== name)
+      throw new Error(
+        `The skill metadata in ${path} is invalid: ${diagnostics.map(({ message }) => message).join('; ') || 'its name must match its folder'}.`,
+      );
+    return skills[0];
+  };
+  const skills: ReturnType<typeof load>[] = [];
+  for (const root of roots)
+    for (const { name } of readdirSync(root, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-      .filter((entry) => {
-        if (!excluded.includes(entry.name)) return true;
-        if (index === 0) return false;
-        throw new Error(`The app skill ${entry.name} conflicts with a core skill.`);
-      })
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((entry) => checkedPath(resolve(root, entry.name), 'SKILL.md')),
-  );
-  const { skills, diagnostics } = loadSkills({
-    cwd: roots[0],
-    agentDir: roots[0],
-    skillPaths,
-    includeDefaults: false,
-  });
-  if (
-    diagnostics.length ||
-    new Set(skills.map((skill) => skill.name)).size !== skills.length ||
-    skills.length !== skillPaths.length ||
-    skills.some((skill) => skill.name !== basename(skill.baseDir))
-  )
-    throw new Error(
-      `The skill metadata is invalid${diagnostics
-        .map(
-          ({ path, message, collision }, index) =>
-            `${index ? ';' : ':'} ${message} in ${collision ? `${collision.winnerPath} and ${collision.loserPath}` : path}`,
-        )
-        .join('')}.`,
-    );
+      .sort((a, b) => a.name.localeCompare(b.name)))
+      attempt(() => {
+        if (excluded.includes(name)) {
+          if (root === roots[0]) return;
+          throw new Error(`The app skill ${name} conflicts with a core skill.`);
+        }
+        const skill = load(root, name);
+        const first = skills.find((other) => other.name === name);
+        if (first)
+          throw new Error(
+            `The skill ${name} exists twice, in ${first.baseDir} and in ${skill.baseDir}.`,
+          );
+        skills.push(skill);
+      });
   const enabled = skills.filter((skill) => !skill.disableModelInvocation);
   const byName = new Map(enabled.map((skill) => [skill.name, skill.baseDir]));
   const toolsOf = (path: string) =>

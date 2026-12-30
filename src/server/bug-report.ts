@@ -9,6 +9,11 @@ import { parseFeedbackActivity, type FeedbackActivity } from '../shared/feedback
 import { integrationServiceIds } from '../shared/integrations.ts';
 import { feedbackTechnicalContext } from './feedback-context.ts';
 import { createFeedbackRedactor } from './feedback-redaction.ts';
+import {
+  collapseStartupLines,
+  startupErrorFacts,
+  startupLineFacts,
+} from '../shared/startup-feedback-facts.mjs';
 import type { PersonalProfile } from './personal-data.ts';
 import type { FeedbackLogSnapshot } from './feedback-log.ts';
 
@@ -200,6 +205,19 @@ function tool(value: unknown) {
   if (['web_search', 'fetch_content', 'get_search_content', 'code_search'].includes(name))
     return 'web';
   return choice(name, tools, 'other');
+}
+
+export function failureFacts(value: unknown) {
+  const { event, error, context } = record(value);
+  return {
+    event:
+      typeof event === 'string' && /^(?=.{3,64}$)[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(event)
+        ? event
+        : 'unknown',
+    textOmitted: true,
+    error: startupErrorFacts(error),
+    context: { ...startupErrorFacts(context), count: amount(record(context).count) },
+  };
 }
 
 export async function buildFeedbackReport(options: FeedbackReportOptions) {
@@ -734,7 +752,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
   async function journal(name: string, read?: () => Promise<FeedbackLogSnapshot>) {
     let coverage: FeedbackLogSnapshot['coverage'] = unavailableCoverage;
     let entries: FeedbackLogSnapshot['entries'] = [];
-    if (redact && read) {
+    if (read) {
       try {
         const snapshot = await read();
         coverage = snapshot.coverage;
@@ -760,7 +778,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
     parentRunId: alias('r', entry.scope.parentRunId),
     callId: alias('c', entry.scope.callId),
   });
-  const recorded = await journal('logs', options.logs);
+  const recorded = await journal('logs', redact && options.logs);
   const failed = await journal('failures', options.failures);
   const logCoverage = recorded.coverage;
   lists.logs = recorded.entries
@@ -777,12 +795,12 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
     ...recorded.entries.filter((entry) => entry.event === 'failure'),
     ...failed.entries,
   ].sort((a, b) => a.at - b.at)) {
-    const data = record(redact!.value(entry.data));
+    const data = redact ? record(redact.value(entry.data)) : failureFacts(entry.data);
     const error = record(data.error);
     const key = JSON.stringify([
       data.event,
-      error.name,
-      error.message,
+      error.name ?? error.class,
+      error.message ?? error.errno,
       error.code,
       error.status,
       record(data.context).reason,
@@ -803,7 +821,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
   lists.startupLog = [];
   let startupLog: 'collected' | 'unavailable' = 'unavailable';
   let startupTruncated = false;
-  if (redact && options.dataRoot) {
+  if (options.dataRoot) {
     try {
       const handle = await open(
         join(options.dataRoot, 'logs', 'startup.log'),
@@ -820,14 +838,32 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
           .split('\n')
           .slice(size > bytes.length ? 1 : 0)
           .filter(Boolean);
-        startupTruncated = size > bytes.length || lines.length > 200;
-        lists.startupLog = lines.slice(-200).map((line) => {
-          const stamp = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z) /.exec(line);
-          return {
-            ageMs: stamp ? amount(now - Date.parse(stamp[1])) : null,
-            line: redact!.text(line.slice(stamp?.[0].length ?? 0)).slice(0, 4000),
-          };
-        });
+        const rows = collapseStartupLines(
+          lines.map((line) => {
+            const stamp = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z) /.exec(line);
+            const text = line.slice(stamp?.[0].length ?? 0);
+            const facts = startupLineFacts(text);
+            return {
+              ageMs: stamp ? amount(now - Date.parse(stamp[1])) : null,
+              text: facts ? text.slice(0, text.lastIndexOf(' facts=')) : text,
+              facts,
+            };
+          }),
+          (row) => row.text,
+        );
+        startupTruncated = size > bytes.length || rows.length > 200;
+        lists.startupLog = rows.slice(-200).flatMap(({ row, first, count }) =>
+          redact || row.facts
+            ? [
+                {
+                  ageMs: row.ageMs,
+                  ...(redact && { line: redact.text(row.text).slice(0, 4000) }),
+                  ...(row.facts && { facts: row.facts }),
+                  ...(count > 1 && { count, firstAgeMs: first.ageMs }),
+                },
+              ]
+            : [],
+        );
         startupLog = 'collected';
       } finally {
         await handle.close();
@@ -844,14 +880,19 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
   };
   lists.clientErrors = [];
   const errorsAvailable = options.errorsAvailable ?? options.errors !== undefined;
-  if (redact && errorsAvailable)
+  if (errorsAvailable)
     lists.clientErrors = (options.errors ?? []).slice(-10).map((error) => ({
       event: 'client_error',
       ageMs: amount(error.ageMs),
-      data: redact!.value({ type: error.type, message: error.message, stack: error.stack }),
+      data: redact
+        ? redact.value({ type: error.type, message: error.message, stack: error.stack })
+        : {
+            type: choice(error.type, ['render', 'error', 'rejection']),
+            ...startupErrorFacts({ name: error.stack?.split(':', 1)[0] }),
+          },
     }));
   sections.clientErrors = {
-    status: !redact || !errorsAvailable ? 'unavailable' : 'collected',
+    status: errorsAvailable ? 'collected' : 'unavailable',
     scope: 'recent',
     rows: lists.clientErrors.length,
     truncated: false,

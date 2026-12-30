@@ -15,7 +15,7 @@ else
   checksum() { shasum -a 256 "$1" | awk '{print $1}'; }
 fi
 [ -f checksums.sha256 ] && [ ! -L checksums.sha256 ] || { echo 'Missing bundle checksums.' >&2; exit 1; }
-for file in .env.example Caddyfile docker-proxy.mjs setup.sh backup.sh restore.sh install.sh compose.yaml source-revision architecture images.txt images.tar.gz; do
+for file in .env.example Caddyfile setup.sh backup.sh restore.sh install.sh compose.yaml source-revision architecture images.txt images.tar.gz; do
   [ -f "$file" ] && [ ! -L "$file" ] || { echo "Missing regular bundle file: $file" >&2; exit 1; }
   expected=$(awk -v name="$file" '$2 == name {print $1}' checksums.sha256)
   [ "${#expected}" -eq 64 ] && [ "$(checksum "$file")" = "$expected" ] || { echo "Bundle checksum failed: $file" >&2; exit 1; }
@@ -46,4 +46,6 @@ docker compose --file compose.yaml --env-file .env exec -T server node --input-t
   console.log("Nod is ready at", url.origin)
   if (!managedAddress(url)) console.warn(managedAddressError)
 '
+docker compose --file compose.yaml --env-file .env exec -T server sh -c 'docker container inspect "$WORKSPACE_CONTAINER"' >/dev/null ||
+  echo 'Nod is running, but it cannot use its workspace and browser for the reason above.' >&2
 printf '%s\n' 'Enter NOD_AUTH_TOKEN from the private .env file. For a remote loopback address, open an SSH tunnel first.' "Installed source revision: $revision"

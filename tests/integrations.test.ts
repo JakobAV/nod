@@ -13,10 +13,11 @@ import {
 } from 'node:crypto';
 import {
   chmod,
-  copyFile,
+  lstat,
   mkdir,
   mkdtemp,
   readdir,
+  rename,
   rm,
   stat,
   symlink,
@@ -64,6 +65,7 @@ import { createComposioProxy } from '../src/providers/composio/proxy.ts';
 import { logFailure, withFailureLog } from '../src/server/failure-log.ts';
 import { serviceFailureReason } from '../src/server/analytics-connections.ts';
 import { serviceEnvironment } from '../src/providers/process.ts';
+import { LostIdentityError } from '../src/ports/integration-identity.ts';
 import { createIntegrationIdentityCheckpoint } from '../src/server/integration-identity.ts';
 import { createIntegrationBrowser } from '../src/server/integration-browser.ts';
 import {
@@ -1167,6 +1169,32 @@ test('app skills cannot shadow core guides or load without a trusted root', asyn
       error.message.includes('community-guide') &&
       ['builtin', 'apps'].every((root) => error.message.includes(join(root, 'community-guide'))),
   );
+  const guide = (name: string) =>
+    `---\nname: ${name}\ndescription: A synthetic app guide.\n---\nGuide.`;
+  for (const [folder, content] of [
+    ['a-guide', guide('kept-guide')],
+    ['artifacts', guide('artifacts')],
+    ['kept-guide', guide('kept-guide')],
+    ['truncated', '---\nname: truncated'],
+    ['without-file', undefined],
+  ] as const) {
+    await mkdir(join(apps, folder));
+    if (content) await writeFile(join(apps, folder, 'SKILL.md'), content);
+  }
+  const skipped: string[] = [];
+  const running = createSkillLibrary(
+    [builtin, apps, join(directory, 'missing')],
+    ['artifacts'],
+    (error) => skipped.push(String(error)),
+  );
+  assert.deepEqual(running.catalog.map(({ name }) => name).sort(), [
+    'community-guide',
+    'kept-guide',
+  ]);
+  assert.equal(running.read('artifacts').content, 'Synthetic core guide.');
+  assert.equal(skipped.length, 6);
+  for (const name of ['a-guide', 'artifacts', 'community-guide', 'truncated', 'without-file'])
+    assert.ok(skipped.some((message) => message.includes(name)));
 });
 
 test('published app schemas reject unsupported definitions with the runtime validators', async () => {
@@ -1376,7 +1404,11 @@ for (const authentication of ['oauth2', 'bearer', 'x-api-key'] as const)
         search: async () => ({ tools: {}, suggestions: [] }),
         execute: async () => assert.fail('Use the app transport.'),
       });
-      provider.configured = false;
+      Object.assign(provider, {
+        configurationId: 'unavailable',
+        supportedServices: ['gmail'],
+        unavailable: async () => new LostIdentityError('MISSING'),
+      } satisfies Partial<IntegrationProvider>);
       const integrations = await createIntegrations(database.pool, {
         ownerId: 'synthetic-owner',
         provider,
@@ -1387,6 +1419,7 @@ for (const authentication of ['oauth2', 'bearer', 'x-api-key'] as const)
       integrations.registerRoutes(server);
       const catalog = (await server.inject('/api/apps/catalog')).json<AppConnection[]>();
       assert(catalog.some((app) => app.slug === definition.slug && app.name === definition.name));
+      assert(catalog.some((app) => app.slug === 'gmail'));
       const listed = await integrations.list('synthetic-owner', { refresh: false });
       assert(listed.some((app) => app.slug === definition.slug && app.direct));
       assert.equal(
@@ -1426,10 +1459,13 @@ for (const authentication of ['oauth2', 'bearer', 'x-api-key'] as const)
         tool: definition.contract.tool.name,
         input: definition.contract.input,
       };
-      const output = await discovered.execute('CONNECTED_MCP_CALL', args, {
-        threadId: randomUUID(),
-        turnId: randomUUID(),
-      });
+      await integrations.assertOffered('synthetic-owner', 'CONNECTED_MCP_CALL');
+      const output = await integrations.executeApproved(
+        'synthetic-owner',
+        'CONNECTED_MCP_CALL',
+        await integrations.prepare('synthetic-owner', 'CONNECTED_MCP_CALL', args),
+        { threadId: randomUUID(), turnId: randomUUID() },
+      );
       assert(!JSON.stringify(output).includes(token));
       assert.equal(dispatched, 1);
       await assert.rejects(
@@ -1454,6 +1490,7 @@ for (const authentication of ['oauth2', 'bearer', 'x-api-key'] as const)
 const fixtureIdentityCheckpoint = {
   read: async () => undefined,
   commit: async () => {},
+  clear: async () => {},
 };
 const installationKey = randomBytes(32);
 const installationKeyStore = {
@@ -1855,34 +1892,228 @@ test(
       await restarted.initialize();
       assert.equal(restarted.userId, proxies[0].userId);
     });
-    for (const lost of ['files', 'directory', 'profile']) {
-      await t.test(`established identity fails closed after losing its ${lost}`, async () => {
-        const saved = options(`lost-${lost}`);
-        const proxy = createComposioProxy(saved);
-        await proxy.initialize();
+    const contents = async (directory: string) => {
+      const names = (await readdir(directory).catch(() => [])).sort();
+      return Promise.all(
+        names.map(async (name) => [name, (await readFile(join(directory, name))).toString('hex')]),
+      );
+    };
+    const established = async (ownerId: string) => {
+      const saved = options(ownerId);
+      const proxy = createComposioProxy(saved);
+      await proxy.initialize();
+      const directory = join(saved.dataRoot, 'integration-identity');
+      const file = join(directory, createHash('sha256').update(ownerId).digest('hex'));
+      return {
+        saved,
+        proxy,
+        directory,
+        file,
+        publicKey: await saved.checkpoint.read(),
+        restarted: (change: Partial<typeof saved> = {}) =>
+          createComposioProxy({
+            ...saved,
+            checkpoint: createIntegrationIdentityCheckpoint(pool, ownerId),
+            ...change,
+          }),
+      };
+    };
+    type Established = Awaited<ReturnType<typeof established>>;
+    for (const [lost, reason, damage, keyStore = installationKeyStore] of [
+      ['files', /identity is missing/, ({ directory }) => rm(directory, { recursive: true })],
+      ['profile', /identity is missing/, ({ saved }) => rm(saved.dataRoot, { recursive: true })],
+      ['key', /identity is missing/, ({ file }) => rm(`${file}.encrypted`)],
+      ['bytes', /could not unlock/, ({ file }) => writeFile(`${file}.encrypted`, '')],
+      [
+        'size',
+        /could not unlock/,
+        ({ file }) => writeFile(`${file}.encrypted`, Buffer.alloc(9000)),
+      ],
+      [
+        'Vault key',
+        /could not unlock/,
+        async () => {},
+        { ...installationKeyStore, getKey: async () => Buffer.alloc(32, 1) },
+      ],
+      [
+        'place to another identity',
+        /identity changed/,
+        async ({ directory, saved }) => {
+          const other = { ...saved, dataRoot: join(root, 'restored') };
+          await createComposioProxy({
+            ...other,
+            checkpoint: fixtureIdentityCheckpoint,
+          }).initialize();
+          await rm(directory, { recursive: true });
+          await rename(join(other.dataRoot, 'integration-identity'), directory);
+        },
+      ],
+      [
+        'saved public key',
+        /identity is invalid/,
+        async ({ saved }) => {
+          await pool.query("UPDATE integration_identities SET public_key='cut' WHERE owner_id=$1", [
+            saved.ownerId,
+          ]);
+        },
+      ],
+    ] as Array<
+      [string, RegExp, (value: Established) => Promise<unknown>, typeof installationKeyStore?]
+    >)
+      await t.test(`an identity that lost its ${lost} waits for the owner`, async () => {
+        const identity = await established(`lost ${lost}`);
+        await damage(identity);
+        const { proxy, saved, directory } = identity;
+        const files = await contents(directory);
         const publicKey = await saved.checkpoint.read();
-        const directory = join(saved.dataRoot, 'integration-identity');
-        if (lost === 'files') {
-          for (const entry of await readdir(directory)) await rm(join(directory, entry));
-        } else {
-          await rm(lost === 'directory' ? directory : saved.dataRoot, { recursive: true });
-        }
-        const restarted = createComposioProxy({
-          ...saved,
-          checkpoint: createIntegrationIdentityCheckpoint(pool, saved.ownerId),
-          keyStore: {
-            ...installationKeyStore,
-            getKey: async () =>
-              assert.fail('A missing established identity must not generate a key.'),
+        const restarted = identity.restarted({ keyStore });
+        await assert.rejects(restarted.initialize(), reason);
+        assert.match((await restarted.unavailable())!.message, reason);
+        assert.throws(() => restarted.userId, reason);
+        assert.notEqual(restarted.configurationId, proxy.configurationId);
+        const provider = createComposioProvider({ proxy: restarted });
+        await assert.rejects(
+          provider.createSession(saved.ownerId, { gmail: 'old-account' }),
+          reason,
+        );
+        assert.deepEqual(await contents(directory), files);
+        assert.equal(await saved.checkpoint.read(), publicKey);
+        const stopped = identity.restarted({
+          keyStore,
+          checkpoint: {
+            ...saved.checkpoint,
+            clear: async () => {
+              throw new Error('Synthetic stop');
+            },
           },
         });
-        await assert.rejects(restarted.initialize(), /identity is missing/);
-        assert.throws(() => restarted.userId);
-        assert.equal(await saved.checkpoint.read(), publicKey);
-        if (lost === 'files') assert.deepEqual(await readdir(directory), []);
-        else await assert.rejects(stat(directory), { code: 'ENOENT' });
+        await assert.rejects(stopped.renew(), /Synthetic stop/);
+        await assert.rejects(identity.restarted({ keyStore }).initialize());
+        const renewed = identity.restarted({ keyStore });
+        await Promise.all([renewed.renew(), renewed.renew()]);
+        assert.equal(await renewed.unavailable(), undefined);
+        assert.notEqual(renewed.userId, proxy.userId);
+        assert.notEqual(renewed.configurationId, proxy.configurationId);
+        const now = await contents(directory);
+        assert.equal(now.length, files.length + 2);
+        for (const [name, bytes] of files)
+          assert.ok(
+            now.some(([kept, value]) => kept.startsWith(`${name}.damaged-`) && value === bytes),
+          );
+        const reopened = identity.restarted({ keyStore });
+        await reopened.renew();
+        assert.equal(reopened.userId, renewed.userId);
+        assert.deepEqual(await contents(directory), now);
       });
-    }
+    await t.test(
+      'a locked key store replaces nothing and opens the same identity later',
+      async (t) => {
+        for (const lost of [false, true]) {
+          const identity = await established(`locked ${lost}`);
+          const { proxy, directory, file } = identity;
+          if (lost) await rm(`${file}.encrypted`);
+          const files = await contents(directory);
+          let locked = true;
+          const restarted = identity.restarted({
+            keyStore: {
+              ...installationKeyStore,
+              getKey: async () => {
+                if (locked) throw new Error('Synthetic locked keychain');
+                return Buffer.from(installationKey);
+              },
+            },
+          });
+          await assert.rejects(restarted.renew(), /Synthetic locked keychain/);
+          assert.deepEqual(await contents(directory), files);
+          assert.equal(await identity.saved.checkpoint.read(), identity.publicKey);
+          locked = false;
+          t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+          t.mock.timers.tick(61_000);
+          const after = await restarted.unavailable();
+          t.mock.timers.reset();
+          if (lost) assert.match(after!.message, /identity is missing/);
+          else {
+            assert.equal(after, undefined);
+            assert.equal(restarted.userId, proxy.userId);
+            assert.equal(restarted.configurationId, proxy.configurationId);
+          }
+        }
+      },
+    );
+    await t.test('a lost or damaged public copy is written again', async () => {
+      const identity = await established('public-copy');
+      for (const damage of [
+        () => rm(`${identity.file}.public`),
+        () => writeFile(`${identity.file}.public`, 'cut'),
+        () => writeFile(`${identity.file}.public`, Buffer.alloc(9000)),
+      ]) {
+        await damage();
+        const restarted = identity.restarted();
+        await restarted.initialize();
+        assert.equal(restarted.userId, identity.proxy.userId);
+        assert.equal(await readFile(`${identity.file}.public`, 'utf8'), identity.publicKey);
+      }
+    });
+    await t.test(
+      'a good identity with changed permissions opens again as the same identity',
+      { skip: process.platform === 'win32' },
+      async () => {
+        const identity = await established('permissions');
+        const { directory, file, saved } = identity;
+        for (const [path, mode, repaired] of [
+          [saved.dataRoot, 0o777, 0o755],
+          [directory, 0o755, 0o700],
+          [directory, 0o000, 0o700],
+          [`${file}.encrypted`, 0o644, 0o600],
+          [`${file}.encrypted`, 0o000, 0o600],
+          [`${file}.public`, 0o644, 0o600],
+        ] as const) {
+          await chmod(path, mode);
+          const restarted = identity.restarted();
+          await restarted.initialize();
+          assert.equal(restarted.userId, identity.proxy.userId);
+          assert.equal((await lstat(path)).mode & 0o777, repaired);
+        }
+      },
+    );
+    await t.test(
+      'an identity behind a link is never followed, changed or replaced, and its place is named without the path',
+      { skip: process.platform === 'win32' },
+      async () => {
+        for (const linked of ['folder', 'file']) {
+          const identity = await established(`linked ${linked}`);
+          const path = linked === 'folder' ? identity.directory : `${identity.file}.encrypted`;
+          const target = join(root, `target of the linked ${linked}`);
+          await rename(path, target);
+          await chmod(target, 0o755);
+          await symlink(target, path);
+          const restarted = identity.restarted();
+          await assert.rejects(restarted.renew(), (error: Error) => {
+            assert.match(error.message, /integration-identity folder in Nod’s data folder/);
+            assert.ok(!error.message.includes(root));
+            return true;
+          });
+          assert.equal((await lstat(target)).mode & 0o777, 0o755);
+          assert.ok((await lstat(path)).isSymbolicLink());
+          await rename(identity.directory, `${identity.directory}-kept`);
+          await restarted.renew();
+          assert.notEqual(restarted.userId, identity.proxy.userId);
+        }
+      },
+    );
+    await t.test('a file error keeps its code and hides the path', async () => {
+      const { file, restarted } = await established('file-error');
+      await assert.rejects(
+        restarted({ dataRoot: join(`${file}.public`, 'data') }).initialize(),
+        (error: Error & { code?: string }) => {
+          assert.match(error.code!, /^E[A-Z]+$/);
+          assert.ok(error.message.includes(`integration-identity folder in Nod’s data folder`));
+          assert.ok(error.message.includes(error.code!));
+          assert.ok(!error.message.includes(root));
+          return true;
+        },
+      );
+    });
     await t.test('apps connected before app identities existed still start', async () => {
       await initializeIntegrationSchema(pool);
       await pool.query(
@@ -1896,6 +2127,173 @@ test(
         assert.ok(await saved.checkpoint.read());
       }
     });
+  },
+);
+
+test(
+  'apps without the saved identity stay disconnected with the reason until the owner connects one again',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const locked = new Error('Synthetic locked key store.');
+    const missing = new LostIdentityError('MISSING');
+    for (const failure of [missing, locked])
+      await t.test(failure.message, async (t) => {
+        const database = await hostedDatabase();
+        const app = Fastify();
+        t.after(async () => {
+          await app.close();
+          await database.close();
+        });
+        const owner = 'fixture-owner';
+        const id = randomUUID();
+        const second = randomUUID();
+        const lost = failure === missing;
+        const calls: string[] = [];
+        let state: Error | undefined = failure;
+        let identity = 'saved-identity';
+        const session: IntegrationSession = {
+          id: 'fixture-session',
+          authorize: async (_service, callback) => ({
+            accountId: `pending_${new URL(callback).searchParams.get('state')}`,
+            verificationSecret: 'synthetic-local-challenge',
+            url: 'https://proxy.example.test/connect',
+          }),
+          search: async () => ({ tools: {}, suggestions: [] }),
+          execute: async (action) => {
+            calls.push(action);
+            return { ok: true };
+          },
+        };
+        const integrations = await createIntegrations(database.pool, {
+          ownerId: owner,
+          provider: {
+            ...fakeProvider(session),
+            get configurationId() {
+              return state ? 'unavailable' : identity;
+            },
+            supportsSubscriptions: [],
+            webhooksConfigured: false,
+            unavailable: async () => state,
+            renew: async () => {
+              if (!state) return;
+              if (!lost) throw state;
+              calls.push('renewed');
+              identity = 'new-identity';
+              state = undefined;
+            },
+            createSession: async () => {
+              if (state) throw state;
+              return session;
+            },
+            deleteAccount: async (account) => void calls.push(`deleted ${account}`),
+            reconnectAccount: async () => assert.fail('An old account must not be reused.'),
+          },
+          baseUrl: 'http://localhost:4310',
+          wake: async () => assert.fail('No event must be delivered.'),
+        });
+        integrations.registerRoutes(app);
+        await database.pool.query(
+          `INSERT INTO app_connections (id,owner_id,slug,account_id,provider_id,configuration_id,account_email)
+           VALUES ($1,$3,'gmail','old-account','fixture','saved-identity','owner@example.test'),
+             ($2,$3,'gmail','old-second','fixture','saved-identity','second@example.test')`,
+          [id, second, owner],
+        );
+        const listed = async () =>
+          (await integrations.list(owner, { refresh: false })).find(
+            (connection) => connection.connectionId === id,
+          )!;
+        const reason = (error: Error & { notRun?: boolean }) =>
+          error.message.includes(failure.message) && error.notRun === true;
+        const refused = async () => {
+          const connection = await listed();
+          assert.equal(connection.status, 'disconnected');
+          assert.equal(connection.canReconnect, true);
+          assert.ok(connection.unavailable!.includes(failure.message));
+          const action = 'GMAIL_LIST_LABELS';
+          await assert.rejects(integrations.assertOffered(owner, action), reason);
+          await assert.rejects(integrations.prepare(owner, action, { connectionId: id }), reason);
+          await assert.rejects(integrations.prepare(owner, action, {}), reason);
+          await transaction(async (client) => {
+            for (const args of [{ connectionId: id }, {}])
+              await assert.rejects(
+                integrations.prepare(owner, action, args, undefined, undefined, false, client),
+                reason,
+              );
+          }, database.pool);
+          await assert.rejects(
+            integrations.prepare(owner, 'LINEAR_CREATE_ISSUE', {}),
+            /Connect Linear in Apps first/,
+          );
+          await assert.rejects(
+            integrations.execute(owner, action, { connectionId: id }, undefined, undefined, 'old'),
+            reason,
+          );
+          const search = { query: 'labels' };
+          await assert.rejects(integrations.execute(owner, 'SEARCH_TOOLS', search), (error) =>
+            (error as Error).message.includes(failure.message),
+          );
+          await assert.rejects(
+            integrations.execute(owner, 'SEARCH_TOOLS', { ...search, connectionId: id }),
+            (error) => (error as Error).message.includes(failure.message),
+          );
+          for (const account of [undefined, id])
+            await assert.rejects(
+              integrations.manageConnections(
+                'connect',
+                'gmail',
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                account,
+              ),
+              reason,
+            );
+        };
+        await refused();
+        assert.deepEqual(calls, []);
+        const remove = () =>
+          app.inject({ method: 'POST', url: `/api/apps/gmail/accounts/${second}/disconnect` });
+        const removed = await remove();
+        const connect = () =>
+          app.inject({
+            method: 'POST',
+            url: '/api/apps/gmail/connect',
+            payload: { connectionId: id },
+          });
+        const connected = await connect();
+        if (lost) {
+          assert.equal(removed.statusCode, 200, removed.body);
+          assert.equal(connected.statusCode, 200, connected.body);
+          assert.deepEqual(calls, ['renewed']);
+          const { rows } = await database.pool.query(
+            'SELECT account_id,configuration_id,replaces_connection_id FROM app_connections ORDER BY created_at',
+          );
+          assert.deepEqual(rows, [
+            {
+              account_id: 'old-account',
+              configuration_id: 'saved-identity',
+              replaces_connection_id: null,
+            },
+            { account_id: null, configuration_id: 'new-identity', replaces_connection_id: id },
+          ]);
+          assert.equal((await listed()).status, 'disconnected');
+          await assert.rejects(
+            integrations.execute(owner, 'GMAIL_LIST_LABELS', { connectionId: id }),
+          );
+          assert.deepEqual(calls, ['renewed']);
+          return;
+        }
+        for (const response of [removed, connected]) {
+          assert.equal(response.statusCode, 503);
+          assert.ok(response.json().error.includes(failure.message));
+        }
+        await refused();
+        state = undefined;
+        assert.equal((await listed()).status, 'connected');
+        await integrations.execute(owner, 'GMAIL_LIST_LABELS', { connectionId: id });
+        assert.deepEqual(calls, ['GMAIL_LIST_LABELS']);
+      });
   },
 );
 
@@ -2896,23 +3294,13 @@ test('managed integration requests bind SDK calls to a private persisted install
   for (const variant of [
     'symbolic key',
     'symbolic directory',
-    'permissive directory',
-    'permissive key',
     'nonregular key',
-    'writable data root',
     'symbolic writable data root',
   ]) {
     await t.test(
       `installation identity rejects ${variant}`,
       {
-        skip:
-          process.platform === 'win32' &&
-          [
-            'permissive directory',
-            'permissive key',
-            'writable data root',
-            'symbolic writable data root',
-          ].includes(variant),
+        skip: process.platform === 'win32' && variant === 'symbolic writable data root',
       },
       async () => {
         const dataRoot = join(root, variant.replaceAll(' ', '-'));
@@ -2931,14 +3319,8 @@ test('managed integration requests bind SDK calls to a private persisted install
           } else {
             await mkdir(unsafeDirectory, { mode: 0o700 });
             if (variant === 'symbolic key') await symlink(source, target);
-            else if (variant === 'nonregular key') await mkdir(target);
-            else {
-              await copyFile(source, target);
-              await chmod(target, variant === 'permissive key' ? 0o644 : 0o600);
-            }
-            if (variant === 'permissive directory') await chmod(unsafeDirectory, 0o755);
+            else await mkdir(target);
           }
-          if (variant === 'writable data root') await chmod(dataRoot, 0o777);
         }
         const invalid = createComposioProxy({
           ...options,
@@ -2946,6 +3328,8 @@ test('managed integration requests bind SDK calls to a private persisted install
         });
         await assert.rejects(invalid.initialize());
         assert.throws(() => invalid.userId);
+        if (variant === 'symbolic writable data root')
+          assert.equal((await stat(dataRoot)).mode & 0o777, 0o777);
       },
     );
   }
@@ -9437,6 +9821,8 @@ function composioProxyFixture(
   return {
     client,
     ownerId,
+    unavailable: async () => undefined,
+    renew: async () => {},
     userId: ownerId,
     configurationId: 'synthetic-proxy-configuration',
     initialize: async () => {},

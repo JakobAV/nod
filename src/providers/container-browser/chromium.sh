@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /usr/bin/chromium "$@" 2>/dev/null
+exec /usr/bin/chromium "$@"

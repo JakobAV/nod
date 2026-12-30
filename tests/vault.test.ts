@@ -24,7 +24,7 @@ import {
   credentialOrigin,
   sealCredential,
 } from '../src/server/vault.ts';
-import type { VaultCardEntry, VaultLoginEntry } from '../src/shared/contracts.ts';
+import type { VaultCardEntry, VaultListEntry, VaultLoginEntry } from '../src/shared/contracts.ts';
 import { parsePasswordCsv } from '../src/shared/password-import.ts';
 import { createPayments } from '../src/server/payments.ts';
 import type { CardEntry } from '../src/ports/computer.ts';
@@ -2170,7 +2170,7 @@ import {mock} from 'node:test';
 import {JSDOM} from 'jsdom';
 import {createSettingsStore} from './desktop/main/settings.mjs';
 const directory=await mkdtemp(join(tmpdir(),'nod-native-preferences-'));
-const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1:51000/onboarding?preferences=required',pretendToBeVisual:true});
+const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1:51000/onboarding',pretendToBeVisual:true});
 for(const name of ['window','document','Node','Element','HTMLElement','HTMLInputElement','HTMLButtonElement','Event','CustomEvent','KeyboardEvent','MouseEvent','MutationObserver','getComputedStyle','sessionStorage']) Object.defineProperty(globalThis,name,{configurable:true,value:name==='window'?dom.window:name==='document'?dom.window.document:typeof dom.window[name]==='function'&&name[0]===name[0].toLowerCase()?dom.window[name].bind(dom.window):dom.window[name]});
 Object.defineProperty(globalThis,'navigator',{configurable:true,value:dom.window.navigator});
 globalThis.requestAnimationFrame=dom.window.requestAnimationFrame.bind(dom.window);
@@ -2255,8 +2255,9 @@ const waitFor=async condition=>{for(let at=0;at<100&&!(await condition());at++)a
 const button=text=>[...document.querySelectorAll('button')].find(value=>value.textContent.trim()===text);
 const changed=()=>act(async()=>stream.onmessage(new dom.window.MessageEvent('message',{data:JSON.stringify({type:'refresh'})})));
 const waitForModel=async condition=>{for(let at=0;at<200&&!condition();at++)await act(async()=>{mock.timers.tick(20);await new Promise(resolve=>setImmediate(resolve))});assert.ok(condition())};
+const resumePreferences=()=>writeStep({owner:session.user.id,step:'preferences',version:onboardingVersion});
+resumePreferences();
 await render();
-assert.equal(window.location.search,'');
 await waitFor(()=>button('Try again'));
 assert.equal(reads,1);
 assert.equal(saves,0);
@@ -2277,7 +2278,7 @@ await waitFor(()=>completions===1);
 await act(async()=>root.unmount());
 store=createSettingsStore(join(directory,'settings.json'),{});
 const completedReads=reads;
-window.history.replaceState(null,'','/onboarding?preferences=required');
+resumePreferences();
 root=createRoot(document.getElementById('root'));
 await render();
 await waitFor(()=>reads>completedReads);
@@ -2286,7 +2287,7 @@ assert.equal(document.querySelector('[role="switch"]'),null);
 assert.equal(saves,2,'a completed native step is never written again');
 await act(async()=>root.unmount());
 assert.equal(Object.hasOwn(await store.get(),'onboardingCompleted'),false);
-const {AccountSettings}=await import('./src/web/components/account-settings.tsx');
+const {AccountSettings}=await import('./src/web/pages/account-settings.tsx');
 window.nodDesktop.onPreferences=()=>()=>{};
 const account={user:session.user,theme:'system',usageData:false,saving:false,onSettings(){},async onTheme(){},async onUsageData(){},async onTraces(){}};
 root=createRoot(document.getElementById('root'));
@@ -2314,7 +2315,7 @@ const blockedPath=join(directory,'blocked-settings.json');
 store=createSettingsStore(blockedPath,{});
 failLogin=true;
 const beforeBlocked=saves;
-window.history.replaceState(null,'','/onboarding?preferences=required');
+resumePreferences();
 root=createRoot(document.getElementById('root'));
 await render();
 await waitFor(async()=>(await store.get()).onboardingPreferenceStep==='complete');
@@ -2325,7 +2326,7 @@ assert.equal((await store.get()).onboardingPreferenceStep,'complete');
 await act(async()=>root.unmount());
 store=createSettingsStore(blockedPath,{});
 const blockedReads=reads;
-window.history.replaceState(null,'','/onboarding?preferences=required');
+resumePreferences();
 root=createRoot(document.getElementById('root'));
 await render();
 await waitFor(()=>reads>blockedReads);
@@ -3658,6 +3659,120 @@ test(
       await pool.end();
       await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
       await admin.end();
+    }
+  },
+);
+
+test(
+  'a Vault key that the owner replaced lists the old logins as unreadable and lets everything else connect again',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
+  async (t) => {
+    const { mkdir, mkdtemp, readdir, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { createComposioProxy } = await import('../src/providers/composio/proxy.ts');
+    const { createIntegrationIdentityCheckpoint } =
+      await import('../src/server/integration-identity.ts');
+    const owner = 'local-development';
+    const schema = `test_replaced_key_${randomUUID().replaceAll('-', '')}`;
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const pool = new pg.Pool({
+      connectionString: process.env.TEST_DATABASE_URL,
+      options: `-c search_path=${schema}`,
+    });
+    const dataRoot = await mkdtemp(join(tmpdir(), 'nod-replaced-key-'));
+    const headers = {
+      host: 'localhost:4310',
+      origin: 'http://localhost:4310',
+      cookie: 'nod-access-4310=synthetic-local-access',
+    };
+    const apps: FastifyInstance[] = [];
+    const start = async (key: Buffer, replaced = false) => {
+      const keyStore = checkedKeyStore(pool, {
+        configured: true,
+        replaced,
+        getKey: async () => key,
+      });
+      const app = Fastify({ logger: false });
+      apps.push(app);
+      registerLocalAccess(app, 4310, { key: 'synthetic-local-access' });
+      const vault = await createVault(pool, {
+        keyStore,
+        inject: async () => assert.fail('No browser is needed.'),
+      });
+      vault.registerRoutes(app);
+      const identity = createComposioProxy({
+        dataRoot,
+        ownerId: owner,
+        keyStore,
+        checkpoint: createIntegrationIdentityCheckpoint(pool, owner),
+        request: async () => assert.fail('Identity setup must not make a request.'),
+      });
+      const call = async (method: 'GET' | 'POST', url: string, payload?: object) =>
+        app.inject({ method, url, headers, ...(payload ? { payload } : {}) });
+      const save = (username: string) =>
+        call('POST', '/api/vault', {
+          label: username,
+          origin: 'https://accounts.example.test',
+          username,
+          password: `${username}-synthetic-secret`,
+        });
+      return { keyStore, identity, call, save };
+    };
+    const lost = randomBytes(32);
+    const key = randomBytes(32);
+    try {
+      await pool.query(
+        "CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text NOT NULL,archived_at timestamptz); CREATE TABLE turns(id uuid PRIMARY KEY,parent_turn_id uuid,owner_id text NOT NULL,thread_id uuid NOT NULL REFERENCES threads(id),source text NOT NULL DEFAULT 'user',source_id text,status text NOT NULL DEFAULT 'running')",
+      );
+      const before = await start(lost);
+      assert.equal((await before.save('ana')).statusCode, 200);
+      await before.identity.initialize();
+      await pool.query(
+        "CREATE TABLE channel_settings(enabled boolean NOT NULL,ciphertext text); INSERT INTO channel_settings VALUES(true,'sealed-by-the-lost-key')",
+      );
+      const channels = () => pool.query('SELECT enabled,ciphertext FROM channel_settings');
+      await assert.rejects((await start(key)).keyStore.getKey(), /does not match/);
+      assert.equal((await channels()).rows[0].enabled, true);
+
+      const directory = join(dataRoot, 'integration-identity');
+      for (const extension of ['public', 'encrypted']) {
+        const file = (await readdir(directory)).find((name) => name.endsWith(`.${extension}`))!;
+        const obstacle = join(directory, `${file}.damaged-1`);
+        await mkdir(obstacle);
+        const { identity } = await start(key, true);
+        const clock = t.mock.method(Date, 'now', () => 1);
+        await assert.rejects(identity.initialize(), { syscall: 'rename' });
+        clock.mock.restore();
+        await rm(obstacle, { recursive: true });
+      }
+
+      const replaced = await start(key, true);
+      await replaced.identity.initialize();
+      assert.notEqual(replaced.identity.userId, before.identity.userId);
+      assert.ok((await readdir(directory)).some((name) => name.includes('.encrypted.damaged-')));
+      assert.deepEqual((await channels()).rows, [{ enabled: false, ciphertext: null }]);
+      const list = async (app: typeof replaced) =>
+        ((await app.call('GET', '/api/vault')).json() as VaultListEntry[])
+          .map((entry) => [entry.label, 'unreadable' in entry])
+          .sort();
+      assert.deepEqual(await list(replaced), [['ana', true]]);
+      assert.equal((await replaced.save('new')).statusCode, 200);
+
+      const restarted = await start(key, true);
+      await restarted.identity.initialize();
+      assert.equal(restarted.identity.userId, replaced.identity.userId);
+      assert.deepEqual(await list(restarted), [
+        ['ana', true],
+        ['new', false],
+      ]);
+    } finally {
+      for (const app of apps) await app.close();
+      await pool.end();
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
+      await rm(dataRoot, { recursive: true, force: true });
     }
   },
 );

@@ -53,6 +53,8 @@ Pi is the agent harness Nod runs on. It keeps the transcript, calls the model an
 
 Nod first tries independent reads in parallel. For separate, slow research or browser tasks, or when you ask for helpers, the parent can use `delegate`. It gives each helper a separate question. Each helper has its own browser tab and folder. The parent handles questions, sign-in, reactions and delivery.
 
+In the desktop app, your messages and the tasks they start can use [local files](/connect/local-files/), [native apps](/connect/computer-use/) and personal Chrome, subject to your settings and approvals. A schedule with saved instructions from you can use files and native apps, but never personal Chrome. Work Nod starts on its own gets none of these tools. A research helper can list, read or import local files only when access is already on and the parent can access them. If access is off or a file needs your approval, the helper returns the request to the parent. It cannot turn on file access, use native apps or use your Chrome. These limits apply to both full and compact prompts.
+
 A helper has up to six tool steps and 45 seconds. After the sixth step, Nod asks for a report on the final model call. No more tools can run. If the helper reaches the limit without a report, the parent can still use partial findings.
 
 Owner replies and corrections steer unfinished work until the owner cancels or replaces it. Completed earlier requests are context, not a queue.

@@ -47,6 +47,9 @@ export type DesktopStatus = {
     error?: string;
     progress?: number;
     secondsLeft?: number;
+    reason?: string;
+    failure?: { code?: string; wslCode?: string };
+    notice?: string;
     needsWsl?: boolean;
     needsStorage?: boolean;
     needsComputerReset?: boolean;
@@ -63,7 +66,7 @@ export type DesktopUpdateStatus = {
   dismissedVersion?: string;
   failure?: {
     id: number;
-    phase: 'checking' | 'preparing' | 'downloading' | 'restart';
+    phase: 'checking' | 'preparing' | 'downloading' | 'restart' | 'install';
     message: string;
     dismissed?: boolean;
   };

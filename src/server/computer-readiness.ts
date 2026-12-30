@@ -1,45 +1,61 @@
+type Failure = { code?: string; message: string };
 type Waiter = { resolve(): void; reject(error: Error): void };
 
-export type ComputerUpdate = { ready: true } | { error: { code?: string; message: string } };
+export type ComputerUpdate = { ready: true } | { preparing: true } | { error: Failure };
 
-export function createComputerReadiness() {
-  let state: ComputerUpdate | undefined;
+const retryWaitMs = 30_000;
+
+export function createComputerReadiness(request?: (need: 'start' | 'check') => void) {
+  let state: 'preparing' | 'ready' | 'error' = 'preparing';
+  let failure: Failure | undefined;
+  let asked = false;
   const waiters = new Set<Waiter>();
-  const failure = (error: { code?: string; message: string }) =>
+  const failed = (error: Failure) =>
     Object.assign(new Error(`Nod’s private computer is unavailable. ${error.message}`), {
       code: error.code,
     });
   return {
-    available: () => Boolean(state && 'ready' in state),
+    available: () => state === 'ready',
     update(next: ComputerUpdate) {
-      state = next;
-      for (const waiter of [...waiters]) {
-        waiters.delete(waiter);
-        if ('error' in next) waiter.reject(failure(next.error));
-        else waiter.resolve();
+      asked = false;
+      if ('preparing' in next) {
+        state = 'preparing';
+        return;
       }
+      failure = 'error' in next ? next.error : undefined;
+      state = failure ? 'error' : 'ready';
+      for (const waiter of [...waiters])
+        if (failure) waiter.reject(failed(failure));
+        else waiter.resolve();
+    },
+    lost() {
+      if (!request || state !== 'ready') return;
+      state = 'preparing';
+      request('check');
     },
     ready(signal?: AbortSignal): Promise<void> {
       if (signal?.aborted) return Promise.reject(signal.reason);
-      if (state && 'ready' in state) return Promise.resolve();
-      if (state && 'error' in state) return Promise.reject(failure(state.error));
+      if (state === 'ready') return Promise.resolve();
+      const known = failure;
+      if (known && !request) return Promise.reject(failed(known));
       return new Promise<void>((resolve, reject) => {
-        const abort = () => {
+        const finish = (action: () => void) => {
           waiters.delete(waiter);
-          reject(signal!.reason);
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', abort);
+          action();
         };
+        const abort = () => finish(() => reject(signal!.reason));
         const waiter: Waiter = {
-          resolve: () => {
-            signal?.removeEventListener('abort', abort);
-            resolve();
-          },
-          reject: (error) => {
-            signal?.removeEventListener('abort', abort);
-            reject(error);
-          },
+          resolve: () => finish(resolve),
+          reject: (error) => finish(() => reject(error)),
         };
+        const timer = known && setTimeout(() => waiter.reject(failed(known)), retryWaitMs);
         signal?.addEventListener('abort', abort, { once: true });
         waiters.add(waiter);
+        if (state !== 'error' || asked) return;
+        asked = true;
+        request?.('start');
       });
     },
   };

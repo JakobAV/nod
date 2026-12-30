@@ -53,17 +53,9 @@ for (const image of images) {
   await run('docker', ['tag', image.id, image.reference]);
 }
 compose.services['workspace-network'].image = compose.services.workspace.image;
-compose.services['workspace-network'].pull_policy = 'never';
+compose.services.runtime.image = compose.services.server.image;
 await writeFile(join(bundle, 'compose.yaml'), stringify(compose));
-const files = [
-  '.env.example',
-  'Caddyfile',
-  'docker-proxy.mjs',
-  'setup.sh',
-  'backup.sh',
-  'restore.sh',
-  'install.sh',
-];
+const files = ['.env.example', 'Caddyfile', 'setup.sh', 'backup.sh', 'restore.sh', 'install.sh'];
 await Promise.all(files.map((file) => copyFile(join(directory, file), join(bundle, file))));
 await writeFile(join(bundle, 'source-revision'), `${revision}\n`);
 await writeFile(join(bundle, 'architecture'), `${architecture}\n`);

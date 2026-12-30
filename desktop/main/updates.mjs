@@ -489,15 +489,22 @@ export function createDesktopUpdater({
     get ready() {
       return ready;
     },
-    check() {
+    async repair() {
+      await checking?.catch(() => {});
+      return this.check('0.0.0');
+    },
+    check(installedVersion = currentVersion) {
       if (disposed) return Promise.reject(new Error('Nod is closing.'));
       if (restarting) return Promise.reject(new Error('Nod is restarting.'));
       if (checking) return checking;
       checking = (async () => {
         onStatus('checking');
-        const candidate = await source.latest(currentVersion, controller.signal);
+        const candidate = await source.latest(installedVersion, controller.signal);
         if (!candidate) return ready;
-        if (compareVersions(candidate.version, currentVersion) <= 0)
+        if (
+          compareVersions(candidate.version, currentVersion) < 0 ||
+          compareVersions(candidate.version, installedVersion) <= 0
+        )
           throw new Error('The desktop update is not newer than this app.');
         if (ready && compareVersions(candidate.version, ready.version) <= 0) return ready;
         if (!native) ready = undefined;

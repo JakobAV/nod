@@ -2,7 +2,7 @@ import { useContext, type ReactNode } from 'react';
 import { ChatBots } from '../lib/bots';
 import { BotAvatar } from './bot-avatar';
 import Markdown from 'react-markdown';
-import type { Schedule, Task } from '../../shared/contracts';
+import type { Activity, Schedule, Task } from '../../shared/contracts';
 import { taskHeadline, taskLabels } from '../../shared/task-status';
 import { usePageData } from '../hooks/use-page-data';
 import { useDateFormat } from '../lib/date-format';
@@ -18,6 +18,17 @@ export type WorkView =
   | { kind: 'task'; id: string; back?: WorkView }
   | { kind: 'schedules' }
   | { kind: 'schedule'; id: string; back?: WorkView };
+
+export type WorkDialogProps = {
+  view: WorkView;
+  name: string;
+  botId?: string;
+  tasks: Task[];
+  activity: Activity[];
+  onView(view: WorkView): void;
+  onAsk(text: string): void;
+  onClose(): void;
+};
 
 const closed = (task: Task) => task.status === 'done' || task.status === 'cancelled';
 const rank = (task: Task) =>

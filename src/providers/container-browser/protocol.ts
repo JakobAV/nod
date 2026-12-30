@@ -243,6 +243,7 @@ export type BrowserCall = BrowserRequest extends infer R
   : never;
 export const browserFrame = z.discriminatedUnion('type', [
   z.object({ type: z.literal('multiplex') }).strict(),
+  z.object({ type: z.literal('restart') }).strict(),
   z.object({ type: z.literal('request'), request: browserRequest }).strict(),
   z.object({ type: z.literal('cancel'), id: z.uuid() }).strict(),
   z

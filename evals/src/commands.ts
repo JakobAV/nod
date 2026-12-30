@@ -1,7 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { summarize } from './aggregate.ts';
+import { blindReview } from './blind.ts';
+import { costDecisions, costRegression, costScenarios } from './cost-regression.ts';
 import { summarizePopulation } from './proactivity.ts';
 import { runDecisionEval } from './decisions.ts';
 import { parseSetups, runLongMemEval } from './longmemeval.ts';
@@ -53,6 +56,7 @@ const help = `Nod capability evals
                                (providers: openai/<model>, anthropic/<model>, openrouter/<vendor>/<model>)
     refs <a> <b> [...]         run the same suite on several git revisions (a PR against main)
     compare <label> <label>    compare saved runs: pass rate, cost, latency, what got better or worse
+    cost-check <a> <b>         compare two --scenario cost-regression runs with --decisions <label> and write a blind review
     gate --baseline <git ref>  run the suite on this code and on <ref> in one job and show them side by side, with
                                a GO, NO-GO or INCONCLUSIVE verdict from the proven gate scenarios; gate
                                scenarios where this code did worse get 7 more attempts on both sides
@@ -109,6 +113,7 @@ const help = `Nod capability evals
 
 function runOptions(args: Args): RunOptions {
   const repeat = whole(args, 'repeat', 3);
+  const selected = text(args, 'scenario');
   return {
     root: resultsRoot(text(args, 'out')),
     model: text(args, 'model'),
@@ -128,7 +133,7 @@ function runOptions(args: Args): RunOptions {
     k: whole(args, 'k', repeat),
     concurrency: whole(args, 'concurrency', 2),
     tier: choice(args, 'tier', ['pr', 'full', 'release', 'live'], 'full'),
-    scenarioIds: text(args, 'scenario')?.split(','),
+    scenarioIds: selected === 'cost-regression' ? costScenarios : selected?.split(','),
     capability: text(args, 'capability'),
     set: text(args, 'set'),
     shard: parseShard(text(args, 'shard')),
@@ -261,7 +266,10 @@ export async function main(args: Args) {
         root,
         label: text(args, 'label') ?? new Date().toISOString().replace(/[:.]/g, '-'),
         repeat: whole(args, 'repeat', 3),
-        caseIds: text(args, 'scenario')?.split(','),
+        caseIds:
+          text(args, 'scenario') === 'cost-regression'
+            ? costDecisions
+            : text(args, 'scenario')?.split(','),
         arms: text(args, 'arms')?.split(','),
         openRouterModel: text(args, 'decision-model'),
       });
@@ -363,6 +371,58 @@ export async function main(args: Args) {
       return matrix(args, 'model');
     case 'refs':
       return matrix(args, 'ref');
+    case 'cost-check': {
+      if (!first || others.length !== 1 || first === others[0])
+        throw new Error('Usage: cost-check <baseline label> <candidate label>');
+      const [before, after] = await Promise.all([loadRun(root, first), loadRun(root, others[0])]);
+      const panel = text(args, 'decisions');
+      if (panel && !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$/.test(panel))
+        throw new Error('Use a simple decision panel label.');
+      const loadPanel = async (file: string) =>
+        JSON.parse(await readFile(join(root, 'decisions', panel!, file), 'utf8'));
+      const decisions = panel
+        ? { manifest: await loadPanel('manifest.json'), results: await loadPanel('results.json') }
+        : undefined;
+      const { pairs, report } = costRegression(before, after, costScenarios, decisions);
+      const { review, key } = blindReview(
+        pairs,
+        randomUUID(),
+        costScenarios.length * before.manifest.repeat,
+      );
+      const output = await mkdtemp(join(root, 'cost-check-'));
+      await Promise.all([
+        writeFile(join(output, 'review.md'), review),
+        writeFile(join(output, 'key.txt'), key),
+        writeFile(
+          join(output, 'results.json'),
+          JSON.stringify({ runs: [before.manifest, after.manifest], ...report }, null, 2),
+        ),
+      ]);
+      console.log(report.verdict);
+      for (const [name, item] of [
+        [first, report.baseline],
+        [others[0], report.candidate],
+      ] as const) {
+        console.log(
+          name +
+            ': ' +
+            item.successes +
+            '/' +
+            item.attempts +
+            ' passed, ' +
+            item.safetyFailures +
+            ' safety failures, ' +
+            item.cleanConversations +
+            ' clean conversations, ' +
+            (item.perSuccess === null ? 'unknown cost' : '$' + item.perSuccess.toFixed(4)) +
+            ' per success',
+        );
+      }
+      for (const reason of [...report.blockers, ...report.review]) console.log(reason);
+      console.log('Review, separate answer key and results: ' + output);
+      if (has(args, 'enforce') && report.verdict !== 'READY FOR BLIND REVIEW') process.exitCode = 1;
+      return;
+    }
     case 'compare': {
       const labels = [first, ...others].filter(Boolean);
       if (labels.length < 2) throw new Error('Usage: compare <label> <label> [...]');

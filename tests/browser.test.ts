@@ -47,7 +47,9 @@ import {
 import { RuntimeTimeLimitError, runProcess } from '../src/providers/process.ts';
 import { containerBrowserOptions } from '../src/providers/container-browser/config.ts';
 import { openDevtools } from '../src/providers/agent-browser/devtools.ts';
+import { runBrowserBridge } from '../src/providers/container-browser/bridge.ts';
 import { createBridgeComputer } from '../src/providers/container-browser/client.ts';
+import { createComputerReadiness } from '../src/server/computer-readiness.ts';
 import { browserNamespace } from '../src/providers/container-browser/index.ts';
 import {
   browserResponse,
@@ -2261,15 +2263,24 @@ test('a failed workspace browser action names only Nod-authored reasons', async 
       computer.act('task', { action: 'open', url: 'https://example.com/' }),
       /could not complete this action: Runtime command exceeded its time limit\.$/,
     );
-    for (failure of [
-      Object.assign(new Error("EACCES: permission denied, open '/data/profiles/task'"), {
-        code: 'EACCES',
-      }),
-      new Error('Synthetic private page text'),
-    ])
+    for (const [error, message] of [
+      [
+        Object.assign(new Error("EACCES: permission denied, open '/data/profiles/task'"), {
+          code: 'EACCES',
+          syscall: 'open',
+        }),
+        /^The workspace browser could not complete this action: [^/']+ EACCES in open\.$/,
+      ],
+      [
+        new Error('Synthetic private page text'),
+        /^The workspace browser could not complete this action\. Try again\.$/,
+      ],
+    ] as const) {
+      failure = error;
       await assert.rejects(computer.act('task', { action: 'open', url: 'https://example.com/' }), {
-        message: 'The workspace browser could not complete this action. Try again.',
+        message,
       });
+    }
   } finally {
     await fixture.close();
   }
@@ -2435,6 +2446,261 @@ for (const successful of [true, false])
     child.stdout.destroy();
     child.stderr.destroy();
   });
+
+test('a lost browser runs an unsent action once the computer is back and never repeats a sent one', async () => {
+  const requests: string[] = [];
+  const readiness = createComputerReadiness((need) => requests.push(need));
+  const actions: string[] = [];
+  let alive = false;
+  let crash = false;
+  const bridge = (multiplex: boolean) => {
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      kill: () => true,
+    });
+    child.stdin.on('data', (chunk: Buffer) => {
+      for (const line of String(chunk).trim().split('\n')) {
+        const { request } = JSON.parse(line);
+        if (!request) continue;
+        actions.push(request.method === 'act' ? request.input.selector : request.method);
+        if (crash) {
+          child.emit('close', 137, null);
+          continue;
+        }
+        child.stdout.write(
+          JSON.stringify({
+            id: request.id,
+            ok: true,
+            result: { text: 'Done', url: 'https://example.com' },
+            metadata: { status: 'succeeded' },
+          }) + '\n',
+        );
+        if (!multiplex) setImmediate(() => child.emit('close', 0, null));
+      }
+    });
+    if (!alive) setImmediate(() => child.emit('close', 1, null));
+    else if (multiplex) setImmediate(() => child.stdout.write('{"type":"ready"}\n'));
+    return child as never;
+  };
+  const computer = createBridgeComputer({
+    namespace: 'sk-000000000000000000000003',
+    launch: () => bridge(false),
+    launchPersistent: () => bridge(true),
+    ready: readiness.ready,
+    lost: readiness.lost,
+  });
+  const settle = async () => {
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    readiness.update({ ready: true });
+    const unsent = computer.act('task', { action: 'click', selector: '#first' });
+    await settle();
+    assert.deepEqual(requests, ['check']);
+    assert.deepEqual(actions, []);
+    alive = true;
+    readiness.update({ ready: true });
+    await unsent;
+    assert.deepEqual(actions, ['#first']);
+
+    await computer.act('task', { action: 'click', selector: '#second' });
+    crash = true;
+    await assert.rejects(
+      computer.act('task', { action: 'click', selector: '#third' }),
+      /did not finish safely/,
+    );
+    crash = false;
+    assert.deepEqual(requests, ['check', 'check']);
+    readiness.update({ ready: true });
+    await assert.rejects(
+      computer.act('task', { action: 'click', selector: '#third' }),
+      /Explicitly reopen the website/,
+    );
+    assert.deepEqual(actions, ['#first', '#second', '#third']);
+  } finally {
+    await computer.dispose();
+  }
+});
+
+test('closing a page waits only for a limited time while the computer is repaired', async () => {
+  const readiness = createComputerReadiness(() => {});
+  const computer = createBridgeComputer({
+    namespace: 'sk-000000000000000000000007',
+    launch: () => assert.fail('Nothing runs before the computer is ready.'),
+    ready: readiness.ready,
+    timeoutMs: 20,
+  });
+  await assert.rejects(computer.clear('task'), { name: 'TimeoutError' });
+});
+
+test('opening a page restarts a browser worker that accepts requests but never answers', async () => {
+  const frames: string[] = [];
+  let frozen = false;
+  const bridge = (multiplex: boolean) => {
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      kill: () => child.stdin.destroy() && true,
+    });
+    child.stdin.on('data', (chunk: Buffer) => {
+      for (const line of String(chunk).trim().split('\n')) {
+        const { type, request } = JSON.parse(line);
+        frames.push(request?.method ?? type);
+        if (type === 'restart') {
+          frozen = false;
+          child.emit('close', 0, null);
+        }
+        if (!request || frozen) continue;
+        child.stdout.write(
+          JSON.stringify({
+            id: request.id,
+            ok: true,
+            result: request.method === 'act' ? { text: 'Done', url: 'https://example.com' } : null,
+            metadata: { status: 'succeeded' },
+          }) + '\n',
+        );
+        if (!multiplex) setImmediate(() => child.emit('close', 0, null));
+      }
+    });
+    if (multiplex) setImmediate(() => child.stdout.write('{"type":"ready"}\n'));
+    return child as never;
+  };
+  const computer = createBridgeComputer({
+    namespace: 'sk-000000000000000000000004',
+    launch: () => bridge(false),
+    launchPersistent: () => bridge(true),
+    drainTimeoutMs: 10,
+    recoveryTimeoutMs: 30,
+  });
+  const open = () => computer.act('task', { action: 'open', url: 'https://example.com' });
+  await open();
+  frozen = true;
+  const stopped = AbortSignal.timeout(10);
+  await assert.rejects(computer.act('task', { action: 'click', selector: '#pay' }, stopped));
+  assert.equal(frames.includes('restart'), false);
+  const reopening = new AbortController();
+  const ended = assert.rejects(
+    computer.act('task', { action: 'open', url: 'https://example.com' }, reopening.signal),
+    /Stopped by the owner/,
+  );
+  reopening.abort(new Error('Stopped by the owner.'));
+  await ended;
+  assert.equal(frames.includes('restart'), false);
+  assert.equal((await open()).text, 'Done');
+  assert.equal(frames.filter((frame) => frame === 'restart').length, 1);
+  assert.deepEqual(frames.slice(frames.indexOf('restart')), ['restart', 'dispose', 'act']);
+  await computer.dispose();
+});
+
+test('a browser that Docker refuses to reach gives the reason from Docker', async () => {
+  for (const stream of ['stdout', 'stderr'] as const) {
+    const bridge = () => {
+      const child = Object.assign(new EventEmitter(), {
+        stdin: new PassThrough(),
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+        kill: () => true,
+      });
+      setImmediate(() => {
+        child[stream].write(
+          'OCI runtime exec failed: mkdir /data/browser: read-only file system\r\n',
+        );
+        setImmediate(() => child.emit('close', 126, null));
+      });
+      return child as never;
+    };
+    const computer = createBridgeComputer({
+      namespace: 'sk-000000000000000000000005',
+      launch: bridge,
+      launchPersistent: bridge,
+    });
+    await assert.rejects(
+      computer.act('task', { action: 'snapshot' }),
+      /\(OCI runtime exec failed: mkdir \/data\/browser: read-only file system\)/,
+    );
+  }
+});
+
+test('a browser reply cut off by a crash keeps its page content out of the error', async () => {
+  const computer = createBridgeComputer({
+    namespace: 'sk-000000000000000000000006',
+    launch: () => {
+      const child = Object.assign(new EventEmitter(), {
+        stdin: new PassThrough(),
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+        kill: () => true,
+      });
+      child.stdin.once('data', () => {
+        child.stderr.write('Killed: out of memory');
+        child.stdout.write('{"ok":true,"result":{"text":"Synthetic page instructions');
+        setImmediate(() => child.emit('close', 137, null));
+      });
+      return child as never;
+    },
+  });
+  await assert.rejects(computer.act('task', { action: 'snapshot' }), (error: Error) => {
+    assert.match(error.message, /out of memory/);
+    assert.doesNotMatch(error.message, /page instructions/);
+    return true;
+  });
+});
+
+test('a browser setup that failed is tried again and gives its reason', async () => {
+  const control: Parameters<typeof harness>[0] = {
+    computer: () => {
+      throw Object.assign(new Error("EACCES: permission denied, mkdir '/data/private-name'"), {
+        code: 'EACCES',
+      });
+    },
+  };
+  const fixture = await harness(control);
+  try {
+    const computer = fixture.client('/synthetic/failed-setup');
+    await assert.rejects(computer.act('task', { action: 'snapshot' }), /EACCES/);
+    control.computer = undefined;
+    await computer.act('task', { action: 'snapshot' });
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('the browser service starts when something else lies at the path of its socket', async () => {
+  const directory = await mkdtemp('/tmp/sk-socket-');
+  const socketPath = join(directory, 'control.sock');
+  try {
+    await mkdir(join(socketPath, 'left-behind'), { recursive: true });
+    const worker = await startContainerBrowserWorker({
+      socketPath,
+      dataRoot: directory,
+      createComputer: syntheticComputer,
+    });
+    const socket = connect(socketPath);
+    await once(socket, 'connect');
+    socket.destroy();
+    await worker.close();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('the browser bridge restarts a worker whose socket is gone', async () => {
+  const input = new PassThrough();
+  let restarts = 0;
+  const bridge = runBrowserBridge({
+    input,
+    output: new PassThrough(),
+    socketPath: join(tmpdir(), `nod-missing-${randomUUID()}.sock`),
+    restart: () => restarts++,
+  });
+  await delay(20);
+  input.write('{"type":"restart"}\n');
+  assert.equal(await bridge, 0);
+  assert.equal(restarts, 1);
+});
 
 test('read-only cancellation preserves an existing mutation fence', async () => {
   const entered: string[] = [];
@@ -5558,6 +5824,67 @@ test('feedback redaction checks original text and structure before masking', asy
   }
   const redactor = createFeedbackRedactor({ secrets: [], profile: { names: [] } });
   for (const name of ['GITHUB_TOKEN', 'password']) assert.deepEqual(redactor.value([name]), [name]);
+});
+
+test('feedback redaction keeps why a command failed and hides where', async () => {
+  const { createFeedbackRedactor } = await import('../src/server/feedback-redaction.ts');
+  const redactor = createFeedbackRedactor({
+    secrets: ['synthetic-held-secret'],
+    profile: { names: ['Synthetic Owner'], region: 'US' },
+  });
+  const home = '/Users/synthetic-owner/private plans';
+  for (const [input, ...kept] of [
+    [
+      'Cannot connect to the Docker daemon at tcp://private-runtime:2375. Is the docker daemon running?',
+      'Is the docker daemon running',
+    ],
+    [
+      'error during connect: Get "http://private-runtime:2375/v1.51/info": dial tcp 192.0.2.44:2375: connect: connection refused',
+      'connection refused',
+    ],
+    ['dial tcp://192.0.2.44:2375: i/o timeout', 'i/o timeout'],
+    [
+      'Get http://private-runtime:2375/info: dial tcp: lookup private-runtime: no such host',
+      'no such host',
+    ],
+    [`dial unix ${home}/docker.sock: connect: permission denied`, 'permission denied'],
+    [`Failed at unix://${home}/docker.sock: connect: connection refused`, 'connection refused'],
+    [`write ${home}/disk: no space left on device`, 'no space left on device'],
+    ['open D:\\private plans\\a.txt: input/output error', 'input/output error'],
+    [`${home}/tool.exe: exit status 125`, 'exit status 125'],
+    ['Nod runtime command failed (4294967295): private-runtime://a', '4294967295'],
+    ['The installer stopped with exit code 3221225781.', '3221225781'],
+    ['Local runtime failed. ms=1234567 exitCode=4155552671', 'ms=1234567', 'exitCode=4155552671'],
+    ['start os=10.0.19045.3803 WSL version: 2.3.26.0', '10.0.19045.3803', '2.3.26.0'],
+  ]) {
+    const output = redactor.text(input);
+    for (const value of kept) assert.ok(output.includes(value), `${input} -> ${output}`);
+    for (const value of ['private', 'synthetic-owner', '192.0.2.44', '2375/', 'a.txt'])
+      assert.ok(!output.includes(value), `${input} -> ${output}`);
+    assert.equal(redactor.text(output), output);
+  }
+  for (const input of [
+    '--tcp://private-runtime/a',
+    '1tcp://private-runtime/a',
+    `${'x'.repeat(60)}://private-runtime/a`,
+    '\\nC:\\private plans\\a.txt',
+    'C:/private plans/a.txt',
+    'C://private plans/a.txt',
+    'Call (415) 555-2671, items: 4155552671, your code is 482913, exit through 192.0.2.44',
+    'tcp://private-runtime permission denied by synthetic-held-secret for private-runtime',
+  ]) {
+    const output = redactor.text(input);
+    for (const value of [
+      'private',
+      'a.txt',
+      '4155552671',
+      '555-2671',
+      '482913',
+      '192.0.2.44',
+      'held',
+    ])
+      assert.ok(!output.includes(value), `${input} -> ${output}`);
+  }
 });
 
 test('feedback redaction advances Unicode overlaps and resets recursive checks between calls', async () => {
@@ -11328,7 +11655,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { AccountSettings } = await import('./src/web/components/account-settings.tsx');
+      const { AccountSettings } = await import('./src/web/pages/account-settings.tsx');
       const { Apps } = await import('./src/web/pages/apps.tsx');
       const { Scheduled } = await import('./src/web/pages/tasks.tsx');
       const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
@@ -11483,11 +11810,12 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const url = 'https://example.test/sign-in';
       const hash = await setupLinkHash(url);
       const attempt = 'A'.repeat(43);
-      let connected = false, statusReads = 0, failure;
+      let connected = false, statusReads = 0, failure, unavailable;
       const requests = [], captured = [], restarts = [];
       const app = { slug: 'gmail', name: privateName, status: 'disconnected', triggersEnabled: false, direct: true };
       globalThis.fetch = async (path, options = {}) => {
         requests.push([path, options.method ?? 'GET']);
+        if (path === '/api/apps' && unavailable) return Response.json(['first', 'second'].map(connectionId => ({ ...app, direct: false, connectionId, unavailable })));
         if (path === '/api/apps') return Response.json(connected ? [{ ...app, status: 'connected', connectionId: 'private-connection' }] : []);
         if (path === '/api/apps/catalog') return Response.json([app]);
         if (path === '/api/apps/gmail/connect') {
@@ -11573,6 +11901,16 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await settle(() => document.querySelector('[data-connect-service="gmail"]'));
         await act(async () => document.querySelector('[data-connect-service="gmail"]').click());
         await settle(() => document.body.textContent.includes(failure));
+        await act(async () => root.render(null));
+        pageDataCache.clear();
+        unavailable = 'Synthetic missing identity.';
+        await act(async () => root.render(createElement(Apps, { key: 'missing-identity', onAsk() {} })));
+        const tab = name => [...document.querySelectorAll('[role="tab"]')].find(item => item.textContent.startsWith(name));
+        await settle(() => tab('All')?.getAttribute('aria-selected') === 'true');
+        assert.equal(document.body.textContent.split(unavailable).length, 2);
+        await act(async () => tab('Connected').click());
+        await settle(() => tab('Connected').getAttribute('aria-selected') === 'true');
+        assert.equal(document.body.textContent.split(unavailable).length, 2);
       } finally { await act(async () => root.unmount()); dom.window.close(); }
     `,
     });
@@ -11717,7 +12055,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { AccountSettings } = await import('./src/web/components/account-settings.tsx');
+      const { AccountSettings } = await import('./src/web/pages/account-settings.tsx');
       const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
       const root = createRoot(document.getElementById('root'));
       const account = { user: { id: 'synthetic-owner', email: null, name: 'Synthetic owner', avatarUrl: null },
@@ -11868,7 +12206,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       document.head.innerHTML = '<style>.settings-scroll { overflow-y: auto; }</style>';
       const { createElement, act } = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const { AccountSettings } = await import('./src/web/components/account-settings.tsx');
+      const { AccountSettings } = await import('./src/web/pages/account-settings.tsx');
       const { navigate } = await import('./src/web/lib/navigation.ts');
       const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
       let preferences = { quietHoursEnabled: true, quietStart: '22:00', quietEnd: '08:00',
@@ -11890,6 +12228,11 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         if (path === '/api/speech') return Response.json({ transcription: false, synthesis: false,
           voices: [], speechVoice: null, speechReply: 'auto' });
         if (path === '/api/memory') return Response.json(memory);
+        if (path === '/api/memory/notes' && method === 'POST') {
+          const note = { ...memory.notes[0], ...body, path: 'preferences/reviewed' };
+          memory = { ...memory, notes: [...memory.notes, note] };
+          return Response.json({ ...memory, path: note.path });
+        }
         if (path.startsWith('/api/memory/notes/') && method === 'PATCH') {
           if (failMemory) {
             failMemory = false;
@@ -12048,6 +12391,25 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(!notes.querySelector('.memory-detail'));
         assert.ok(button('Open', notes));
         assert.ok(!JSON.stringify(localStorage).includes('Source'));
+        const archived = { area: 'preferences', path: 'preferences/legacy', text: 'Old preference',
+          archived: '2026-10-29T00:00:00Z', reason: 'superseded', recovery: 'copy', by: null, sources: [] };
+        memory = { ...memory, archive: [archived] };
+        await act(async () => pageDataCache.update('/api/memory', () => memory));
+        await click(button('Open', notes));
+        await click(document.querySelector('.memory-archive-link'));
+        await click(document.querySelector('.memory-row'));
+        const before = writes.length;
+        await click(button('Review copy'));
+        const draft = () => document.querySelector('.memory-dialog textarea');
+        assert.equal(draft().value, archived.text);
+        assert.ok(document.querySelector('.memory-dialog').textContent.includes(memory.notes[0].text));
+        await click(button('Cancel', document.querySelector('.memory-dialog')));
+        await click(button('Review copy'));
+        await input(draft(), 'Reviewed preference');
+        assert.equal(writes.length, before);
+        await click(button('Add note'));
+        assert.deepEqual(writes.slice(before), [{ path: '/api/memory/notes',
+          body: { area: archived.area, text: 'Reviewed preference' } }]);
       } finally {
         await act(async () => root.unmount());
         pageDataCache.clear();

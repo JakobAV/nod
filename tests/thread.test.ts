@@ -754,6 +754,31 @@ test(
             address: '127.0.0.1',
             port: 59024,
           });
+        if (context.prompt === 'database connection fixture')
+          throw new AggregateError([
+            Object.assign(new Error('connect ECONNREFUSED 172.18.0.3'), {
+              code: 'ECONNREFUSED',
+              syscall: 'connect',
+              address: '172.18.0.3',
+              port: Number(new URL(process.env.TEST_DATABASE_URL!).port || 5432),
+            }),
+          ]);
+        if (context.prompt === 'database busy fixture') {
+          const held = await Promise.all(
+            Array.from({ length: db.pool.options.max! }, () => db.pool.connect()),
+          );
+          const waitMs = db.pool.options.connectionTimeoutMillis;
+          db.pool.options.connectionTimeoutMillis = 50;
+          try {
+            await db.pool.query('SELECT 1');
+          } finally {
+            const load = db.databaseLoad();
+            assert.equal(load.total - load.idle, load.max);
+            assert.ok(load.longestUseMs >= 45);
+            db.pool.options.connectionTimeoutMillis = waitMs;
+            for (const client of held) client.release();
+          }
+        }
         if (context.prompt.startsWith('session-fixture')) {
           await sessionGates.get(context.prompt);
           return { status: 'succeeded' };
@@ -3292,6 +3317,69 @@ test(
         },
       );
 
+      await t.test(
+        'personal device tools follow owner and schedule authority across turns',
+        async (t) => {
+          const { ownerEdit } = await import('../src/server/owner-instructions.ts');
+          const { localFiles, computerUse, chromeBrowser } = dependencies;
+          Object.assign(dependencies, { localFiles: true, computerUse: true, chromeBrowser: true });
+          const schedule = randomUUID();
+          const prompt = 'Synthetic desktop check';
+          t.after(async () => {
+            Object.assign(dependencies, { localFiles, computerUse, chromeBrowser });
+            await db.pool.query('DELETE FROM schedule_runs WHERE schedule_id=$1', [schedule]);
+            await db.pool.query('DELETE FROM schedules WHERE id=$1', [schedule]);
+          });
+          await db.pool.query(
+            "INSERT INTO schedules(id,owner_id,title,prompt,cron,time_zone) VALUES($1,$2,'Synthetic',$3,'*/3 * * * *','UTC')",
+            [schedule, ownerId, prompt],
+          );
+          const devices = async (id: string) => {
+            await waitFor(settled(id));
+            const context = ran(id)!;
+            return [
+              !!context.localFiles,
+              !!(context.computerUse || context.computerUseOff),
+              !!(context.chromeBrowser || context.chromeBrowserOff),
+            ];
+          };
+          const child = (parentTurnId: string, planned = false) =>
+            thread.enqueueTurn(prompt, {
+              source: 'resume',
+              ...(planned ? { sourceId: `task-check:${randomUUID()}:1` } : {}),
+              parentTurnId,
+              sessionId: parentTurnId,
+              background: true,
+            });
+          const owner = await thread.submitUserMessage(prompt);
+          assert.deepEqual(await devices(owner.turnId), [true, true, true]);
+          assert.deepEqual(await devices(await child(owner.turnId)), [true, true, true]);
+          const planned = await child(owner.turnId, true);
+          assert.deepEqual(await devices(planned), [true, true, true]);
+          assert.equal(ran(planned)?.automatic, true);
+          const event = await thread.enqueueTurn(prompt, { source: 'event' });
+          assert.deepEqual(await devices(event), [false, false, false]);
+          assert.deepEqual(await devices(await child(event)), [false, false, false]);
+          const unowned = await child(event, true);
+          assert.deepEqual(await devices(unowned), [false, false, false]);
+          for (const authority of [null, ownerEdit({ prompt })]) {
+            const id = await transaction(async (client) => {
+              const turn = await thread.enqueueTurn(prompt, { source: 'schedule', client });
+              await client.query(
+                "INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority) VALUES($1,$2,$3,0,$4,'Synthetic',$5,now(),'UTC',$6)",
+                [randomUUID(), ownerId, schedule, randomUUID(), turn, authority],
+              );
+              return turn;
+            }, db.pool);
+            const expected = [!!authority, !!authority, false];
+            assert.deepEqual(await devices(id), expected);
+            assert.deepEqual(await devices(await child(id)), expected);
+            const scheduledCheck = await child(id, true);
+            assert.deepEqual(await devices(scheduledCheck), expected);
+          }
+        },
+      );
+
       await t.test('a scheduled turn continues when cache policy lookup fails', async (t) => {
         const previous = dependencies.scheduleCache;
         dependencies.scheduleCache = async () => {
@@ -4068,6 +4156,10 @@ test(
         assert.equal(local.presentation.type, 'bug-report');
         assert.match(local.presentation.summary, /\(EADDRINUSE\)/);
         assert.doesNotMatch(local.presentation.summary, /127\.0\.0\.1|59024/);
+        const refused = await fail('database connection fixture');
+        assert.match(refused.error, /lost the connection .*connect ECONNREFUSED 172\.18\.0\.3/);
+        const busy = await fail('database busy fixture');
+        assert.match(busy.error, /database did not answer in time \(timeout exceeded when/);
       });
 
       await t.test('a queued chat turn sees no message sent after it', async (t) => {
@@ -8240,6 +8332,47 @@ test(
             dependencies.runTurn = run;
             await waitFor(settledThread);
             await db.pool.query('DELETE FROM bots WHERE id=ANY($1::uuid[])', [[botA, archivedBot]]);
+          }
+        },
+      );
+      await t.test(
+        'new bots get a user ID that earlier versions accept, and an ID the host does not map is replaced once',
+        async () => {
+          const { createBots, replaceBotUser } = await import('../src/server/bots.ts');
+          const bots = createBots({ pool: db.pool, ownerId });
+          const old = randomUUID();
+          const created: string[] = [];
+          const uidOf = async (id: string) =>
+            (await db.pool.query<{ uid: number }>('SELECT uid FROM bots WHERE id=$1', [id]))
+              .rows[0]!.uid;
+          const create = async (name: string) => {
+            const id = await db.cancellationTransaction((client) =>
+              bots.create(client, {
+                name,
+                job: 'Synthetic job',
+                model: { connectionId: 'openai', modelId: 'synthetic', effort: 'low' },
+              }),
+            );
+            created.push(id);
+            return uidOf(id);
+          };
+          try {
+            await db.pool.query(
+              `INSERT INTO bots(id,owner_id,name,job,model,uid) VALUES($1,$2,'WideHost','Job','{}',100151)`,
+              [old, ownerId],
+            );
+            const first = await create('NewBot');
+            assert.ok(first > 100_151);
+            const replaced = await Promise.all(
+              [1, 2].map(() => replaceBotUser(db.pool, ownerId, { id: old, uid: 100_151 })),
+            );
+            assert.equal(replaced[0], replaced[1]);
+            assert.ok(replaced[0]! >= 60_000 && replaced[0]! <= 65_533);
+            assert.equal(await uidOf(old), replaced[0]);
+            assert.ok((await create('NextBot')) > first);
+          } finally {
+            await db.pool.query('DELETE FROM messages WHERE bot_id=ANY($1::uuid[])', [created]);
+            await db.pool.query('DELETE FROM bots WHERE id=ANY($1::uuid[])', [[old, ...created]]);
           }
         },
       );
@@ -17219,6 +17352,160 @@ const scriptedCurator = (configured = true) => {
 };
 
 test(
+  'a delayed correction cannot replace a reused path on retry or break restore when the quote changes',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
+  async (t) => {
+    const { pool, ownerId, post, store, memory, close } = await memoryFixture();
+    t.after(close);
+    const note = { area: 'preferences', slug: 'updates' };
+    const path = 'preferences/updates';
+    await memory.restate([{ ...note, text: 'Prefers email updates.' }]);
+    const first = 'Use SMS instead of email.';
+    await post(first, { at: '2026-01-01T10:00:00Z' });
+    const source = await post('Use SMS for updates.', { at: '2026-01-01T10:01:00Z' });
+    const save = (service: typeof memory, quote: string) => {
+      const { state, curator } = scriptedCurator();
+      state.answer = () => ({
+        ops: [
+          {
+            op: 'add',
+            area: 'preferences',
+            slug: 'sms',
+            text: 'Prefers SMS updates.',
+            replaces: [path],
+            m: [1, 2],
+            quote,
+            sensitive: false,
+          },
+        ],
+      });
+      return createMemoryLearning({ pool, ownerId, memory: service, curator }).remember(
+        {},
+        source.id,
+      );
+    };
+    const weekly = 'Prefers weekly summaries.';
+    let raced = false;
+    const racing = createMemoryService({
+      pool,
+      ownerId,
+      store: {
+        ...store,
+        async write(key, bytes, options) {
+          if (!raced) {
+            raced = true;
+            await save(memory, first);
+            await memory.restate([{ ...note, text: weekly }]);
+          }
+          return store.write(key, bytes, options);
+        },
+      },
+    });
+    await assert.rejects(save(racing, 'Use SMS'), /note changed/);
+    const before = await memory.load();
+    assert.deepEqual(
+      before.entries.map((item) => item.text),
+      ['Prefers SMS updates.', weekly],
+    );
+    assert.deepEqual(
+      before.archive.map((item) => item.text),
+      ['Prefers email updates.'],
+    );
+    assert.deepEqual((await save(memory, 'Use SMS')).archived, []);
+    assert.deepEqual((await memory.load()).archive, before.archive);
+    await memory.restore({ path, archived: before.archive[0].archived });
+    const restored = await memory.load();
+    assert.deepEqual(
+      restored.entries.map((item) => item.text),
+      [weekly, 'Prefers email updates.'],
+    );
+    assert.deepEqual(restored.entries[0], before.entries[1]);
+    assert.deepEqual(
+      restored.archive.map((item) => item.text),
+      ['Prefers SMS updates.'],
+    );
+  },
+);
+
+test(
+  'hourly learning skips stale replacements and retractions but still applies unrelated corrections',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
+  async (t) => {
+    const { pool, ownerId, post, memory, close } = await memoryFixture([approvalsTable]);
+    t.after(close);
+    const { state, curator } = scriptedCurator();
+    const learning = createMemoryLearning({ pool, ownerId, memory, curator });
+    const at = '2026-01-01T10:00:00Z';
+    const old = await post('Email updates, weekly reports and morning calls.', { at });
+    await memory.edit((tree) => {
+      tree.reflected = nilMark;
+      for (const slug of ['email', 'reports', 'calls']) {
+        tree.entries.push({
+          area: 'preferences',
+          slug,
+          text: slug,
+          origin: 'inferred',
+          updated: at,
+          sources: [old.id],
+        });
+      }
+    });
+    const message = await post('Use SMS. No reports. Call in the evening.', {
+      at: '2026-01-01T11:00:00Z',
+    });
+    state.answer = async () => {
+      await memory.edit((tree) => {
+        tree.entries.find((item) => item.slug === 'email')!.text = 'Prefers metric units.';
+        tree.entries.find((item) => item.slug === 'reports')!.sources = [message.id];
+      });
+      return {
+        ops: [
+          {
+            op: 'add',
+            area: 'preferences',
+            slug: 'sms',
+            text: 'Prefers SMS.',
+            replaces: ['preferences/email'],
+            m: [2],
+            quote: 'Use SMS',
+            sensitive: false,
+          },
+          {
+            op: 'archive',
+            path: 'preferences/reports',
+            reason: 'obsolete',
+            m: [2],
+            quote: 'No reports',
+          },
+          {
+            op: 'add',
+            area: 'preferences',
+            slug: 'evening',
+            text: 'Prefers evening calls.',
+            replaces: ['preferences/calls'],
+            m: [2],
+            quote: 'Call in the evening',
+            sensitive: false,
+          },
+        ],
+      };
+    };
+    await learning.reflect();
+    const after = await memory.load();
+    assert.deepEqual(
+      after.archive.map((item) => item.slug),
+      ['calls'],
+    );
+    assert.deepEqual(
+      after.entries.map((item) => item.text),
+      ['Prefers metric units.', 'Prefers evening calls.', 'reports'],
+    );
+    assert.deepEqual(after.entries.find((item) => item.slug === 'reports')?.sources, [message.id]);
+    assert.equal(await learning.reflect(), 0);
+  },
+);
+
+test(
   'memory opt-out stops background work and rejects reflection started before disable and re-enable',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
   async () => {
@@ -18556,14 +18843,16 @@ test(
       );
       assert.equal(fallback.coverage.contentIncluded, false);
       assert.equal(fallback.coverage.redaction, 'unavailable');
-      assert.equal(fallback.coverage.sections.clientErrors.status, 'unavailable');
       assert.equal(fallback.coverage.sections.logs.status, 'unavailable');
-      assert.equal(fallback.coverage.sections.failures.status, 'unavailable');
-      assert.equal(fallback.coverage.sections.startupLog.status, 'unavailable');
-      assert.deepEqual(fallback.failures, []);
-      assert.deepEqual(fallback.startupLog, []);
+      assert.ok(fallback.failures.every((row: any) => row.data.textOmitted));
+      assert.ok(fallback.startupLog.every((row: any) => !('line' in row)));
       assert.equal(readLogs, false);
-      assert.deepEqual(fallback.clientErrors, []);
+      assert.deepEqual(
+        fallback.clientErrors.map(({ data }: any) =>
+          Object.keys(data).filter((key) => key !== 'class'),
+        ),
+        [['type', 'detailsOmitted']],
+      );
       assert.deepEqual(fallback.logs, []);
       assert.ok(fallback.messages.every((row: any) => !('text' in row)));
       assert.ok(fallback.turns.every((row: any) => !('error' in row)));
@@ -18801,6 +19090,121 @@ test(
     assert.ok(badChat.statusCode >= 400);
   },
 );
+
+test('a report from a self-hosted server names the source revision it runs', async () => {
+  const { feedbackContext } = await import('../src/server/feedback-context.ts');
+  const revision = 'a1'.repeat(20);
+  const context = (version: string) =>
+    feedbackContext({ environment: { NODE_ENV: 'production', NOD_APP_VERSION: version } });
+  assert.deepEqual(
+    [(await context(revision)).appVersion, (await context(revision)).appRelease],
+    [null, revision],
+  );
+  assert.equal((await context('0.11.4')).appVersion, '0.11.4');
+});
+
+test('a diagnostic report without redaction still names codes, reasons and counts, and no text', async (t) => {
+  const { buildFeedbackReport, failureFacts } = await import('../src/server/bug-report.ts');
+  const { createFeedbackLog } = await import('../src/server/feedback-log.ts');
+  const { startupEventFacts, startupLine } =
+    await import('../src/shared/startup-feedback-facts.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'feedback-unredacted-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const privateText = 'Synthetic Owner owner@example.test /Users/synthetic-owner/private-plan';
+  let redaction = true;
+  const failures = await createFeedbackLog({
+    dataRoot: root,
+    ownerId: 'synthetic-owner-id',
+    name: 'failures',
+    sanitize: (value) => {
+      if (redaction) return value;
+      throw new Error('Diagnostic redaction unavailable.');
+    },
+    facts: failureFacts,
+  });
+  t.after(() => failures.close());
+  const failure = Object.assign(new TypeError(privateText), { code: 'ECONNREFUSED', status: 503 });
+  for (const [ready, event] of [
+    [true, 'workspace_command_failed'],
+    [false, 'workspace_command_failed'],
+    [false, privateText],
+  ] as const) {
+    redaction = ready;
+    failures.record('failure', {
+      event,
+      error: failure,
+      context: { reason: privateText, exitCode: 137, count: 2 },
+    });
+    await failures.snapshot();
+  }
+  await mkdir(join(root, 'logs'));
+  const stamp = new Date(Date.now() - 5000).toISOString();
+  const line = startupLine(
+    `Local runtime failed. ${privateText}`,
+    startupEventFacts(undefined, {
+      event: 'runtime_failed',
+      durationMs: 1234567,
+      error: { code: 'NOD_WSL_REQUIRED', exitCode: 4294967295, reason: 'no-space' },
+    }),
+  );
+  await writeFile(
+    join(root, 'logs', 'startup.log'),
+    `${`${stamp} ${line}\n`.repeat(6)}${privateText}\n${stamp} Preparing local runtime.\n`,
+  );
+  const options = {
+    pool: {
+      options: {},
+      query: async () => {
+        throw new Error('Synthetic pool timeout');
+      },
+    } as unknown as pg.Pool,
+    ownerId: 'synthetic-owner-id',
+    failures: () => failures.snapshot(),
+    dataRoot: root,
+    errors: [
+      {
+        type: 'render' as const,
+        ageMs: 5,
+        message: privateText,
+        stack: `RangeError: ${privateText}`,
+      },
+    ],
+  };
+  const encoded = await buildFeedbackReport({
+    ...options,
+    profile: async () => {
+      throw new Error('Synthetic profile timeout');
+    },
+  });
+  for (const value of ['Synthetic Owner', 'example.test', 'synthetic-owner', 'private-plan'])
+    assert.ok(!encoded.includes(value), value);
+  const report = JSON.parse(encoded);
+  assert.equal(report.coverage.redaction, 'unavailable');
+  const [unnamed, known] = [...report.failures].sort((a: any, b: any) => a.count - b.count);
+  assert.equal(unnamed.data.event, 'unknown');
+  assert.deepEqual(
+    [known.data.event, known.count, known.data.error.errno, known.data.error.httpStatus],
+    ['workspace_command_failed', 4, 'ECONNREFUSED', 503],
+  );
+  assert.equal(known.data.context.exitCode, 137);
+  assert.equal(report.clientErrors[0].data.class, 'RangeError');
+  assert.equal(report.startupLog.length, 1);
+  const [startup] = report.startupLog;
+  assert.equal(startup.count, 6);
+  assert.equal(startup.line, undefined);
+  assert.deepEqual(
+    [startup.facts.durationMs, startup.facts.error.exitCode, startup.facts.error.reason],
+    [1234567, 4294967295, 'no-space'],
+  );
+  const redacted = JSON.parse(
+    await buildFeedbackReport({
+      ...options,
+      profile: async () => ({ names: ['Synthetic Owner'] }),
+    }),
+  );
+  assert.match(redacted.startupLog[0].line, /^Local runtime failed\. \[owner\]/);
+  assert.deepEqual(redacted.startupLog[0].facts, startup.facts);
+});
 
 test('feedback original spans remove private data before journal persistence and reload', async (t) => {
   const { createFeedbackLog } = await import('../src/server/feedback-log.ts');

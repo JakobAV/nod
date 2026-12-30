@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { readState, setAside, writeState } from '../runtime/files.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const maximumIds = 2048;
@@ -60,47 +60,34 @@ export function createChatReadCursorStore(path, { owner }) {
         throw new Error('The saved chat read positions belong to another profile.');
       return state;
     }
-    try {
-      if ((await stat(path)).size > 4 * 1024 * 1024) throw new Error();
-      const value = JSON.parse(await readFile(path, 'utf8'));
-      if (
-        !exactFields(value, ['version', 'ownerId', 'threads']) ||
-        value.version !== 1 ||
-        value.ownerId !== ownerId ||
-        !Array.isArray(value.threads) ||
-        value.threads.length > maximumThreads
-      )
-        throw new Error();
-      const seen = new Set();
-      const threads = value.threads.map((entry) => {
-        if (
-          !exactFields(entry, ['threadId', 'cursor']) ||
-          !validId(entry.threadId) ||
-          seen.has(entry.threadId)
-        )
-          throw new Error();
-        seen.add(entry.threadId);
-        return { threadId: entry.threadId, cursor: cursor(entry.cursor) };
-      });
-      state = { version: 1, ownerId, threads };
-    } catch (error) {
-      if (error.code !== 'ENOENT')
-        throw new Error('Nod could not open its saved chat read positions.');
-      state = { version: 1, ownerId, threads: [] };
-    }
+    const seen = new Set();
+    const saved = await readState(
+      path,
+      (value) =>
+        exactFields(value, ['version', 'ownerId', 'threads']) &&
+        value.version === 1 &&
+        value.ownerId === ownerId &&
+        value.threads.length <= maximumThreads &&
+        value.threads.every(
+          (entry) =>
+            exactFields(entry, ['threadId', 'cursor']) &&
+            validId(entry.threadId) &&
+            !seen.has(entry.threadId) &&
+            seen.add(entry.threadId) &&
+            cursor(entry.cursor),
+        ),
+    ).catch(() => null);
+    if (saved === null) await setAside(path).catch(() => {});
+    state = saved ?? { version: 1, ownerId, threads: [] };
     return state;
   }
   async function write(value) {
-    const temporary = `${path}.${randomUUID()}.pending`;
     try {
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-      await writeFile(temporary, JSON.stringify(value), { mode: 0o600, flag: 'wx' });
-      await rename(temporary, path);
+      await writeState(path, value);
       state = value;
-    } catch {
-      throw new Error('Nod could not save its chat read position.');
-    } finally {
-      await rm(temporary, { force: true }).catch(() => {});
+    } catch (cause) {
+      throw new Error('Nod could not save its chat read position.', { cause });
     }
   }
   return {

@@ -256,11 +256,11 @@ jobs:
           docker buildx build --load --platform linux/amd64 --file deployment/self-host/Dockerfile --tag nod-server:ci .
           docker tag nod-ci-browser nod-browser:ci
           docker tag nod-ci-workspace nod-workspace:ci
-      - name: Check workspace egress and command recovery in the workspace image
+      - name: Check workspace egress, command recovery and bot accounts in the workspace image
         if: needs.checks.outputs.images == 'true'
         env:
           NOD_TEST_WORKSPACE_IMAGE: nod-ci-workspace
-        run: pnpm exec tsx --test --test-name-pattern='workspace egress|fully detached|files Nod stages' tests/sandbox.test.ts
+        run: pnpm exec tsx --test --test-name-pattern='workspace egress|fully detached|files Nod stages|own account entry' tests/sandbox.test.ts
       - name: Verify the single-user server deployment and token rotation
         env:
           NOD_IMAGE_TAG: ci

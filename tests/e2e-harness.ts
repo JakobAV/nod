@@ -395,6 +395,8 @@ async function waitForGate(path: string, signal?: AbortSignal) {
   return true;
 }
 
+const portInUse = 98;
+
 async function serve() {
   const directory = process.env.NOD_E2E_DIRECTORY!;
   const port = Number(process.env.PORT);
@@ -592,7 +594,13 @@ async function serve() {
     { heartbeat: false },
   );
   integration.register(application.app);
-  await application.app.listen({ host: '127.0.0.1', port });
+  try {
+    await application.app.listen({ host: '127.0.0.1', port });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+    console.error(error);
+    process.exit(portInUse);
+  }
   console.log(JSON.stringify({ ready: true, key: await accessKey(process.env.NOD_DATA_ROOT) }));
 }
 
@@ -624,13 +632,13 @@ export async function startNod(
   const pool = new pg.Pool({ connectionString: database.href, max: 3 });
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'nod-e2e-')));
   await mkdir(join(directory, 'gates'), { recursive: true });
-  const port = await freePort();
-  const url = `http://localhost:${port}`;
+  let port = await freePort();
+  let url = `http://localhost:${port}`;
   let child: ChildProcess | undefined;
   let key = '';
   const output: string[] = [];
 
-  async function boot() {
+  async function boot(retryPort = false) {
     child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), self], {
       cwd: directory,
       env: {
@@ -651,10 +659,11 @@ export async function startNod(
     });
     child.stderr!.on('data', (chunk) => output.push(String(chunk)));
     const lines = createInterface({ input: child.stdout! });
-    key = await new Promise<string>((resolve, reject) => {
-      child!.once('exit', (code) =>
-        reject(new Error(`Nod exited with ${code} before it was ready:\n${output.join('')}`)),
-      );
+    const ready = await new Promise<string | null>((resolve, reject) => {
+      child!.once('exit', (code) => {
+        if (retryPort && code === portInUse) resolve(null);
+        else reject(new Error(`Nod exited with ${code} before it was ready:\n${output.join('')}`));
+      });
       lines.on('line', (line) => {
         output.push(line);
         try {
@@ -663,6 +672,11 @@ export async function startNod(
         } catch {}
       });
     });
+    if (ready === null) {
+      port = await freePort();
+      url = `http://localhost:${port}`;
+      await boot();
+    } else key = ready;
   }
 
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -698,7 +712,7 @@ export async function startNod(
   }
 
   try {
-    await boot();
+    await boot(true);
     await call('PATCH', '/api/account', { onboardingCompleted: true });
   } catch (error) {
     await close().catch(() => {});
