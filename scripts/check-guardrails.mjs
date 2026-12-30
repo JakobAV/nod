@@ -15,12 +15,9 @@ const alwaysRead = [lintConfig, packageFile, ...checkFiles];
 const anyLintConfig = /(?:^|\/)(?:\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s)$/;
 const disableComment =
   /(?:\/\/+|\/\*+|^[ \t]*\*?)[ \t]*(?<directive>(?:oxlint|eslint)-disable[a-z-]*|@ts-(?:ignore|expect-error|nocheck))(?<rest>[^\n]*)/gm;
-const effectName = String.raw`(?<![\w$])use(?:Layout|Insertion)?Effect(?![\w$])`;
-const effectMention = new RegExp(effectName, 'g');
-const effectCall = new RegExp(String.raw`${effectName}\s*\(`, 'g');
-const effectRename = new RegExp(String.raw`${effectName}\s+as\s`, 'g');
+const timerCall = /(?<![\w$])set(?:Timeout|Interval)\s*\(/g;
 const namedImport = /import\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{[^}]*\}\s*from\s*['"][^'"]+['"]/g;
-const effectFolders = ['src/web/', 'desktop/ui/'];
+const uiFolders = ['src/web/', 'desktop/ui/'];
 const effectHomes = ['src/web/hooks/', 'src/web/ui/'];
 const lintCategories = [
   'correctness',
@@ -101,18 +98,56 @@ function disabledChecks(text) {
 }
 
 const within = (path, folders) => folders.some((folder) => path.startsWith(folder));
-const effectCode = (path) => within(path, effectFolders) && codeFile.test(path);
+const uiCode = (path) => within(path, uiFolders) && codeFile.test(path);
 const effectHome = (path) => within(path, effectHomes);
 
-function effects(text) {
-  let renamed = 0;
-  const code = text.replaceAll(namedImport, (clause) => {
-    renamed += clause.match(effectRename)?.length ?? 0;
-    return '';
-  });
-  const calls = code.match(effectCall)?.length ?? 0;
-  renamed += (code.match(effectMention)?.length ?? 0) - calls;
-  return { calls, renamed };
+function usesOf(names) {
+  const name = String.raw`(?<![\w$])(?<!typeof\s+(?:[\w$]+\.)*)(?:${names})(?![\w$])`;
+  const mention = new RegExp(name, 'g');
+  const call = new RegExp(String.raw`${name}\s*\(`, 'g');
+  const rename = new RegExp(String.raw`${name}\s+as\s`, 'g');
+  return (text) => {
+    let renamed = 0;
+    const code = text.replaceAll(namedImport, (clause) => {
+      renamed += clause.match(rename)?.length ?? 0;
+      return '';
+    });
+    const calls = code.match(call)?.length ?? 0;
+    renamed += (code.match(mention)?.length ?? 0) - calls;
+    return { calls, renamed };
+  };
+}
+
+const effects = usesOf('use(?:Layout|Insertion)?Effect');
+const timers = usesOf('set(?:Timeout|Interval)');
+const deferrals = usesOf('requestAnimationFrame|requestIdleCallback|queueMicrotask');
+
+function callArguments(text, from) {
+  const parts = [];
+  let depth = 0;
+  let start = from;
+  for (let index = from; index < text.length; index += 1) {
+    const char = text[index];
+    if ('([{'.includes(char)) depth += 1;
+    else if (')]}'.includes(char)) {
+      if (depth === 0)
+        return [...parts, text.slice(start, index)].map((part) => part.trim()).filter(Boolean);
+      depth -= 1;
+    } else if (char === ',' && depth === 0) {
+      parts.push(text.slice(start, index));
+      start = index + 1;
+    }
+  }
+  return [];
+}
+
+function instantTimers(text) {
+  let found = 0;
+  for (const match of text.matchAll(timerCall)) {
+    const [callback, delay = '0'] = callArguments(text, match.index + match[0].length);
+    if (callback && /^[01]$/.test(delay)) found += 1;
+  }
+  return found;
 }
 
 const hashOf = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8);
@@ -135,13 +170,28 @@ export const rules = {
   },
   effect: {
     fix: 'Do not add useEffect, useLayoutEffect or useInsertionEffect to a page or component, and do not call one under another name. Work the value out while rendering, or do the work in the event handler that causes it. Read server data with usePageData. For anything else, use a hook from src/web/hooks.',
-    appliesTo: (path) => effectCode(path) && !effectHome(path),
+    appliesTo: (path) => uiCode(path) && !effectHome(path),
     count: effects,
   },
   'effect-shared': {
     fix: 'Use an existing hook when one covers the case. A new effect in src/web/hooks or src/web/ui is for a shared hook or control, and a person reads it before it merges.',
-    appliesTo: (path) => effectCode(path) && effectHome(path),
+    appliesTo: (path) => uiCode(path) && effectHome(path),
     count: effects,
+  },
+  timer: {
+    fix: 'Do not add setTimeout or setInterval to web code, and do not call one under another name. Listen with subscribeAppEvents from src/web/lib/app-events.ts instead of polling, wait for typing with useDeferredValue, and time a visual change with CSS. A timer that has to exist goes in a hook in src/web/hooks, and a person reads it before it merges.',
+    appliesTo: uiCode,
+    count: timers,
+  },
+  'timer-instant': {
+    fix: 'A timer with no delay, or with 0 or 1 ms, hides an ordering problem, and the next change copies it. Run the work where its cause is known: in the event handler, or after the promise that finishes first.',
+    appliesTo: uiCode,
+    count: instantTimers,
+  },
+  defer: {
+    fix: 'Do not add requestAnimationFrame, requestIdleCallback or queueMicrotask to web code, and do not call one under another name. Each can hide the same workaround as a zero-delay timer. Focus with autoFocus or a ref callback, measure with a ResizeObserver, and animate with CSS.',
+    appliesTo: uiCode,
+    count: deferrals,
   },
   check: {
     fix: 'Leave the checker, its workflow and the lint script in package.json as they are.',
