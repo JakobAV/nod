@@ -39,7 +39,7 @@ const parallelReads =
 const crossChannelPrecheckGuide =
   'Before sharing or committing check relevant sources for current facts and privacy, custody, confidentiality or do-not-share restrictions. memoryForThisRequest.precheck gives leads only. Flag restrictions, withhold protected details and ask if a material check fails. Resolve questions from relevant records first.';
 const listProcessing =
-  'Use codemode for dependent reads and lists. Check fields and follow cursors. A missing field does not mean an empty list. Keep pages in variables. Use store/load for small values. Return only matches, counts and evidence. Codemode has no Intl.';
+  'Batch multi-page or dependent reads in codemode. Inspect fields, follow cursors, retain pages and return only needed fields, counts and source IDs. Missing is not empty. store/load for small values; no Intl.';
 const delegation =
   'Use delegate when the owner asks for helpers or parallel reads cannot cover slow, independent research or browser work. Give each helper a distinct part. Do not repeat it.';
 
@@ -151,9 +151,9 @@ export function systemPrompt(
 
 function channelAvailability(context: RuntimeContext) {
   if (context.runtimeHost === 'desktop')
-    return "Runtime availability: Nod runs locally on the owner's computer inside the desktop app, not in the cloud. Its Linux workspace and browser run in isolated local containers on this computer, separate from the owner's host OS and files (so bash commands run in that local container, not directly on the host). Telegram and WhatsApp can reply only while Nod is running on an awake, online computer and the channel is connected. Closing the window keeps Nod running; quitting the app or sleeping the computer stops live replies. Messages sent while stopped may be delivered after Nod restarts, but do not promise that they will be processed; ask the owner to resend if no reply appears after reconnecting.";
+    return 'Runtime availability: Desktop runs locally, not in the cloud. Bash and browser use isolated containers, not the host OS. Connected Telegram and WhatsApp require Nod running and an awake online computer. Closing the window is fine; quitting or sleep stops live replies. Delivery after restart is not guaranteed; resend if unanswered.';
   if (context.runtimeHost === 'server')
-    return "Runtime availability: Nod runs in a local or self-hosted server process separate from a web or desktop client—do not assume cloud hosting or continuous uptime. Its Linux workspace and browser run in isolated containers on the host running Nod's server, separate from the owner's device. Closing a client does not stop the server. Telegram and WhatsApp can reply while the server is running, online, and the channel is connected.";
+    return 'Runtime availability: Local or self-hosted server, independent of open clients. Do not assume cloud hosting or uptime. Connected Telegram and WhatsApp need the server running and online.';
   return '';
 }
 
@@ -295,8 +295,8 @@ export function compactOwnerContext(
 ${channelAvailability(context)}
 ${deviceAccess(context, true, helper)}
 ${connectedAppsContext(context, true)}
-${context.memory?.startsWith('savingEnabled: false') ? 'savingEnabled: false\n' : ''}Saved memory and learned skills are available through the memory and skills tools.
-${mcpContext(catalog, true)}`;
+${context.memory?.startsWith('savingEnabled: false') ? 'savingEnabled: false\n' : ''}${context.proactivity ? 'Use memory for saved context.' : 'Use memory for saved context and skills for learned procedures.'}
+${context.proactivity ? '' : mcpContext(catalog, true)}`;
 }
 
 export function compactHistory(history: RuntimeContext['history']) {
@@ -386,6 +386,27 @@ function unanswered(context: RuntimeContext) {
       ? ''
       : ` (their last message was ${hours < 1 ? 'less than an hour' : hours === 1 ? '1 hour' : `${hours} hours`} ago)`;
   return `The user has not answered your last ${sent} update${sent > 1 ? 's' : ''}${ago}. That never suppresses a requested scheduled delivery.`;
+}
+
+function recalledEvidence(brief: MemoryBrief, history: RuntimeContext['history']) {
+  const evidence = memoryForPrompt(brief, 32_000) as MemoryBrief;
+  const messages = evidence.messages.map((message) => {
+    if (!message.id || message.shortened || message.text.length < 100) return message;
+    const index = history.findIndex(
+      (item) => item.id === message.id && item.role === message.role && item.text === message.text,
+    );
+    if (index === -1) return message;
+    const { text: _, ...metadata } = message;
+    return { ...metadata, textFrom: `recentConversation[${index}].text` };
+  });
+  const { searches, ...rest } = evidence;
+  if (searches.length && searches.every((search) => search.complete && search.nextCursor === null))
+    return {
+      ...rest,
+      messages,
+      completeSearchCounts: searches.map(({ query, totalMatches }) => [query, totalMatches]),
+    };
+  return { ...evidence, messages };
 }
 
 export function memoryForPrompt(brief: MemoryBrief, budget: number) {
@@ -567,19 +588,19 @@ function requestParts(
   imageAnalysis?: string,
   compact = false,
 ) {
-  const recentConversation = (
+  const history =
     resumed && !context.proactivity
       ? context.history.filter((item) => item.unseen)
-      : context.history
-  ).map(({ role, text, createdAt, reaction, attachments }) => ({
+      : context.history;
+  const task = context.taskContext;
+  const mode = task ? 'task' : context.background ? 'background' : 'conversation';
+  const recentConversation = history.map(({ role, text, createdAt, reaction, attachments }) => ({
     role,
     text,
     ...(createdAt ? { createdAt: new Date(createdAt).toISOString() } : {}),
     ...(reaction ? { reaction } : {}),
     ...(attachments?.length ? { attachments } : {}),
   }));
-  const task = context.taskContext;
-  const mode = task ? 'task' : context.background ? 'background' : 'conversation';
   const silence = mode === 'background' && !context.proactivity ? unanswered(context) : '';
   const data = {
     mode,
@@ -640,7 +661,7 @@ function requestParts(
       ? {
           memoryForThisRequest: untrustedBlock(
             memoryEvidenceSource,
-            JSON.stringify(memoryForPrompt(context.memoryBrief, 32_000)),
+            JSON.stringify(recalledEvidence(context.memoryBrief, history)),
           ),
         }
       : {}),

@@ -56,8 +56,7 @@ import {
 import type { ProviderUsageEvent } from '../../ports/provider-usage.ts';
 import { piUsageMetrics } from './usage.ts';
 import { audioUsage, nativeAudioRequest, readsNativeAudio } from './audio.ts';
-import { completeAssistantMessage } from './checkpoint.ts';
-import { appResult, modelContext } from './context.ts';
+import { createModelMessages, modelContext } from './context.ts';
 import { chatFormat, nativeFormats, resendRerouted } from './bifrost.ts';
 import { anthropicCache, cachePrefixes, openAiCache } from './prompt-cache.ts';
 import { withoutRequiredSchemaLoops } from '../../shared/json-schema.ts';
@@ -1372,6 +1371,7 @@ export async function createPiModelRuntime(
     readAudio,
     reportCacheUsage,
     sharedSystemPrompt,
+    sharedDelivery,
     helperContext,
     automatic = false,
   }: {
@@ -1379,6 +1379,7 @@ export async function createPiModelRuntime(
     readAudio?: AgentSessionOptions['readAudio'];
     reportCacheUsage?: (usage: ProviderUsageEvent) => void;
     sharedSystemPrompt?: string;
+    sharedDelivery?: boolean;
     helperContext?: () => string | undefined;
     automatic?: boolean;
   } = {},
@@ -1531,17 +1532,9 @@ export async function createPiModelRuntime(
     throw new Error('The text companion is unavailable. Refresh the model list.');
   const stream = runtime.streamSimple.bind(runtime);
   const requestFacts = new WeakMap<AssistantMessage, ModelRequestFacts>();
+  const modelMessages = createModelMessages();
   runtime.streamSimple = (model, context, options) => {
-    context = {
-      ...context,
-      messages: context.messages.map((message) =>
-        message.role === 'assistant'
-          ? completeAssistantMessage(message)
-          : message.role === 'toolResult'
-            ? appResult(message)
-            : message,
-      ),
-    };
+    context = { ...context, messages: modelMessages(context.messages) };
     const audio = readsNativeAudio(model) ? nativeAudioRequest(context, readAudio) : undefined;
     const companion = audio && !audio.active ? textModel : undefined;
     const { model: target } = modelContext(companion ?? model, limits);
@@ -1550,7 +1543,7 @@ export async function createPiModelRuntime(
     const sharePrefix = options?.cacheRetention !== 'none';
     const caching = sharePrefix && !subscription;
     const { context: sent, prefixes } = sharePrefix
-      ? cachePrefixes(original, target, sharedSystemPrompt)
+      ? cachePrefixes(original, target, sharedSystemPrompt, sharedDelivery)
       : { context: original, prefixes: [] };
     const usage = audio?.active ? audioUsage() : undefined;
     const cacheWarm = options?.maxTokens === 1 && options.maxRetries === 0;

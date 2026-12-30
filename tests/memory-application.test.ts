@@ -28,6 +28,7 @@ import {
 import type { MemoryCurator } from '../src/ports/memory-curator.ts';
 import { createMemoryService, importMemoryFile } from '../src/server/memory.ts';
 import { createHistorySearch } from '../src/server/history.ts';
+import { historyPage } from '../src/runtime/report.ts';
 import {
   buildCrossChannelPrecheck,
   compileRecallPlan,
@@ -4106,6 +4107,34 @@ test(
       assert.ok(found.messages.some(({ text }) => text === corrected));
       assert.ok(found.messages.length <= 30);
     }
+    await t.test(
+      'history pages preserve Unicode and cannot expose hidden or other owners’ messages',
+      async () => {
+        const id = randomUUID();
+        const text = 'x'.repeat(7999) + '🌱\n' + 'entry'.repeat(2000);
+        await pool.query(
+          "INSERT INTO messages(id,owner_id,thread_id,role,text,created_at) VALUES($1,'owner-a',$2,'user',$3,now())",
+          [id, active, text],
+        );
+        const manage: RuntimeContext['manage'] = async (action, args) => {
+          assert.equal(action, 'history_search');
+          return search(args);
+        };
+        await assert.rejects(historyPage(manage, { around: other.id, offset: 0 }));
+        await assert.rejects(historyPage(manage, { around: hiddenId, offset: 0 }));
+        await assert.rejects(historyPage(manage, { around: id, offset: 8000 }));
+        let copy = '';
+        for (;;) {
+          const page = await historyPage(manage, { around: id.toUpperCase(), offset: copy.length });
+          assert.equal(page.id, id);
+          assert.equal(Buffer.from(page.text).toString('utf8'), page.text);
+          copy += page.text;
+          if (page.nextOffset === null) break;
+          assert.equal(page.nextOffset, copy.length);
+        }
+        assert.equal(copy, text);
+      },
+    );
     await pool.query('UPDATE threads SET archived_at=now() WHERE id=$1', [active]);
     const afterReset = await memory.view();
     assert.equal(
@@ -5101,6 +5130,68 @@ test('memory v2 approach C builds deterministic action-ledger across compactions
   assert.match(ledger, /GMAIL_SEND_EMAIL.*-> error/);
   assert.doesNotMatch(ledger, /Users\/lukazivkovic/);
   assert.doesNotMatch(ledger, /supersecretvalue123/);
+});
+
+test('recalled evidence references only identical visible history and keeps provenance and restrictions', () => {
+  const text = 'Owner record with a private condition. '.repeat(10);
+  const entry = {
+    id: 'same',
+    role: 'user',
+    text,
+    at: '2026-11-08T09:00:00Z',
+    shortened: false,
+    updateCheck: true,
+  };
+  const precheck = { channels: ['mail'], entities: ['Sam'], checkFor: ['confidential'] };
+  const prompt = ledgerPrompt('Review the records.', {
+    history: [
+      entry,
+      { ...entry, id: 'different', text: 'Superseded' },
+      { ...entry, id: 'wrong-role', role: 'assistant' },
+      { ...entry, id: 'partial' },
+    ],
+    memoryBrief: {
+      mode: 'recall',
+      facts: [],
+      searches: [],
+      precheck,
+      messages: [
+        entry,
+        { ...entry, id: 'different' },
+        { ...entry, id: 'wrong-role' },
+        { ...entry, id: 'partial', shortened: true },
+        { ...entry, id: 'missing' },
+      ],
+    },
+  });
+  const data = JSON.parse(prompt.content.split('Request data (JSON):\n')[1]!);
+  const recall = JSON.parse(data.memoryForThisRequest.split('\n').at(-2));
+  assert.deepEqual(recall.precheck, precheck);
+  const [first, ...rest] = recall.messages;
+  assert.equal(first.textFrom, 'recentConversation[0].text');
+  assert.deepEqual(
+    { ...first, textFrom: undefined, text: data.recentConversation[0].text },
+    { ...entry, textFrom: undefined },
+  );
+  assert.ok(rest.every((item: typeof entry) => item.text === text));
+  const searches = [
+    { query: 'one', totalMatches: 2, complete: true, nextCursor: null },
+    { query: 'two', totalMatches: 0, complete: true, nextCursor: null },
+  ];
+  const packet = () => {
+    const next = ledgerPrompt('Review the records.', {
+      memoryBrief: { mode: 'recall', facts: [], messages: [], precheck, searches },
+    });
+    const request = JSON.parse(next.content.split('Request data (JSON):\n')[1]!);
+    return JSON.parse(request.memoryForThisRequest.split('\n').at(-2));
+  };
+  assert.deepEqual(packet().completeSearchCounts, [
+    ['one', 2],
+    ['two', 0],
+  ]);
+  searches[0].complete = false;
+  assert.deepEqual(packet().searches, searches);
+  assert.deepEqual(packet().precheck, precheck);
 });
 
 test('memory v2 prepareSentMemory does not repeat messages when updateCheck flips across turns', () => {

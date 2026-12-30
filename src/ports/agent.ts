@@ -346,9 +346,13 @@ export interface AgentToolMetadata {
   deferred?: { namespace: string; description: string; guide?: string };
 }
 export interface AgentTool extends AgentToolMetadata {
+  shared?: boolean;
   parallel?: boolean;
   early?: boolean;
-  execute(args: Record<string, unknown>, options?: { nested?: boolean }): Promise<AgentToolResult>;
+  execute(
+    args: Record<string, unknown>,
+    options?: { nested?: boolean; fitsOutput?: (text: string) => boolean },
+  ): Promise<AgentToolResult>;
 }
 export interface SkillLibrary {
   catalog: Array<{ name: string; description: string }>;

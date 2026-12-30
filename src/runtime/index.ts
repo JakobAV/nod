@@ -69,6 +69,7 @@ import {
   systemPrompt,
   type SentMemoryStore,
 } from './prompt.ts';
+import { historyPage } from './report.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { shorten } from '../shared/text.ts';
 import { waitingNotices } from '../shared/waiting-notices.ts';
@@ -1105,7 +1106,15 @@ export function createAgentRuntime(dependencies: {
                 ? context.timeZone
                 : undefined,
             );
-          else if (!nested && !notice) {
+          else if (
+            !nested &&
+            !notice &&
+            !(
+              name === 'memory' &&
+              action === 'history_search' &&
+              (params as { args?: { offset?: unknown } }).args?.offset !== undefined
+            )
+          ) {
             const times = localResultTimes(
               result.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
               context.timeZone,
@@ -1333,6 +1342,7 @@ export function createAgentRuntime(dependencies: {
               ...(eager ? { eager: true } : {}),
               ...(tool.companions ? { companions: tool.companions } : {}),
               ...(deferred ? { deferred } : {}),
+              ...(name === 'send_message' ? { shared: true } : {}),
               parallel: Boolean(deferred) || parallelTools.has(name),
               ...(name === 'send_message' || name === 'react_to_message' ? { early: true } : {}),
               execute: async (params, options) => {
@@ -1406,6 +1416,15 @@ export function createAgentRuntime(dependencies: {
                           false,
                           `Invalid ${name} arguments${error ? ` at ${error.path || '/'}: ${error.message}` : ''}.`,
                         );
+                      }
+                      if (!deferred && name === 'memory' && params.action === 'history_search') {
+                        const args = params.args as Record<string, unknown>;
+                        if (args.offset !== undefined)
+                          return historyPage(
+                            (action, args) => execute({ action, args }),
+                            args,
+                            options?.fitsOutput,
+                          );
                       }
                       return execute(params);
                     },
