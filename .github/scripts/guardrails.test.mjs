@@ -164,6 +164,10 @@ test('a new timer or deferral in web code is a rise, and an instant timer is nam
   assert.deepEqual(instant('setTimeout(run);\n'), [page]);
   assert.deepEqual(instant('setTimeout(run, 1);\n'), [page]);
   assert.deepEqual(instant('setTimeout(run, 10);\n'), []);
+  assert.deepEqual(instant("setTimeout(() => log('Saved :)'), 300);\n"), []);
+  assert.deepEqual(instant("setTimeout(() => log('Wait (' + name), 0);\n"), [page]);
+  assert.deepEqual(instant('setTimeout(() => log(`${names.join(")")} (`), 0);\n'), [page]);
+  assert.deepEqual(instant("setTimeout(() => value.replace(/[(']/g, ''), 250);\n"), []);
   assert.deepEqual(risen('', 'setTimeout(run, 0);\n'), []);
 });
 
