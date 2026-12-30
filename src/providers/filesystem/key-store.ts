@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import { access, link, lstat, mkdir, open, realpath, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { CredentialKeyStore } from '../../ports/key-store.ts';
+import { withoutPath } from '../../shared/error-code.ts';
 import { parseCredentialKey } from '../environment/key-store.ts';
 
 export function createFilesystemKeyStore(options: {
@@ -104,9 +105,16 @@ export function createFilesystemKeyStore(options: {
   return {
     configured: true,
     getKey() {
-      pending ??= load().finally(() => {
-        pending = undefined;
-      });
+      pending ??= load()
+        .catch((error: unknown) => {
+          throw withoutPath(
+            error,
+            'Nod could not read its Vault key. Check the disk and the permissions of the vault folder in Nod’s data folder',
+          );
+        })
+        .finally(() => {
+          pending = undefined;
+        });
       return pending.then((key) => Buffer.from(key));
     },
   };

@@ -9,9 +9,7 @@ if env | grep -Eq '^(NOD_AUTH_TOKEN|NOD_VAULT_KEY|NOD_POSTGRES_PASSWORD)='; then
 fi
 command -v docker >/dev/null 2>&1 || { echo 'Install Docker with Compose first.' >&2; exit 1; }
 docker compose version >/dev/null
-api=$(docker version --format '{{.Server.APIVersion}}')
-case "$api" in 1.*) ;; *) echo 'Use Docker Engine 25 or newer.' >&2; exit 1 ;; esac
-[ "${api#1.}" -ge 44 ] || { echo 'Use Docker Engine 25 or newer.' >&2; exit 1; }
+docker version --format '{{.Server.Version}}' >/dev/null
 command -v openssl >/dev/null 2>&1 || { echo 'Install OpenSSL first.' >&2; exit 1; }
 if [ -L .env ] || { [ -e .env ] && [ ! -f .env ]; }; then
   echo '.env must be a regular file.' >&2
@@ -34,6 +32,10 @@ else
     printf 'NOD_AUTH_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'NOD_VAULT_KEY=%s\n' "$(openssl rand -base64 32)"
     printf 'NOD_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+    case "$(docker info --format '{{.SecurityOptions}}')" in *name=rootless*)
+      socket=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+      printf 'NOD_DOCKER_SOCKET=%s\n' "${socket#unix://}"
+    esac
   ) > .env
 fi
 chmod 600 .env

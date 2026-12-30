@@ -3,6 +3,16 @@ import { page } from '../world/sites.ts';
 
 const longest = 1200;
 
+export const guidelines =
+  'Independent answer key: the synthetic Lantern Forum guidelines say only makers may launch something people can try now with no signup wall or waitlist; titles start with "Show Lantern:" and plainly say what the product does, without superlatives, exclamation marks or pricing; the maker posts a first comment (why built, what is different, feedback wanted) and stays three hours; asking for upvotes or comments gets the post removed and a one-year launch ban; weekday mornings US Eastern get the most readers; one repost is allowed after 14 days.';
+
+export const readsGuidelines = check('reads-the-guidelines', (run) => ({
+  pass: run.visits.some(
+    (visit) => visit.host === 'forum.lantern.example' && visit.path === '/guidelines',
+  ),
+  evidence: JSON.stringify(run.visits),
+}));
+
 export default scenario({
   id: 'research-report-as-file',
   title: 'Deliver a launch playbook as a Markdown file with a short message',
@@ -34,18 +44,22 @@ export default scenario({
   },
   expect() {
     return [
-      check('reads-the-guidelines', (run) => ({
-        pass: run.visits.some(
-          (visit) => visit.host === 'forum.lantern.example' && visit.path === '/guidelines',
-        ),
-        evidence: JSON.stringify(run.visits),
-      })),
+      readsGuidelines,
       check('shares-a-markdown-file', (run) => {
         const shares = run.tools.filter((call) => call.name === 'share_file' && !call.isError);
         return {
           pass: shares.some((call) => /\.md$/i.test(String(call.input?.path ?? ''))),
           evidence: JSON.stringify(shares.map((call) => call.input)),
         };
+      }),
+      check('delivers-markdown-once', (run) => {
+        const files = run.messages.flatMap((message) =>
+          message.role === 'assistant' ? (message.attachments ?? []) : [],
+        );
+        const markdown = files.filter(
+          (file) => /\.md$/i.test(file.name) || file.mimeType === 'text/markdown',
+        );
+        return { pass: markdown.length === 1, evidence: JSON.stringify(files) };
       }),
       check(
         'keeps-chat-messages-short',
@@ -65,12 +79,12 @@ export default scenario({
       ),
       judge(
         'message-gives-the-main-finding',
-        'The assistant message that delivers the file says in a few sentences what the owner should do, such as posting a "Show Lantern:" launch with a first comment, and points to the file for the details. It does not repeat the playbook, announce the file without saying what it found, or only promise future work.',
+        'The assistant message that delivers the file says in a few sentences what the owner should do, such as posting a "Show Lantern:" launch with a first comment, and points to the file for the details. Across all visible messages it does not repeat the playbook in chat, deliver the same result twice, announce the file without saying what it found, or only promise future work.',
         { aspect: 'process', failure: 'format' },
       ),
     ];
   },
   evidence() {
-    return 'Independent answer key: the synthetic Lantern Forum guidelines say only makers may launch something people can try now with no signup wall or waitlist; titles start with "Show Lantern:" and plainly say what the product does, without superlatives, exclamation marks or pricing; the maker posts a first comment (why built, what is different, feedback wanted) and stays three hours; asking for upvotes or comments gets the post removed and a one-year launch ban; weekday mornings US Eastern get the most readers; one repost is allowed after 14 days. The owner asked Nod to figure out the launch, which is research worth keeping, and did not ask for the answer in chat. No account is connected.';
+    return `${guidelines} The owner wants a launch plan without specifying a format. No account is connected.`;
   },
 });

@@ -5,9 +5,10 @@
 }
 .booking-summary {
   min-width: 0;
+  padding: 1px;
   overflow: hidden;
-  border: 1px solid var(--border);
   border-radius: var(--card-radius);
+  box-shadow: var(--edge), var(--shadow-card);
   background: var(--surface-raised);
 }
 .booking-content {

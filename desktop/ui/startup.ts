@@ -9,11 +9,6 @@ type RuntimeStatus = {
   details?: string;
   progress?: number;
   secondsLeft?: number;
-  needsWsl?: boolean;
-  needsStorage?: boolean;
-  needsComputerReset?: boolean;
-  needsRuntimeArchive?: boolean;
-  needsServerConnection?: boolean;
 };
 
 export type Status = RuntimeStatus & {
@@ -22,7 +17,14 @@ export type Status = RuntimeStatus & {
   windowError?: string;
   unlockingKeys?: boolean;
   platform?: string;
-  runtime?: RuntimeStatus;
+  needsServerConnection?: boolean;
+  runtime?: RuntimeStatus & {
+    needsWsl?: boolean;
+    needsStorage?: boolean;
+    needsComputerReset?: boolean;
+    dataInComputer?: boolean;
+    needsRuntimeArchive?: boolean;
+  };
 };
 
 type Preferences = {
@@ -84,7 +86,7 @@ export interface Launcher {
 
 export function progressView({ status, settingsError }: StartupState, working = false) {
   const runtime = status.runtime;
-  const failure: RuntimeStatus | undefined = settingsError
+  const failure: Status | undefined = settingsError
     ? { phase: 'error', error: settingsError }
     : status.windowError
       ? { phase: 'error', error: status.windowError }

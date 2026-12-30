@@ -96,13 +96,6 @@ export function parseModel(value: string, environment: Record<string, string | u
   };
 }
 
-export async function approvalOrder(pool: pg.Pool) {
-  const { rows } = await pool.query(
-    "SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='approvals' AND column_name='created_at'",
-  );
-  return rows.length ? 'created_at' : 'expires_at';
-}
-
 async function freePort() {
   const probe = createServer();
   await new Promise<void>((done) => probe.listen(0, '127.0.0.1', done));
@@ -128,6 +121,7 @@ export interface Stack {
   pool: pg.Pool;
   waiting(alias: string): string;
   bossSchema: string;
+  acknowledgements?: Map<string, number>;
   sessionRoot: string;
   observations: Array<{ turnId: string; event: Observation }>;
   prompts: Array<{ turnId: string; sessionId: string; instruction: string }>;
@@ -168,9 +162,12 @@ export async function startStack(options: {
   backgroundModel?: string;
   integrations: IntegrationProvider;
   desktop?: import('../../src/ports/desktop.ts').DesktopControl;
+  chrome?: import('../../src/ports/chrome.ts').ChromeBridge;
   observations?: import('../../src/ports/proactivity.ts').ObservationProvider[];
   proactiveBaseline?: boolean;
+  compactContext?: boolean;
   siteHosts: string[];
+  handoffCapture?: import('./scenario.ts').World['handoffCapture'];
   siteUpstreamPort: number;
   hermetic: boolean;
   environment: Record<string, string | undefined>;
@@ -486,12 +483,31 @@ export async function startStack(options: {
             provider: model.provider,
             model: model.name,
             apiKey: model.apiKey,
-            resolve: (choice) => models.resolve(false, choice),
+            resolve: async (choice) => {
+              const access = await models.resolve(false, choice);
+              if (!options.compactContext) return access;
+              const { definition } = access;
+              const { spec } = definition;
+              const window = spec.contextWindow;
+              if (typeof window !== 'number' || !Number.isFinite(window) || window <= 0)
+                throw new Error('Cannot cap a model without a valid context window.');
+              return {
+                ...access,
+                definition: {
+                  ...definition,
+                  spec: { ...spec, contextWindow: Math.min(window, 32_768) },
+                },
+              };
+            },
             resolveLight: (choice) => models.resolveClassification(false, choice),
             sessionRoot,
           }),
         ),
-        computer: { ...computer, screenshot: capture.screenshot(computer, options.siteHosts) },
+        computer: {
+          ...computer,
+          ...options.handoffCapture?.wrap(computer),
+          screenshot: capture.screenshot(computer, options.siteHosts),
+        },
         workspace: createDockerWorkspace({ container, workspaceRoot }),
         integrations: options.integrations,
         messagingSetup: {
@@ -586,6 +602,7 @@ export async function startStack(options: {
             }
           : createPublicLinkPreviewProvider(),
         ...(options.desktop ? { desktop: options.desktop } : {}),
+        chrome: options.chrome,
         model: { provider: model.provider, name: model.name, configured: true },
         ...(home
           ? {
@@ -603,6 +620,20 @@ export async function startStack(options: {
       },
       { heartbeat: false },
     );
+    const acknowledgements = new Map<string, number>();
+    const { events } =
+      await load<typeof import('../../src/server/events.ts')>('src/server/events.ts');
+    const recordAcknowledgements = (event: import('../../src/server/events.ts').ServerEvent) => {
+      if (event.type !== 'activity') return;
+      for (const item of event.items) {
+        if (item.acknowledgedMessageId && !acknowledgements.has(item.turnId))
+          acknowledgements.set(item.turnId, Date.now());
+      }
+    };
+    events.on('event', recordAcknowledgements);
+    application.app.addHook('onClose', async () => {
+      events.off('event', recordAcknowledgements);
+    });
     application.app.addHook('onClose', () => models.close());
     await application.app.listen({ host: '127.0.0.1', port });
     const baseUrl = `http://localhost:${port}`;
@@ -629,6 +660,7 @@ export async function startStack(options: {
       container,
       pool,
       bossSchema,
+      acknowledgements,
       sessionRoot,
       observations,
       prompts,

@@ -1,17 +1,41 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { chmod, mkdtemp, readdir, rename, rm, rmdir, stat, symlink } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { AddressInfo } from 'node:net';
 import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import pg from 'pg';
 
-type HostDatabase = { url: string; pendingMove: boolean; close(): Promise<void> };
+type HostDatabase = {
+  url: string;
+  pendingMove: boolean;
+  replaced?: string;
+  owner(): Promise<string | undefined>;
+  sealed(): Promise<boolean>;
+  told(): Promise<void>;
+  moved(): Promise<void>;
+  keepComputer?: boolean;
+  startFresh(): Promise<void>;
+  computerKept(): Promise<void>;
+  close(): Promise<void>;
+};
 const { moveDatabase, openDatabase } = (await import(
   '../desktop/runtime/database.mjs' as string
 )) as {
@@ -29,6 +53,63 @@ const binaries = join(
   'bin',
   process.platform === 'win32' ? 'postgres.exe' : 'postgres',
 );
+
+const pgCtl = join(
+  process.cwd(),
+  'postgres',
+  'bin',
+  process.platform === 'win32' ? 'pg_ctl.exe' : 'pg_ctl',
+);
+
+async function hostDatabase(t: TestContext, name: string) {
+  const root = await mkdtemp(join(tmpdir(), `nod-${name}-`));
+  const opened: HostDatabase[] = [];
+  t.after(async () => {
+    for (const database of opened.reverse()) await database.close().catch(() => {});
+    if (existsSync(join(data, 'postmaster.pid')))
+      spawnSync(pgCtl, ['stop', '-D', data, '-m', 'immediate']);
+    await rm(root, { recursive: true, force: true });
+  });
+  const query = async (database: HostDatabase, text: string) => {
+    const client = new pg.Client({ connectionString: database.url });
+    await client.connect();
+    try {
+      return (await client.query(text)).rows;
+    } finally {
+      await client.end();
+    }
+  };
+  const open = async () => {
+    const database = await openDatabase({ dataRoot: root, resourcesPath: process.cwd() });
+    opened.push(database);
+    return database;
+  };
+  const data = join(root, 'database', 'data');
+  return {
+    root,
+    data,
+    state: join(root, 'database', 'state.json'),
+    query,
+    open,
+    async create() {
+      const database = await open();
+      await query(
+        database,
+        "CREATE TABLE synthetic (value text); INSERT INTO synthetic VALUES ('kept')",
+      );
+      return database;
+    },
+    values: (database: HostDatabase) => query(database, 'SELECT value FROM synthetic'),
+    leftover(port: string) {
+      execFileSync(
+        pgCtl,
+        ['start', '-D', data, '-l', join(root, 'leftover.log'), '-o', `-p ${port}`, '-w'],
+        { env: { ...process.env, LC_ALL: 'C' }, stdio: 'ignore' },
+      );
+      return Number(readFileSync(join(data, 'postmaster.pid'), 'utf8').split('\n')[0]);
+    },
+  };
+}
 
 const pre = `\\restrict synthetic
 CREATE SCHEMA jobs;
@@ -354,30 +435,10 @@ test(
 );
 
 test(
-  'an existing database starts again without its empty folders, but never without data folders',
+  'an existing database starts again without its empty folders',
   { skip: !existsSync(binaries) },
   async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'nod-empty-folders-'));
-    const opened: HostDatabase[] = [];
-    t.after(async () => {
-      for (const database of opened.reverse()) await database.close().catch(() => {});
-      await rm(root, { recursive: true, force: true });
-    });
-    const open = async () => {
-      const database = await openDatabase({ dataRoot: root, resourcesPath: process.cwd() });
-      opened.push(database);
-      return database;
-    };
-    const query = async (database: HostDatabase, text: string) => {
-      const client = new pg.Client({ connectionString: database.url });
-      await client.connect();
-      try {
-        return (await client.query(text)).rows;
-      } finally {
-        await client.end();
-      }
-    };
-    const data = join(root, 'database', 'data');
+    const { data, open, create, query, values } = await hostDatabase(t, 'empty-folders');
     const directories = async () =>
       (await readdir(data, { recursive: true, withFileTypes: true }))
         .filter((entry) => entry.isDirectory())
@@ -391,12 +452,7 @@ test(
           }),
         ),
       );
-    const created = await open();
-    await query(
-      created,
-      "CREATE TABLE synthetic (value text); INSERT INTO synthetic VALUES ('kept')",
-    );
-    await created.close();
+    await (await create()).close();
 
     const empty = [
       'pg_notify',
@@ -414,22 +470,28 @@ test(
     assert.deepEqual(await folders(), healthy);
 
     const expectedMode = (await stat(data)).mode & 0o777;
-    for (const name of empty) {
+    for (const name of [...empty, 'pg_logical']) {
       await rm(join(data, name), { recursive: true });
       const restored = await open();
-      assert.deepEqual(
-        await query(restored, 'SELECT value FROM synthetic'),
-        [{ value: 'kept' }],
-        name,
-      );
+      assert.deepEqual(await values(restored), [{ value: 'kept' }], name);
       await restored.close();
       const folder = await stat(join(data, name));
       assert.ok(folder.isDirectory(), name);
       if (process.platform !== 'win32') assert.equal(folder.mode & 0o777, expectedMode, name);
     }
 
-    for (const path of (await directories()).sort((a, b) => b.length - a.length))
-      await rmdir(path).catch(() => {});
+    const clean = async () => {
+      for (const path of (await directories()).sort((a, b) => b.length - a.length))
+        await rmdir(path).catch(() => {});
+    };
+    await clean();
+    const crashed = await open();
+    process.kill(
+      Number((await readFile(join(data, 'postmaster.pid'), 'utf8')).split('\n')[0]),
+      'SIGKILL',
+    );
+    await crashed.close();
+    await clean();
     const cleaned = await open();
     await query(cleaned, "INSERT INTO synthetic VALUES ('added')");
     await cleaned.close();
@@ -438,16 +500,304 @@ test(
       { value: 'added' },
       { value: 'kept' },
     ]);
-    await relaunched.close();
+  },
+);
 
-    for (const name of ['pg_wal', 'pg_xact', 'pg_multixact', 'pg_logical']) {
-      const kept = join(root, `${name}.kept`);
-      await rename(join(data, name), kept);
-      await assert.rejects(open(), { code: 'NOD_DATABASE_START_FAILED' }, name);
-      assert.equal(existsSync(join(data, name)), false, name);
-      await rename(kept, join(data, name));
+test(
+  'a database without its version files keeps its data, and one that cannot start stays beside a new one',
+  { skip: !existsSync(binaries) },
+  async (t) => {
+    const { root, data, open, create, query, values } = await hostDatabase(t, 'version-file');
+    await (await create()).close();
+    for (const name of ['PG_VERSION', 'postgresql.conf', 'pg_hba.conf']) await rm(join(data, name));
+    for (const name of await readdir(join(data, 'base')))
+      await rm(join(data, 'base', name, 'PG_VERSION'));
+    const restored = await open();
+    assert.deepEqual(await values(restored), [{ value: 'kept' }]);
+    assert.equal(restored.replaced, undefined);
+    await restored.close();
+
+    for (const lost of [join('global', 'pg_control'), 'pg_wal']) {
+      const before = await readFile(join(data, 'base', '1', 'PG_VERSION'), 'utf8');
+      await writeFile(join(data, 'marker'), lost);
+      await rm(join(data, lost), { recursive: true });
+      const replacement = await open();
+      assert.deepEqual(await query(replacement, 'SELECT to_regclass($$synthetic$$) AS found'), [
+        { found: null },
+      ]);
+      assert.ok(replacement.replaced, lost);
+      assert.equal(await readFile(join(replacement.replaced, 'marker'), 'utf8'), lost);
+      assert.equal(
+        await readFile(join(replacement.replaced, 'base', '1', 'PG_VERSION'), 'utf8'),
+        before,
+      );
+      await replacement.close();
+      const again = await open();
+      assert.equal(again.replaced, replacement.replaced);
+      await again.told();
+      await again.close();
+      const informed = await open();
+      assert.equal(informed.replaced, undefined);
+      await informed.close();
+      assert.ok(
+        (await readdir(join(root, 'database'))).includes(basename(replacement.replaced)),
+        lost,
+      );
     }
+  },
+);
+
+test(
+  'a new database whose folder could not be named is finished at the next start',
+  { skip: !existsSync(binaries) },
+  async (t) => {
+    const { data, state, open, create, values } = await hostDatabase(t, 'prepared');
+    await (await create()).close();
+    const saved = JSON.parse(await readFile(state, 'utf8'));
+    const prepared = 'data.0123456789ab.tmp';
+    await rename(data, join(data, '..', prepared));
+    await writeFile(state, JSON.stringify({ ...saved, prepared }));
+    const finished = await open();
+    assert.deepEqual(await values(finished), [{ value: 'kept' }]);
+    await finished.close();
+    assert.equal(JSON.parse(await readFile(state, 'utf8')).prepared, undefined);
+    assert.ok(!(await readdir(join(data, '..'))).includes(prepared));
+    await rm(data, { recursive: true });
+    await writeFile(state, JSON.stringify({ ...saved, prepared }));
+    await (await create()).close();
+  },
+);
+
+test(
+  'a lost, damaged or wrong database password is replaced without losing data or moving it again',
+  { skip: !existsSync(binaries) },
+  async (t) => {
+    const { root, state, open, create, values } = await hostDatabase(t, 'password');
+    const created = await create();
+    let password = new URL(created.url).password;
+    await created.close();
+    await mkdir(join(root, 'desktop-runtime'));
+    await writeFile(join(root, 'desktop-runtime', 'state.json'), '{}');
+    const saved = JSON.parse(await readFile(state, 'utf8'));
+    for (const damage of [
+      () => rm(state),
+      () => writeFile(state, ''),
+      () => writeFile(state, Buffer.alloc(120)),
+      () => writeFile(state, JSON.stringify({ ...saved, password: 'a'.repeat(64) })),
+    ]) {
+      await damage();
+      const recovered = await open();
+      assert.deepEqual(await values(recovered), [{ value: 'kept' }]);
+      assert.equal(recovered.pendingMove, false);
+      const old = new URL(recovered.url);
+      assert.notEqual(old.password, password);
+      old.password = password;
+      const refused = new pg.Client({ connectionString: old.toString() });
+      await assert.rejects(refused.connect(), { code: '28P01' });
+      password = new URL(recovered.url).password;
+      await recovered.close();
+      const reopened = await open();
+      assert.equal(new URL(reopened.url).password, password);
+      await reopened.close();
+    }
+
+    const waiting = await hostDatabase(t, 'password-move');
+    await mkdir(join(waiting.root, 'desktop-runtime'));
+    await writeFile(join(waiting.root, 'desktop-runtime', 'state.json'), '{}');
+    const empty = await waiting.open();
+    assert.equal(empty.pendingMove, true);
+    await empty.close();
+    await rm(waiting.state);
+    assert.equal((await waiting.open()).pendingMove, true);
+  },
+);
+
+test(
+  'a database that is lost after its move is not looked for in the private computer again',
+  { skip: !existsSync(binaries) },
+  async (t) => {
+    const { root, open } = await hostDatabase(t, 'lost-database');
+    await mkdir(join(root, 'desktop-runtime'));
+    await writeFile(join(root, 'desktop-runtime', 'state.json'), '{}');
+    for (const moved of [false, true]) {
+      const database = await open();
+      assert.equal(database.pendingMove, true);
+      if (moved) await database.moved();
+      await database.close();
+      await rm(join(root, 'database'), { recursive: true });
+    }
+    assert.equal((await open()).pendingMove, false);
+  },
+);
+
+test(
+  'a fresh start that the owner chose is remembered until the old computer is set aside',
+  { skip: !existsSync(binaries) },
+  async (t) => {
+    const { root, open } = await hostDatabase(t, 'fresh-start');
+    await mkdir(join(root, 'desktop-runtime'));
+    await writeFile(join(root, 'desktop-runtime', 'state.json'), '{}');
+    const waiting = await open();
+    assert.equal(waiting.pendingMove, true);
+    assert.equal(waiting.keepComputer, false);
+    const state = join(root, 'database', 'state.json');
+    await rename(state, `${state}.away`);
+    await mkdir(state);
+    await assert.rejects(waiting.startFresh());
+    assert.equal(waiting.pendingMove, true);
+    assert.equal(waiting.keepComputer, false);
+    await rm(state, { recursive: true });
+    await rename(`${state}.away`, state);
+    await waiting.startFresh();
+    assert.equal(waiting.pendingMove, false);
+    await waiting.close();
+    const started = await open();
+    assert.equal(started.pendingMove, false);
+    assert.equal(started.keepComputer, true);
+    await started.computerKept();
+    await started.close();
+    const kept = await open();
+    assert.equal(kept.pendingMove, false);
+    assert.equal(kept.keepComputer, false);
+    await kept.close();
+    await rm(join(root, 'database'), { recursive: true });
+    assert.equal((await open()).pendingMove, false);
+  },
+);
+
+test(
+  'data in a private computer whose record is missing still waits to be moved',
+  { skip: !existsSync(binaries) },
+  async (t) => {
+    const { root, open } = await hostDatabase(t, 'lost-computer');
+    const home = process.env.HOME;
+    process.env.HOME = root;
+    t.after(() => (process.env.HOME = home));
+    const identity = createHash('sha256').update(root).digest('hex').slice(0, 12);
+    const disk =
+      process.platform === 'win32'
+        ? join(root, 'desktop-runtime', `nod-${identity}-aaaaaa`, 'ext4.vhdx')
+        : join(root, '.nod-desktop', identity, 'nod', 'disk');
+    await mkdir(dirname(disk), { recursive: true });
+    await writeFile(disk, 'synthetic computer');
+    assert.equal((await open()).pendingMove, true);
+  },
+);
+
+test(
+  'a server left in another process namespace is stopped by itself and its data opens again',
+  { skip: !existsSync(binaries) || process.platform === 'win32' },
+  async (t) => {
+    const { create, leftover, open, values } = await hostDatabase(t, 'namespace');
+    const created = await create();
+    await created.close();
+    const pid = leftover(new URL(created.url).port);
+    const kill = process.kill;
+    t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
+      if (target === pid) throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
+      return kill.call(process, target, signal);
+    });
     const reopened = await open();
-    assert.equal((await query(reopened, 'SELECT value FROM synthetic')).length, 2);
+    assert.deepEqual(await values(reopened), [{ value: 'kept' }]);
+    assert.throws(() => kill.call(process, pid, 0), { code: 'ESRCH' });
+  },
+);
+
+test(
+  'the database waits for the shared memory of a dying server and never runs twice on one folder',
+  { skip: !existsSync(binaries) || process.platform === 'win32' },
+  async (t) => {
+    const { data, create, leftover, open, values } = await hostDatabase(t, 'shared-memory');
+    const created = await create();
+    await created.close();
+    const lock = join(data, 'postmaster.pid');
+    const unrelated = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
+    t.after(() => void unrelated.kill());
+    for (const reused of [false, true]) {
+      const pid = leftover(new URL(created.url).port);
+      const child = Number(
+        execFileSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' }).split('\n')[0],
+      );
+      process.kill(child, 'SIGSTOP');
+      const resumed = delay(1500).then(() => process.kill(child, 'SIGCONT'));
+      process.kill(pid, 'SIGKILL');
+      if (reused)
+        writeFileSync(lock, readFileSync(lock, 'utf8').replace(String(pid), String(unrelated.pid)));
+      const reopened = await open();
+      assert.throws(() => process.kill(child, 0), { code: 'ESRCH' });
+      assert.deepEqual(await values(reopened), [{ value: 'kept' }]);
+      await resumed;
+      await reopened.close();
+    }
+    assert.equal(unrelated.exitCode, null);
+  },
+);
+
+test(
+  'a server that is slow to answer its first connection still opens',
+  { skip: !existsSync(binaries) || process.platform === 'win32' },
+  async (t) => {
+    const { data, create, open, values } = await hostDatabase(t, 'slow-answer');
+    await (await create()).close();
+    const lock = join(data, 'postmaster.pid');
+    const opening = open();
+    let pid: number | undefined;
+    while (!pid) {
+      const lines = existsSync(lock) ? readFileSync(lock, 'utf8').split('\n') : [];
+      if (lines[7]?.trim() === 'ready') pid = Number(lines[0]);
+      else await delay(1);
+    }
+    process.kill(pid, 'SIGSTOP');
+    await delay(11_000);
+    process.kill(pid, 'SIGCONT');
+    assert.deepEqual(await values(await opening), [{ value: 'kept' }]);
+  },
+);
+
+test(
+  'a failed database setup keeps the reason its tool gave and hides the profile path',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'nod-setup-reason-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(join(root, 'postgres', 'bin'), { recursive: true });
+    await writeFile(
+      join(root, 'postgres', 'bin', 'initdb'),
+      '#!/bin/sh\necho "initdb: error: could not create directory \\"$2\\": synthetic reason" >&2\necho "initdb: removing data directory" >&2\nexit 1\n',
+      { mode: 0o755 },
+    );
+    await assert.rejects(openDatabase({ dataRoot: root, resourcesPath: root }), (error) => {
+      const { code, message } = error as Error & { code: string };
+      assert.equal(code, 'NOD_DATABASE_SETUP_FAILED');
+      assert.match(message, /synthetic reason/);
+      assert.doesNotMatch(message, new RegExp(basename(root)));
+      return true;
+    });
+  },
+);
+
+test(
+  'the database names the owner of its conversations and says whether it holds sealed data',
+  { skip: !existsSync(binaries) },
+  async (t) => {
+    const host = await hostDatabase(t, 'database-owner');
+    const database = await host.open();
+    assert.equal(await database.owner(), undefined);
+    assert.equal(await database.sealed(), false);
+    await host.query(
+      database,
+      `CREATE TABLE threads (owner_id text); CREATE TABLE messages (owner_id text);
+       CREATE TABLE channel_settings (ciphertext text); CREATE TABLE vault_entries (ciphertext text);
+       INSERT INTO channel_settings VALUES (NULL)`,
+    );
+    assert.equal(await database.owner(), undefined);
+    assert.equal(await database.sealed(), false);
+    await host.query(database, "INSERT INTO threads VALUES ('empty'), ('used'), ('used')");
+    await host.query(database, "INSERT INTO messages VALUES ('used'), ('used')");
+    await host.query(database, "INSERT INTO vault_entries VALUES ('sealed')");
+    assert.equal(await database.owner(), 'used');
+    assert.equal(await database.sealed(), true);
+    await database.close();
+    await assert.rejects(database.owner());
   },
 );

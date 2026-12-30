@@ -499,6 +499,14 @@ test(
         "UPDATE artifacts SET expires_at=now()-interval '1 hour' WHERE owner_id=$1 AND id=ANY($2::uuid[])",
         [owner, ids],
       );
+    const began = (owner: string, date: Date, archived?: Date) =>
+      database.query('INSERT INTO threads VALUES($1,$2,$3,$4)', [
+        randomUUID(),
+        owner,
+        date,
+        archived,
+      ]);
+    const earlier = new Date(old.getTime() - 60 * 60 * 1000);
     const absent = (file: string) => assert.rejects(readFile(file), { code: 'ENOENT' });
     t.after(async () => {
       await Promise.all(services.map((service) => service.close()));
@@ -508,7 +516,8 @@ test(
       await rm(root, { recursive: true, force: true });
     });
     await database.query(`
-      CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text NOT NULL);
+      CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),archived_at timestamptz);
       CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text NOT NULL,text text NOT NULL DEFAULT '',
         attachments jsonb NOT NULL DEFAULT '[]',presentation jsonb,answer_choices jsonb,hidden_at timestamptz);
       CREATE TABLE artifacts(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid REFERENCES threads(id),
@@ -706,6 +715,7 @@ test(
       async () => {
         const owner = 'writer-owner';
         const service = create(owner);
+        await began(owner, earlier);
         const client = await database.connect();
         try {
           await client.query('BEGIN');
@@ -811,6 +821,7 @@ test(
         const foreignOwner = 'foreign-owner';
         const service = create(owner);
         const foreign = create(foreignOwner);
+        await began(owner, earlier);
         const saved = await service.storeArtifact(Buffer.from('owned'), 'owned', 'text/plain');
         const foreignFile = await foreign.storeUpload(
           Buffer.from('foreign'),
@@ -870,6 +881,33 @@ test(
         assert.equal((await readFile(foreignOrphan)).toString(), 'unknown');
       },
     );
+
+    await t.test('files older than the database stay, orphans of the database go', async () => {
+      const owner = 'fresh-owner';
+      const service = create(owner);
+      const month = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const write = async (date: Date) => {
+        const file = path(owner, randomUUID());
+        await writeFile(file, 'kept');
+        await utimes(file, date, date);
+        return file;
+      };
+      await service.storeUpload(Buffer.from('new'), 'new', 'text/plain');
+      const earlierFiles = [await write(month), await write(new Date(earlier.getTime() - 1000))];
+      const orphan = await write(old);
+      const sweeps = async () => {
+        let orphans = 0;
+        for (let pass = 0; pass < 3; pass++) orphans += (await service.sweep()).orphans;
+        for (const file of earlierFiles) assert.equal((await readFile(file)).toString(), 'kept');
+        return orphans;
+      };
+      assert.equal(await sweeps(), 0);
+      assert.equal((await readFile(orphan)).toString(), 'kept');
+      await began(owner, earlier, new Date());
+      await began(owner, new Date());
+      assert.equal(await sweeps(), 1);
+      await absent(orphan);
+    });
 
     await t.test(
       'renewal wins before deletion or returns unavailable after cleanup claims the row',
@@ -954,6 +992,7 @@ test(
       async () => {
         const owner = 'bounded-owner';
         const service = create(owner);
+        await began(owner, earlier);
         const failed = await service.storeUpload(Buffer.from('blocked'), 'blocked', 'text/plain');
         await unlink(path(owner, failed.id));
         await mkdir(path(owner, failed.id));

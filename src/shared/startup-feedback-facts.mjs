@@ -1,3 +1,5 @@
+import { failureReasons } from './failures.mjs';
+
 const phases = new Set([
   'idle',
   'preparing',
@@ -33,15 +35,25 @@ const events = new Set([
   'runtime_prepare',
   'runtime_ready',
   'runtime_failed',
+  'runtime_lost',
+  'runtime_steps',
+  'computer_facts',
   'engine_start',
+  'engine_step',
   'engine_exit',
   'health_timeout',
   'renderer_timeout',
   'renderer_load_failed',
   'renderer_unresponsive',
   'renderer_responsive',
+  'renderer_stopped',
   'wake_recovery',
   'startup_failed',
+  'repair',
+  'reset_offered',
+  'reset_chosen',
+  'reset_finished',
+  'reset_failed',
   'update',
 ]);
 const syscalls = new Set([
@@ -97,6 +109,72 @@ const steps = new Set([
   'check',
   'create',
 ]);
+const failures = new Set(failureReasons);
+const repairs = new Set([
+  'retry',
+  'guest-restart',
+  'boot-writable',
+  'image-reload',
+  'store-rebuild',
+  'disk-grow',
+  'volume-rescue',
+  'computer-adopted',
+  'computer-replaced',
+  'database-password',
+  'database-restored',
+  'leftover-stopped',
+  'settings-reset',
+  'other',
+]);
+const losses = new Set(['wake', 'engine', 'holder-exit', 'other']);
+const commandWords = new Set(
+  `limactl docker wsl initdb pg_ctl postgres powershell shell bash sudo exec run create start
+  stop restart kill rm list ls load save inspect image network volume container info events logs ps prune
+  status import import-in-place export mount unregister terminate install update delete factory-reset disk
+  windows-guest tar cat pg_isready pg_dump psql iptables systemctl`.split(/\s+/),
+);
+const updates = new Set([
+  'check-started',
+  'check-finished',
+  'download-started',
+  'download-finished',
+  'install-started',
+  'installer-launched',
+  'installer-running',
+  'installer-check-failed',
+  'install-failed',
+  'installed',
+  'quit-and-install',
+  'restart-requested',
+  'restart-deferred',
+  'runtime-repair',
+  'repair-started',
+  'native-error',
+  'error',
+]);
+const drives = new Set(['profile', 'computer', 'guest']);
+const containers = new Set(['workspace', 'browser', 'postgres']);
+const containerStates = new Set([
+  'created',
+  'running',
+  'paused',
+  'restarting',
+  'removing',
+  'exited',
+  'dead',
+]);
+const bootStages = new Set([
+  'silent',
+  'kernel-panic',
+  'filesystem-error',
+  'emergency',
+  'login',
+  'other',
+]);
+const computers = new Set(['missing', 'damaged', 'unfinished', 'ready']);
+const computerFlags = ['computerDisk', 'otherDrive', 'remote'];
+const computerSizes = ['memory', 'profileFree', 'computerFree'];
+const computerVersions = ['osVersion', 'wslVersion', 'wslKernelVersion'];
 const reasons = {
   status_regular: 'The saved report status is not one regular file.',
   status_changed: 'The saved report status changed. Check it again.',
@@ -137,15 +215,58 @@ function data(value, key) {
 const choice = (set, value) => (typeof value === 'string' && set.has(value) ? value : undefined);
 const shaped = (pattern, value) =>
   typeof value === 'string' && pattern.test(value) ? value : undefined;
-const errorClass = /^(?:[A-Z][A-Za-z0-9]{0,39})?Error$/;
+const errorClass = /^(?:error|(?:[A-Z][A-Za-z0-9]{0,39})?Error)$/;
+const sqlState = /^(?:0[0-389ABFLPZ]|2[0-8BDF]|3[489BDF]|4[024]|5[34578]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
 const errnoShape = /^(?:E[A-Z0-9]{1,15}|EAI_[A-Z]{1,12}|(?:UND_)?ERR_[A-Z0-9_]{1,60})$/;
 const codeShape = /^[A-Z][A-Z0-9_]{2,63}$/;
 const wslShape = /^(?:[A-Z][A-Z0-9_]{1,63}|0x[0-9A-Fa-f]{8})$/;
-const libraryShape = /^[a-z0-9][a-z0-9_.-]{0,59}\.(?:dll|exe)$/;
+const sourceShape =
+  /^(?:desktop\/(?:main|runtime)|src\/(?:server|shared|providers|ports))(?:\/[a-z0-9-]+){1,3}\.(?:mjs|ts):\d{1,5}$/;
+const domainShape = /^(?:NS|SQRL)[A-Za-z]{3,50}Domain$/;
 const integer = (value, min, max) =>
   Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined;
 
+const flag = (value) => (typeof value === 'boolean' ? value : undefined);
+const megabytes = (value, key) =>
+  integer(data(value, `${key}Mb`), 0, 1e9) ??
+  integer(Math.floor(data(value, `${key}Bytes`) / 1048576), 0, 1e9);
+const command = (value) =>
+  typeof value === 'string' &&
+  value.length <= 80 &&
+  value.split(' ').every((word) => commandWords.has(word))
+    ? value
+    : undefined;
+
+const nativeStack = Object.getOwnPropertyDescriptor(new Error(), 'stack')?.get;
+
+function source(error) {
+  try {
+    const stack = Object.getOwnPropertyDescriptor(error, 'stack');
+    const text = stack?.value ?? (nativeStack && stack?.get === nativeStack && error.stack);
+    if (typeof text !== 'string') return;
+    for (const line of text.split('\n').slice(1)) {
+      const frame = /^ {4}at .*[\\/](app|desktop|src)[\\/](.+?):(\d+):\d+\)?$/.exec(line);
+      const path = frame && `${frame[1]}/${frame[2]}:${frame[3]}`.replaceAll('\\', '/');
+      const found = shaped(sourceShape, path?.replace(/^app\//, 'desktop/'));
+      if (found) return found;
+    }
+  } catch {}
+}
+
 export const startupWslCode = (value) => shaped(wslShape, value);
+
+export const startupCommand = (...words) =>
+  words
+    .map((word) =>
+      String(word)
+        .split(/[\\/]/)
+        .at(-1)
+        .toLowerCase()
+        .replace(/^--?|\.(?:exe|py)$/g, ''),
+    )
+    .filter((word) => commandWords.has(word))
+    .slice(0, 6)
+    .join(' ') || undefined;
 
 export function startupErrorFacts(value) {
   const result = { detailsOmitted: true };
@@ -160,6 +281,7 @@ export function startupErrorFacts(value) {
   chain.push(value);
   for (const item of chain)
     for (const [key, selected] of Object.entries(ownErrorFacts(item))) result[key] ??= selected;
+  if (result.code) delete result.source;
   return result;
 }
 
@@ -167,6 +289,7 @@ function ownErrorFacts(value) {
   const result = {};
   const errno = shaped(errnoShape, data(value, 'errno')) ?? shaped(errnoShape, data(value, 'code'));
   const code = shaped(codeShape, data(value, 'code'));
+  const state = shaped(sqlState, data(value, 'sqlState')) ?? shaped(sqlState, data(value, 'code'));
   for (const [key, selected] of [
     ['class', shaped(errorClass, data(value, 'class')) ?? shaped(errorClass, data(value, 'name'))],
     ['errno', errno],
@@ -179,10 +302,23 @@ function ownErrorFacts(value) {
     ],
     ['exitCode', integer(data(value, 'exitCode'), -2147483648, 4294967295)],
     ['signal', choice(signals, data(value, 'signal'))],
-    ['code', code === errno ? undefined : code],
+    ['code', code === errno || code === state ? undefined : code],
+    ['sqlState', state],
+    ['reason', choice(failures, data(value, 'reason'))],
     ['step', choice(steps, data(value, 'step'))],
+    ['source', shaped(sourceShape, data(value, 'source')) ?? source(value)],
+    ['command', command(data(value, 'command'))],
     ['wslCode', startupWslCode(data(value, 'wslCode'))],
-    ['library', shaped(libraryShape, data(value, 'library'))],
+    ['nativeCode', integer(data(value, 'nativeCode') ?? data(value, 'code'), -1e9, 1e9)],
+    ['nativeDomain', shaped(domainShape, data(value, 'nativeDomain') ?? data(value, 'domain'))],
+    ['drive', choice(drives, data(value, 'drive'))],
+    ['freeMb', megabytes(value, 'free')],
+    ['neededMb', megabytes(value, 'needed')],
+    ['bootStage', choice(bootStages, data(value, 'bootStage'))],
+    ['container', choice(containers, data(value, 'container'))],
+    ['containerState', choice(containerStates, data(value, 'containerState'))],
+    ['containerExitCode', integer(data(value, 'containerExitCode'), -2147483648, 4294967295)],
+    ['outOfMemory', flag(data(value, 'outOfMemory'))],
   ])
     if (selected !== undefined) result[key] = selected;
   return result;
@@ -203,18 +339,52 @@ export function startupStatusFacts(value) {
   };
 }
 
+export function startupComputerFacts(value) {
+  const version = (key) => {
+    const text = data(value, key);
+    return typeof text === 'string' ? /^\d{1,5}\.\d{1,5}(?:\.\d{1,6})?/.exec(text)?.[0] : undefined;
+  };
+  return Object.fromEntries(
+    [
+      ['computer', choice(computers, data(value, 'computer'))],
+      ...computerVersions.map((key) => [key, version(key)]),
+      ...computerFlags.map((key) => [key, flag(data(value, key))]),
+      ...computerSizes.map((key) => [`${key}Mb`, megabytes(value, key)]),
+    ].filter(([, selected]) => selected !== undefined),
+  );
+}
+
 export function startupEventFacts(event, details) {
   const error = data(details, 'error');
+  const host = data(details, 'host');
   const result = {
     event: choice(events, event ?? data(details, 'event')) ?? 'diagnostic_text_omitted',
     textOmitted: true,
+    ...(host && { host: startupComputerFacts(host) }),
     ...(error && { error: startupErrorFacts(error) }),
   };
+  const repair = data(details, 'repair');
+  const lost = data(details, 'lost');
+  const times = [...steps].flatMap((step) => {
+    const ms = integer(data(data(details, 'steps'), step), 0, 86400000);
+    return ms === undefined ? [] : [[step, ms]];
+  });
+  if (times.length) result.steps = Object.fromEntries(times);
   for (const [key, selected] of [
     ['phase', choice(phases, data(details, 'phase'))],
     ['stage', choice(stages, data(details, 'stage'))],
     ['step', choice(steps, data(details, 'step'))],
+    ['repair', repair === undefined ? undefined : (choice(repairs, repair) ?? 'other')],
+    ['worked', flag(data(details, 'worked'))],
+    ['automatic', flag(data(details, 'automatic'))],
+    ['dataInComputer', flag(data(details, 'dataInComputer'))],
+    ['pageLoaded', flag(data(details, 'pageLoaded'))],
+    ['lost', lost === undefined ? undefined : (choice(losses, lost) ?? 'other')],
+    ['update', choice(updates, data(details, 'update'))],
+    ['applied', flag(data(details, 'applied'))],
     ['durationMs', integer(data(details, 'durationMs'), 0, 86400000)],
+    ['firstDurationMs', integer(data(details, 'firstDurationMs'), 0, 86400000)],
+    ['firstAgeMs', integer(data(details, 'firstAgeMs'), 0, 31536000000)],
     ['count', integer(data(details, 'count'), 0, 1000000)],
     ['exitCode', integer(data(details, 'exitCode'), -2147483648, 4294967295)],
     ['signal', choice(signals, data(details, 'signal'))],
@@ -222,6 +392,41 @@ export function startupEventFacts(event, details) {
   ])
     if (selected !== undefined) result[key] = selected;
   return result;
+}
+
+const lineFacts = / facts=(\{.*\})$/;
+
+export function startupLine(text, facts) {
+  const lines = collapseStartupLines(text.split('\n')).map(({ row, count }) =>
+    count > 1 ? `${row} (repeated ${count} times)` : row,
+  );
+  if (facts.event !== 'diagnostic_text_omitted')
+    lines[0] = `${lines[0].trimEnd()} facts=${JSON.stringify(facts, (key, value) => (/Omitted$/.test(key) ? undefined : value))}`;
+  const line = lines.join('\n');
+  return line.length > 24_000
+    ? `${line.slice(0, 8_000)}\n[${line.length - 24_000} characters omitted]\n${line.slice(-16_000)}`
+    : line;
+}
+
+export function startupLineFacts(line) {
+  try {
+    const found = JSON.parse(lineFacts.exec(line)[1]);
+    return startupEventFacts(undefined, found);
+  } catch {}
+}
+
+export function collapseStartupLines(rows, text = (row) => row) {
+  const groups = new Map();
+  const keys = rows.map((row) => text(row).replace(/0x[0-9a-f]+|\d+/gi, '0'));
+  rows.forEach((row, index) => {
+    const { first = row, count = 0 } = groups.get(keys[index]) ?? {};
+    groups.set(keys[index], { first, count: count + 1, last: index });
+  });
+  return rows.flatMap((row, index) => {
+    const { first, count, last } = groups.get(keys[index]);
+    if (count < 4) return [{ row, first: row, count: 1 }];
+    return index === last ? [{ row, first, count }] : [];
+  });
 }
 
 export function startupLogFacts(input) {
@@ -237,6 +442,52 @@ export function startupLogFacts(input) {
     safe.push({ ageMs, ...startupEventFacts(data(row, 'event'), row) });
   }
   return { status: 'collected', truncated: data(input, 'truncated') === true, entries: safe };
+}
+
+const measured = (key, value) => (/(?:Ms|Mb|^steps)$/.test(key) ? undefined : value);
+
+export function createStartupRecord({ now = Date.now, limit = 100, bytes = 48_000 } = {}) {
+  const entries = new Map();
+  let truncated = false;
+  const size = () => Buffer.byteLength(JSON.stringify([...entries.values()]));
+  return {
+    add(details) {
+      const facts = startupEventFacts(undefined, details);
+      const key = JSON.stringify(facts, measured);
+      const seen = entries.get(key);
+      const at = now();
+      entries.delete(key);
+      entries.set(key, {
+        facts,
+        at,
+        firstAt: seen?.firstAt ?? at,
+        firstDurationMs: seen?.firstDurationMs ?? facts.durationMs,
+        count: (seen?.count ?? 0) + 1,
+      });
+      while (entries.size > limit || size() > bytes) {
+        const others = [...entries].filter(([, { facts }]) => !facts.host);
+        const [oldest] = others.find(([, { facts }]) => !facts.error) ?? others[0];
+        entries.delete(oldest);
+        truncated = true;
+      }
+      return facts;
+    },
+    snapshot() {
+      const age = (at) => Math.min(31_536_000_000, Math.max(0, Math.round(now() - at)));
+      return {
+        entries: [...entries.values()].map(({ facts, at, firstAt, firstDurationMs, count }) => ({
+          ageMs: age(at),
+          ...facts,
+          ...(count > 1 && {
+            count,
+            firstAgeMs: age(firstAt),
+            ...(firstDurationMs !== undefined && { firstDurationMs }),
+          }),
+        })),
+        truncated,
+      };
+    },
+  };
 }
 
 export class StartupFeedbackError extends Error {

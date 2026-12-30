@@ -8,8 +8,7 @@
   padding: 7px 8px 7px 12px;
   border-radius: var(--menu-radius);
   background: var(--surface-overlay);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--edge), var(--shadow-menu);
 }
 .editor-link-panel > svg {
   color: var(--color-text-tertiary);

@@ -20,8 +20,20 @@ export function createAgentReactionService(dependencies: {
     messageId: string,
     reaction: string | null,
     signal?: AbortSignal,
-  ): Promise<'sent' | 'unsupported' | 'absent'>;
+  ): Promise<'sent' | 'unsupported' | 'absent' | 'cancelled'>;
 }) {
+  const pending = new Map<string, Promise<unknown>>();
+  async function withReaction<T>(messageId: string, run: () => Promise<T>): Promise<T> {
+    const previous = pending.get(messageId);
+    const current = previous ? previous.then(run, run) : run();
+    pending.set(messageId, current);
+    try {
+      return await current;
+    } finally {
+      if (pending.get(messageId) === current) pending.delete(messageId);
+    }
+  }
+
   async function react(input: AgentReactionInput): Promise<AgentReactionResult> {
     input.signal?.throwIfAborted();
     if (input.reaction !== null && !isMessageReaction(input.reaction))
@@ -85,20 +97,23 @@ export function createAgentReactionService(dependencies: {
         .catch(() => 'failed' as const);
       if (delivered === 'failed' && shown !== null) {
         result = { status: 'skipped', reason: 'delivery_failed' };
-      } else if (delivered === 'unsupported' && shown !== null) {
+      } else if ((delivered === 'unsupported' || delivered === 'cancelled') && shown !== null) {
         await dependencies.pool.query(
           'UPDATE messages SET assistant_reaction=NULL,assistant_reacted_at=NULL WHERE id=$1 AND owner_id=$3 AND assistant_reaction=$2',
           [input.messageId, shown, dependencies.ownerId],
         );
-        result = { status: 'skipped', reason: 'unsupported' };
-      } else if ((delivered === 'unsupported' || delivered === 'failed') && removed) {
+        result = {
+          status: 'skipped',
+          reason: delivered === 'cancelled' ? 'delivery_failed' : 'unsupported',
+        };
+      } else if (delivered !== 'sent' && delivered !== 'absent' && removed) {
         await dependencies.pool.query(
           'UPDATE messages SET assistant_reaction=$2 WHERE id=$1 AND owner_id=$3 AND assistant_reaction IS NULL',
           [input.messageId, removed, dependencies.ownerId],
         );
         result = {
           status: 'skipped',
-          reason: delivered === 'failed' ? 'delivery_failed' : 'unsupported',
+          reason: delivered === 'unsupported' ? 'unsupported' : 'delivery_failed',
         };
       }
     }
@@ -109,5 +124,8 @@ export function createAgentReactionService(dependencies: {
       dependencies.refresh();
     return result;
   }
-  return { react };
+  return {
+    withReaction,
+    react: (input: AgentReactionInput) => withReaction(input.messageId, () => react(input)),
+  };
 }

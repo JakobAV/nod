@@ -47,7 +47,6 @@ const manifest = { version: 1, platform: 'win32-x64', images: images.images };
 await writeFile(join(context, 'manifest.json'), JSON.stringify(manifest));
 await copyBundleSource(join(assets, 'images'), join(context, 'images'));
 await copyFile(join(root, 'desktop/runtime/Dockerfile.windows'), join(context, 'Dockerfile'));
-await copyFile(join(root, 'desktop/runtime/windows-guest.py'), join(context, 'windows-guest.py'));
 async function download(url, checksum, target) {
   const response = await fetch(url);
   if (!response.ok || response.url.startsWith('https:') === false)

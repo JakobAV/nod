@@ -25,6 +25,7 @@ export function createContainerBrowserComputer(options: {
   timeoutMs?: number;
   drainTimeoutMs?: number;
   ready?(signal?: AbortSignal): Promise<void>;
+  lost?(): void;
 }): Computer {
   const container = options.container ?? 'nod-browser';
   if (!/^nod-browser(?:-[a-zA-Z0-9_-]+)?$/.test(container))
@@ -35,6 +36,7 @@ export function createContainerBrowserComputer(options: {
     timeoutMs: options.timeoutMs,
     drainTimeoutMs: options.drainTimeoutMs,
     ready: options.ready,
+    lost: options.lost,
     launch: () =>
       launch('docker', ['exec', '-i', '--user', 'node', container, 'node', '/app/bridge.mjs'], {
         env: serviceEnvironment(),

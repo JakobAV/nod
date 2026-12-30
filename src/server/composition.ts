@@ -200,7 +200,7 @@ import { createPostgresObjectStore } from './object-storage.ts';
 import { loadPrivacyNoticeFile, registerPrivacyNotice } from './privacy.ts';
 import { createDocumentation } from './documentation.ts';
 import { cancellationTransaction, initializeDatabase, pool } from './db.ts';
-import { events, refresh } from './events.ts';
+import { events, refresh, type ServerEvent } from './events.ts';
 import { createIntegrations } from './integrations.ts';
 import { createApprovalTargetVerifier } from './approval-targets.ts';
 import { createTurnManage } from './turn-manage.ts';
@@ -215,7 +215,7 @@ import { createLedger, limitsInput, spendingLimitReached } from './ledger.ts';
 import { createActivityLog } from './activity-log.ts';
 import { actionTarget, objectIds } from './action-presentation.ts';
 import { usageFileName, usagePdf } from './usage-report.ts';
-import { buildFeedbackReport, type FeedbackReportOptions } from './bug-report.ts';
+import { buildFeedbackReport, failureFacts, type FeedbackReportOptions } from './bug-report.ts';
 import { registerFeedback } from './feedback.ts';
 import { feedbackContext } from './feedback-context.ts';
 import { createPersonalService } from './personal.ts';
@@ -255,7 +255,7 @@ import {
 import type { VaultActivityReason } from '../shared/contracts.ts';
 import { createTriage, getPreferences } from './triage.ts';
 import { createTasks } from './tasks.ts';
-import { botAction, botChange, botCreate, botDelete, createBots } from './bots.ts';
+import { botAction, botChange, botCreate, botDelete, createBots, replaceBotUser } from './bots.ts';
 import { createActivity, createActivityLine } from './activity.ts';
 import {
   checkedKeyStore,
@@ -526,6 +526,8 @@ function lazyComposio(
     ownsConnectionUrl: (url) =>
       loaded?.provider.ownsConnectionUrl?.(url) ?? proxyOptions.browser?.owns(url) ?? false,
     connectionBackoff: () => loaded?.provider.connectionBackoff?.(),
+    unavailable: () => load().then(({ provider }) => provider.unavailable!()),
+    renew: () => load().then(({ provider }) => provider.renew!()),
     listServices: () => load().then(({ provider }) => provider.listServices!()),
     webhooksConfigured: false,
     supportsSubscriptions: [],
@@ -564,14 +566,17 @@ function lazyComposio(
       loaded ? loaded.provider.matchesSubscription(service, trigger) : false,
   };
   return {
-    initialize: () => load().then(({ proxy }) => proxy.initialize()),
+    initialize: () =>
+      load().then(({ proxy }) =>
+        proxy.initialize().catch((error: unknown) => logFailure('app_identity_unavailable', error)),
+      ),
     provider,
   };
 }
 
 export function createDefaultAdapters(
   env: Record<string, string | undefined> = process.env,
-  computer?: { ready(signal?: AbortSignal): Promise<void>; available(): boolean },
+  computer?: { ready(signal?: AbortSignal): Promise<void>; lost(): void; available(): boolean },
 ): ApplicationAdapters {
   if (testCopy) env = withoutChannels(env);
   const bootstrap = modelEnvironment(env);
@@ -580,7 +585,10 @@ export function createDefaultAdapters(
   const keyStore = checkedKeyStore(
     pool,
     env.NOD_VAULT_KEY
-      ? createEnvironmentKeyStore(env.NOD_VAULT_KEY)
+      ? {
+          ...createEnvironmentKeyStore(env.NOD_VAULT_KEY),
+          replaced: desktopMode && env.NOD_VAULT_KEY_REPLACED === 'true',
+        }
       : desktopMode
         ? createEnvironmentKeyStore()
         : process.platform === 'darwin'
@@ -760,6 +768,7 @@ export function createDefaultAdapters(
       dataRoot,
       container: env.BROWSER_CONTAINER,
       ready: computer?.ready,
+      lost: computer?.lost,
     }),
     trash: desktopMode ? desktopTrash() : undefined,
     desktop: desktopMode ? desktopControl() : undefined,
@@ -769,7 +778,9 @@ export function createDefaultAdapters(
       container: env.WORKSPACE_CONTAINER || 'nod-workspace',
       workspaceRoot: join(dataRoot, 'workspaces'),
       ready: computer?.ready,
+      lost: computer?.lost,
       available: computer?.available,
+      replaceBotUser: (bot) => replaceBotUser(pool, ownerId, bot),
     }),
     localSpeech,
     speechInputFormat: (voice) => {
@@ -1170,6 +1181,7 @@ async function initializeApplication(
       ...[...bundledApps.values()].flatMap((app) => (app.skills ? [app.skills] : [])),
     ],
     coreSkills,
+    (error) => logFailure('skill_skipped', error),
   );
   const analyzeImages =
     adapters.imageCurator && createImageAnalysis(ledger.curator(adapters.imageCurator));
@@ -2387,6 +2399,7 @@ async function initializeApplication(
     ownerId,
     name: 'failures',
     sanitize: sanitizeDiagnostics,
+    facts: failureFacts,
   });
   if (traceKeyFailure !== undefined)
     logFailure('trace_conversation_key_unavailable', traceKeyFailure);
@@ -2465,7 +2478,7 @@ async function initializeApplication(
     pool,
     ownerId,
     review: async (instructions, input, signal, question, responseSchema) => {
-      if (question) {
+      if (question && question.name !== 'readOnly') {
         const values = question.choices.map(({ value }) => JSON.stringify(value)).join(', ');
         instructions +=
           question.name === 'retiredReply' || question.name === 'repeatedAction'
@@ -3262,7 +3275,7 @@ async function initializeApplication(
                 new ScheduledEmailError(
                   safeIntegrationFailure(cause, 2_000),
                   emailNotSent(cause),
-                  Boolean(transientAppFailure(cause)),
+                  transientAppFailure(cause) ? 'later' : 'correct',
                 );
               const fenceToken = runningTurnFence(turn.turnId);
               if (!emailNotSent(error) || !transientAppFailure(error) || fenceToken === undefined)
@@ -3399,12 +3412,14 @@ async function initializeApplication(
         if (isLocalFilesAction(action) && localFiles.available && !(await localFiles.enabled())) {
           await localFiles.assertStartedByOwner(turn);
           const input = { localFilesEnabled: true };
-          const verdict = await trust.check(turn, 'NOD_notification_preferences_update', input);
-          return approvals.request(turn, 'NOD_notification_preferences_update', input, {
+          const update = 'NOD_notification_preferences_update';
+          const verdict = await trust.check(turn, update, input);
+          const { admit } = options;
+          return approvals.request(turn, update, input, {
             allowed: !verdict.confirm,
             ...(verdict.confirm ? {} : { basis: verdict.basis }),
             signal: options.signal,
-            admit: options.admit,
+            admit: admit && ((asks, read) => admit(asks, read, update)),
             details: {
               ...(verdict.confirm ? askedBecause(verdict) : {}),
               ...(typeof args.path === 'string' ? { requestedPath: args.path } : {}),
@@ -3413,7 +3428,15 @@ async function initializeApplication(
             },
           });
         }
-        await integrations.assertOffered(ownerId, action, options.signal);
+        await integrations
+          .assertOffered(ownerId, action, options.signal)
+          .catch((error: Error & { notRun?: boolean }) => {
+            if (!scheduled || !error.notRun) throw error;
+            const reason = safeIntegrationFailure(error, 2_000);
+            throw sendsEmail(action)
+              ? new ScheduledEmailError(reason, true, 'owner')
+              : new ScheduledAppReadError(reason);
+          });
         const prepare = async () => {
           if (hasWorkspaceFiles(args)) {
             const ref = options.signal
@@ -3745,6 +3768,7 @@ async function initializeApplication(
       classifyRetiredReply: (reply, expired) =>
         ledger.forOwner(() => trust.classifyRetiredReply(reply, expired)),
       acceptVerification: (text, input) => chatVerification.accept(text, input),
+      withReaction: reactions.withReaction,
       reacted: (messageId, reaction) => reactToMessage(messageId, reaction),
       activeThread: (client) => lockThread(client),
       activity: activity.read,
@@ -3790,9 +3814,10 @@ async function initializeApplication(
         };
       },
       refresh,
-      subscribe(listener) {
-        const onEvent = (event: { type?: string }) => {
+      subscribe(listener, onActivity) {
+        const onEvent = (event: ServerEvent) => {
           if (event.type === 'refresh') listener();
+          if (event.type === 'activity' && event.ownerId === ownerId) onActivity();
         };
         events.on('event', onEvent);
         return () => {

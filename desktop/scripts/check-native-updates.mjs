@@ -9,25 +9,17 @@ import {
   X509Certificate,
 } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
-import {
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { packager } from '@electron/packager';
-import { transformWithEsbuild } from 'vite';
+import { build } from 'esbuild';
 import { withAppleSigning } from '../../.github/scripts/with-apple-signing.mjs';
 import { macInstallerRunning } from '../main/updates.mjs';
+import { copyAppSource } from './engine-dependencies.mjs';
 import { run, signApplication, signingConfiguration } from './release-tools.mjs';
 
 const source = fileURLToPath(import.meta.url);
@@ -47,35 +39,30 @@ async function packageFixtures(planPath) {
   assert.equal(dirname(dirname(planPath)), runner, 'The plan must belong to this runner.');
   const plan = JSON.parse(await readFile(planPath));
   for (const fixture of plan) {
-    const directory = join(dirname(planPath), `source-${fixture.name}-${fixture.version}`);
-    await mkdir(directory);
-    for (const name of [
-      'settings.mjs',
-      'mac-encryption.mjs',
-      'artifact-files.mjs',
-      'artifact-file-handlers.mjs',
-      'updates.mjs',
-    ])
-      await copyFile(join(repository, 'desktop/main', name), join(directory, name));
-    const identityPath = join(repository, 'src/providers/composio/identity.ts');
+    const folder = join(dirname(planPath), `source-${fixture.name}-${fixture.version}`);
+    const directory = join(folder, 'main');
+    await copyAppSource(repository, folder);
+    await build({
+      entryPoints: [join(repository, 'src/providers/composio/identity.ts')],
+      outfile: join(directory, 'identity.mjs'),
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+    });
     await writeFile(
-      join(directory, 'identity.mjs'),
-      (await transformWithEsbuild(await readFile(identityPath, 'utf8'), identityPath)).code,
-    );
-    await writeFile(
-      join(directory, 'package.json'),
+      join(folder, 'package.json'),
       JSON.stringify({
         name: fixture.name,
         productName:
           fixture.version === fixture.installed ? fixture.initialName : fixture.displayName,
         version: fixture.version,
         type: 'module',
-        main: 'main.mjs',
+        main: 'main/main.mjs',
       }),
     );
     await writeFile(
       join(directory, 'main.mjs'),
-      "import { readFile } from 'node:fs/promises';\nawait readFile(new URL('./package.json', import.meta.url));\nawait import('./main.cjs');\n",
+      "import { readFile } from 'node:fs/promises';\nawait readFile(new URL('../package.json', import.meta.url));\nawait import('./main.cjs');\n",
     );
     await writeFile(
       join(directory, 'preload.cjs'),
@@ -276,7 +263,7 @@ app.whenReady().then(async () => {
 `,
     );
     const [application] = await packager({
-      dir: directory,
+      dir: folder,
       out: join(dirname(planPath), `build-${fixture.name}-${fixture.version}`),
       name: fixture.name,
       executableName: fixture.name,

@@ -8,7 +8,12 @@ import {
 
 const sessionTools = new Set(['send_message', 'bot', 'files', 'computer']);
 
-export function cachePrefixes(context: Context, target: Model<Api>, shared?: string) {
+export function cachePrefixes(
+  context: Context,
+  target: Model<Api>,
+  shared?: string,
+  sharedDelivery = false,
+) {
   const initial = context.messages[0];
   const prefix =
     initial?.role === 'system'
@@ -26,10 +31,13 @@ export function cachePrefixes(context: Context, target: Model<Api>, shared?: str
     !target.compat.supportsMidConvoSystemMessages
   )
     return original;
-  const common = initial.toolsAdded.filter((tool) => !sessionTools.has(tool.name));
-  const toolsAdded = initial.toolsAdded.filter((tool) => sessionTools.has(tool.name));
+  const variable = (name: string) =>
+    sessionTools.has(name) && !(sharedDelivery && name === 'send_message');
+  const common = initial.toolsAdded.filter((tool) => !variable(tool.name));
+  const toolsAdded = initial.toolsAdded.filter((tool) => variable(tool.name));
   const text = getSystemMessageText(initial);
-  if (!toolsAdded.length || !common.length || !text.startsWith(prefix)) return original;
+  if (!common.length || !text.startsWith(prefix) || (!toolsAdded.length && !sharedDelivery))
+    return original;
   const messages: Context['messages'] = [
     {
       ...initial,
@@ -40,7 +48,7 @@ export function cachePrefixes(context: Context, target: Model<Api>, shared?: str
     {
       role: 'system',
       content: text.slice(shared.length),
-      toolsAdded,
+      ...(toolsAdded.length ? { toolsAdded } : {}),
       timestamp: initial.timestamp,
     },
     ...context.messages.slice(1),

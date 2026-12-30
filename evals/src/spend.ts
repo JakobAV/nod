@@ -131,14 +131,14 @@ export function mergeAttemptCosts<T extends AttemptCost>(attempts: T[]) {
   };
   const modelCalls = (attempt: T) => attempt.modelCalls;
   const costUsd = sum((attempt) => attempt.costUsd, modelCalls);
-  const budgetCostUsd = costUsd === null ? sum(budgetCost, modelCalls) : null;
+  const budgetCostUsd = sum(budgetCost, modelCalls);
   return {
     ...last,
     costUsd,
-    ...(budgetCostUsd !== null ? { budgetCostUsd } : {}),
+    ...(budgetCostUsd !== null && budgetCostUsd !== costUsd ? { budgetCostUsd } : {}),
     judgeCostUsd: sum(
       (attempt) => attempt.judgeCostUsd,
-      (attempt) => attempt.judgeTokens,
+      (attempt) => attempt.judgeTokens ?? 0,
     ),
     modelCalls: attempts.reduce((sum, attempt) => sum + (attempt.modelCalls ?? 0), 0),
     tokens: attempts.reduce((sum, attempt) => sum + (attempt.tokens ?? 0), 0),

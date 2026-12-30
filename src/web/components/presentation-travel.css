@@ -5,13 +5,16 @@
 }
 .flight-option {
   min-width: 0;
+  padding: 1px;
   overflow: hidden;
-  border: 1px solid var(--border);
   border-radius: var(--card-radius);
+  box-shadow: var(--edge), var(--shadow-card);
   background: var(--surface-raised);
 }
 .flight-option.is-recommended {
-  border-color: var(--accent-border);
+  padding: 0;
+  border: 1px solid var(--accent-border);
+  box-shadow: var(--shadow-card);
 }
 .flight-overview {
   display: grid;

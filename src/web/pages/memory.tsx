@@ -536,12 +536,14 @@ function NoteDetail({
 
 function ArchivedDetail({
   item,
+  onReview,
   onRestore,
   onForget,
   onBack,
   onOpenSource,
 }: {
   item: MemoryArchived | ArchivedLearnedSkill;
+  onReview?(trigger: HTMLButtonElement): void;
   onRestore(): Promise<void>;
   onForget(): Promise<void>;
   onBack?: () => void;
@@ -575,9 +577,19 @@ function ArchivedDetail({
         </h3>
         {!forgetting && (
           <div className="memory-actions">
-            <Button variant="secondary" disabled={busy} onClick={() => void run(onRestore)}>
-              Bring back
-            </Button>
+            {onReview ? (
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={(event) => onReview(event.currentTarget)}
+              >
+                Review copy
+              </Button>
+            ) : (
+              <Button variant="secondary" disabled={busy} onClick={() => void run(onRestore)}>
+                Bring back
+              </Button>
+            )}
             <Button
               variant="ghost"
               className="memory-forget"
@@ -1223,15 +1235,19 @@ function AddSkill({
 function AddNote({
   onClose,
   onAdd,
-  returnFocus,
+  trigger,
+  copy,
+  notes,
 }: {
   onClose(): void;
-  returnFocus: React.RefObject<HTMLButtonElement | null>;
+  trigger: HTMLButtonElement;
+  copy?: MemoryArchived;
+  notes: MemoryNote[];
   onAdd(body: { area: MemoryArea; text: string; expires?: string }): Promise<void>;
 }) {
   const format = useDateFormat();
-  const [area, setArea] = useState<MemoryArea>('about');
-  const [text, setText] = useState('');
+  const [area, setArea] = useState<MemoryArea>(copy?.area ?? 'about');
+  const [text, setText] = useState(copy?.text ?? '');
   const [expires, setExpires] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -1252,10 +1268,30 @@ function AddNote({
       <DialogContent
         className="memory-dialog"
         data-analytics-private
-        finalFocus={() => (returnFocus.current?.isConnected ? returnFocus.current : false)}
+        finalFocus={() => (trigger.isConnected ? trigger : false)}
       >
-        <DialogTitle>Add a note</DialogTitle>
+        <DialogTitle>{copy ? 'Review a copy' : 'Add a note'}</DialogTitle>
+        {copy && (
+          <DialogDescription>
+            Nod can’t verify which note replaced this one. Check for conflicts before adding a new
+            note. Your current notes won’t change, and the original stays archived.
+          </DialogDescription>
+        )}
         <form className="memory-form" onSubmit={submit}>
+          {copy && (
+            <div className="memory-history">
+              <h3 className="memory-meta">Current notes ({formatNumber(notes.length)})</h3>
+              {notes.length > 0 && (
+                <div className="memory-history memory-current-notes">
+                  {notes.map((note) => (
+                    <p key={note.path} className="memory-text">
+                      {areaLabels[note.area]}: {note.text}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <Field label="Note">
             <Textarea
               value={text}
@@ -1285,7 +1321,7 @@ function AddNote({
           </Field>
           {error && <Notice>{error}</Notice>}
           <DialogActions>
-            <Button variant="ghost" disabled={busy} onClick={onClose}>
+            <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy || !text.trim()}>
@@ -1622,11 +1658,13 @@ export function Memory({
   const [stage, setStage] = useState<Stage | null>(initialView?.stage ?? defaultStage);
   const [query, setQuery] = useState(initialView?.query ?? '');
   const [chosen, setChosen] = useState<Selection | undefined>(initialView?.selection);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<{
+    trigger: HTMLButtonElement;
+    copy?: MemoryArchived;
+  } | null>(null);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const importButton = useRef<HTMLButtonElement>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
   const [settingError, setSettingError] = useState('');
   const [exporting, setExporting] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -1990,6 +2028,11 @@ export function Memory({
     <ArchivedDetail
       key={archivedKey(archived)}
       item={archived}
+      onReview={
+        archived.recovery === 'copy'
+          ? (trigger) => setAdding({ trigger, copy: archived })
+          : undefined
+      }
       onOpenSource={openSource}
       onBack={back}
       onRestore={async () => {
@@ -2208,10 +2251,9 @@ export function Memory({
           {searchField}
           {!inArchive && (
             <Button
-              ref={addButton}
               variant="secondary"
               disabled={locked}
-              onClick={() => setAdding(true)}
+              onClick={(event) => setAdding({ trigger: event.currentTarget })}
             >
               Add
             </Button>
@@ -2221,8 +2263,8 @@ export function Memory({
       {settingError && <Notice>{settingError}</Notice>}
       {inArchive ? (
         <p className="memory-intro">
-          Replaced, expired or not mentioned for 60 days. Nod doesn’t use these, and you can bring
-          them back. When memory is full, the oldest drop off first.
+          Nod doesn’t use archived notes. Open a note to bring it back or review a copy. When memory
+          is full, the oldest drop off first.
         </p>
       ) : (
         <>
@@ -2313,8 +2355,10 @@ export function Memory({
         )}
         {adding && (
           <AddNote
-            returnFocus={addButton}
-            onClose={() => setAdding(false)}
+            trigger={adding.trigger}
+            copy={adding.copy}
+            notes={view?.notes ?? []}
+            onClose={() => setAdding(null)}
             onAdd={async (body) => {
               const next = await send('/api/memory/notes', 'POST', body);
               setStage(null);

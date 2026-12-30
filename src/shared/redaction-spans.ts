@@ -40,7 +40,11 @@ export function redactionMatches(
   }
 }
 
-export function renderRedactionSpans(input: string, spans: RedactionSpan[]) {
+export function renderRedactionSpans(
+  input: string,
+  spans: RedactionSpan[],
+  kept?: (hidden: string, replacement: string) => string,
+) {
   if (!spans.length) return input;
   const merged: RedactionSpan[] = [];
   for (const span of [...spans].sort((a, b) => a.start - b.start || b.end - a.end)) {
@@ -55,6 +59,7 @@ export function renderRedactionSpans(input: string, spans: RedactionSpan[]) {
   let offset = 0;
   for (const span of merged) {
     result += input.slice(offset, span.start) + span.replacement;
+    if (kept) result += kept(input.slice(span.start, span.end), span.replacement);
     offset = span.end;
   }
   return result + input.slice(offset);

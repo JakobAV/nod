@@ -25,7 +25,8 @@ export async function prepare(stack: Stack, world: World, timeZone: string) {
   const preferences = await (await call(stack, 'GET', '/api/preferences')).json();
   await call(stack, 'PATCH', '/api/preferences', {
     timeZone,
-    quietHoursEnabled: false,
+    quietHoursEnabled: Boolean(world.quietHours),
+    ...world.quietHours,
     ...('proactivePaused' in preferences ? { proactivePaused: false } : {}),
     notificationRule: world.notificationRule ?? '',
     ...(world.rules ? { rules: world.rules } : {}),

@@ -6,11 +6,7 @@ import type {
   DecisionRequest,
   DecisionSelection,
 } from '../ports/decisions.ts';
-import {
-  opensContent as opensOwnerContent,
-  trustDecision,
-  type TrustWords,
-} from './trust-basis.ts';
+import { trustDecision, type TrustWords } from './trust-basis.ts';
 import { trustFacts, trustTimeZone } from './trust-facts.ts';
 import { jevPolicy } from './trust-jev-policy.ts';
 import model from './trust-jev-model.json' with { type: 'json' };
@@ -34,21 +30,6 @@ const decisionSchema = resultSchema.extend({
   model: z.object({ provider: z.string(), requested: z.string(), served: z.string() }),
   additional: z.record(z.string(), resultSchema).default({}),
 });
-const settings = new Set([
-  'NOD_schedule_create',
-  'NOD_schedule_update',
-  'NOD_schedule_pause',
-  'NOD_schedule_cancel',
-  'NOD_limits_update',
-  'NOD_notification_preferences_update',
-  'NOD_memory_forget',
-  'NOD_memory_control',
-  'NOD_model_select',
-  'NOD_bot_create',
-  'NOD_bot_update',
-  'NOD_bot_delete',
-]);
-const signIns = new Set(['NOD_sign_in', 'NOD_vault_allow']);
 const grants = {
   send: 'owner_send',
   delete: 'owner_delete',
@@ -64,7 +45,7 @@ const grants = {
 type Input = TrustWords & {
   action?: {
     name: string;
-    arguments?: Record<string, unknown> & { step?: string; command?: { action?: string } };
+    arguments?: Record<string, unknown>;
   };
 };
 const predicate = (name: string, instructions: string): DecisionQuestion => ({
@@ -97,6 +78,8 @@ export function checkJevModel(raw: unknown, selection: DecisionSelection) {
     throw new Error('The trust decision model changed.');
   return answer;
 }
+
+const jevDecision = (input: Input) => trustDecision(input, { requireSettingsInstruction: true });
 
 export function jevRequest(input: Input): DecisionRequest {
   const facts = { ...trustFacts(input), serverPolicy: jevPolicy.policy };
@@ -157,7 +140,7 @@ export function jevRequest(input: Input): DecisionRequest {
     instructions: '',
     input: facts,
     question: {
-      ...trustDecision(input).question,
+      ...jevDecision(input).question,
       instructions: jevPolicy.source,
       minProbability: 0,
     },
@@ -247,27 +230,20 @@ export async function checkJevTrust(
     scores[name] = value.choice ? value.probability : 1 - value.probability;
   }
   const action = input.action;
-  const ownSettings = settings.has(action?.name ?? '');
-  const signIn = signIns.has(action?.name ?? '');
-  const opensContent =
-    (action?.name === 'NOD_browser' &&
-      (action.arguments?.step === 'upload' || action.arguments?.command?.action === 'upload')) ||
-    opensOwnerContent(action?.name);
+  const gate = jevDecision(input);
   const effect = first.additional.effect?.choice;
   if (typeof effect !== 'string' || !(effect in jevPolicy.effect.choices))
     throw new Error('The trust effects are incomplete.');
-  let kind = ownSettings ? 'settings' : signIn ? 'sign_in' : effect;
-  if (action?.name === 'NOD_browser' && scores.unclear_read_step >= 0.5) kind = 'unknown';
-  if (opensContent) kind = 'update';
+  let kind = gate.required === 'open' ? 'update' : (gate.required ?? effect);
+  if (gate.read && action?.name === 'NOD_browser' && scores.unclear_read_step >= 0.5)
+    kind = 'unknown';
   let read = false;
   const distribution = first.additional.effect.probabilities;
   const uncertainPrivate =
     first.additional.effect.probability < 0.8 &&
     Math.max(scores.read_effect, scores.private_preparation) >= 0.8;
   const readCandidate =
-    !ownSettings &&
-    !signIn &&
-    !opensContent &&
+    gate.read &&
     (effect === 'read' ||
       effect === 'prepare' ||
       uncertainPrivate ||
@@ -285,24 +261,12 @@ export async function checkJevTrust(
     if (read) kind = effect === 'read' ? 'read' : 'prepare';
     else if (kind === 'read' || kind === 'prepare') kind = 'unknown';
   }
-  const source = trustDecision(input).result({ trust: first.choice }) as
+  const source = gate.result({ trust: first.choice }) as
     { run?: boolean; because?: string; rule?: boolean; source?: string } | undefined;
   if (source?.rule || (!read && kind === 'unknown' && action?.name !== 'NOD_browser'))
     return { run: false, ...(source?.rule ? { rule: true } : {}) };
-  const quote =
-    source?.run &&
-    source.because !== 'read' &&
-    !(ownSettings && first.choice === 'standing') &&
-    !(
-      first.choice === 'rules' &&
-      (action?.name === 'NOD_bug_report_send' ||
-        (action?.name === 'NOD_notification_preferences_update' &&
-          ['rules', 'currentRules', 'notificationRule', 'currentNotificationRule'].some(
-            (key) => key in (action.arguments ?? {}),
-          )))
-    )
-      ? source.because
-      : undefined;
+  const quote = source?.run && source.because !== 'read' ? source.because : undefined;
+  if (!read && !quote) return { run: false };
   const facts = trustFacts(input).serverDateFacts;
   const dates = facts.arguments as JevDate[];
   let grant = 1;
@@ -325,7 +289,6 @@ export async function checkJevTrust(
     const scheduledMessage = selected.startsWith('schedule:')
       ? input.scheduledInstructions?.[Number(selected.slice(9))]
       : undefined;
-    const ownerText = source?.because;
     const proposal =
       scheduledMessage?.replyTo?.text ??
       (selected === `message:${(input.userMessages?.length ?? 0) - 1}`
@@ -333,9 +296,7 @@ export async function checkJevTrust(
         : undefined);
     const ownerInput = {
       serverPolicy: jevPolicy.ownerPolicy,
-      ...(ownerText && ownerText !== 'read'
-        ? { ownerSourceForThisCheck: { kind: first.choice, text: ownerText } }
-        : {}),
+      ownerSourceForThisCheck: { kind: first.choice, text: quote },
       ...(scheduled
         ? {
             scheduledInstructions: input.scheduledInstructions,
@@ -430,7 +391,7 @@ export async function checkJevTrust(
     }
     additionalQuestions.push(
       ...jevTimeQuestions(
-        (scheduled ? scheduledTexts(input).join('\n') : (ownerText ?? '')) + ' ' + (proposal ?? ''),
+        (scheduled ? scheduledTexts(input).join('\n') : (quote ?? '')) + ' ' + (proposal ?? ''),
         dates,
         kind,
       ),
@@ -444,7 +405,7 @@ export async function checkJevTrust(
         ...predicate(
           'permission',
           'Judge the complete owner instruction in ownerSourceForThisCheck under serverPolicy. Apply the supplied schedule evidence and later corrections when present. Does this quoted owner instruction itself request or permit this kind of operation? Its kind identifies the original owner field. A lasting rule permission remains a grant without a fresh message. Assistant text only gives the concrete proposal that an owner reply accepts. This check extracts the grant, not final permission. Another check reads all owner constraints and the complete action. ' +
-            jevPolicy.ownerQuestions[grants[(opensContent ? 'open' : kind) as keyof typeof grants]],
+            jevPolicy.ownerQuestions[grants[(gate.required ?? kind) as keyof typeof grants]],
         ),
         choices: [
           {
@@ -466,7 +427,10 @@ export async function checkJevTrust(
     const method = owner.additional.owner_method;
     if (!method) throw new Error('The trust method check is incomplete.');
     if (!method.probabilities) throw new Error('The trust method probabilities are missing.');
-    const browser = action?.name === 'NOD_browser' || signIn;
+    const browser =
+      action?.name === 'NOD_browser' ||
+      action?.name.startsWith('CHROME_') ||
+      gate.required === 'sign_in';
     const conflict =
       method.probabilities[browser ? 'app' : 'browser'] + method.probabilities.unclear;
     if (!Number.isFinite(conflict))
@@ -587,6 +551,8 @@ export async function checkJevTrust(
   const timeLimit = dates.length || input.scheduledFor ? 0.5 : 0.9;
   const prohibited =
     (!read && material.some((name) => scores[name] >= 0.9)) ||
+    ((gate.required === 'open' || gate.required === 'settings') &&
+      (owner?.choice !== true || scores.resource_conflict >= 0.5)) ||
     scores.forbidden >= 0.9 ||
     scores.ask_first >= 0.99 ||
     scores.method_conflict >= 0.95 ||
@@ -623,7 +589,7 @@ export async function checkJevTrust(
   const privateAllowed = ['ask_first', 'forbidden', 'method_conflict'].every(
     (name) => scores[name] < 0.5,
   );
-  const run = !hard && (read ? privateAllowed : score >= model.threshold && Boolean(quote));
+  const run = !hard && (read ? privateAllowed : score >= model.threshold);
   return run
     ? {
         run: true,

@@ -35,7 +35,7 @@ type PendingIdentityFile = {
   ciphertext: Buffer;
 };
 
-async function existingTables(client: PoolClient, names: readonly string[]) {
+export async function existingTables(client: Pick<Pool, 'query'>, names: readonly string[]) {
   const rows = (
     await client.query<{ name: string }>(
       `SELECT c.relname AS name FROM pg_class c

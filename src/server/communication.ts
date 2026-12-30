@@ -6,7 +6,7 @@ import type { ModelReview } from '../ports/decisions.ts';
 import type { ApprovalDescription, ApprovalPresentation } from './approvals.ts';
 import type { ChannelPresentation } from './channels.ts';
 import { redactSecretText, withoutSecretKeys } from './redaction.ts';
-import { withdrawnSql } from './turn-chain.ts';
+import { inChatSql, withdrawnSql } from './turn-chain.ts';
 import { appPageLinks, appPages } from '../shared/app-links.ts';
 import {
   conversationLanguage,
@@ -267,7 +267,7 @@ export async function loadConversationLanguage(
           : `(SELECT json_build_object('text',m.text,'created_at',m.created_at) FROM messages m
          ${boundaryJoin}
          LEFT JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-         WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.bot_id IS NOT DISTINCT FROM ${botParam}
+         WHERE m.owner_id=$1 AND m.thread_id=$2 AND ${inChatSql('m', botParam, '$2')}
            AND m.role='user' AND m.text<>'' AND m.hidden_at IS NULL
            AND m.approval_answer IS NULL AND NOT ${withdrawnSql('m')}
            ${receipts ? 'AND NOT EXISTS (SELECT 1 FROM chat_verification_submissions v WHERE v.message_id=m.id)' : ''}
@@ -277,7 +277,7 @@ export async function loadConversationLanguage(
         (SELECT json_build_object('text',m.text,'created_at',m.created_at) FROM messages m
          ${boundaryJoin}
          LEFT JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-         WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.bot_id IS NOT DISTINCT FROM ${botParam}
+         WHERE m.owner_id=$1 AND m.thread_id=$2 AND ${inChatSql('m', botParam, '$2')}
            AND m.role='assistant' AND m.text<>'' AND m.hidden_at IS NULL
            ${boundaryFilter}
          ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS nod`,
@@ -339,7 +339,7 @@ export function createCommunication(options: {
         `${background ? languageBoundarySql : ''}SELECT m.text,m.created_at FROM messages m
          ${background ? 'CROSS JOIN boundary' : ''}
          LEFT JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-         WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.bot_id IS NOT DISTINCT FROM ${botParam}
+         WHERE m.owner_id=$1 AND m.thread_id=$2 AND ${inChatSql('m', botParam, '$2')}
            AND m.role='user' AND m.text<>'' AND m.approval_answer IS NULL AND NOT ${withdrawnSql('m')}
            ${receipts ? 'AND NOT EXISTS (SELECT 1 FROM chat_verification_submissions v WHERE v.message_id=m.id)' : ''}
            AND NOT EXISTS (

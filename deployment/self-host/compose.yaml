@@ -6,7 +6,7 @@ services:
       context: ../..
       dockerfile: deployment/self-host/Dockerfile
     image: nod-server:${NOD_IMAGE_TAG:-local}
-    restart: unless-stopped
+    restart: always
     init: true
     env_file: ${NOD_ENV_FILE:-.env}
     environment:
@@ -53,31 +53,42 @@ services:
 
   postgres:
     image: postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb
-    restart: unless-stopped
+    restart: always
     environment:
       POSTGRES_USER: nod
       POSTGRES_PASSWORD: ${NOD_POSTGRES_PASSWORD:?Run sh setup.sh first}
       POSTGRES_DB: nod
+      NOD_OWN_DATABASE_URL: ${DATABASE_URL:+true}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks: [backend]
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U nod -d nod']
+      test:
+        - CMD-SHELL
+        - |
+          pg_isready -q -U nod -d nod || exit 1
+          [ -z "$$NOD_OWN_DATABASE_URL" ] && [ ! -f /tmp/nod-password ] || exit 0
+          printf '%s\n' '\getenv password POSTGRES_PASSWORD' "ALTER ROLE nod PASSWORD :'password';" |
+            PGOPTIONS='-c log_min_error_statement=panic -c log_statement=none' psql -qX -v ON_ERROR_STOP=1 -U nod -d nod &&
+            touch /tmp/nod-password
+          exit 0
       interval: 5s
-      timeout: 3s
+      timeout: 10s
       retries: 30
 
   runtime:
-    image: node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
-    restart: unless-stopped
+    image: nod-server:${NOD_IMAGE_TAG:-local}
+    pull_policy: never
+    user: root
+    userns_mode: host
+    restart: always
     init: true
     command: ['node', '/app/docker-proxy.mjs']
     environment:
       WORKSPACE_CONTAINER: nod-workspace-${COMPOSE_PROJECT_NAME:-nod-server}
       BROWSER_CONTAINER: nod-browser-${COMPOSE_PROJECT_NAME:-nod-server}
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./docker-proxy.mjs:/app/docker-proxy.mjs:ro
+      - ${NOD_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
     networks: [control]
     read_only: true
     cap_drop: [ALL]
@@ -92,7 +103,7 @@ services:
     image: nod-browser:${NOD_IMAGE_TAG:-local}
     container_name: nod-browser-${COMPOSE_PROJECT_NAME:-nod-server}
     hostname: nod-browser
-    restart: unless-stopped
+    restart: always
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -124,7 +135,7 @@ services:
       dockerfile: Dockerfile.workspace
     image: nod-workspace:${NOD_IMAGE_TAG:-local}
     container_name: nod-workspace-${COMPOSE_PROJECT_NAME:-nod-server}
-    restart: unless-stopped
+    restart: always
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -145,7 +156,7 @@ services:
     pull_policy: never
     dns: [1.1.1.1, 8.8.8.8]
     user: root
-    restart: unless-stopped
+    restart: always
     init: true
     entrypoint: /usr/local/bin/nod-workspace-network
     cap_drop: [ALL]
@@ -166,7 +177,7 @@ services:
   https:
     image: caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
     profiles: [https]
-    restart: unless-stopped
+    restart: always
     entrypoint: /bin/sh
     command:
       - -ec

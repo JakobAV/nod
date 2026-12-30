@@ -9,6 +9,7 @@ How Nod works is in the docs site, whose pages live in `docs/src/content/docs` (
 - No code comments or JSDoc.
 - Errors state what failed and keep the service's specific reason, status and useful details. Never replace a specific cause with a generic warning or infer a billing problem from a quota or rate limit. Remove secrets before an error is shown or stored.
 - Redact diagnostic reports and the logs behind them before they leave the owner's runtime. Send bounded technical values (fixed choices, counts, versions, error classes, status codes) in place of names, identifiers, paths, URLs and message content, and test that a private value stays out. Redaction is best effort, so the owner reviews a report before it is sent.
+- Never add the `guardrail-rise` label or a `Guardrail reason:` line to a pull request. Fix the violation; only a person accepts a rise. See [Keep counts from rising](docs/src/content/docs/contribute/checks-and-tests.md#keep-counts-from-rising).
 - Prefer deleting to patching ceremony. Fix a class of problem once where it is shared, not one case at a time. Breaking changes are fine; keep the code small.
 - Keep prototypes, internal research, plans, review notes and validation artifacts outside the repository.
 - Use synthetic data and disposable database schemas. Never reset the normal local database, and never call a live model, connected account or real recipient from a test.

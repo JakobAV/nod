@@ -1,6 +1,7 @@
 import { logFailure } from './failure-log.ts';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import pg from 'pg';
-import { databaseUrl, ownerId } from './config.ts';
+import { databaseUrl, desktopMode, ownerId } from './config.ts';
 import { createTimeZoneFunction } from './preferences.ts';
 import { locksTable } from './locks.ts';
 import { transaction } from './transaction.ts';
@@ -28,6 +29,25 @@ export function createPool(config: pg.PoolConfig) {
 export const pool = createPool({
   connectionString: databaseUrl,
   max: poolSize(process.env.DATABASE_POOL_MAX, 6),
+});
+
+const heldSince = new Map<pg.PoolClient, number>();
+pool.on('acquire', (client) => heldSince.set(client, Date.now()));
+pool.on('release', (_error, client) => heldSince.delete(client));
+pool.on('remove', (client) => heldSince.delete(client));
+
+const loopTickMs = 100;
+const loopDelay = monitorEventLoopDelay({ resolution: loopTickMs });
+loopDelay.enable();
+setInterval(() => loopDelay.reset(), 300_000).unref();
+
+export const databaseLoad = () => ({
+  max: pool.options.max,
+  total: pool.totalCount,
+  idle: pool.idleCount,
+  waiting: pool.waitingCount,
+  longestUseMs: Math.max(0, ...[...heldSince.values()].map((since) => Date.now() - since)),
+  eventLoopDelayMs: Math.max(0, Math.round(loopDelay.max / 1e6) - loopTickMs),
 });
 
 const cancellationQueues = new WeakMap<pg.Pool, Promise<void>>();
@@ -67,6 +87,17 @@ export async function cancellationTransaction<T>(
 export async function initializeDatabase() {
   if (!databaseUrl)
     throw new Error('Run pnpm run dev to configure the local database, or set DATABASE_URL.');
+  if (!desktopMode)
+    await pool.query('SELECT 1').catch((error) => {
+      if (error.code !== '28P01') throw error;
+      throw Object.assign(
+        new Error(
+          `The database refused Nod's password (${error.message}). Set DATABASE_URL, or NOD_POSTGRES_PASSWORD for the bundled database, to the password the database uses.`,
+          { cause: error },
+        ),
+        { code: error.code },
+      );
+    });
   await pool.query(`
     ${locksTable};
     ${createTimeZoneFunction}
@@ -162,8 +193,9 @@ export async function initializeDatabase() {
       id uuid PRIMARY KEY, owner_id text NOT NULL, name text NOT NULL, job text NOT NULL DEFAULT '',
       instructions text NOT NULL DEFAULT '', avatar text NOT NULL DEFAULT '', model jsonb NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
-      uid integer NOT NULL CHECK (uid>=100000), archived_at timestamptz, retired_at timestamptz
+      uid integer NOT NULL, archived_at timestamptz, retired_at timestamptz
     );
+    ALTER TABLE bots DROP CONSTRAINT IF EXISTS bots_uid_check;
     CREATE UNIQUE INDEX IF NOT EXISTS bots_name ON bots(owner_id,lower(name)) WHERE archived_at IS NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS bots_uid ON bots(owner_id,uid);
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS bot_id uuid;
@@ -274,6 +306,7 @@ export async function initializeDatabase() {
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS sleep_notice_seen boolean NOT NULL DEFAULT false;
     CREATE INDEX IF NOT EXISTS messages_owner_time ON messages(owner_id,created_at);
     CREATE INDEX IF NOT EXISTS messages_thread_time ON messages(thread_id,created_at);
+    CREATE INDEX IF NOT EXISTS messages_chat_time ON messages(thread_id,COALESCE(bot_id,thread_id),created_at,id);
     CREATE INDEX IF NOT EXISTS messages_thread_visible_owner ON messages(owner_id,thread_id) WHERE hidden_at IS NULL;
     CREATE INDEX IF NOT EXISTS messages_thread_visible_time ON messages(owner_id,thread_id,created_at,id) WHERE hidden_at IS NULL;
     CREATE INDEX IF NOT EXISTS messages_thread_visible_ms ON messages(owner_id,thread_id,date_trunc('milliseconds',created_at AT TIME ZONE 'UTC') DESC,id DESC) WHERE hidden_at IS NULL;

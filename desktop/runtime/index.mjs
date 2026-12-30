@@ -3,7 +3,6 @@ import { constants, createReadStream, createWriteStream } from 'node:fs';
 import {
   access,
   chmod,
-  copyFile,
   lstat,
   mkdir,
   readdir,
@@ -11,32 +10,71 @@ import {
   rename,
   rm,
   rmdir,
+  stat,
   writeFile,
 } from 'node:fs/promises';
 import { cpus as hostCpus, homedir, totalmem } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pipeline } from 'node:stream/promises';
 import { moveDatabase } from './database.mjs';
 import {
+  checkNetworks,
+  copyRescueVolumes,
   guestConfiguration,
   guestSwap,
+  openRescueDisk,
   protectGuest,
   protectNetworks,
-  restartFailedEngine,
+  rebuildStore,
+  startEngine,
 } from './guest-config.mjs';
+import {
+  bootLog,
+  cloneDisk,
+  virtualDisk,
+  computerDisk,
+  computerFolders,
+  computerIdentity,
+  computerProcesses,
+  computersFolder,
+  readComputer,
+  keptComputers,
+  makeRootWritable,
+  savedDataMissing,
+  settleComputer,
+  startedFresh,
+  stopComputer,
+} from './computer.mjs';
+import {
+  computerBroken,
+  failureReason,
+  ownerAction,
+  repairable,
+  withRepairs,
+} from '../../src/shared/failures.mjs';
+import { movePath, readState, removePath, setAside, writeState } from './files.mjs';
+import { startupErrorFacts } from '../../src/shared/startup-feedback-facts.mjs';
+import { execute } from './commands.mjs';
+import { containerFacts } from './computer-facts.mjs';
 import {
   assetHash,
   availablePort,
-  execute,
-  findRuntimeAssets,
+  freeSpace,
+  gigabytes,
   openRuntimeAssets,
   removeUnusedRuntimes,
+  requireSpace,
 } from './assets.mjs';
 
-export { availablePort, execute, installRuntimeArchive } from './assets.mjs';
+export { availablePort, installRuntimeArchive } from './assets.mjs';
+export { execute } from './commands.mjs';
 
 const preparing = new Map();
+const rescued = new Set();
+const grown = new Set();
+const spaceNeeded = new Map();
+const rebuilt = new Set();
 const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
 
 async function fileHash(path) {
@@ -70,43 +108,12 @@ export async function stageGuestImage(source, target, sha256, signal) {
 }
 
 export async function guestDiskIsEmpty(path, signal) {
-  const before = await lstat(path).catch((error) => {
-    if (error.code !== 'ENOENT') throw error;
-  });
-  if (!before?.isFile()) return false;
+  if (!(await lstat(path)).isFile()) return false;
   const zero = Buffer.alloc(1024 * 1024);
-  let bytes = 0;
-  for await (const chunk of createReadStream(path, { signal, highWaterMark: zero.length })) {
-    bytes += chunk.length;
+  for await (const chunk of createReadStream(path, { signal, highWaterMark: zero.length }))
     if (!chunk.equals(zero.subarray(0, chunk.length))) return false;
-  }
   signal?.throwIfAborted();
-  const after = await lstat(path);
-  return (
-    after.isFile() &&
-    before.dev === after.dev &&
-    before.ino === after.ino &&
-    before.mtimeMs === after.mtimeMs &&
-    before.ctimeMs === after.ctimeMs &&
-    before.size === after.size &&
-    bytes === after.size
-  );
-}
-
-export async function retainStopExecutable(lima, controlRoot) {
-  const hash = await fileHash(lima);
-  const target = join(controlRoot, 'limactl-stop');
-  const temporary = `${target}.${randomBytes(6).toString('hex')}.tmp`;
-  try {
-    await copyFile(lima, temporary);
-    if ((await fileHash(temporary)) !== hash)
-      throw new Error('The Nod computer stop program changed.');
-    await chmod(temporary, 0o700);
-    await rename(temporary, target);
-    return hash;
-  } finally {
-    await rm(temporary, { force: true });
-  }
+  return true;
 }
 
 export async function waitFor(operation, { signal, attempts = 240, interval = 250 } = {}) {
@@ -124,26 +131,41 @@ export async function waitFor(operation, { signal, attempts = 240, interval = 25
   throw failure;
 }
 
+export async function whenAnswering(run, signal, patience = 180_000) {
+  const end = Date.now() + patience;
+  for (;;)
+    try {
+      return await run();
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error.exitCode !== 255 || Date.now() >= end) throw error;
+      await delay(1_000, undefined, { signal });
+    }
+}
+
 async function prepare(options, onComputerStart, progress = {}) {
   if (process.platform === 'win32' && process.arch === 'x64') {
     const { prepareWindowsRuntime } = await import('./windows.mjs');
-    return prepareWindowsRuntime({ ...options, finishRuntime }, onComputerStart);
+    return prepareWindowsRuntime({ ...options, finishRuntime }, onComputerStart, progress);
   }
   if (!['darwin', 'linux'].includes(process.platform) || !['arm64', 'x64'].includes(process.arch))
     throw new Error('This Nod build requires a Mac or a 64-bit Linux computer.');
   progress.step = 'check';
   if (process.platform === 'linux')
-    await access('/dev/kvm', constants.R_OK | constants.W_OK).catch(() => {
+    await access('/dev/kvm', constants.R_OK | constants.W_OK).catch((cause) => {
       throw Object.assign(
         new Error(
-          'Nod needs hardware virtualization for its private computer. Turn on virtualization in your firmware settings and make sure you can use /dev/kvm.',
+          cause.code === 'EACCES'
+            ? 'Nod’s private computer needs /dev/kvm, and your account may not use it. Add your account to the kvm group, then log out and in again.'
+            : 'Nod needs hardware virtualization for its private computer. Turn on virtualization in your firmware settings and make sure that /dev/kvm exists.',
+          { cause },
         ),
         { code: 'NOD_KVM_UNAVAILABLE' },
       );
     });
-  const dataRoot = resolve(options.dataRoot || options.root);
-  const resourcesPath = resolve(options.resourcesPath || options.resources);
-  const onStatus = options.onStatus || options.onProgress || (() => {});
+  const dataRoot = resolve(options.dataRoot);
+  const resourcesPath = resolve(options.resourcesPath);
+  const onStatus = options.onStatus || (() => {});
   const signal = options.signal;
   progress.step = 'assets';
   await mkdir(dataRoot, { recursive: true, mode: 0o700 });
@@ -169,7 +191,9 @@ async function prepare(options, onComputerStart, progress = {}) {
       downloading = false;
       if (waiting) onStatus(waiting);
     },
-    () => {},
+    (error) => {
+      error.step = 'assets';
+    },
   );
   const assets = runtimeAssets.root;
   await Promise.all(
@@ -192,9 +216,12 @@ async function prepare(options, onComputerStart, progress = {}) {
     )
       throw new Error('The Nod computer manifest is invalid.');
   }
-  const identity = createHash('sha256').update(dataRoot).digest('hex').slice(0, 12);
   const configPath = join(controlRoot, 'state.json');
-  const saved = await prepareComputerState(dataRoot, options.database?.pendingMove);
+  const saved = await readComputer(dataRoot, homedir());
+  if (!Number.isInteger(saved.port) || saved.port < 1 || saved.port > 65535)
+    saved.port = await availablePort();
+  if (!/^[a-f0-9]{64}$/.test(saved.password)) saved.password = randomBytes(32).toString('hex');
+  const identity = computerIdentity(saved);
   const { limaHome } = saved;
   await mkdir(limaHome, { recursive: true, mode: 0o700 });
   await chmod(limaHome, 0o700);
@@ -215,19 +242,11 @@ async function prepare(options, onComputerStart, progress = {}) {
     LIMA_SSH_PORT_FORWARDER: 'true',
     LANG: 'en_US.UTF-8',
   };
-  saved.stopExecutableSha256 = await retainStopExecutable(lima, controlRoot);
-  const saveState = async () => {
-    const temporaryState = `${configPath}.${randomBytes(6).toString('hex')}.tmp`;
-    await writeFile(temporaryState, JSON.stringify(saved), {
-      mode: 0o600,
-      flag: 'wx',
-      flush: true,
-    });
-    await rename(temporaryState, configPath);
-  };
+  const saveState = () => writeState(configPath, saved);
   await saveState();
   const vm = 'nod';
-  const dockerSocket = join(limaHome, vm, 'sock/docker.sock');
+  const instance = join(limaHome, vm);
+  const dockerSocket = join(instance, 'sock/docker.sock');
   const dockerConfig = join(controlRoot, 'docker-config');
   await mkdir(dockerConfig, { recursive: true, mode: 0o700 });
   const dockerEnvironment = {
@@ -239,296 +258,357 @@ async function prepare(options, onComputerStart, progress = {}) {
     execute(docker, args, { env: dockerEnvironment, signal, ...extra });
   const runLima = (args, extra = {}) =>
     execute(lima, args, { env: hostEnvironment, signal, ...extra });
-  progress.step = 'check';
-  let exists = false;
-  try {
-    await access(join(limaHome, vm, 'lima.yaml'));
-    exists = true;
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
-  if (
-    exists &&
-    process.platform === 'linux' &&
-    saved.initializing === undefined &&
-    (await guestDiskIsEmpty(join(limaHome, vm, 'disk'), signal))
-  ) {
-    status('preparing', 'Checking your private computer…');
-    if ((await runLima(['list', '--format', '{{.Status}}', vm])).trim() !== 'Stopped') {
-      await runLima(['stop', '--tty=false', vm], { timeout: 90_000 });
-      if ((await runLima(['list', '--format', '{{.Status}}', vm])).trim() !== 'Stopped')
-        throw new Error('Nod could not confirm that its empty private computer stopped.');
-    }
-    if (await guestDiskIsEmpty(join(limaHome, vm, 'disk'), signal)) {
-      saved.initializing = true;
+  const runGuest = (input, extra) =>
+    runLima(['shell', vm, 'sudo', 'bash', '-s'], { input, ...extra });
+  const lowMemory = totalmem() <= 8 * 1024 ** 3;
+  const rescueDisk = join(limaHome, '_disks/rescue');
+  const findKept = async () => {
+    saved.keptPaths = (await keptComputers(limaHome)).map((kept) => join(limaHome, kept));
+  };
+  const undoRescue = async () => {
+    const [name] = await keptComputers(rescueDisk);
+    if (name) {
+      const kept = join(limaHome, name);
+      await stopComputer(instance, { force: true });
+      if (await computerDisk(kept)) {
+        await removePath(instance);
+        await movePath(kept, instance);
+      }
+      saved.initializing = false;
+      delete saved.used;
+      delete saved.unproven;
+      delete saved.notice;
       await saveState();
     }
-  }
-  if (saved.initializing) {
-    progress.step = 'create';
-    status('preparing', 'Replacing your unfinished private computer…');
-    if (exists) await runLima(['delete', '--force', vm], { timeout: 120_000 });
-    else await rm(join(limaHome, vm), { recursive: true, force: true });
-    exists = false;
-  }
-  const lowMemory = totalmem() <= 8 * 1024 ** 3;
-  if (!exists) {
-    if (!saved.initializing) {
-      const entries = await readdir(join(limaHome, vm)).catch((error) => {
-        if (error.code !== 'ENOENT') throw error;
-        return [];
-      });
-      if (entries.length)
-        throw new Error('The Nod private computer has files but no Lima configuration.');
-      await rmdir(join(limaHome, vm)).catch((error) => {
-        if (error.code !== 'ENOENT') throw error;
-      });
-    }
-    progress.step = 'create';
-    status('preparing', 'Preparing your private computer…');
+    await removePath(dirname(rescueDisk));
+    await findKept();
+  };
+  await undoRescue();
+  if (options.database?.keepComputer) {
+    await stopComputer(instance, { force: true });
+    if (await computerDisk(instance)) await setAside(instance);
+    await findKept();
+    saved.notice = startedFresh(saved, dataRoot);
     saved.initializing = true;
+    delete saved.used;
+    delete saved.unproven;
     await saveState();
-    const config = guestConfiguration({
-      assets,
-      imageDigest: manifest.guest.sha256,
-      port: saved.port,
-      memory: lowMemory
-        ? '2560MiB'
-        : Math.max(3, Math.min(6, Math.floor(totalmem() / 1024 ** 3 / 2))),
-      cpus: Math.max(2, Math.min(4, hostCpus().length)),
-    });
-    const configFile = join(controlRoot, 'computer.yaml');
-    await writeFile(configFile, JSON.stringify(config, null, 2), { mode: 0o600 });
-    await runLima(['create', '--name', vm, '--tty=false', configFile], { timeout: 300_000 });
-  } else {
-    const vmConfigPath = join(limaHome, vm, 'lima.yaml');
-    let config;
-    try {
-      config = JSON.parse(await readFile(vmConfigPath, 'utf8'));
-    } catch {
-      throw new Error('The Nod computer configuration needs recovery.');
-    }
-    if (
-      config.mounts?.length !== 1 ||
-      config.mounts[0].mountPoint !== '/opt/nod-assets' ||
-      config.mounts[0].writable !== false
-    )
-      throw new Error('The Nod computer has unexpected folder access.');
-    const shrinkMemory = lowMemory && ['3GiB', '4GiB'].includes(config.memory);
-    const update = config.mounts[0].location !== assets || shrinkMemory;
-    const currentStatus = (await runLima(['list', '--format', '{{.Status}}', vm])).trim();
-    if (currentStatus === 'Broken' || (update && currentStatus !== 'Stopped')) {
-      progress.step = 'update';
-      status('preparing', 'Stopping your local computer…');
-      await runLima(['stop', currentStatus === 'Broken' ? '--force' : '--tty=false', vm], {
-        timeout: 90_000,
-      });
-      signal?.throwIfAborted();
-      await waitFor(
-        async () => {
-          if (
-            (await runLima(['list', '--format', '{{.Status}}', vm], { timeout: 5000 })).trim() !==
-            'Stopped'
-          )
-            throw new Error('Nod could not confirm that its local computer stopped.');
-        },
-        { signal, attempts: 3, interval: 250 },
-      );
-    }
-    if (update) {
-      signal?.throwIfAborted();
-      if (shrinkMemory) config.memory = '2560MiB';
-      if (config.mounts[0].location !== assets) {
-        config.mounts[0].location = assets;
-        config.images = [
-          {
-            location: join(assets, 'guest.img'),
-            arch: process.arch === 'x64' ? 'x86_64' : 'aarch64',
-            digest: `sha256:${manifest.guest.sha256}`,
-          },
-        ];
-      }
-      const temporary = `${vmConfigPath}.${randomBytes(6).toString('hex')}.tmp`;
-      await writeFile(temporary, JSON.stringify(config, null, 2), { mode: 0o600, flag: 'wx' });
-      await rename(temporary, vmConfigPath);
-    }
+    if (saved.notice) options.onNote?.(saved.notice);
+    await options.database.computerKept();
   }
-  if (process.platform === 'linux') {
-    let hasDisk = false;
-    for (const name of ['disk', 'diffdisk']) {
-      try {
-        await lstat(join(limaHome, vm, name));
-        hasDisk = true;
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-      }
+  const repairSpace = async (bytes) => {
+    spaceNeeded.set(limaHome, bytes);
+    await requireSpace(limaHome, bytes, 'to repair its private computer', options.inspectDisk);
+    spaceNeeded.delete(limaHome);
+  };
+  if (spaceNeeded.has(limaHome)) await repairSpace(spaceNeeded.get(limaHome));
+  let stalled = false;
+  let writable = 0;
+  let growth = 0;
+  const startComputer = async (old) => {
+    progress.step = 'check';
+    const disk = await computerDisk(instance);
+    const fresh = saved.initializing === true || !disk || (await guestDiskIsEmpty(disk, signal));
+    if (fresh && !old && saved.initializing !== true && options.database?.pendingMove)
+      throw savedDataMissing(instance);
+    await requireSpace(
+      limaHome,
+      (fresh ? 2 : 1) * 1024 ** 3,
+      'to run its private computer',
+      options.inspectDisk,
+    );
+    if (fresh) {
+      progress.step = 'create';
+      status('preparing', 'Preparing your private computer…');
+      saved.initializing = true;
+      saved.used ??= false;
+      await saveState();
+      await stopComputer(instance, { force: true });
+      await removePath(instance);
     }
-    if (!hasDisk) {
-      if (!saved.initializing) {
-        saved.initializing = true;
-        await saveState();
+    const { bytes } = old || !fresh ? await virtualDisk(old ?? disk) : { bytes: 0 };
+    const config = {
+      ...guestConfiguration({
+        assets,
+        imageDigest: manifest.guest.sha256,
+        port: saved.port,
+        memory: lowMemory
+          ? '2560MiB'
+          : Math.max(3, Math.min(6, Math.floor(totalmem() / 1024 ** 3 / 2))),
+        cpus: Math.max(2, Math.min(4, hostCpus().length)),
+      }),
+      disk: `${Math.max(64, Math.ceil(bytes / 1024 ** 3)) + growth}GiB`,
+      ...(old && { additionalDisks: [{ name: 'rescue', format: false }] }),
+    };
+    growth = 0;
+    const vmConfigPath = join(instance, 'lima.yaml');
+    const running = (await computerProcesses(instance)).some(({ agent }) => agent);
+    const current = await readFile(vmConfigPath, 'utf8').catch(() => undefined);
+    if (!running || current !== JSON.stringify(config)) {
+      if (running) {
+        progress.step = 'update';
+        status('preparing', 'Stopping your local computer…');
       }
+      await stopComputer(instance);
+      signal?.throwIfAborted();
+      await mkdir(instance, { recursive: true, mode: 0o700 });
+      await writeState(vmConfigPath, config);
+      await writeFile(join(instance, 'lima-version'), config.minimumLimaVersion, {
+        flag: 'wx',
+      }).catch((error) => {
+        if (error.code !== 'EEXIST') throw error;
+      });
+      if (!fresh && !writable)
+        try {
+          writable = await makeRootWritable(disk, { stalled });
+          if (writable) {
+            options.onEvent?.({ event: 'repair', repair: 'boot-writable', worked: true });
+            options.onNote?.(`Kernel lines changed from read-only to read-write: ${writable}.`);
+          }
+        } catch (error) {
+          options.onEvent?.({ event: 'repair', repair: 'boot-writable', worked: false, error });
+        }
+    }
+    if (fresh)
       await stageGuestImage(
         join(assets, manifest.guest.file),
-        join(limaHome, vm, 'image'),
+        join(instance, 'image'),
         manifest.guest.sha256,
         signal,
       );
-    }
-  }
-  progress.step = 'start';
-  status('starting', 'Starting your private computer…');
-  onComputerStart();
-  const engineRetry = new AbortController();
-  const restartSignal = signal ? AbortSignal.any([signal, engineRetry.signal]) : engineRetry.signal;
-  let retryEngine;
-  let restarting;
-  let restartFailure;
-  let restartAttempts = 0;
-  const startEngineRetries = () => {
-    if (retryEngine || engineRetry.signal.aborted) return;
-    retryEngine = setInterval(() => {
-      if (restarting) return;
-      if (++restartAttempts > 5) return clearInterval(retryEngine);
-      restarting = runLima(['shell', vm, 'sudo', 'bash', '-s'], {
-        input: restartFailedEngine,
-        signal: restartSignal,
-        timeout: 120_000,
-      })
-        .then(
-          () => (restartFailure = undefined),
-          (error) => {
-            if (!engineRetry.signal.aborted) restartFailure = error;
-          },
-        )
-        .finally(() => (restarting = undefined));
-    }, 30_000);
-  };
-  try {
-    await runLima(['start', '--tty=false', vm], {
-      timeout: 600_000,
-      expect: [
-        {
+    progress.step = 'start';
+    progress.answered = false;
+    status('starting', 'Starting your private computer…');
+    onComputerStart();
+    const since = Date.now() - 1000;
+    try {
+      await runLima(['start', '--tty=false', vm], {
+        timeout: 480_000,
+        expect: {
           output: /The essential requirement 1 of \d+ is satisfied/,
           within: 180_000,
           message:
             "Nod's private computer did not finish booting. Its system did not answer within 3 minutes.",
           code: 'NOD_COMPUTER_BOOT_STALLED',
-          onMatch: startEngineRetries,
         },
-        {
-          output: /The optional requirement \d+ of \d+ is satisfied/,
-          after: 'NOD_COMPUTER_BOOT_STALLED',
-          within: 300_000,
-          message:
-            "Nod's private computer started, but its container engine was not ready within 5 minutes.",
+      });
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error.name === 'TimeoutError')
+        Object.assign(error, {
+          message: "Nod's private computer started, but its setup did not finish within 8 minutes.",
           code: 'NOD_COMPUTER_DOCKER_UNAVAILABLE',
-        },
-      ],
-    });
-  } catch (error) {
-    if (error.code === 'NOD_COMPUTER_DOCKER_UNAVAILABLE' && restartFailure)
-      error.details = [
-        error.details,
-        `Restarting the container engine failed: ${restartFailure.details || restartFailure.message}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-    throw error;
-  } finally {
-    clearInterval(retryEngine);
-    engineRetry.abort();
-    await restarting?.catch(() => {});
-  }
-  try {
-    await runLima(['shell', vm, 'sudo', 'bash', '-s'], { input: protectGuest });
-  } catch (error) {
-    signal?.throwIfAborted();
-    throw Object.assign(
-      new Error('Nod could not apply its container protection. Keep your app data and retry.'),
-      { code: 'NOD_COMPUTER_PROTECTION_FAILED', details: error.details || error.stack },
-    );
-  }
-  let swap = false;
-  if (lowMemory)
+        });
+      const { text, stage } = await bootLog(instance, since, error.exitCode !== undefined);
+      error.details = [error.details, text].filter(Boolean).join('\n');
+      if (error.details.includes('Virtualization is not available on this hardware'))
+        Object.assign(error, {
+          message:
+            'macOS offers no virtualization on this Mac, so Nod can’t run its private computer. This happens when macOS itself runs in a virtual machine. You can still chat.',
+          code: 'NOD_VIRTUALIZATION_UNAVAILABLE',
+        });
+      throw Object.assign(error, { bootStage: stage });
+    }
     try {
-      swap = !(await runLima(['shell', vm, 'sudo', 'bash', '-s'], { input: guestSwap })).includes(
-        'zram-missing',
-      );
+      await whenAnswering(() => runGuest(protectGuest, { timeout: 60_000 }), signal);
     } catch (error) {
       signal?.throwIfAborted();
       throw Object.assign(
-        new Error(
-          'Nod could not turn on compressed memory in its private computer. Keep your app data and retry.',
-        ),
-        { code: 'NOD_COMPUTER_SWAP_FAILED', details: error.details || error.stack },
+        new Error('Nod could not apply its container protection. Nod tries again by itself.'),
+        {
+          ...error,
+          code: 'NOD_COMPUTER_PROTECTION_FAILED',
+          details: error.details || error.stack,
+        },
       );
     }
-  if (saved.initializing !== false) {
-    signal?.throwIfAborted();
-    saved.initializing = false;
-    await saveState();
-  }
-  if (!options.preserveRuntimeCache) await removeUnmountedRuntimes(assets).catch(() => {});
-  const engineCpus = await waitFor(() => runDocker(['info', '--format', '{{.NCPU}}']), {
-    signal,
-  }).catch((error) => {
-    signal?.throwIfAborted();
-    throw Object.assign(
-      new Error(
-        "Nod's private computer started, but its container engine did not answer within a minute.",
-      ),
-      { code: 'NOD_COMPUTER_DOCKER_UNAVAILABLE', details: error.details || error.stack },
-    );
-  });
-  const prepareImage = async (name) => {
+    progress.answered = true;
+    await runEngine(runGuest, startEngine);
+    let swap = false;
+    if (lowMemory)
+      try {
+        swap = !(await runGuest(guestSwap)).includes('zram-missing');
+      } catch {
+        signal?.throwIfAborted();
+      }
+    if (saved.initializing !== false) {
+      signal?.throwIfAborted();
+      saved.initializing = false;
+      await saveState();
+    }
+    if (!options.preserveRuntimeCache) await removeUnmountedRuntimes(assets).catch(() => {});
+    await waitFor(() => runDocker(['info', '--format', '{{.ID}}']), { signal }).catch((error) => {
+      signal?.throwIfAborted();
+      throw Object.assign(
+        new Error(
+          "Nod's private computer started, but Nod could not reach its container engine within a minute.",
+        ),
+        {
+          ...error,
+          code: 'NOD_COMPUTER_DOCKER_UNREACHABLE',
+          details: error.details || error.stack,
+        },
+      );
+    });
+    return { swap };
+  };
+  const prepareImage = async (name, load) => {
     const item = validImage(manifest.images.find((image) => image.name === name));
-    let installed = '';
+    if (await imageLoaded(runDocker, item)) return;
+    const archive = join(assets, item.file);
+    const room = async () =>
+      requireSpace(
+        instance,
+        imageSpace((await stat(archive)).size),
+        `to set up its ${name}`,
+        options.inspectDisk,
+      );
     try {
-      installed = await runDocker(['image', 'inspect', '--format', '{{.Id}}', item.reference]);
-    } catch {}
-    if (installed === item.id) return;
-    await runtimeAssets.ready(item.file);
-    if ((await fileHash(join(assets, item.file))) !== item.sha256)
-      throw new Error('A Nod computer image is damaged. Reinstall this build.');
-    await runLima(
-      [
-        'shell',
-        vm,
-        'sudo',
-        '/usr/local/bin/docker',
-        'load',
-        '--input',
-        `/opt/nod-assets/${item.file}`,
-      ],
-      { timeout: 600_000 },
+      await runtimeAssets.ready(item.file);
+      if ((await fileHash(archive)) !== item.sha256)
+        throw new Error('A Nod computer image is damaged.');
+      await room();
+    } catch (error) {
+      throw Object.assign(error, { step: 'assets' });
+    }
+    await load(
+      (extra) =>
+        runLima(
+          [
+            'shell',
+            vm,
+            'sudo',
+            '/usr/local/bin/docker',
+            'load',
+            '--input',
+            `/opt/nod-assets/${item.file}`,
+          ],
+          extra,
+        ),
+      async () => {
+        if ((await freeSpace(instance, options.inspectDisk)) < 128 * 1024 ** 2) await room();
+      },
     );
-    if ((await runDocker(['image', 'inspect', '--format', '{{.Id}}', item.reference])) !== item.id)
+    if (!(await imageLoaded(runDocker, item)))
       throw new Error('The loaded Nod image does not match its manifest.');
   };
+  const rescue = async (failure) => {
+    await repairSpace(6 * 1024 ** 3);
+    rescued.add(limaHome);
+    if (saved.used === false) {
+      saved.initializing = true;
+      return;
+    }
+    status(
+      'preparing',
+      'Moving your files to a new private computer. Nod keeps the old one on this computer…',
+    );
+    await stopComputer(instance, { force: true });
+    const time = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+    const name = `nod.damaged-${time}-${randomBytes(3).toString('hex')}`;
+    const kept = join(limaHome, name);
+    try {
+      await mkdir(join(rescueDisk, name), { recursive: true, mode: 0o700 });
+      await movePath(instance, kept);
+      const old = join(rescueDisk, 'datadisk');
+      await cloneDisk(await computerDisk(kept), old, { env: hostEnvironment, signal });
+      await startComputer(old);
+      const megabytes = Number(await runGuest(openRescueDisk, { timeout: 1_800_000 }));
+      await repairSpace(4 * 1024 ** 3 + megabytes * 1024 ** 2);
+      const unread = Number(await runGuest(copyRescueVolumes, { timeout: 10_800_000 }));
+      saved.notice = `Nod could not start its private computer, so it moved your files to a new one. The old one is kept in ${kept}.${unread ? ` Nod could not move ${unread} of its files.` : ''}`;
+      await stopComputer(instance);
+      saved.keptPaths.push(kept);
+      saved.unproven = true;
+      delete saved.used;
+      await saveState();
+      await removePath(dirname(rescueDisk));
+    } catch (error) {
+      await undoRescue();
+      signal?.throwIfAborted();
+      if (ownerAction(error)) {
+        rescued.delete(limaHome);
+        throw error;
+      }
+      failure.details = [
+        failure.details,
+        'Moving the files to a new private computer failed:',
+        error.stack,
+        error.details,
+      ]
+        .filter(Boolean)
+        .join('\n');
+      throw failure;
+    }
+  };
+  const stopGuest = (error) => {
+    stalled = error?.code === 'NOD_COMPUTER_BOOT_STALLED';
+    status('starting', 'Restarting your private computer…');
+    return stopComputer(instance, { force: !progress.answered });
+  };
   return finishRuntime({
+    startGuest: () => startComputer(),
+    stopGuest,
+    mayRestart: (error) => !(writable && error.code === 'NOD_COMPUTER_BOOT_STALLED'),
+    repairs: [
+      {
+        name: 'disk-grow',
+        when: (error) => repairable(error, signal) && guestFull(error) && !grown.has(limaHome),
+        run: async () => {
+          await repairSpace(6 * 1024 ** 3);
+          grown.add(limaHome);
+          await stopGuest();
+          growth = 16;
+        },
+      },
+      {
+        name: 'volume-rescue',
+        when: (error) =>
+          repairable(error, signal) &&
+          (computerBroken(error) || guestFull(error)) &&
+          !rescued.has(limaHome) &&
+          !saved.unproven &&
+          saved.initializing !== true,
+        run: rescue,
+      },
+    ],
     dataRoot,
     resourcesPath,
     assets,
     manifest,
     identity,
     saved,
+    save: saveState,
     controlRoot,
     docker,
     path,
     dockerEnvironment,
     runDocker,
-    runGuest: (input) => runLima(['shell', vm, 'sudo', 'bash', '-s'], { input }),
+    runGuest,
     signal,
     status,
     prepareImage,
     database: options.database,
+    onMoving: options.onMoving,
     onMoved: options.onMoved,
+    onEvent: options.onEvent,
+    onNote: options.onNote,
     runtimeReady: runtimeAssets.done,
-    engineCpus,
-    swap,
   });
 }
+
+const guestFull = (error) =>
+  failureReason(error) === 'no-space' && /^NOD_(?:GUEST|COMPUTER)_/.test(error.code);
+
+const runEngine = (runGuest, script) =>
+  runGuest(script, { timeout: 1_200_000 }).catch((error) => {
+    if (error.exitCode === 65)
+      Object.assign(error, {
+        message: `Nod’s private computer runs, but its container engine doesn’t start. ${error.message}`,
+        code: 'NOD_COMPUTER_DOCKER_UNAVAILABLE',
+      });
+    throw error;
+  });
 
 function validImage(item) {
   if (
@@ -540,69 +620,15 @@ function validImage(item) {
   return item;
 }
 
-function computerHome(root, generation) {
-  const hash = createHash('sha256').update(root);
-  if (generation !== undefined) {
-    if (typeof generation !== 'string' || !/^[a-f0-9]{32}$/.test(generation))
-      throw new Error('The Nod computer identity changed.');
-    hash.update('\0').update(generation);
-  }
-  return join(homedir(), '.nod-desktop', hash.digest('hex').slice(0, 12));
-}
+const imageLoaded = async (runDocker, { id }) =>
+  (await runDocker(['image', 'inspect', '--format', '{{.Id}}', id]).catch(() => '')) === id;
 
-async function readComputerState(root) {
-  let state;
-  try {
-    state = JSON.parse(await readFile(join(root, 'desktop-runtime/state.json'), 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT') return;
-    throw new Error('The Nod local computer configuration needs recovery.');
-  }
-  if (state?.version !== 1 || state.limaHome !== computerHome(root, state.generation))
-    throw new Error('The Nod computer identity changed.');
-  return state;
-}
+const imageSpace = (bytes) => Math.ceil(bytes * 6.5) + 512 * 1024 ** 2;
 
-async function prepareComputerState(root, pendingMove) {
-  const saved = await readComputerState(root);
-  if (saved) {
-    if (
-      !Number.isInteger(saved.port) ||
-      saved.port < 1 ||
-      saved.port > 65535 ||
-      (saved.initializing !== undefined && typeof saved.initializing !== 'boolean') ||
-      !/^[a-f0-9]{64}$/.test(saved.password)
-    )
-      throw new Error('The Nod local computer configuration needs recovery.');
-    return saved;
-  }
-  let generation;
-  let limaHome = computerHome(root);
-  const previous = await lstat(join(limaHome, 'nod')).catch((error) => {
-    if (error.code !== 'ENOENT') throw error;
-  });
-  if (previous) {
-    if (pendingMove !== false)
-      throw new Error(
-        'The Nod local computer configuration is missing for an existing private computer.',
-      );
-    generation = randomBytes(16).toString('hex');
-    limaHome = computerHome(root, generation);
-    await mkdir(limaHome, { mode: 0o700 });
-  }
-  return {
-    version: 1,
-    generation,
-    limaHome,
-    port: await availablePort(),
-    password: randomBytes(32).toString('hex'),
-  };
-}
-
-export async function preloadRuntimeImages({ dataRoot, assets, signal }) {
+export async function preloadRuntimeImages({ dataRoot, assets, signal, inspectDisk }) {
   const root = resolve(dataRoot);
-  const state = await readComputerState(root);
-  if (!state) return;
+  const state = await readComputer(root, homedir());
+  if (!(await computerDisk(join(state.limaHome, 'nod')))) return;
   const env = {
     PATH: ['/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(delimiter),
     HOME: homedir(),
@@ -611,24 +637,97 @@ export async function preloadRuntimeImages({ dataRoot, assets, signal }) {
   };
   const runDocker = (args, extra = {}) =>
     execute(join(assets, 'docker-host/docker/docker'), args, { env, signal, ...extra });
+  const guestFree = async (extra) =>
+    Number(
+      (
+        await runDocker(
+          [
+            'exec',
+            computerNames(root).workspace,
+            'df',
+            '--block-size=1M',
+            '--output=avail',
+            '/workspace',
+          ],
+          extra,
+        )
+      )
+        .split('\n')
+        .at(-1),
+    );
   const manifest = JSON.parse(await readFile(join(assets, 'manifest.json'), 'utf8'));
+  await removeImages(
+    runDocker,
+    manifest.images.map(({ id }) => id),
+  );
   for (const item of manifest.images.map(validImage)) {
-    const installed = await runDocker([
-      'image',
-      'inspect',
-      '--format',
-      '{{.Id}}',
-      item.reference,
-    ]).catch(() => '');
-    if (installed === item.id) continue;
-    if ((await assetHash(join(assets, item.file), signal)) !== item.sha256)
-      throw new Error('A Nod computer image is damaged. Reinstall this build.');
-    await runDocker(['load', '--input', join(assets, item.file)], { timeout: 600_000 });
+    if (item.name === 'postgres' || (await imageLoaded(runDocker, item))) continue;
+    const archive = join(assets, item.file);
+    if ((await assetHash(archive, signal)) !== item.sha256)
+      throw new Error('A Nod computer image is damaged.');
+    const { size } = await stat(archive);
+    const needed = imageSpace(size);
+    await requireSpace(state.limaHome, needed, `to set up its next ${item.name}`, inspectDisk);
+    const free = (await guestFree()) * 1024 ** 2;
+    if (!(free >= needed))
+      throw new Error(
+        `Nod did not load the next ${item.name} image early. Its private computer has ${gigabytes(free)} GB free and needs ${gigabytes(needed)} GB.`,
+      );
+    await whileProgressing((extra) => runDocker(['load', '--input', archive], extra), guestFree, {
+      signal,
+    });
+  }
+}
+
+export async function whileProgressing(
+  run,
+  measure,
+  { signal, idle = 600_000, interval = 15_000, check = async () => {} } = {},
+) {
+  const finished = new AbortController();
+  const stalled = new AbortController();
+  let full;
+  const watching = (async () => {
+    const patience = interval + 30_000;
+    let seen;
+    let still = 0;
+    let last = Date.now();
+    while (still < idle) {
+      await delay(interval, undefined, { signal: finished.signal });
+      full = await check().then(
+        () => undefined,
+        (error) => error,
+      );
+      if (full) break;
+      const value = await measure({ signal: finished.signal, timeout: 30_000 }).catch(() => seen);
+      const now = Date.now();
+      still = value === seen ? still + Math.min(now - last, patience) : 0;
+      seen = value;
+      last = now;
+    }
+    stalled.abort();
+  })().catch(() => {});
+  try {
+    return await run({
+      signal: AbortSignal.any([...(signal ? [signal] : []), stalled.signal]),
+      timeout: 3 * 60 * 60_000,
+    });
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (!stalled.signal.aborted) throw error;
+    if (full) throw full;
+    throw Object.assign(new Error('Nod stopped a step that made no progress for 10 minutes.'), {
+      name: 'TimeoutError',
+      details: error.details,
+    });
+  } finally {
+    finished.abort();
+    await watching;
   }
 }
 
 async function removeUnmountedRuntimes(assets) {
-  const homes = join(homedir(), '.nod-desktop');
+  const homes = computersFolder();
   const keep = [];
   for (const name of await readdir(homes)) {
     const config = await readFile(join(homes, name, 'nod/lima.yaml'), 'utf8').catch((error) => {
@@ -639,123 +738,15 @@ async function removeUnmountedRuntimes(assets) {
   await removeUnusedRuntimes({ current: assets, keep });
 }
 
-export async function removeStaleImages(runDocker, runGuest, manifest) {
-  const keep = new Set(manifest.images.map((item) => item.id));
-  const images = new Set(
-    (await runDocker(['image', 'ls', '--quiet', '--no-trunc'])).split('\n').filter(Boolean),
+const lines = (output) => [...new Set(output.split('\n').filter(Boolean))];
+
+export async function removeImages(runDocker, keep = []) {
+  const unused = lines(await runDocker(['image', 'ls', '--quiet', '--no-trunc'])).filter(
+    (id) => !keep.includes(id),
   );
-  const stale = [...images].filter((id) => !keep.has(id));
-  for (const id of stale) await runDocker(['image', 'rm', id]).catch(() => {});
-  if (stale.length) await runGuest('fstrim / || true\n').catch(() => {});
-  return stale;
-}
-
-async function inspectDocker(runDocker, kind, name, optional = false) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let output;
-    try {
-      const format = attempt ? ['--format', '[{{json .}}]'] : [];
-      output = await runDocker([kind, 'inspect', ...format, name]);
-    } catch (error) {
-      const reason = error.details || error.message;
-      if (
-        optional &&
-        attempt === 0 &&
-        (reason.includes(`No such ${kind}: ${name}`) ||
-          reason.includes(`No such object: ${name}`) ||
-          reason.includes(`${kind} ${name} not found`))
-      )
-        return;
-      throw error;
-    }
-    let items;
-    try {
-      items = JSON.parse(output);
-    } catch {
-      continue;
-    }
-    if (
-      Array.isArray(items) &&
-      items.length === 1 &&
-      items[0] &&
-      typeof items[0] === 'object' &&
-      !Array.isArray(items[0])
-    )
-      return items[0];
-  }
-  throw new Error(`Docker returned an incomplete ${kind} inspection twice.`);
-}
-
-export async function ensureNetwork(runDocker, { name, subnet, bridge }) {
-  let network = await inspectDocker(runDocker, 'network', name, true);
-  if (!network) {
-    await runDocker([
-      'network',
-      'create',
-      '--driver',
-      'bridge',
-      '--subnet',
-      subnet,
-      '--opt',
-      `com.docker.network.bridge.name=${bridge}`,
-      '--opt',
-      'com.docker.network.bridge.enable_icc=false',
-      name,
-    ]);
-    network = await inspectDocker(runDocker, 'network', name);
-  }
-  if (
-    network?.Driver !== 'bridge' ||
-    network.Scope !== 'local' ||
-    network.EnableIPv6 !== false ||
-    network.Internal !== false ||
-    network.IPAM?.Config?.length !== 1 ||
-    network.IPAM.Config[0].Subnet !== subnet ||
-    network.Options?.['com.docker.network.bridge.name'] !== bridge ||
-    network.Options?.['com.docker.network.bridge.enable_icc'] !== 'false'
-  )
-    throw new Error('The Nod computer network has unexpected isolation settings.');
-}
-
-export async function replaceContainer(
-  runDocker,
-  name,
-  imageId,
-  args,
-  { command = [], ...extra } = {},
-) {
-  const current = await inspectDocker(runDocker, 'container', name, true);
-  if (current) {
-    if (current?.Config?.Labels?.['dev.nod.desktop.experiment'] !== 'true')
-      throw new Error('The Nod container identity changed.');
-    for (let index = 0; index < args.length; index++) {
-      if (args[index] !== '--volume') continue;
-      const [volume, destination] = args[++index].split(':');
-      if (
-        !current.Mounts?.some(
-          (mount) =>
-            mount.Type === 'volume' && mount.Name === volume && mount.Destination === destination,
-        )
-      )
-        throw new Error('The Nod container storage needs recovery.');
-    }
-    await runDocker(['stop', '--time', '20', name]);
-    await runDocker(['rm', name]);
-  }
-  await runDocker(
-    [
-      'run',
-      '-d',
-      '--name',
-      name,
-      '--label',
-      'dev.nod.desktop.experiment=true',
-      ...args,
-      imageId,
-      ...command,
-    ],
-    extra,
-  );
+  for (const id of unused)
+    await runDocker(['image', 'rm', id], { timeout: 600_000 }).catch(() => {});
+  return unused.length;
 }
 
 export function computerNames(dataRoot) {
@@ -771,29 +762,47 @@ export function computerNames(dataRoot) {
   };
 }
 
+const openPassword = `rule='host all all all scram-sha-256'
+grep -qxF "$rule" "$PGDATA/pg_hba.conf" || echo "$rule" >> "$PGDATA/pg_hba.conf"
+psql -q -v ON_ERROR_STOP=1 -U nod -d nod`;
+
+async function containerRuns(runDocker, names, name) {
+  const { reason, ...facts } = await containerFacts(runDocker, names[name], name);
+  if (facts.containerState !== 'running')
+    throw Object.assign(new Error(`Nod’s ${name} stopped during setup.`), {
+      ...facts,
+      code: 'NOD_CONTAINER_STOPPED',
+      details: `Exit code ${facts.containerExitCode}${facts.outOfMemory ? ', out of memory' : ''}. ${reason}`,
+    });
+}
+
 async function moveComputerDatabase({
   database,
   names,
   identity,
+  volumes,
   saved,
   dockerEnvironment,
   runDocker,
-  image,
-  images,
+  runContainer,
   signal,
   status,
   lowMemory,
 }) {
-  status('starting', 'Opening your saved data…', 'storage');
-  await images.postgres;
+  const volume = `nod-postgres-${identity}`;
+  const kept = saved.keptPaths ?? [];
+  if (kept.length && !volumes.includes(volume))
+    throw Object.assign(
+      new Error(
+        `Your saved data is still in an earlier private computer that Nod could not open. Nod kept its disk in ${kept.at(-1)}.`,
+      ),
+      { code: 'NOD_DATABASE_MOVE_FAILED' },
+    );
   const port = process.platform === 'win32' ? await availablePort() : saved.port;
-  await replaceContainer(
-    runDocker,
-    names.postgres,
-    image('postgres'),
+  await runContainer(
+    'postgres',
+    'control',
     [
-      '--network',
-      `nod-control-${identity}`,
       '--publish',
       `127.0.0.1:${process.platform === 'win32' ? port : 54329}:5432`,
       '--memory',
@@ -807,15 +816,16 @@ async function moveComputerDatabase({
       '--env',
       'POSTGRES_PASSWORD',
       '--volume',
-      `nod-postgres-${identity}:/var/lib/postgresql/data`,
+      `${volume}:/var/lib/postgresql/data`,
     ],
     { env: { ...dockerEnvironment, POSTGRES_PASSWORD: saved.password } },
   );
   const source = `postgresql://nod:${saved.password}@127.0.0.1:${port}/nod`;
   try {
     await waitFor(
-      () =>
-        runDocker([
+      async () => {
+        await containerRuns(runDocker, names, 'postgres');
+        return runDocker([
           'exec',
           names.postgres,
           'pg_isready',
@@ -825,9 +835,13 @@ async function moveComputerDatabase({
           'nod',
           '-d',
           'nod',
-        ]),
+        ]);
+      },
       { signal },
     );
+    await runDocker(['exec', '--interactive', names.postgres, 'sh', '-c', openPassword], {
+      input: `ALTER ROLE nod PASSWORD '${saved.password}';\nSELECT pg_reload_conf();\n`,
+    });
     const { default: pg } = await import('pg');
     await waitFor(
       async () => {
@@ -866,11 +880,20 @@ async function moveComputerDatabase({
   } catch (cause) {
     signal?.throwIfAborted();
     if (cause.code === 'NOD_DATABASE_STORAGE_FULL') throw cause;
+    if (cause.code === '53100')
+      throw Object.assign(
+        new Error(
+          'This computer ran out of disk space while Nod moved your saved data. Your data is unchanged. Free some space. Nod continues by itself.',
+          { cause },
+        ),
+        { code: 'NOD_DATABASE_STORAGE_FULL', drive: 'profile' },
+      );
     throw Object.assign(
       new Error(
-        'Nod could not move your saved data out of its private computer. Your data is unchanged. Select Try again.',
+        'Nod could not move your saved data out of its private computer. Your data is unchanged. Nod tries again by itself.',
       ),
       {
+        ...startupErrorFacts(cause),
         code: 'NOD_DATABASE_MOVE_FAILED',
         details: [cause.code, cause.stack || cause.message, cause.details]
           .filter(Boolean)
@@ -881,7 +904,14 @@ async function moveComputerDatabase({
     );
   }
   await database.moved();
+  await runDocker(['rm', '--force', names.postgres]).catch(() => {});
 }
+
+const networks = {
+  control: '172.31.80.0/24',
+  workspace: '172.31.81.0/24',
+  browser: '172.31.82.0/24',
+};
 
 export async function finishRuntime({
   dataRoot,
@@ -890,67 +920,32 @@ export async function finishRuntime({
   manifest,
   identity,
   saved,
+  save,
   controlRoot,
   docker,
   path,
   dockerEnvironment,
   runDocker,
   runGuest,
+  hold,
+  startGuest,
+  stopGuest,
+  mayRestart = () => true,
+  repairs = [],
   signal,
   status,
   prepareImage,
   database,
+  onMoving,
   onMoved,
+  onEvent,
+  onNote,
   runtimeReady,
-  engineCpus,
   memoryBytes = totalmem(),
-  swap = false,
 }) {
   const lowMemory = memoryBytes <= 8 * 1024 ** 3;
-  status('starting', 'Preparing secure storage and tools…', 'storage');
-  const images = {};
-  const loadImage = (name) => {
-    images[name] = Promise.resolve().then(() => prepareImage?.(name));
-    images[name].catch(() => {});
-  };
-  const moving = database?.pendingMove === true;
-  if (moving) loadImage('postgres');
   const names = computerNames(dataRoot);
-  for (const [role, subnet, bridge] of [
-    ['control', '172.31.80.0/24', 'nod-control'],
-    ['workspace', '172.31.81.0/24', 'nod-workspace'],
-    ['browser', '172.31.82.0/24', 'nod-browser'],
-  ]) {
-    const name = `nod-${role}-${identity}`;
-    await ensureNetwork(runDocker, { name, subnet, bridge });
-  }
-  await runGuest(protectNetworks);
-  const volumes = {
-    browser: `nod-browser-${identity}`,
-    workspace: `nod-workspace-${identity}`,
-    tools: `nod-tools-${identity}`,
-  };
-  for (const volume of Object.values(volumes)) await runDocker(['volume', 'create', volume]);
   const image = (name) => manifest.images.find((item) => item.name === name).id;
-  if (moving) {
-    await moveComputerDatabase({
-      database,
-      names,
-      identity,
-      saved,
-      dockerEnvironment,
-      runDocker,
-      image,
-      images,
-      signal,
-      status,
-      lowMemory,
-    });
-    await onMoved?.();
-  }
-  await runDocker(['rm', '--force', names.postgres]).catch(() => {});
-  loadImage('workspace');
-  loadImage('browser');
   const wrapperRoot = join(controlRoot, 'bin');
   if (process.platform !== 'win32') {
     await mkdir(wrapperRoot, { recursive: true, mode: 0o700 });
@@ -1000,23 +995,114 @@ exec "$docker" "$@"
       DOCKER_CONFIG: dockerEnvironment.DOCKER_CONFIG,
       DOCKER_CONTEXT: '',
     },
+    check: async (checking) => {
+      hold?.();
+      const options = { signal: checking, timeout: 30_000 };
+      await runGuest('touch /var/lib/docker/.nod-check\n', options);
+      const containers = [names.workspace, names.browser];
+      const running = await runDocker(
+        ['inspect', '--format', '{{.State.Running}}', ...containers],
+        options,
+      );
+      if (!running.includes('false')) return;
+      await runGuest(checkNetworks, options);
+      await runDocker(['start', ...containers], options);
+    },
     close: () => stopRuntime({ dataRoot, resourcesPath }),
   };
-  signal?.throwIfAborted();
-  const cpus =
-    Number(engineCpus ?? (await runDocker(['info', '--format', '{{.NCPU}}']))) === 1 ? '1' : '2';
-  const startContainers = async () => {
-    status('starting', 'Preparing your workspace…', 'workspace');
-    await images.workspace;
-    await replaceContainer(
-      runDocker,
-      names.workspace,
-      image('workspace'),
+  let reload = false;
+  let engine = false;
+  let swap = false;
+  const loadImage = (run, check) =>
+    whileProgressing(
+      run,
+      (extra) => runGuest('df --block-size=1M --output=used / | tail -n 1\n', extra),
+      { signal, check },
+    );
+  const runContainer = async (name, role, args, { command = [], ...extra } = {}) => {
+    await prepareImage(name, loadImage);
+    const network = `nod-${role}-${identity}`;
+    await runDocker([
+      'network',
+      'create',
+      '--driver',
+      'bridge',
+      '--subnet',
+      networks[role],
+      '--opt',
+      `com.docker.network.bridge.name=nod-${role}`,
+      '--opt',
+      'com.docker.network.bridge.enable_icc=false',
+      network,
+    ]);
+    await runDocker(
       [
-        '--restart',
-        'unless-stopped',
+        'run',
+        '-d',
+        '--name',
+        names[name],
+        '--label',
+        'dev.nod.desktop.experiment=true',
         '--network',
-        `nod-workspace-${identity}`,
+        network,
+        ...args,
+        image(name),
+        ...command,
+      ],
+      extra,
+    );
+  };
+  const answers = (name, command, attempts) =>
+    waitFor(
+      async () => {
+        await containerRuns(runDocker, names, name);
+        return runDocker(['exec', '--user', 'node', names[name], ...command]);
+      },
+      { signal, attempts },
+    );
+  const startContainers = async () => {
+    await runGuest(protectNetworks);
+    status('starting', 'Preparing secure storage and tools…', 'storage');
+    const containers = lines(await runDocker(['ps', '--all', '--quiet']));
+    if (containers.length) {
+      await runDocker(['stop', '--time', '20', ...containers]).catch(() => {});
+      await runDocker(['rm', '--force', ...containers]);
+    }
+    await runDocker(['network', 'prune', '--force']);
+    const needed = ['workspace', 'browser', ...(database?.pendingMove ? ['postgres'] : [])];
+    if (await removeImages(runDocker, reload ? [] : needed.map(image)))
+      await runGuest('fstrim / || true\n').catch(() => {});
+    const volumes = lines(await runDocker(['volume', 'ls', '--format', '{{.Name}}']));
+    if (saved.used && !volumes.includes(`nod-workspace-${identity}`)) {
+      saved.notice =
+        'The storage of Nod’s private computer was lost. Your workspace files, the tools Nod installed there and your browser sign-ins start empty. Your conversations and settings are kept.';
+      saved.used = false;
+      await save();
+    }
+    if (database?.pendingMove) {
+      status('starting', 'Opening your saved data…', 'storage');
+      onMoving?.();
+      await moveComputerDatabase({
+        database,
+        names,
+        identity,
+        volumes,
+        saved,
+        dockerEnvironment,
+        runDocker,
+        runContainer,
+        signal,
+        status,
+        lowMemory,
+      });
+      await onMoved?.();
+    }
+    const cpus = (await runDocker(['info', '--format', '{{.NCPU}}'])) === '1' ? '1' : '2';
+    status('starting', 'Preparing your workspace…', 'workspace');
+    await runContainer(
+      'workspace',
+      'workspace',
+      [
         '--init',
         '--cap-drop',
         'ALL',
@@ -1030,21 +1116,16 @@ exec "$docker" "$@"
         '--cpus',
         cpus,
         '--volume',
-        `${volumes.workspace}:/workspace`,
+        `nod-workspace-${identity}:/workspace`,
         '--volume',
-        `${volumes.tools}:/home/node`,
+        `nod-tools-${identity}:/home/node`,
         '--entrypoint',
         '/usr/bin/sleep',
       ],
       { command: ['infinity'] },
     );
     status('starting', 'Preparing your browser…', 'browser');
-    await images.browser;
-    await replaceContainer(runDocker, names.browser, image('browser'), [
-      '--restart',
-      'unless-stopped',
-      '--network',
-      `nod-browser-${identity}`,
+    await runContainer('browser', 'browser', [
       '--init',
       '--cap-drop',
       'ALL',
@@ -1065,56 +1146,83 @@ exec "$docker" "$@"
       '--tmpfs',
       '/home/node:uid=1000,gid=1000,mode=700,size=256m',
       '--volume',
-      `${volumes.browser}:/data`,
+      `nod-browser-${identity}:/data`,
     ]);
-    await waitFor(
-      async () => {
-        for (const [name, label] of [
-          [names.workspace, 'workspace'],
-          [names.browser, 'local browser'],
-        ])
-          if ((await runDocker(['inspect', '--format', '{{.State.Running}}', name])) !== 'true')
-            throw Object.assign(new Error(`Nod’s ${label} stopped during setup. Try again.`), {
-              code: 'NOD_CONTAINER_STOPPED',
-            });
-        return runDocker([
-          'exec',
-          names.browser,
-          'node',
-          '-e',
-          'const s=require("node:net").connect("/data/control.sock");s.on("connect",()=>{s.end();process.exit(0)});s.on("error",(e)=>{console.error("The browser did not answer: "+e.message);process.exit(1)})',
-        ]);
-      },
-      { signal },
-    );
+    await answers('workspace', ['bash', '-c', 'python3 -I -c pass && node -v'], 4);
+    await answers('browser', [
+      'node',
+      '-e',
+      'const s=require("node:net").connect("/data/control.sock");s.on("connect",()=>{s.end();process.exit(0)});s.on("error",(e)=>{console.error("The browser did not answer: "+e.message);process.exit(1)})',
+    ]);
   };
-  try {
-    await startContainers();
-  } catch (error) {
-    if (error.code !== 'NOD_CONTAINER_STOPPED') throw error;
-    status('starting', 'Repairing your private computer…', 'workspace');
-    await runDocker(['rm', '--force', names.workspace, names.browser]);
-    const damaged = new Set(
-      (await runDocker(['image', 'ls', '--quiet', '--no-trunc']))
-        .split('\n')
-        .filter((id) => id && id !== image('postgres')),
-    );
-    if (damaged.size) await runDocker(['image', 'rm', '--force', ...damaged]);
-    loadImage('workspace');
-    loadImage('browser');
-    await startContainers();
-  }
+  const start = async () => {
+    engine = false;
+    ({ swap = false } = (await startGuest()) ?? {});
+    engine = true;
+    await startContainers().catch((error) => {
+      if (failureReason(error) !== 'no-space' || ownerAction(error)) throw error;
+      throw Object.assign(
+        new Error('The disk inside Nod’s private computer is full.', { cause: error }),
+        { code: 'NOD_GUEST_STORAGE_FULL', details: error.details },
+      );
+    });
+  };
+  const repairing = () => status('starting', 'Repairing your private computer…');
+  const rebuildable = (error, ...others) =>
+    !rebuilt.has(identity) &&
+    repairable(error, signal, 'read-only', 'timeout', 'refused', ...others);
+  await withRepairs(
+    start,
+    [
+      {
+        name: 'retry',
+        when: (error) =>
+          engine && repairable(error, signal, 'no-space', 'corrupt', 'read-only', 'timeout'),
+        run: () => delay(2_000, undefined, { signal }),
+      },
+      {
+        name: 'guest-restart',
+        when: (error) => mayRestart(error) && repairable(error, signal, 'no-space'),
+        run: stopGuest,
+      },
+      {
+        name: 'image-reload',
+        when: (error) => engine && rebuildable(error, 'no-space', 'corrupt'),
+        run: () => {
+          repairing();
+          reload = true;
+        },
+      },
+      {
+        name: 'store-rebuild',
+        when: (error) =>
+          (engine || error.code === 'NOD_COMPUTER_DOCKER_UNAVAILABLE') && rebuildable(error),
+        run: async () => {
+          repairing();
+          rebuilt.add(identity);
+          await runEngine(runGuest, rebuildStore);
+        },
+      },
+      ...repairs,
+    ],
+    onEvent,
+  ).catch(async (error) => {
+    if (names[error.container])
+      error.details += `\n${await runGuest(`/usr/local/bin/docker logs --tail 20 ${names[error.container]} 2>&1 | tail -c 2000\n`).catch(() => '')}`;
+    throw error;
+  });
+  rebuilt.delete(identity);
   await runtimeReady;
-  await removeStaleImages(runDocker, runGuest, manifest).catch(() => {});
+  const notice = await settleComputer({ saved, save, onNote });
   status('ready', 'Your private computer is ready.', 'ready');
-  return runtime;
+  return { ...runtime, notice };
 }
 
 export function prepareRuntime(options) {
-  const key = resolve(options.dataRoot || options.root);
+  const key = resolve(options.dataRoot);
   if (!preparing.has(key)) {
     let computerMayBeRunning = false;
-    const progress = {};
+    const progress = timedProgress();
     preparing.set(
       key,
       prepare(
@@ -1126,9 +1234,13 @@ export function prepareRuntime(options) {
       )
         .catch(async (error) => {
           if (error && typeof error === 'object') error.step ??= progress.step;
+          progress.step = undefined;
           if (computerMayBeRunning) {
             try {
-              await stopRuntime(options);
+              await stopRuntime({
+                ...options,
+                force: !progress.answered && !options.signal?.aborted,
+              });
             } catch (cleanupError) {
               throw Object.assign(
                 new AggregateError(
@@ -1153,61 +1265,65 @@ export function prepareRuntime(options) {
           }
           throw error;
         })
-        .finally(() => preparing.delete(key)),
+        .finally(() => {
+          preparing.delete(key);
+          progress.step = undefined;
+          options.onEvent?.({ event: 'runtime_steps', steps: progress.steps });
+        }),
     );
   }
   return preparing.get(key);
 }
 
+function timedProgress() {
+  const steps = {};
+  let step;
+  let since = Date.now();
+  return {
+    get step() {
+      return step;
+    },
+    set step(value) {
+      const now = Date.now();
+      if (step) steps[step] = (steps[step] ?? 0) + Math.max(0, now - since);
+      since = now;
+      step = value;
+    },
+    steps,
+  };
+}
+
+export async function computerPlaces({ dataRoot, computerDirectory }) {
+  if (process.platform === 'win32') {
+    const { windowsComputerPlaces } = await import('./windows.mjs');
+    return windowsComputerPlaces({ dataRoot, computerDirectory });
+  }
+  const { limaHome } = await readComputer(resolve(dataRoot));
+  const found =
+    (await computerDisk(join(limaHome, 'nod'))) || (await keptComputers(limaHome)).length;
+  return found ? [limaHome] : [];
+}
+
 export async function replaceComputer({ dataRoot }) {
-  const configPath = join(dataRoot, 'desktop-runtime', 'state.json');
-  let saved;
-  try {
-    saved = JSON.parse(await readFile(configPath, 'utf8'));
-  } catch {
-    throw new Error('The Nod local computer configuration needs recovery.');
-  }
-  if (saved?.version !== 1) throw new Error('The Nod local computer configuration needs recovery.');
-  saved.initializing = true;
-  const temporary = `${configPath}.${randomBytes(6).toString('hex')}.tmp`;
-  try {
-    await writeFile(temporary, JSON.stringify(saved), { mode: 0o600, flag: 'wx', flush: true });
-    await rename(temporary, configPath);
-  } finally {
-    await rm(temporary, { force: true });
-  }
+  const path = join(dataRoot, 'desktop-runtime/state.json');
+  const saved = await readState(path, ({ version }) => version === 1);
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await writeState(path, { version: 1, ...saved, guest: undefined, initializing: true });
 }
 
 export async function removeProfile(options) {
-  const dataRoot = resolve(options.dataRoot || options.root);
+  const dataRoot = resolve(options.dataRoot);
   if (process.platform === 'win32') {
     const { removeWindowsComputer } = await import('./windows.mjs');
     await removeWindowsComputer(dataRoot);
     return rm(dataRoot, { recursive: true, force: true });
   }
-  const state = await readComputerState(dataRoot);
-  if (!state) return rm(dataRoot, { recursive: true, force: true });
-  const homes = join(homedir(), '.nod-desktop');
-  const { limaHome } = state;
-  const assets = await findRuntimeAssets({
-    resourcesPath: resolve(options.resourcesPath || options.resources),
-  });
-  const exists = await access(join(limaHome, 'nod/lima.yaml')).then(
-    () => true,
-    () => false,
-  );
-  if (assets && exists)
-    await execute(join(assets, 'lima/bin/limactl'), ['delete', '--force', 'nod'], {
-      env: {
-        PATH: [join(assets, 'lima/bin'), '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(delimiter),
-        HOME: homedir(),
-        LIMA_HOME: limaHome,
-      },
-      timeout: 120_000,
-    });
-  await rm(limaHome, { recursive: true, force: true });
-  await rm(dataRoot, { recursive: true, force: true });
-  await rmdir(homes).catch(() => {});
+  for (const folder of computerFolders(dataRoot, await readComputer(dataRoot))) {
+    await stopComputer(join(folder, 'nod'), { force: true });
+    await removePath(folder);
+  }
+  await removePath(dataRoot);
+  await rmdir(computersFolder()).catch(() => {});
 }
 
 export async function stopRuntime(options) {
@@ -1215,50 +1331,9 @@ export async function stopRuntime(options) {
     const { stopWindowsRuntime } = await import('./windows.mjs');
     return stopWindowsRuntime(options);
   }
-  const dataRoot = resolve(options.dataRoot || options.root);
-  const resourcesPath = resolve(options.resourcesPath || options.resources);
   try {
-    const state = await readComputerState(dataRoot);
-    if (!state) return;
-    const expected = state.limaHome;
-    const exists = await access(join(expected, 'nod/lima.yaml')).then(
-      () => true,
-      (error) => {
-        if (error.code === 'ENOENT') return false;
-        throw error;
-      },
-    );
-    if (!exists) return;
-    let lima = join(dataRoot, 'desktop-runtime/limactl-stop');
-    if (
-      !/^[a-f0-9]{64}$/.test(state.stopExecutableSha256) ||
-      (await fileHash(lima).catch(() => undefined)) !== state.stopExecutableSha256
-    ) {
-      const assets = await findRuntimeAssets({ resourcesPath });
-      if (!assets) throw new Error('Nod could not find its local computer runtime.');
-      lima = join(assets, 'lima/bin/limactl');
-    }
-    const env = {
-      PATH: ['/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(delimiter),
-      HOME: homedir(),
-      LIMA_HOME: expected,
-      LIMA_SSH_PORT_FORWARDER: 'true',
-    };
-    const listed = () =>
-      execute(lima, ['list', '--format', '{{.Status}}', 'nod'], { env, timeout: 5000 });
-    await execute(lima, ['stop', '--tty=false', 'nod'], { env, timeout: 90_000 }).catch(() => {});
-    let forced;
-    if ((await listed().catch(() => undefined)) !== 'Stopped')
-      await execute(lima, ['stop', '--force', 'nod'], { env, timeout: 30_000 }).catch((error) => {
-        forced = error;
-      });
-    await waitFor(
-      async () => {
-        if ((await listed()) !== 'Stopped')
-          throw new Error('The Nod computer is still running.', { cause: forced });
-      },
-      { attempts: 3, interval: 250 },
-    );
+    const { limaHome } = await readComputer(resolve(options.dataRoot));
+    await stopComputer(join(limaHome, 'nod'), { force: options.force });
   } catch (cause) {
     throw Object.assign(
       new Error(

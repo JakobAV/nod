@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { composioActivity } from './activity.ts';
 import { composioReconnectableServices, composioToolkits } from './metadata.ts';
 import { integrationServices, type IntegrationServiceInfo } from '../../shared/integrations.ts';
+import { abortable } from '../../shared/abortable.ts';
 import { shorten } from '../../shared/text.ts';
 import { createComposioFiles } from './downloads.ts';
 import { blockedRequest, type createComposioProxy } from './proxy.ts';
@@ -419,23 +420,10 @@ export function createComposioProvider(options: {
   async function sessionServices(signal?: AbortSignal) {
     let services = builtInServices();
     if (Date.now() < catalogRetryAfter) return services.map((service) => service.slug);
-    let abort: (() => void) | undefined;
     try {
-      const pending = listServices();
-      services = signal
-        ? await Promise.race([
-            pending,
-            new Promise<never>((_, reject) => {
-              abort = () => reject(signal.reason);
-              signal.addEventListener('abort', abort, { once: true });
-              if (signal.aborted) abort();
-            }),
-          ])
-        : await pending;
+      services = await abortable(listServices(), signal);
     } catch {
       signal?.throwIfAborted();
-    } finally {
-      if (abort) signal?.removeEventListener('abort', abort);
     }
     return services.map((service) => service.slug);
   }
@@ -765,6 +753,8 @@ export function createComposioProvider(options: {
     id: 'composio',
     ownsConnectionUrl: (url) => options.proxy.ownsConnectionUrl(url),
     connectionBackoff: () => options.proxy.backoff(),
+    unavailable: options.proxy.unavailable,
+    renew: options.proxy.renew,
     configured: true,
     get configurationId() {
       return options.proxy.configurationId;

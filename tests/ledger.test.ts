@@ -737,6 +737,42 @@ test(
         },
       );
 
+      await t.test(
+        'the budget check reads only the current request from the cost ledger',
+        async () => {
+          const plans: Array<Array<Record<string, unknown>>> = [];
+          const trackedPool = {
+            query: (async (sql: unknown, values?: unknown[]) => {
+              if (typeof sql === 'string' && sql.includes('estimateUsd')) {
+                const explained = await pool.query<{
+                  'QUERY PLAN': Array<{ Plan: Record<string, unknown> }>;
+                }>(`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`, values);
+                plans.push(collectNodes(explained.rows[0]!['QUERY PLAN'][0]!.Plan));
+              }
+              return pool.query(sql as string, values);
+            }) as typeof pool.query,
+          } as typeof pool;
+          const ledger = createLedger({ pool: trackedPool, ownerId: owner });
+          await ledger.initialize();
+          await pool.query(
+            `INSERT INTO model_usage(id,owner_id,turn_id,session_id,cost_usd,created_at)
+           SELECT 'usage-' || id,owner_id,id,session_id,0.25,created_at FROM turns`,
+          );
+          await pool.query('ANALYZE model_usage');
+          const latest = await pool.query<{ id: string }>(
+            'SELECT id FROM turns ORDER BY created_at DESC,id DESC LIMIT 1',
+          );
+          assert.equal((await ledger.checkIn(threadId, latest.rows[0]!.id))?.spentUsd, 0.25);
+          assert.equal(plans.length, 1);
+          assert.equal(
+            plans[0]!.some(
+              (n) => n['Node Type'] === 'Seq Scan' && n['Relation Name'] === 'model_usage',
+            ),
+            false,
+          );
+        },
+      );
+
       await t.test('integration_events 5s queue poll uses partial queue index', async () => {
         const pollPlan = await pool.query<{
           'QUERY PLAN': Array<{ Plan: Record<string, unknown> }>;

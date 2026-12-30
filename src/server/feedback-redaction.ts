@@ -32,6 +32,15 @@ const className = /^[A-Za-z][A-Za-z0-9_$]{0,80}$/;
 const hostPattern =
   /\b((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})\b(?:\.(?=[:/?#]))?(?::\d{1,5})?/gi;
 const linkTail = /[/?#][^\s<>"']*/y;
+const measures =
+  /(?<=\b[Ee]xit(?:ed with)?[ _-]?(?:[Cc]ode|[Ss]tatus)"?[ =:]{0,2}\(?|\bcommand failed \(|(?:\bms|[a-z]Ms)"?[=:] ?)\d{1,10}(?![\w-]|\.\d)|(?<=\bos=|[Vv]ersion"?[ :=]{1,2})\d{1,5}(?:\.\d{1,6}){2,3}(?:-\d{1,3})?(?!\w|\.\d)/g;
+const reasons =
+  /\b(?:connection (?:refused|reset by peer|timed out)|broken pipe|unexpected EOF|no such (?:host|file or directory|container|image|object|process|device)|network is unreachable|no route to host|i\/o timeout|operation timed out|context (?:deadline exceeded|canceled)|permission denied|operation not permitted|access is denied|read-only file system|no space left on device|disk quota exceeded|input\/output error|cannot allocate memory|file exists|not a directory|device or resource busy|text file busy|executable file not found|exec format error|is the docker daemon running|exit (?:code|status) \d{1,10})\b/gi;
+
+function keptReasons(input: string, replacement: string) {
+  if (!['[path]', '[url]', hidden].includes(replacement)) return '';
+  return [...new Set(input.match(reasons)?.map((reason) => `: ${reason}`))].join('');
+}
 
 function normalize(key: string) {
   return key.replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -120,11 +129,20 @@ export function createFeedbackRedactor(options: { secrets: string[]; profile: Pe
     decodeDepth = 0,
   ) {
     const spans: RedactionSpan[] = [];
-    for (const span of [...personalSpans(input), ...literalSpans(input), ...secretTextSpans(input)])
+    const measured: Array<{ start: number; end: number }> = [];
+    redactionMatches(input, measures, (match) =>
+      measured.push({ start: match.index, end: match.index + match[0].length }),
+    );
+    const add = (start: number, end: number, replacement: string) => {
+      if (!measured.some((part) => start >= part.start && end <= part.end))
+        addRedactionSpan(spans, start, end, replacement);
+    };
+    for (const span of [...literalSpans(input), ...secretTextSpans(input)])
       addRedactionSpan(spans, span.start, span.end, span.replacement);
+    for (const span of personalSpans(input)) add(span.start, span.end, span.replacement);
     const whole = (pattern: RegExp, replacement: string) =>
       redactionMatches(input, pattern, (match) =>
-        addRedactionSpan(spans, match.index, match.index + match[0].length, replacement),
+        add(match.index, match.index + match[0].length, replacement),
       );
     whole(/\bdata:[^\s"'<>]+/gi, '[binary omitted]');
     whole(/(?<![\p{L}\p{N}._%+-])@[\p{L}\p{N}][\p{L}\p{N}_.-]{1,80}/gu, '[handle]');
@@ -234,12 +252,12 @@ export function createFeedbackRedactor(options: { secrets: string[]; profile: Pe
         },
         true,
       );
-    location(/(["'])(?:https?|wss?|ftp|file):\/\/[^\r\n]*?\1/gi, '[url]', true);
+    location(/(["'])[a-z][a-z0-9+.-]{0,30}:\/\/[^\r\n]*?\1/gi, '[url]', true);
     location(/(["'])(?:[A-Za-z]:[\\/]|~?\/)[^\r\n]*?\1/g, '[path]', true);
-    location(/\b(?:https?|wss?|ftp|file):\/\/[^\r\n]+/gi, '[url]');
+    location(/(?:(?<![a-z])[a-z][a-z0-9+.-]{0,30})?:\/\/[^\r\n]+/gi, '[url]');
     location(/\b(?:https?|wss?|ftp|file)%3a(?:%2f){2}[^\r\n]+/gi, '[url]');
     location(
-      /(?:[A-Za-z]:[\\/]|(?:~\/|\/(?:Users|home)\/[^/\r\n]+\/|\/(?:root|private|var|tmp|Volumes|mnt|media|run\/media|workspace|app|data)\/))[^\r\n]*/g,
+      /(?:[A-Za-z]:(?:\\|\/(?!\/))|(?:~\/|\/(?:Users|home)\/[^/\r\n]+\/|\/(?:root|private|var|tmp|Volumes|mnt|media|run\/media|workspace|app|data)\/))[^\r\n]*/g,
       '[path]',
     );
     location(
@@ -258,7 +276,7 @@ export function createFeedbackRedactor(options: { secrets: string[]; profile: Pe
     let fragments = 0;
     const budget = { decoded: 0, carriers: 0 };
     const text = (input: string, stack = false) =>
-      renderRedactionSpans(input, textSpans(input, stack, budget));
+      renderRedactionSpans(input, textSpans(input, stack, budget), keptReasons);
     const seen = new WeakSet<object>();
     const labels = new Map<string, string[] | null>();
 
@@ -382,7 +400,7 @@ export function createFeedbackRedactor(options: { secrets: string[]; profile: Pe
         addRedactionSpan(spans, match.index, end, replacement);
         openings.lastIndex = end;
       }
-      return renderRedactionSpans(input, spans);
+      return renderRedactionSpans(input, spans, keptReasons);
     }
 
     function visit(input: unknown, depth: number, stack = false): unknown {

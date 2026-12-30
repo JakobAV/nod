@@ -32,7 +32,10 @@ export async function feedbackContext(options: {
   const execute = promisify(childProcess.execFile);
   const { environment } = options;
   const development = environment.NODE_ENV !== 'production';
-  let appRelease: string | null = environment.NOD_APP_RELEASE?.trim() || null;
+  const appVersion = environment.NOD_APP_VERSION?.trim() || null;
+  let appRelease: string | null =
+    environment.NOD_APP_RELEASE?.trim() ||
+    (appVersion && /^[a-f0-9]{40}$/.test(appVersion) ? appVersion : null);
   let appModified: boolean | null =
     environment.NOD_APP_MODIFIED === 'true'
       ? true
@@ -55,7 +58,7 @@ export async function feedbackContext(options: {
     } catch {}
   }
   return feedbackTechnicalContext({
-    appVersion: environment.NOD_APP_VERSION?.trim() || null,
+    appVersion,
     appRelease,
     development,
     source: environment.NOD_DESKTOP === 'true' ? 'desktop' : 'local-web',

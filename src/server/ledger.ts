@@ -873,23 +873,24 @@ export function createLedger({
 
   async function checkIn(sessionId: string, turnId: string) {
     await flushUsage();
-    const [{ taskUsd }, spent] = await Promise.all([
+    const [{ taskUsd }, boundary] = await Promise.all([
       limits(),
-      pool.query(
-        `WITH boundary AS (
-           SELECT t.id,t.created_at FROM turns t JOIN turns c ON c.id=$3 AND c.owner_id=$1
-             WHERE t.owner_id=$1 AND t.session_id=$2 AND t.source IN ('user','task')
-               AND (t.created_at,t.id)<=(c.created_at,c.id)
-           ORDER BY t.created_at DESC,t.id DESC LIMIT 1
-         ) SELECT COALESCE(sum(COALESCE(cost_usd,(details->>'estimateUsd')::float8)),0)::float8 AS spent,
-           COALESCE(sum((details->>'estimateUsd')::float8) FILTER (WHERE cost_usd IS NULL),0)::float8 AS plan
-         FROM model_usage m LEFT JOIN turns t ON t.id=m.turn_id AND t.owner_id=m.owner_id
-         WHERE m.owner_id=$1 AND COALESCE(m.session_id,t.session_id)=$2
-           AND (m.created_at>=COALESCE((SELECT created_at FROM boundary),'-infinity')
-             OR m.turn_id=(SELECT id FROM boundary))`,
+      pool.query<{ id: string; at: string }>(
+        `SELECT t.id,t.created_at::text AS at FROM turns t JOIN turns c ON c.id=$3 AND c.owner_id=$1
+         WHERE t.owner_id=$1 AND t.session_id=$2 AND t.source IN ('user','task')
+           AND (t.created_at,t.id)<=(c.created_at,c.id)
+         ORDER BY t.created_at DESC,t.id DESC LIMIT 1`,
         [ownerId, sessionId, turnId],
       ),
     ]);
+    const spent = await pool.query(
+      `SELECT COALESCE(sum(COALESCE(cost_usd,(details->>'estimateUsd')::float8)),0)::float8 AS spent,
+         COALESCE(sum((details->>'estimateUsd')::float8) FILTER (WHERE cost_usd IS NULL),0)::float8 AS plan
+       FROM model_usage m LEFT JOIN turns t ON t.id=m.turn_id AND t.owner_id=m.owner_id
+       WHERE m.owner_id=$1 AND (m.session_id=$2 OR m.session_id IS NULL)
+         AND COALESCE(m.session_id,t.session_id)=$2 AND (m.created_at>=$3::timestamptz OR m.turn_id=$4::uuid)`,
+      [ownerId, sessionId, boundary.rows[0]?.at ?? '-infinity', boundary.rows[0]?.id ?? null],
+    );
     const { spent: spentUsd, plan: planUsd } = spent.rows[0];
     return taskUsd === null
       ? undefined

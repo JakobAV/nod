@@ -24,7 +24,7 @@ To stop the stack without deleting data:
 docker compose stop
 ```
 
-Start it again with `docker compose up -d --wait`. Don't use `docker compose down --volumes` or delete the installation's volumes unless you intend to remove its data.
+Start it again with `docker compose up -d --wait`. Docker also starts it when Docker or the host restarts. To keep it off, use `docker compose down`, which keeps your data. Don't use `docker compose down --volumes` or delete the installation's volumes unless you intend to remove its data.
 
 ## Back up
 
@@ -165,6 +165,8 @@ docker compose up -d --wait server
 ```
 
 Reconnect web and desktop clients with the new token. The previous token no longer grants access. Channel credentials are separate.
+
+To change `NOD_POSTGRES_PASSWORD`, edit it in `.env` and run `docker compose up -d --wait`. The bundled database takes the password from `.env` whenever its container is created, so a new `.env` also works with an existing database volume. With `DATABASE_URL` set, Nod leaves the bundled database's password alone.
 
 Don't replace `NOD_VAULT_KEY` in `.env` directly without re-encrypting stored records—doing so makes saved credentials unreadable.
 

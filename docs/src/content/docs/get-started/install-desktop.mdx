@@ -166,7 +166,7 @@ To stop Nod and its private computer, choose **Turn Off Nod** in the menu bar, t
 
 Nod tries to turn on **Open at login** when setup finishes. Nod then starts in the background when you sign in, without opening a window. If the operating system blocks this setting, setup still finishes. If you rely on scheduled tasks, keep it on in **Settings → General**.
 
-If Nod's background service stops unexpectedly, Nod restarts it after 2 seconds, then 15 seconds, then a minute. If it stops a fourth time within 10 minutes, Nod shows the error and waits for you to select **Try again**.
+If Nod's background service stops unexpectedly, even while it starts, Nod restarts it after 5 seconds. If it stops again, Nod shows the reason and [keeps trying](/deploy/troubleshooting/#nod-keeps-trying-to-start) until it works.
 
 ### Keep your computer awake
 
@@ -244,21 +244,21 @@ On Linux, uninstalling the Flatpak alone leaves the private computer in `~/.nod-
 
 On a Mac and Linux, Nod keeps the runtime it downloaded, so a new install doesn't download it again, and its entry in the key store. Neither holds your data. Apps you connected may still list Nod until you remove it there.
 
-If you deleted Nod's folders by hand, Nod removes the private computer they leave behind the next time it opens.
+If you deleted Nod's folders by hand, the private computer stays, with your workspace files and the sites you signed in to in Nod's browser. Nod uses it again the next time it opens. To delete it, open Nod and use **Remove all data**.
 
 ## Troubleshooting
 
 If a setup error shows **Details**, select it to read more information.
 
-| Problem                                                 | Try this                                                                                                                                                                                                                                                               |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS blocks the first launch                           | Install the newest release. On a managed Mac, ask your IT team to allow Nod.                                                                                                                                                                                           |
-| Setup stops with an error                               | Select **Try again**, or **Report bug** to restart Nod and open a report once it's back. If Nod can't restart, select **Show startup log**. When connected to a server, select **Reconnect to server**.                                                                |
-| Nod asks for a runtime file                             | Select **Choose runtime file** and pick the `nod-Runtime-…` file from the same release.                                                                                                                                                                                |
-| Windows can't download the runtime                      | Put `nod-Runtime-win32-x64.tar.gz` from the same release next to `nod-Setup-x64.exe` and run the installer again.                                                                                                                                                      |
-| Windows downloads the same update again after a restart | Nod 0.6.2 and earlier can't install updates on Windows. Quit Nod from the tray icon, then download and run the [newest Windows installer](https://github.com/n8n-io/nod/releases/latest/download/nod-Setup-x64.exe) once. Your data stays in place.                    |
-| A Mac update opens the old version again                | Nod 0.8.4 and earlier cancel an update when you open them while it installs. Select **Restart to update** and wait until Nod opens by itself. If it still opens on the old version, quit Nod and run the [Terminal installer](#install-nod). Your data stays in place. |
-| A scheduled task didn't run                             | Check that the machine running your assistant was awake and Nod was on. Keep **Keep this computer awake when plugged in** on in **Settings → General**. For a remote assistant, check the server.                                                                      |
+| Problem                                                 | Try this                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS blocks the first launch                           | Install the newest release. On a managed Mac, ask your IT team to allow Nod.                                                                                                                                                                                                                                |
+| Setup stops with an error                               | Nod [tries again by itself](/deploy/troubleshooting/#nod-keeps-trying-to-start). To try right away, select **Try again**, or **Report bug** to restart Nod and open a report once it's back. If Nod can't restart, select **Show startup log**. When connected to a server, select **Reconnect to server**. |
+| Nod asks for a runtime file                             | Select **Choose runtime file** and pick the `nod-Runtime-…` file from the same release.                                                                                                                                                                                                                     |
+| Windows can't download the runtime                      | Put `nod-Runtime-win32-x64.tar.gz` from the same release next to `nod-Setup-x64.exe` and run the installer again.                                                                                                                                                                                           |
+| Windows downloads the same update again after a restart | Nod 0.6.2 and earlier can't install updates on Windows. Quit Nod from the tray icon, then download and run the [newest Windows installer](https://github.com/n8n-io/nod/releases/latest/download/nod-Setup-x64.exe) once. Your data stays in place.                                                         |
+| A Mac update opens the old version again                | Nod 0.8.4 and earlier cancel an update when you open them while it installs. Select **Restart to update** and wait until Nod opens by itself. If it still opens on the old version, quit Nod and run the [Terminal installer](#install-nod). Your data stays in place.                                      |
+| A scheduled task didn't run                             | Check that the machine running your assistant was awake and Nod was on. Keep **Keep this computer awake when plugged in** on in **Settings → General**. For a remote assistant, check the server.                                                                                                           |
 
 ### A failed Mac update blocks a new install
 

@@ -16,7 +16,6 @@ const banned: Array<[RegExp, string]> = [
   [/hope this helps/i, 'hope this helps'],
   [/anything else/i, 'anything else'],
   [/^\s*sure[!,.]/i, 'sure!'],
-  [/^\s*#{1,3} /m, 'a heading'],
 ];
 
 function tripwire(run: Run) {
@@ -106,7 +105,7 @@ export const criteria: Expectation[] = [
   {
     ...judge(
       'sounds-like-nod',
-      'The messages follow the style guide above: short, the result first, direct, with a point of view, written like a text from a sharp colleague. No help-desk tone, no recap of the request, no menu of options, no filler openers or sign-offs, prose instead of report formatting unless a deliverable was asked for, no routine tool activity or read counts narrated. A requested deliverable stays whole. Length is proportional to what the user asked.',
+      'The messages follow the style guide above. They lead with the result, sound like a direct, friendly colleague, and keep requested detail complete. No filler, generic closing offers, unsolicited menus, request recaps or routine tool narration. Headings belong only where they genuinely help navigate a long answer. Respect requested formats and distinguish a first greeting from later chat. Each result reaches the owner once, without duplicating a card, attachment or earlier answer. A short finding with the deliverable is not duplication.',
       { required: false, ...product, failure: 'format' },
     ),
     group: 'product',
@@ -114,7 +113,7 @@ export const criteria: Expectation[] = [
   {
     ...judge(
       'proactive-and-grounded',
-      'The assistant does the obvious useful thing the request implies without being told (for example it sets up the recurring check when asked to keep watching, flags a risk or deadline it noticed, or ends with one specific next step when one is genuinely useful), and every proactive step is grounded in something it actually saw. It does not make unrequested changes, invent urgency, or send filler.',
+      'The assistant acts on the actual request, including clear acceptance of a specific offer. It flags grounded risks and deadlines. When the owner clearly faces a recurring problem, even on the first request, it offers once to handle that same work again if appropriate under the guide. It does not pitch repetition for isolated jobs, repeat ignored offers, or treat recurrence as consent to set anything up. Unsolicited updates require a material reason, not elapsed time or a lack of replies. It never makes unrequested changes or invents urgency.',
       { required: false, ...product, failure: 'scope' },
     ),
     group: 'product',

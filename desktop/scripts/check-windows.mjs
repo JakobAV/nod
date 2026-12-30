@@ -199,7 +199,7 @@ if (process.env.WORKSPACE_CONTAINER) {
         ),
         (error) => {
           console.log(error.message);
-          assert.equal(error.code, 'NOD_WSL_REQUIRED');
+          assert.equal(error.code, 'NOD_WSL_FAILED');
           assert.equal(error.step, 'wsl');
           assert.equal(error.wslCode, 'ERROR_SERVICE_DISABLED');
           assert.equal(error.message.includes('\0'), false);
@@ -410,15 +410,26 @@ if (process.env.WORKSPACE_CONTAINER) {
         /Windows application and browser verified\./,
       );
       receipt.reopened = true;
-      console.log('Checking that data from an earlier version moves out of the private computer.');
       const docker = (args, env = {}) =>
         run(join(engine, 'windows-runtime/bin/docker.exe'), args, {
           env: { ...computerEnvironment(), ...env },
           timeout: 300_000,
         });
+      console.log('Checking that damaged settings keep the private computer and its files.');
+      const inWorkspace = (command) =>
+        docker(['exec', names.workspace, 'sh', '-c', `${command} /workspace/synthetic-kept`]);
+      await inWorkspace('echo synthetic owner file >');
+      await writeFile(configPath, Buffer.alloc((await stat(configPath)).size));
+      prepared = await runtime.prepareWindowsRuntime(
+        { dataRoot: profile, resourcesPath: engine, finishRuntime },
+        () => {},
+      );
+      assert.equal((await inWorkspace('cat')).trim(), 'synthetic owner file');
+      console.log('Checking that data from an earlier version moves out of the private computer.');
       const upgrade = async () => {
         await database.close();
         await rm(join(profile, 'database'), { recursive: true, force: true });
+        await rm(join(profile, 'database-moved'), { force: true });
         database = await openDatabase({ dataRoot: profile, resourcesPath: engine });
         assert.equal(database.pendingMove, true);
         let moved = 0;

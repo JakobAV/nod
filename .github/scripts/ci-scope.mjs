@@ -91,6 +91,7 @@ export function selectChecks(paths, event = 'workflow_dispatch') {
           'src/server/vault-crypto.ts',
           'src/server/local-files.ts',
           'src/server/integration-browser.ts',
+          'src/shared/failures.mjs',
         ].includes(path)
       )
         enable('windows');
@@ -119,13 +120,13 @@ export function selectChecks(paths, event = 'workflow_dispatch') {
         testMode = 'all';
       }
       if (
-        /^desktop\/(package\.json|pnpm-(lock|workspace)\.yaml|main\/(settings|mac-encryption|artifact-files|artifact-file-handlers|updates)\.mjs|scripts\/(check-native-updates|release-tools|patch-osx-sign|build-app|runtime-inputs)\.mjs)$/.test(
+        /^desktop\/(package\.json|pnpm-(lock|workspace)\.yaml|main\/(settings|mac-encryption|artifact-files|artifact-file-handlers|updates)\.mjs|runtime\/files\.mjs|scripts\/(check-native-updates|release-tools|patch-osx-sign|build-app|runtime-inputs)\.mjs)$/.test(
           path,
         )
       )
         enable('macos');
       if (
-        /^desktop\/(package\.json|pnpm-(lock|workspace)\.yaml|main\/(settings|system-awake|windows-update)\.mjs|runtime\/(index\.mjs|windows\.mjs|database\.mjs|protect-profile\.ps1)|scripts\/(drop-admin-privileges\.ps1|check-windows-updates\.mjs|postgres-binaries\.mjs|prepare-windows-electron\.mjs|windows-installer\.nsi)|test\/settings\.test\.mjs)$/.test(
+        /^desktop\/(package\.json|pnpm-(lock|workspace)\.yaml|main\/(installed-files|settings|system-awake|windows-update)\.mjs|runtime\/([\w-]+\.mjs|protect-profile\.ps1)|scripts\/(drop-admin-privileges\.ps1|check-windows-updates\.mjs|postgres-binaries\.mjs|prepare-windows-electron\.mjs|windows-installer\.nsi)|test\/settings\.test\.mjs)$/.test(
           path,
         )
       )
@@ -328,7 +329,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       scope.types ||
       scope.ci ||
       paths === null ||
-      paths.some((path) => /\.[cm]?[jt]sx?$|\.oxlintrc\.json$/.test(path))
+      paths.some((path) => /\.[cm]?[jt]sx?$|\.oxlintrc\.json$|^src\/web\/.*\.css$/.test(path))
     )
       quality.push('lint');
     if (scope.types) quality.push('types');

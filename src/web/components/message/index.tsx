@@ -600,6 +600,7 @@ function WorkLabel({ work }: { work: MessageWork }) {
 
 export const MessageBubble = memo(function MessageBubble({
   message,
+  acknowledged,
   pendingAudio,
   connectedAppIds,
   grouped = false,
@@ -626,6 +627,7 @@ export const MessageBubble = memo(function MessageBubble({
   onPass,
 }: {
   message: Message;
+  acknowledged?: boolean;
   onChoose?(text: string): Promise<boolean>;
   chosenText?: string;
   onPass?(): Promise<{ botId: string; alreadySent: boolean }>;
@@ -1013,7 +1015,11 @@ export const MessageBubble = memo(function MessageBubble({
     message.role === 'user'
       ? reactionEmoji(message.reactions?.find((item) => item.actor === 'assistant')?.reaction ?? '')
       : '';
-  const shownReaction = reaction || agentReaction;
+  const pin = agentReaction || (acknowledged ? '👀' : '');
+  const pinLabel = agentReaction
+    ? `Nod reacted: ${reactionName(agentReaction)}`
+    : `${speakerName} is working on this message`;
+  const shownReaction = reaction || pin;
   const mountedReaction = useRef(shownReaction);
   const [leaving, setLeaving] = useState(false);
   const reactionClass = `reaction-pin${shownReaction && shownReaction !== mountedReaction.current ? ' is-new' : ''}${leaving ? ' is-leaving' : ''}`;
@@ -1511,17 +1517,10 @@ export const MessageBubble = memo(function MessageBubble({
                     </button>
                   </TooltipTrigger>
                 ) : (
-                  agentReaction && (
-                    <TooltipTrigger
-                      content={`Nod reacted: ${reactionName(agentReaction)}`}
-                      key={agentReaction}
-                    >
-                      <span
-                        className={reactionClass}
-                        role="img"
-                        aria-label={`Nod reacted: ${reactionName(agentReaction)}`}
-                      >
-                        {agentReaction}
+                  pin && (
+                    <TooltipTrigger content={pinLabel} key={pin}>
+                      <span className={reactionClass} role="img" aria-label={pinLabel}>
+                        {pin}
                       </span>
                     </TooltipTrigger>
                   )
@@ -1605,7 +1604,7 @@ export const MessageBubble = memo(function MessageBubble({
           >
             {onReply && (
               <ActionMenuItem onClick={() => reply('context_menu')}>
-                <ArrowBendUpLeftIcon aria-hidden="true" />
+                <ArrowBendUpLeftIcon size="nav" aria-hidden="true" />
                 Reply
               </ActionMenuItem>
             )}
@@ -1614,19 +1613,23 @@ export const MessageBubble = memo(function MessageBubble({
                 disabled={reacting}
                 onClick={(event) => openReactions(true, event.detail === 0)}
               >
-                <SmileyIcon aria-hidden="true" />
+                <SmileyIcon size="nav" aria-hidden="true" />
                 React
               </ActionMenuItem>
             )}
             {canCopy && (
               <>
                 <ActionMenuItem onClick={() => void copy('context_menu')}>
-                  {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+                  {copied ? (
+                    <CheckIcon size="nav" aria-hidden="true" />
+                  ) : (
+                    <CopyIcon size="nav" aria-hidden="true" />
+                  )}
                   Copy
                 </ActionMenuItem>
                 {!(panel?.kind === 'menu' && panel.compact) && (
                   <ActionMenuItem onClick={() => void copy('context_menu', true)}>
-                    <CopyIcon aria-hidden="true" />
+                    <CopyIcon size="nav" aria-hidden="true" />
                     Copy Markdown
                   </ActionMenuItem>
                 )}

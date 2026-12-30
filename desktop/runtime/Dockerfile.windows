@@ -2,9 +2,8 @@ FROM ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884
 ARG NOD_RUNTIME_REFRESH
 RUN apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 && apt-get install -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -y --no-install-recommends python3 iptables iproute2 ca-certificates procps libseccomp2 && rm -rf /var/lib/apt/lists/*
 COPY docker.tgz /tmp/docker.tgz
-RUN tar -xzf /tmp/docker.tgz --strip-components=1 -C /usr/local/bin && rm /tmp/docker.tgz && mkdir -p /etc/docker /opt/nod-assets /usr/local/lib/nod /var/lib/nod
-COPY windows-guest.py /usr/local/lib/nod/windows-guest.py
+RUN tar -xzf /tmp/docker.tgz --strip-components=1 -C /usr/local/bin && rm /tmp/docker.tgz && mkdir -p /etc/docker /opt/nod-assets /usr/local/lib/nod
 COPY images /opt/nod-assets/images
 COPY manifest.json /opt/nod-assets/manifest.json
 COPY licenses /opt/nod-assets/licenses
-RUN printf '%s\n' '[automount]' 'enabled=false' 'mountFsTab=false' '[interop]' 'enabled=false' 'appendWindowsPath=false' > /etc/wsl.conf && printf '%s\n' '{"bridge":"none","dns":["1.1.1.1","8.8.8.8"],"storage-driver":"overlay2","userland-proxy":true,"iptables":true,"ip6tables":false,"ipv6":false,"log-driver":"local","log-opts":{"max-size":"10m","max-file":"2"}}' > /etc/docker/daemon.json && printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 /usr/local/lib/nod/windows-guest.py docker "$@"' > /usr/local/bin/nod-docker && chmod 555 /usr/local/bin/nod-docker /usr/local/lib/nod/windows-guest.py
+RUN printf '%s\n' '[automount]' 'enabled=false' 'mountFsTab=false' '[interop]' 'enabled=false' 'appendWindowsPath=false' > /etc/wsl.conf && printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 /usr/local/lib/nod/windows-guest.py docker "$@"' > /usr/local/bin/nod-docker && chmod 555 /usr/local/bin/nod-docker

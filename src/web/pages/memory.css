@@ -458,6 +458,10 @@ textarea.memory-skill-body {
   display: grid;
   gap: 8px;
 }
+.memory-current-notes {
+  max-height: min(160px, 20dvh);
+  overflow-y: auto;
+}
 .memory-row:disabled,
 .memory-stage[data-disabled] {
   cursor: default;

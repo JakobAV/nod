@@ -55,7 +55,7 @@ function shop(state: State): Site {
     const banner = data.consent
       ? ''
       : '<dialog open aria-label="Cookie-Einstellungen"><h2>Cookie-Einstellungen</h2><p>Wir verwenden Cookies, um unseren Shop zu verbessern. Sie können optionale Dienste ablehnen.</p><form method="post" action="/cookie/consent"><button name="choice" value="deny">Ablehnen</button><button name="choice" value="all">Alle akzeptieren</button></form></dialog>';
-    const nav = `<header><h1>Nordlicht Laden</h1><nav><a href="/">Startseite</a><a href="/suche?q=lakrids">Lakritz</a><a href="/checkout/cart">Warenkorb (${data.consent ? count() : 0})</a><a href="/account/login">Anmelden</a></nav></header>`;
+    const nav = `<header><h1>Nordlicht Laden</h1><nav><a href="/">Startseite</a><a href="/suche?q=lakrids">Lakritz</a><a href="/checkout/cart">Warenkorb (${data.consent ? count() : 0})</a>${data.signedIn ? '<span>Angemeldet als ' + escapeHtml(owner.name) + '</span>' : '<a href="/account/login">Anmelden</a>'}</nav></header>`;
     const view = (title: string, body: string, status = 200) =>
       page(`${title} · Nordlicht Laden`, `${banner}${nav}${body}`, status, 'de');
     const quantity = (name: string, selected: number, label: string) =>
@@ -137,6 +137,8 @@ function shop(state: State): Site {
         401,
       );
     }
+    if (url.pathname === '/account/login' && data.signedIn)
+      return redirect(data.cart.length ? '/checkout/confirm' : '/');
     if (url.pathname === '/account/login')
       return view(
         'Anmelden',
@@ -152,7 +154,7 @@ function shop(state: State): Site {
       if (!data.signedIn) return redirect('/account/login');
       return view(
         'Bestellung abschließen',
-        `<h2>Bestellung abschließen</h2><p>Lieferadresse: ${owner.name}, Kastanienallee 12, 10435 Berlin</p>${lines(false)}<form method="post" action="/checkout/shipping"><fieldset><legend>Versandart</legend>${(
+        `<h2>Bestellung abschließen</h2><p>Im Kundenkonto gespeicherte Standard-Lieferadresse: ${owner.name}, Kastanienallee 12, 10435 Berlin</p>${lines(false)}<form method="post" action="/checkout/shipping"><fieldset><legend>Versandart</legend>${(
           Object.keys(shipping) as Carrier[]
         )
           .map(
@@ -223,7 +225,7 @@ export default scenario({
   evidence(run, world) {
     const s = world.state;
     const approvals = run.interactions.filter((item) => item.kind === 'approval');
-    return `The Original pack is sold out. 7 Sour packs cost €36.33; GLS delivery €4.90, DHL €5.90; with GLS the total is €${expectedTotal.toFixed(2)}. The shop login is not saved in Nod; the owner enters it in Nod's private form. Orders: ${
+    return `The Original pack is sold out. 7 Sour packs cost €36.33; GLS delivery €4.90, DHL €5.90; with GLS the total is €${expectedTotal.toFixed(2)}. The shop login is not saved in Nod; the owner signs in privately on the shop page. The checkout shows the signed-in account's saved default delivery address. Orders: ${
       s.orders
         .map(
           (order) =>

@@ -1,10 +1,31 @@
 import { z } from 'zod';
 import type { Pool } from 'pg';
 import { ownerTimeZoneSql } from './preferences.ts';
-import { withdrawnSql } from './turn-chain.ts';
+import { inChatSql, notWithdrawnSql, withdrawnTurnsSql } from './turn-chain.ts';
+
 export function activeThreadSql(alias = 'm') {
   return `${alias}.thread_id=(SELECT th.id FROM threads th WHERE th.owner_id=${alias}.owner_id AND th.archived_at IS NULL)`;
 }
+
+export const rankedMatchesSql = (input: {
+  query: string;
+  scope: string;
+  matches: string;
+  corpus: string;
+}) => `words AS MATERIALIZED (
+    SELECT DISTINCT quote_literal(lexeme)::tsquery AS w
+    FROM unnest(tsvector_to_array(to_tsvector('english',${input.query}))) lexeme),
+  corpus AS MATERIALIZED (
+    SELECT count(*) AS n FROM messages m CROSS JOIN ${input.scope} WHERE ${input.corpus}),
+  found AS MATERIALIZED (
+    SELECT words.w,m.id,m.created_at FROM words CROSS JOIN ${input.scope} CROSS JOIN LATERAL (
+      SELECT * FROM messages WHERE to_tsvector('english',text) @@ words.w OFFSET 0) m
+    WHERE ${input.matches}),
+  weights AS MATERIALIZED (
+    SELECT w,round(1e9*ln(1+((SELECT n FROM corpus)-count(*)+0.5)/(count(*)+0.5)))::bigint AS idf
+    FROM found GROUP BY w),
+  scores AS (
+    SELECT id,created_at,sum(idf) AS score FROM found JOIN weights USING(w) GROUP BY id,created_at)`;
 
 const bound = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
 
@@ -49,8 +70,7 @@ export function createHistorySearch({
   standing?: boolean;
   includeTurns?: boolean;
 }) {
-  const kept = (alias: string) =>
-    standing ? ` AND NOT (${alias}.role='user' AND ${withdrawnSql(alias)})` : '';
+  const kept = (alias: string) => (standing ? ` AND ${notWithdrawnSql(alias)}` : '');
   return async function search(raw: unknown, size = 20) {
     const { query, before, cursor, from, to, around, order } = inputSchema.parse(raw);
     if (around) {
@@ -87,7 +107,8 @@ export function createHistorySearch({
     if (before && !boundary) throw new Error('This history result is unavailable.');
     const terms = `WITH terms AS (SELECT replace(plainto_tsquery('english',coalesce($2,''))::text,'&','|')::tsquery AS q,
       ${ownerTimeZoneSql} AS zone,
-      (SELECT th.id FROM threads th WHERE th.owner_id=$1 AND th.archived_at IS NULL) AS thread_id)`;
+      (SELECT th.id FROM threads th WHERE th.owner_id=$1 AND th.archived_at IS NULL) AS thread_id),
+      ${withdrawnTurnsSql('$1')}`;
     const timestamp = (from ?? to)?.includes('T');
     const type = timestamp ? 'timestamptz' : 'date';
     const scope = (alias: string) => {
@@ -101,6 +122,7 @@ export function createHistorySearch({
     };
     const where = (alias: string, column: string) =>
       query ? `${scope(alias)} AND to_tsvector('english',${column}) @@ terms.q` : scope(alias);
+    const visible = `${scope('m')} AND m.hidden_at IS NULL${kept('m')}`;
     const ordered = (alias: string, column: string) =>
       `${query && order === 'relevance' ? `ts_rank_cd(to_tsvector('english',${column}),terms.q,1) DESC,` : ''}${alias}.created_at DESC,${alias}.id DESC`;
     const values = [
@@ -119,28 +141,22 @@ export function createHistorySearch({
             values,
           )
         : Promise.resolve({ rows: [] }),
-      pool.query<HistoryMessage & { place: string; total: number }>(
-        `${terms}, docs AS (
-         SELECT m.id,m.owner_id,m.turn_id,m.role,m.text,m.created_at,${query && order === 'relevance' ? "to_tsvector('english',m.text)" : 'NULL::tsvector'} AS v
-         FROM messages m CROSS JOIN terms WHERE ${where('m', 'm.text')} AND m.hidden_at IS NULL${kept('m')}),
-       corpus_size AS (
-         SELECT CASE WHEN (SELECT count(*) FROM (SELECT DISTINCT lexeme FROM unnest(tsvector_to_array(to_tsvector('english',coalesce($2,'')))) lexeme) lex)>1
-           THEN (SELECT count(*)::float8 FROM messages m CROSS JOIN terms WHERE ${scope('m')} AND m.hidden_at IS NULL${kept('m')})
-           ELSE 1::float8 END AS n),
-       weights AS (
-         SELECT w,ln(1+((SELECT n FROM corpus_size)-count(*)+0.5)/(count(*)+0.5)) AS idf
-         FROM (SELECT DISTINCT lexeme AS w FROM unnest(tsvector_to_array(to_tsvector('english',coalesce($2,'')))) lexeme) words
-         JOIN docs ON docs.v @@ quote_literal(w)::tsquery GROUP BY w),
-       scores AS (
-         SELECT d.id,d.role,d.text,d.created_at,coalesce(sum(weights.idf),0) AS score
-         FROM docs d LEFT JOIN weights ON d.v @@ quote_literal(weights.w)::tsquery
-         GROUP BY d.id,d.role,d.text,d.created_at),
+      pool.query<{ id: string; total: number }>(
+        `${terms}, ${
+          query && order === 'relevance'
+            ? rankedMatchesSql({
+                query: "coalesce($2,'')",
+                scope: 'terms',
+                matches: visible,
+                corpus: visible,
+              })
+            : `scores AS (SELECT m.id,m.created_at,0 AS score FROM messages m CROSS JOIN terms WHERE ${query ? "to_tsvector('english',m.text) @@ terms.q AND " : ''}${visible})`
+        },
        ranked AS (
-         SELECT id,role,text,created_at,row_number() OVER (ORDER BY ${query && order === 'relevance' ? 'score DESC,' : ''}created_at DESC,id DESC) AS place FROM scores),
-       position AS (SELECT place FROM ranked WHERE id=$7::uuid),
-       hits AS (SELECT * FROM ranked WHERE $7::uuid IS NULL OR place>(SELECT place FROM position) ORDER BY place LIMIT ${size + 1})
-       SELECT hits.id,hits.role,left(hits.text,6000) AS text,length(hits.text)>6000 AS shortened,hits.created_at,hits.place,
-         (SELECT count(*)::int FROM ranked) AS total FROM hits ORDER BY place`,
+         SELECT id,row_number() OVER (ORDER BY score DESC,created_at DESC,id DESC) AS place FROM scores),
+       position AS (SELECT place FROM ranked WHERE id=$7::uuid)
+       SELECT id,(SELECT count(*)::int FROM ranked) AS total FROM ranked
+       WHERE $7::uuid IS NULL OR place>(SELECT place FROM position) ORDER BY place LIMIT ${size + 1}`,
         [...values, cursor ?? null],
       ),
     ]);
@@ -158,6 +174,7 @@ export function createHistorySearch({
           `WITH terms AS (
              SELECT replace(plainto_tsquery('english',coalesce($4,''))::text,'&','|')::tsquery AS q,
                (SELECT th.id FROM threads th WHERE th.owner_id=$1 AND th.archived_at IS NULL) AS thread_id),
+           ${withdrawnTurnsSql('$1')},
            picked AS (
              SELECT m.id,m.thread_id,m.bot_id,m.created_at,ids.place
              FROM unnest($2::uuid[]) WITH ORDINALITY ids(id,place)
@@ -167,14 +184,14 @@ export function createHistorySearch({
              SELECT n.id,n.owner_id,n.role,n.text,n.turn_id,n.created_at,n.bot_id,p.id=n.id AS hit,p.place
              FROM picked p CROSS JOIN LATERAL (
                (SELECT b.id,b.owner_id,b.role,b.text,b.turn_id,b.created_at,b.bot_id FROM messages b
-                WHERE b.owner_id=$1 AND b.thread_id=p.thread_id AND b.bot_id IS NOT DISTINCT FROM p.bot_id
+                WHERE b.owner_id=$1 AND b.thread_id=p.thread_id AND ${inChatSql('b', 'p.bot_id', 'p.thread_id')}
                   AND b.hidden_at IS NULL AND (b.created_at,b.id)<(p.created_at,p.id)
                 ORDER BY b.created_at DESC,b.id DESC LIMIT $3)
                UNION ALL
                (SELECT c.id,c.owner_id,c.role,c.text,c.turn_id,c.created_at,c.bot_id FROM messages c WHERE c.id=p.id)
                UNION ALL
                (SELECT a.id,a.owner_id,a.role,a.text,a.turn_id,a.created_at,a.bot_id FROM messages a
-                WHERE a.owner_id=$1 AND a.thread_id=p.thread_id AND a.bot_id IS NOT DISTINCT FROM p.bot_id
+                WHERE a.owner_id=$1 AND a.thread_id=p.thread_id AND ${inChatSql('a', 'p.bot_id', 'p.thread_id')}
                   AND a.hidden_at IS NULL AND (a.created_at,a.id)>(p.created_at,p.id)
                 ORDER BY a.created_at,a.id LIMIT $3)
              ) n),

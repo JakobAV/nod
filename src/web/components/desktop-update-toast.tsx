@@ -15,7 +15,7 @@ const DESKTOP_DOWNLOAD_URL = 'https://nod.n8n.io/docs/get-started/install-deskto
 type Pending = { key: string; action: 'retry' | 'dismiss' };
 type Failed = { key: string; message: string };
 
-function failureHeading(phase: 'checking' | 'preparing' | 'downloading' | 'restart'): string {
+function failureHeading(phase: NonNullable<DesktopUpdateStatus['failure']>['phase']): string {
   switch (phase) {
     case 'checking':
       return 'Nod could not check for updates';
@@ -25,6 +25,8 @@ function failureHeading(phase: 'checking' | 'preparing' | 'downloading' | 'resta
       return 'Nod could not download the update';
     case 'restart':
       return 'Nod could not restart to update';
+    case 'install':
+      return 'Nod could not install the update';
   }
 }
 

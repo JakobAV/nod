@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Activity, Schedule, Task } from '../../shared/contracts';
+import type { Schedule } from '../../shared/contracts';
 import { taskHeadline } from '../../shared/task-status';
 import { usePageData } from '../hooks/use-page-data';
 import { schedulesPath } from '../lib/schedule-reconciliation';
-import { ScheduleDetail, ScheduleRow } from '../pages/schedule';
-import { TaskCard } from '../pages/tasks';
-import { NewPlan } from './plan-controls';
-import { ScheduleIdeas } from './schedule-ideas';
+import { ScheduleDetail, ScheduleRow } from './schedule';
+import { TaskCard } from './tasks';
+import { NewPlan } from '../components/plan-controls';
+import { ScheduleIdeas } from '../components/schedule-ideas';
 import { CaretDownIcon, CaretLeftIcon } from '../ui/icons';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
@@ -18,11 +18,11 @@ import {
   scheduleWhen,
   sortSchedules,
   sortWork,
-  type WorkView,
-} from './bot-work';
+  type WorkDialogProps,
+} from '../components/bot-work';
 import { useDateFormat } from '../lib/date-format';
-import './work-dialog.css';
-import '../pages/tasks.css';
+import '../components/work-dialog.css';
+import './tasks.css';
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -42,16 +42,7 @@ export default function WorkDialog({
   onView,
   onAsk,
   onClose,
-}: {
-  view: WorkView;
-  name: string;
-  botId?: string;
-  tasks: Task[];
-  activity: Activity[];
-  onView(view: WorkView): void;
-  onAsk(text: string): void;
-  onClose(): void;
-}) {
+}: WorkDialogProps) {
   const dateFormat = useDateFormat();
   const schedules = usePageData<Schedule[]>(schedulesPath);
   const [finishedOpen, setFinishedOpen] = useState(false);

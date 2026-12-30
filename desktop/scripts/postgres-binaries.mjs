@@ -166,6 +166,63 @@ export async function copyWindowsRuntime(target) {
   return directory;
 }
 
+function windowsImports(bytes) {
+  const offset = bytes.readUInt32LE(0x3c);
+  if (bytes.toString('latin1', 0, 2) !== 'MZ' || bytes.readUInt32LE(offset) !== 0x4550)
+    throw new Error('The file is not a Windows program.');
+  const sections = bytes.readUInt16LE(offset + 6);
+  const optional = offset + 24;
+  const wide = { 0x10b: false, 0x20b: true }[bytes.readUInt16LE(optional)];
+  if (wide === undefined) throw new Error('The Windows program has an unknown format.');
+  const directories = optional + (wide ? 112 : 96);
+  if (bytes.readUInt32LE(directories - 4) < 2) return [];
+  const table = optional + bytes.readUInt16LE(offset + 20);
+  const position = (rva) => {
+    for (let index = 0; index < sections; index++) {
+      const section = table + index * 40;
+      const start = bytes.readUInt32LE(section + 12);
+      const size = Math.max(bytes.readUInt32LE(section + 8), bytes.readUInt32LE(section + 16));
+      if (rva >= start && rva < start + size) {
+        const at = rva - start + bytes.readUInt32LE(section + 20);
+        if (at < bytes.length) return at;
+      }
+    }
+    throw new Error('The Windows program has a damaged import table.');
+  };
+  const names = [];
+  const imports = bytes.readUInt32LE(directories + 8);
+  for (let entry = imports && position(imports); imports && names.length < 256; entry += 20) {
+    const name = bytes.readUInt32LE(entry + 12);
+    if (!name) break;
+    const start = position(name);
+    const end = bytes.indexOf(0, start);
+    if (end < 0 || end - start > 255)
+      throw new Error('The Windows program has a damaged import table.');
+    names.push(bytes.toString('latin1', start, end).toLowerCase());
+  }
+  return names;
+}
+
+export async function missingWindowsLibraries(tools, windows) {
+  const bundled = new Map((await readdir(tools)).map((name) => [name.toLowerCase(), name]));
+  const missing = new Set();
+  const seen = new Set();
+  const queue = ['initdb.exe', 'pg_ctl.exe', 'postgres.exe'];
+  while (queue.length) {
+    let name = queue.shift();
+    if (seen.has(name)) continue;
+    seen.add(name);
+    if (/^(?:api|ext)-ms-/.test(name)) {
+      if (!name.startsWith('api-ms-win-crt-')) continue;
+      name = 'ucrtbase.dll';
+    }
+    const file = bundled.get(name);
+    if (file) queue.push(...windowsImports(await readFile(join(tools, file))));
+    else if (!windows.has(name)) missing.add(name);
+  }
+  return [...missing];
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const build = builds[`${process.platform}-${process.arch}`];

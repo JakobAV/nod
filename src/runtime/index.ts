@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { Value } from '@sinclair/typebox/value';
-import { Kind, Type } from '@sinclair/typebox';
+import { Kind } from '@sinclair/typebox';
 import type {
   Agent,
   AgentEvent,
@@ -26,6 +26,7 @@ import type {
   AgentToolResult,
   BrowserStep,
   Documentation,
+  IntegrationAdmission,
   ModelFailure,
   RuntimeContext,
   RuntimeObservation,
@@ -68,11 +69,18 @@ import {
   systemPrompt,
   type SentMemoryStore,
 } from './prompt.ts';
+import { historyPage } from './report.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { shorten } from '../shared/text.ts';
 import { waitingNotices } from '../shared/waiting-notices.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
-import { connectedTools, mcpToolNames, nodTools, normalizePresentationInput } from './tools.ts';
+import {
+  connectedTools,
+  mcpToolNames,
+  memoryReadActions,
+  nodTools,
+  normalizePresentationInput,
+} from './tools.ts';
 import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
@@ -246,7 +254,6 @@ const parentTools = new Set([
   'react_to_message',
   'share_file',
   'bot',
-  'computer',
   'sign_in',
   'pay',
   'ask_user',
@@ -296,6 +303,11 @@ const fallbackTools = new Set([
   'source_check',
   'web_search',
 ]);
+const emailRemedies = {
+  correct: 'Correct the call before you send it again.',
+  later: 'Nod already waited and tried again, so do not send it again now.',
+  owner: 'The owner has to fix this first, so do not send it again in this run.',
+};
 const reportingTools = new Set(['ask_user', 'send_message', 'share_file']);
 const reportingTaskActions = new Set(['finish', 'list', 'stop', 'update']);
 const limitActions = new Set(['usage_get', 'limits_update']);
@@ -839,12 +851,9 @@ export function createAgentRuntime(dependencies: {
             name === 'task' ||
             (name === 'ask_user' && overBudget()) ||
             (name === 'memory' &&
-              [
-                'memory_read',
-                'memory_find',
-                'history_search',
-                'notification_preferences_get',
-              ].includes(String((params as { action?: unknown })?.action)));
+              memoryReadActions.some(
+                (action) => action === (params as { action?: unknown })?.action,
+              ));
           if (!safe)
             throw new Error(
               'This tool is unavailable in proactive work. Only supported reads and private preparation are allowed.',
@@ -1097,7 +1106,15 @@ export function createAgentRuntime(dependencies: {
                 ? context.timeZone
                 : undefined,
             );
-          else if (!nested && !notice) {
+          else if (
+            !nested &&
+            !notice &&
+            !(
+              name === 'memory' &&
+              action === 'history_search' &&
+              (params as { args?: { offset?: unknown } }).args?.offset !== undefined
+            )
+          ) {
             const times = localResultTimes(
               result.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
               context.timeZone,
@@ -1160,7 +1177,7 @@ export function createAgentRuntime(dependencies: {
             actedOutside = false;
             scheduleCompleted = false;
             throw new Error(
-              `${failure}\n${error.unsent ? (error.outage ? 'Nod already waited and tried again, so do not send it again now.' : 'Correct the call before you send it again.') : 'Do not send it again.'} Unless this email is sent in this run, Nod marks the run failed and tells the owner why. Tell the owner what you prepared, and do not say the email was sent. If another tool then does what the schedule asks for, use send_message with intent "final" and scheduleCompleted true.`,
+              `${failure}\n${error.unsent ? emailRemedies[error.remedy] : 'Do not send it again.'} Unless this email is sent in this run, Nod marks the run failed and tells the owner why. Tell the owner what you prepared, and do not say the email was sent. If another tool then does what the schedule asks for, use send_message with intent "final" and scheduleCompleted true.`,
             );
           }
           if (
@@ -1249,7 +1266,7 @@ export function createAgentRuntime(dependencies: {
           ),
       };
       let decided = Promise.resolve(false);
-      const admission = () => {
+      const admission = (researchOnly = false) => {
         const earlier = decided;
         let decide!: (asks: boolean) => void;
         const own = new Promise<boolean>((resolve) => {
@@ -1259,6 +1276,10 @@ export function createAgentRuntime(dependencies: {
         const gate = {
           asked: false,
           admit: async (asks: boolean, read = false) => {
+            if (researchOnly && (asks || !read))
+              throw new Error(
+                'Research helpers can only read connected apps. Return the requested action to the parent.',
+              );
             if (asks) {
               answerFirst();
               await readFirst();
@@ -1311,28 +1332,7 @@ export function createAgentRuntime(dependencies: {
                 )),
           )
           .map((tool): AgentTool => {
-            const { name, execute } = tool;
-            const description =
-              context.proactivity && name === 'memory'
-                ? 'Read owner context. memory_read {path}, memory_find {query,area?}, history_search {query?,from?,to?,before?,around?} with local dates or ISO timestamps with offsets, and notification_preferences_get {} are the only available actions. Memory is context, not source evidence or permission.'
-                : tool.description;
-            const parameters =
-              context.proactivity && name === 'memory'
-                ? Type.Object(
-                    {
-                      action: Type.Union(
-                        [
-                          'memory_read',
-                          'memory_find',
-                          'history_search',
-                          'notification_preferences_get',
-                        ].map((action) => Type.Literal(action)),
-                      ),
-                      args: Type.Record(Type.String(), Type.Unknown()),
-                    },
-                    { additionalProperties: false },
-                  )
-                : tool.parameters;
+            const { name, execute, description, parameters } = tool;
             const eager = Boolean(tool.eager);
             const deferred = (tool as Partial<Pick<AgentTool, 'deferred'>>).deferred;
             return {
@@ -1342,13 +1342,19 @@ export function createAgentRuntime(dependencies: {
               ...(eager ? { eager: true } : {}),
               ...(tool.companions ? { companions: tool.companions } : {}),
               ...(deferred ? { deferred } : {}),
+              ...(name === 'send_message' ? { shared: true } : {}),
               parallel: Boolean(deferred) || parallelTools.has(name),
               ...(name === 'send_message' || name === 'react_to_message' ? { early: true } : {}),
               execute: async (params, options) => {
                 assertActive();
                 if (browserTools.has(name)) await take();
                 assertActive();
-                const admitted = deferred || orderedTools.has(name) ? admission() : undefined;
+                const admitted =
+                  deferred || orderedTools.has(name)
+                    ? admission(
+                        Boolean(turn.execution.parentRunId && (name === 'apps' || deferred)),
+                      )
+                    : undefined;
                 const rejected = (card: boolean, message: string) =>
                   name === 'send_message'
                     ? new MessageRejectedError(
@@ -1411,6 +1417,15 @@ export function createAgentRuntime(dependencies: {
                           `Invalid ${name} arguments${error ? ` at ${error.path || '/'}: ${error.message}` : ''}.`,
                         );
                       }
+                      if (!deferred && name === 'memory' && params.action === 'history_search') {
+                        const args = params.args as Record<string, unknown>;
+                        if (args.offset !== undefined)
+                          return historyPage(
+                            (action, args) => execute({ action, args }),
+                            args,
+                            options?.fitsOutput,
+                          );
+                      }
                       return execute(params);
                     },
                     { execution: turn.execution, nested: Boolean(options?.nested), tracker },
@@ -1458,7 +1473,7 @@ export function createAgentRuntime(dependencies: {
             action: string,
             args: Record<string, unknown>,
             callSignal?: AbortSignal,
-            admit?: (asks: boolean, read?: boolean) => Promise<void>,
+            admit?: IntegrationAdmission,
           ) => {
             const gate = admissions.getStore()?.admit;
             let ranAsRead = false;
@@ -1470,9 +1485,9 @@ export function createAgentRuntime(dependencies: {
                 action,
                 args,
                 callSignal,
-                async (asks: boolean, read?: boolean) => {
+                async (asks, read, effectiveAction) => {
                   if (read && !asks && action !== 'SEARCH_TOOLS') ranAsRead = true;
-                  await admit?.(asks, read);
+                  await admit?.(asks, read, effectiveAction);
                   await gate?.(asks, read);
                 },
                 nestedCalls.getStore(),
@@ -1579,14 +1594,14 @@ export function createAgentRuntime(dependencies: {
         },
       };
       const connections = context.proactivity ? [] : connectedTools(shared, catalog);
-      const helper = {
+      const helper = () => ({
         systemPrompt: helperPrompt(workspace, maxChildSteps, childTimeoutMs / 1000),
-        ownerContext: owner,
+        ownerContext: ownerContext(context, catalog, true),
         compactInstructions: {
           systemPrompt: helperPrompt(workspace, maxChildSteps, childTimeoutMs / 1000, true),
-          ownerContext: compactInstructions.ownerContext,
+          ownerContext: compactOwnerContext(context, catalog, true),
         },
-      };
+      });
       const delegate = async (title: string, instruction: string) => {
         assertActive();
         const runId = randomUUID();
@@ -1657,7 +1672,7 @@ export function createAgentRuntime(dependencies: {
             ...(context.modelChosen ? {} : { lighterEffort: true }),
             automatic: Boolean(context.automatic),
             ephemeral: true,
-            ...helper,
+            ...helper(),
             tools: bind(
               { ...shared, execution: source },
               async () => {
@@ -2079,7 +2094,7 @@ export function createAgentRuntime(dependencies: {
             ...context,
             history: compactHistory(context.history),
             relatedConversation: undefined,
-            tasks: [],
+            tasks: context.background || context.taskContext ? [] : context.tasks,
             memoryBrief: context.memoryBrief && compactMemory(context.memoryBrief),
           }
         : preparedMemory
@@ -2109,7 +2124,7 @@ export function createAgentRuntime(dependencies: {
       const fallback =
         observer?.text ??
         scheduled?.text ??
-        instruct(firstInstruction(requestContext, resumed && !compact, omitted, analysis));
+        instruct(firstInstruction(requestContext, resumed && !compact, omitted, analysis, compact));
       const audio = nativeAudio(context.attachments, fallback);
       const nativeContext = audio
         ? {
@@ -2149,7 +2164,9 @@ export function createAgentRuntime(dependencies: {
       };
       await session!.prompt(
         audio
-          ? instruct(firstInstruction(nativeContext, resumed && !compact, omitted, analysis))
+          ? instruct(
+              firstInstruction(nativeContext, resumed && !compact, omitted, analysis, compact),
+            )
           : fallback,
         images,
         audio,
@@ -2219,6 +2236,7 @@ export function createAgentRuntime(dependencies: {
           }
         }
       }
+      const ownerUnanswered = () => !reported && !acknowledged && !lastReply && !lastPresentation;
       let askedAgain = false;
       if (
         coordinator &&
@@ -2226,10 +2244,7 @@ export function createAgentRuntime(dependencies: {
         silenced &&
         status === 'succeeded' &&
         !stopped &&
-        !reported &&
-        !acknowledged &&
-        !lastReply &&
-        !lastPresentation
+        ownerUnanswered()
       ) {
         askedAgain = true;
         speakNext = true;
@@ -2301,7 +2316,6 @@ export function createAgentRuntime(dependencies: {
         lastNote
       )
         await deliverReply(lastNote);
-      const unanswered = askedAgain && !reported && !lastReply && !lastPresentation;
       const result =
         context.taskContext &&
         finalText &&
@@ -2344,7 +2358,7 @@ export function createAgentRuntime(dependencies: {
           error: blocked,
           failure: scheduledReadFailure ? 'connection_service' : 'unknown',
         };
-      if (status === 'succeeded' && unanswered)
+      if (status === 'succeeded' && askedAgain && ownerUnanswered())
         return {
           status: 'failed',
           error: 'The model gave no answer to the owner, even after Nod asked it again.',

@@ -25,6 +25,16 @@ export const withdrawnSql = (message: string) =>
   `EXISTS(SELECT 1 FROM turns w WHERE w.owner_id=${message}.owner_id AND w.withdrawn
     AND (w.id=${message}.turn_id OR w.message_id=${message}.id))`;
 
+export const inChatSql = (message: string, bot: string, thread: string) =>
+  `COALESCE(${message}.bot_id,${message}.thread_id)=COALESCE(${bot},${thread})`;
+
+export const withdrawnTurnsSql = (owner: string) =>
+  `gone AS MATERIALIZED (SELECT id,message_id FROM turns WHERE owner_id=${owner} AND withdrawn)`;
+
+export const notWithdrawnSql = (message: string) =>
+  `NOT (${message}.role='user' AND (${message}.id IN (SELECT message_id FROM gone WHERE message_id IS NOT NULL)
+    OR (${message}.turn_id IS NOT NULL AND ${message}.turn_id IN (SELECT id FROM gone))))`;
+
 export const reactionReplySql = (message: string) =>
   `EXISTS (SELECT 1 FROM turns reaction_turn
     WHERE reaction_turn.owner_id=${message}.owner_id AND reaction_turn.message_id=${message}.id

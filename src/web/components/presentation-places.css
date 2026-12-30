@@ -59,10 +59,9 @@
 }
 .place-marker-group.is-cluster {
   padding: 4px;
-  border: 1px solid var(--border);
   border-radius: 22px;
   background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--shadow-card);
 }
 .place-marker-group:focus-within {
   z-index: 3;
@@ -74,26 +73,32 @@
   min-width: 36px;
   height: 36px;
   padding: 0 8px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-full);
   color: var(--color-text);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--shadow-card);
   font-size: var(--font-size-caption);
   font-weight: 550;
   transition:
     color 140ms ease,
     background-color 140ms ease;
 }
+@media (forced-colors: active) {
+  .place-pin {
+    border: 1px solid;
+  }
+}
 .place-marker-group.is-cluster .place-pin {
   min-width: 32px;
   height: 32px;
   padding: 0;
-  border-color: transparent;
   box-shadow: none;
 }
 .place-pin[aria-pressed='true'] {
-  border-color: var(--accent-border);
+  box-shadow:
+    inset 0 0 0 1px var(--accent-border),
+    var(--shadow-card);
   background: var(--brand);
   color: var(--brand-foreground);
   z-index: 1;
@@ -210,7 +215,9 @@
     background: var(--fill-hover);
   }
   .place-pin:hover {
-    border-color: var(--accent-border);
+    box-shadow:
+      inset 0 0 0 1px var(--accent-border),
+      var(--shadow-card);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -78,6 +78,12 @@ export interface ConnectedMcpServer {
   tools: DiscoveredTool[];
 }
 
+export type IntegrationAdmission = (
+  asks: boolean,
+  read?: boolean,
+  effectiveAction?: string,
+) => Promise<void>;
+
 export interface RuntimeContext {
   proactivity?: {
     instructions: string;
@@ -127,6 +133,7 @@ export interface RuntimeContext {
   locale?: string;
   hourCycle?: 'auto' | 'h12' | 'h23';
   notificationRule?: string;
+  proactivePaused?: boolean;
   rules?: string;
   quietHours?: boolean;
   account?: RuntimeAccount;
@@ -272,7 +279,7 @@ export interface RuntimeContext {
     action: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
-    admit?: (asks: boolean, read?: boolean) => Promise<void>,
+    admit?: IntegrationAdmission,
     nested?: boolean,
     onReadResult?: (succeeded: boolean) => void,
   ): Promise<unknown>;
@@ -339,9 +346,13 @@ export interface AgentToolMetadata {
   deferred?: { namespace: string; description: string; guide?: string };
 }
 export interface AgentTool extends AgentToolMetadata {
+  shared?: boolean;
   parallel?: boolean;
   early?: boolean;
-  execute(args: Record<string, unknown>, options?: { nested?: boolean }): Promise<AgentToolResult>;
+  execute(
+    args: Record<string, unknown>,
+    options?: { nested?: boolean; fitsOutput?: (text: string) => boolean },
+  ): Promise<AgentToolResult>;
 }
 export interface SkillLibrary {
   catalog: Array<{ name: string; description: string }>;

@@ -7,10 +7,9 @@
   align-items: flex-start;
   max-width: 380px;
   padding: 12px 14px;
-  border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--surface-raised);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+  box-shadow: var(--edge), var(--shadow-menu);
   font-size: var(--font-size-body);
   line-height: 1.4;
 }

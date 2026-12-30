@@ -38,10 +38,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join, posix } from 'node:path';
 import { PgBoss } from 'pg-boss';
 import type { Pool, PoolClient } from 'pg';
-import { cancellationTransaction, pool, poolSize } from './db.ts';
+import { cancellationTransaction, databaseLoad, pool, poolSize } from './db.ts';
+import { failureReason } from '../shared/failures.mjs';
 import { afterCommit, afterRollback, transaction } from './transaction.ts';
 import { fileBytes } from '../shared/files.ts';
 import {
+  inChatSql,
   laterSupersedingTurnSql,
   turnChainSql,
   withdrawnSql,
@@ -61,7 +63,12 @@ import { SpeechLanguageError, type SpeechService } from './speech.ts';
 import type { GeneratedAudio } from '../ports/speech.ts';
 import type { PreviewImage } from '../ports/link-preview.ts';
 import type { Artifact, MessageReaction, SpeechReplyMode } from '../shared/contracts.ts';
-import type { BrowserStep, RuntimeContext, RuntimeResult } from '../ports/agent.ts';
+import type {
+  BrowserStep,
+  IntegrationAdmission,
+  RuntimeContext,
+  RuntimeResult,
+} from '../ports/agent.ts';
 import { integrationResultSucceeded } from '../ports/integrations.ts';
 import {
   appConfirmation,
@@ -89,6 +96,8 @@ import {
 import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
+import { IntegrationError } from './integration-connection.ts';
+import { assertStartedByOwner } from './owner-started.ts';
 import { spendingLimitReached, spendingLimitText } from './ledger.ts';
 import type { ExecutionEvent } from '../shared/execution.ts';
 import { modelProviderNames, type ModelSelection, type WorkKind } from '../shared/models.ts';
@@ -426,7 +435,7 @@ export interface ThreadDependencies {
     turn: TurnRef,
     action: string,
     args: Record<string, unknown>,
-    options: { signal: AbortSignal; admit?: (asks: boolean, read?: boolean) => Promise<void> },
+    options: { signal: AbortSignal; admit?: IntegrationAdmission },
   ) => Promise<unknown>;
   connections?: (
     action: 'list' | 'discover' | 'connect' | 'propose',
@@ -1954,21 +1963,39 @@ function failureText(error: unknown) {
 }
 
 function hostFailure(error: unknown) {
-  for (const value of [error, (error as { cause?: unknown } | null | undefined)?.cause]) {
-    const { code, address, syscall } = (value ?? {}) as {
-      code?: unknown;
-      address?: unknown;
-      syscall?: unknown;
-    };
-    if (code === 'ENOSPC' || code === 'EDQUOT')
+  const database = URL.parse(databaseUrl ?? '');
+  const { cause, errors } = (error ?? {}) as { cause?: unknown; errors?: unknown };
+  for (const value of [error, cause, ...(Array.isArray(errors) ? errors : [])]) {
+    const { code, message, address, hostname, port, syscall } = (value ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const reason = failureReason({ code });
+    const detail = failureText((error as Error | null)?.message ? error : value);
+    if (reason === 'no-space')
       return {
         expected: true,
-        text: `This computer is out of disk space, so Nod couldn't save its work (${failureText(error)}). Free up some space, then reply to continue.`,
+        text: `This computer is out of disk space, so Nod couldn't save its work (${detail}). Free up some space, then reply to continue.`,
       };
-    if (syscall === 'connect' && typeof address === 'string' && loopbackHost(address))
+    if (reason === 'read-only')
+      return {
+        expected: true,
+        text: `Nod couldn't save its work because its storage is read-only (${detail}). Make it writable again, then reply to continue.`,
+      };
+    if (failureReason({ message }) === 'timeout')
       return {
         expected: false,
-        text: `Nod lost the connection to a service it runs on this computer (${failureText(error)}). Restart Nod, then reply to continue. If it keeps happening, restart this computer.`,
+        text: `Nod's database did not answer in time (${message}). The computer it runs on may be busy or its disk slow. Reply to continue.`,
+      };
+    if (
+      (syscall === 'connect' &&
+        ((typeof address === 'string' && loopbackHost(address)) ||
+          port === Number(database?.port || 5432))) ||
+      (syscall === 'getaddrinfo' && hostname === database?.hostname)
+    )
+      return {
+        expected: false,
+        text: `Nod lost the connection to a service it runs on this computer (${detail}). Restart Nod, then reply to continue. If it keeps happening, restart this computer.`,
       };
   }
 }
@@ -2430,6 +2457,45 @@ async function loadMessage(messageId: string | null) {
   };
 }
 
+async function deviceOrigin(
+  turn: {
+    id: string;
+    thread_id: string;
+    source: TurnSource;
+    message_id: string | null;
+    parent_turn_id: string | null;
+    proactive: boolean;
+  },
+  dependencies: ThreadDependencies,
+) {
+  if (
+    turn.proactive ||
+    !(dependencies.localFiles || dependencies.computerUse || dependencies.chromeBrowser)
+  )
+    return;
+  if (!turn.parent_turn_id && turn.source !== 'schedule')
+    return turn.source === 'user' && turn.message_id ? 'user' : undefined;
+  const root = await assertStartedByOwner(
+    pool,
+    ownerId,
+    { turnId: turn.id, threadId: turn.thread_id },
+    'This work cannot use personal device tools.',
+  ).catch((error: unknown) => {
+    if (error instanceof IntegrationError && error.statusCode === 403) return;
+    if (error instanceof Error && 'code' in error && error.code === 'owner_instruction_unavailable')
+      return;
+    throw error;
+  });
+  if (!root) return;
+  if (root === turn.id) return turn.source;
+  return (
+    await pool.query<{ source: string }>(
+      'SELECT source FROM turns WHERE id=$1 AND owner_id=$2 AND thread_id=$3',
+      [root, ownerId, turn.thread_id],
+    )
+  ).rows[0]?.source;
+}
+
 async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
   const threadId = turn.thread_id as string;
   const sourceMessageId: string | null = turn.message_id ?? null;
@@ -2448,6 +2514,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
     language,
     team,
     approvals,
+    origin,
   ] = await Promise.all([
     loadMessage(sourceMessageId),
     pool.query(
@@ -2464,7 +2531,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
        AND NOT (m.role='user' AND u.status='queued')
        AND ($6::uuid<>$2::uuid OR m.created_at>COALESCE(th.chat_restarted_at,'-infinity'))
        AND (NOT $5::boolean OR ${backgroundVisibilitySql('$6')})
-       AND m.bot_id IS NOT DISTINCT FROM (SELECT cur.bot_id FROM turns cur WHERE cur.id=$4 AND cur.owner_id=$1)
+       AND ${inChatSql('m', '(SELECT cur.bot_id FROM turns cur WHERE cur.id=$4 AND cur.owner_id=$1)', '$2')}
        ORDER BY m.created_at DESC,m.id DESC LIMIT 30) m ORDER BY created_at,id`,
       [ownerId, threadId, sourceMessageId, turn.id, Boolean(turn.background), turn.session_id],
     ),
@@ -2475,7 +2542,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, turn.session_id, turn.id],
     ),
     pool.query(
-      'SELECT time_zone,locale,hour_cycle,notification_rule,rules,quiet_hours_enabled,quiet_start,quiet_end,computer_use,chrome_browser FROM preferences WHERE owner_id=$1',
+      'SELECT time_zone,locale,hour_cycle,notification_rule,proactive_paused,rules,quiet_hours_enabled,quiet_start,quiet_end,computer_use,chrome_browser FROM preferences WHERE owner_id=$1',
       [ownerId],
     ),
     dependencies.accountProfile?.().catch(() => undefined),
@@ -2518,6 +2585,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
          ORDER BY a.created_at DESC,a.id DESC LIMIT 10`,
       [ownerId, threadId, turn.bot_id ?? null],
     ),
+    deviceOrigin(turn, dependencies),
   ]);
   const preference = preferences.rows[0];
   const bot = team.rows.find((row) => row.id === turn.bot_id);
@@ -2545,6 +2613,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       locale: preference?.locale || formattingLocale(timeZone ? timeZoneRegion(timeZone) : null),
       hourCycle: preference?.hour_cycle || defaultPreferences.hourCycle,
       notificationRule: preference?.notification_rule ?? defaultPreferences.notificationRule,
+      proactivePaused: preference?.proactive_paused ?? defaultPreferences.proactivePaused,
       rules: preference?.rules ?? defaultPreferences.rules,
       quietHours: isQuietTime({
         ...defaultPreferences,
@@ -2578,13 +2647,13 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       conversationLanguage: language,
       ...(learnedSkills?.length ? { learnedSkills } : {}),
       ...(connectedApps ? { connectedApps } : {}),
-      ...(dependencies.localFiles ? { localFiles: true } : {}),
-      ...(dependencies.computerUse
+      ...(origin && dependencies.localFiles ? { localFiles: true } : {}),
+      ...(origin && dependencies.computerUse
         ? preference?.computer_use
           ? { computerUse: true }
           : { computerUseOff: true }
         : {}),
-      ...(dependencies.chromeBrowser
+      ...(origin === 'user' && dependencies.chromeBrowser
         ? preference?.chrome_browser
           ? { chromeBrowser: true }
           : { chromeBrowserOff: true }
@@ -3957,12 +4026,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         threadId,
         turnId,
         sessionId: turn.session_id,
-        databasePool: {
-          max: pool.options.max,
-          total: pool.totalCount,
-          idle: pool.idleCount,
-          waiting: pool.waitingCount,
-        },
+        databasePool: databaseLoad(),
       });
       const retryableReadOnly =
         (failure === 'offline' ||

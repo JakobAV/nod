@@ -6,11 +6,10 @@
   width: 360px;
   max-width: calc(100vw - 32px);
   padding: 18px;
-  border: 1px solid var(--border);
   border-radius: 14px;
   color: var(--color-text);
   background: var(--surface-raised);
-  box-shadow: 0 5px 20px var(--shadow-overlay);
+  box-shadow: var(--edge), var(--shadow-menu);
   animation: survey-card-in 220ms ease-out both;
 }
 

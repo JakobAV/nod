@@ -427,6 +427,22 @@
   color: var(--color-text-tertiary);
 }
 
+.gallery-shadows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 32px;
+  padding: 16px 0 32px;
+}
+
+.gallery-shadows > div {
+  display: grid;
+  place-items: center;
+  height: 96px;
+  border-radius: var(--card-radius);
+  background: var(--surface-overlay);
+  font-size: var(--font-size-body);
+}
+
 .gallery-text-sizes {
   display: grid;
   gap: 16px;

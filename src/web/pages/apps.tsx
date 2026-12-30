@@ -152,6 +152,7 @@ export function Apps({
   const dialogService = useRef('');
   const actionRequest = useRef<AbortController | null>(null);
   const locked = Boolean(busy);
+  const unavailable = connections?.find((connection) => connection.unavailable)?.unavailable;
   const groups = connectionGroups(connections ?? [], catalog ?? []).map((group) => ({
     ...group,
     name: group.service.name,
@@ -671,6 +672,7 @@ export function Apps({
           </Notice>
         ))}
         {error && <Notice onDismiss={() => setError('')}>{error}</Notice>}
+        {unavailable && <Notice>{unavailable}</Notice>}
         {loadError && (
           <Notice>
             {loadError}{' '}

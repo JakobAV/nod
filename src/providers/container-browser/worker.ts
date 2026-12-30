@@ -1,4 +1,4 @@
-import { chmod, lstat, mkdir, rm, unlink } from 'node:fs/promises';
+import { chmod, mkdir, rm, unlink } from 'node:fs/promises';
 import { createServer, connect, type Socket } from 'node:net';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -46,6 +46,14 @@ function metadata(computer?: Computer, request?: BrowserRequest): BrowserMetadat
   } catch {
     return { status: 'Workspace browser is unavailable.' };
   }
+}
+
+function failureDetail(error: unknown) {
+  if (error instanceof BrowserActionError) return error.detail;
+  if (error instanceof RuntimeTimeLimitError) return error.message;
+  const { code, syscall } = (error ?? {}) as { code?: unknown; syscall?: unknown };
+  if (typeof code === 'string' && /^E[A-Z0-9]{2,30}$/.test(code))
+    return `the browser service met the system error ${code}${typeof syscall === 'string' ? ` in ${syscall.split(' ')[0]}` : ''}.`;
 }
 
 async function dispatch(
@@ -106,12 +114,6 @@ async function dispatch(
 async function prepareSocket(path: string) {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   await chmod(dirname(path), 0o700);
-  try {
-    if (!(await lstat(path)).isSocket()) throw new Error('Invalid browser socket.');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-    throw error;
-  }
   const alive = await new Promise<boolean>((resolve) => {
     const socket = connect(path);
     socket.once('connect', () => {
@@ -121,7 +123,7 @@ async function prepareSocket(path: string) {
     socket.once('error', () => resolve(false));
   });
   if (alive) throw new Error('The workspace browser is already running.');
-  await unlink(path);
+  await rm(path, { recursive: true, force: true });
 }
 
 export async function startContainerBrowserWorker(
@@ -147,6 +149,10 @@ export async function startContainerBrowserWorker(
         pending: new Map(),
       };
       namespaces.set(name, value);
+      const created = value;
+      created.computer.catch(() => {
+        if (namespaces.get(name) === created) namespaces.delete(name);
+      });
     }
     if (value.closing) throw new Error();
     return value;
@@ -277,6 +283,7 @@ export async function startContainerBrowserWorker(
           };
         }
       } catch (error) {
+        const detail = failureDetail(error);
         if (input.method === 'upload') await upload.catch(() => {});
         response = {
           id: input.id,
@@ -288,11 +295,7 @@ export async function startContainerBrowserWorker(
               : error instanceof Error && 'statusCode' in error && error.statusCode === 423
                 ? 'locked'
                 : 'unavailable',
-          ...(error instanceof BrowserActionError && error.detail
-            ? { detail: error.detail }
-            : error instanceof RuntimeTimeLimitError
-              ? { detail: error.message }
-              : {}),
+          ...(detail && { detail }),
           metadata: metadata(await entry?.computer.catch(() => undefined), input),
         };
       } finally {
@@ -397,11 +400,7 @@ export async function startContainerBrowserWorker(
                   await send(JSON.stringify(browserInputResult.parse(result)) + '\n');
               })
               .catch(stop);
-          } else {
-            const item = active.get(frame.id);
-            if (!item) continue;
-            item.controller.abort();
-          }
+          } else if (frame.type === 'cancel') active.get(frame.id)?.controller.abort();
         } catch {
           return stop();
         }

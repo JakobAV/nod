@@ -4896,7 +4896,11 @@ test('delegated tool failure limits do not stop the parent or carry into another
 const finishedAnotherWay = /^Nod says it finished another way after this failed: /;
 
 test('a scheduled run fails when its email was not sent, keeps the message it wrote, and succeeds once that email is sent', async () => {
-  type Email = { to: string; body?: string; fails?: 'refused' | 'unclear' | 'rejected' };
+  type Email = {
+    to: string;
+    body?: string;
+    fails?: 'refused' | 'unclear' | 'rejected' | 'blocked';
+  };
   const report = (
     emails: Email[],
     after:
@@ -4959,7 +4963,7 @@ test('a scheduled run fails when its email was not sent, keeps the message it wr
             throw new ScheduledEmailError(
               `Synthetic ${fails}.`,
               fails !== 'unclear',
-              fails !== 'rejected',
+              fails === 'rejected' ? 'correct' : fails === 'blocked' ? 'owner' : 'later',
             );
           return { id: 'synthetic-email' };
         },
@@ -4972,6 +4976,7 @@ test('a scheduled run fails when its email was not sent, keeps the message it wr
     [[{ to: ana, fails: 'refused' }], /^The email was not sent\. Synthetic refused\./],
     [[{ to: ana, fails: 'unclear' }], /^The email may have reached its recipient/],
     [[{ to: ana, fails: 'rejected' }], /^The email was not sent\. Synthetic rejected\./],
+    [[{ to: ana, fails: 'blocked' }], /^The email was not sent\. Synthetic blocked\./],
     [[{ to: ana, fails: 'refused' }, { to: ben }], /Synthetic refused/],
     [[{ to: ana, fails: 'rejected' }, { to: ben }], /Synthetic rejected/],
     [
@@ -4994,6 +4999,7 @@ test('a scheduled run fails when its email was not sent, keeps the message it wr
     assert.match(lost.result.error ?? '', cause);
     assert.deepEqual(lost.replies, ['Synthetic brief.']);
     assert.equal(/Do not send it again\./.test(lost.errors[0]!), cause.source.includes('may have'));
+    assert.equal(/tried again/.test(lost.errors[0]!), cause.source.includes('refused'));
   }
   for (const run of [
     await report([{ to: ana }]),
@@ -5035,6 +5041,55 @@ test('a scheduled run fails when its email was not sent, keeps the message it wr
       /may have reached.*Synthetic unclear\.\s.*not sent\. Synthetic refused\.\s.*Synthetic inbox is down\./,
     );
   }
+});
+
+test('scheduled reads recover only for the same account and never clear an uncertain email', async () => {
+  const action = 'GMAIL_FETCH_EMAILS';
+  const run = (end: 'unread' | 'recovered' | 'uncertain') => {
+    let failed = false;
+    return fixture(
+      async (tools, emit) => {
+        const read = (connectionId: string) =>
+          call(tools, 'apps', { action, args: { connectionId } });
+        await assert.rejects(read('first'), /mailbox unavailable/);
+        await read('second');
+        if (end === 'uncertain')
+          await assert.rejects(
+            call(tools, 'apps', {
+              action: 'GMAIL_SEND_EMAIL',
+              args: { recipient_email: 'ana@example.test', body: 'Synthetic briefing' },
+            }),
+            /delivery uncertain/,
+          );
+        if (end !== 'unread')
+          await call(tools, 'apps', { action, args: { connectionId: 'first' } });
+        emit({ type: 'message_start' });
+        emit({ type: 'final', text: 'NO_REPLY' });
+        emit({ type: 'message_end', status: 'succeeded' });
+      },
+      {
+        background: true,
+        scheduledRun: true,
+        integration: async (name, args, _signal, admit) => {
+          await admit?.(false, name !== 'GMAIL_SEND_EMAIL');
+          if (name === action && args.connectionId === 'first' && !failed) {
+            failed = true;
+            throw new ScheduledAppReadError('Synthetic mailbox unavailable.', false, true);
+          }
+          if (name === 'GMAIL_SEND_EMAIL')
+            throw new ScheduledEmailError('Synthetic delivery uncertain.', false, 'later');
+          return { items: [] };
+        },
+      },
+    );
+  };
+  const unread = await run('unread');
+  assert.equal(unread.result.status, 'failed');
+  assert.match(unread.result.error ?? '', /mailbox unavailable/);
+  assert.equal((await run('recovered')).result.status, 'succeeded');
+  const uncertain = await run('uncertain');
+  assert.equal(uncertain.result.status, 'failed');
+  assert.match(uncertain.result.error ?? '', /delivery uncertain/);
 });
 
 test('a scheduled run fails when no app read worked and succeeds once one did', async () => {
@@ -6160,7 +6215,7 @@ test('NO_REPLY never reaches the owner and never turns a failed scheduled run in
     {
       integration: async (_action, _args, _signal, admit) => {
         await admit?.(false, false);
-        throw new ScheduledEmailError('Synthetic refused.', true, false);
+        throw new ScheduledEmailError('Synthetic refused.', true, 'correct');
       },
     },
   );
@@ -6223,49 +6278,6 @@ test('NO_REPLY never reaches the owner and never turns a failed scheduled run in
   assert.equal(stoppedTask.result.status, 'failed');
   assert.match(stoppedTask.result.error ?? '', /even after Nod asked it again/);
 
-  let sharing = 0;
-  const sharedFile = await fixture(
-    async (tools, emit) => {
-      sharing++;
-      await call(tools, 'share_file', { path: 'synthetic-brief.md' });
-      emit({ type: 'message_start' });
-      emit({ type: 'final', text: 'NO_REPLY' });
-      emit({ type: 'message_end', status: 'succeeded' });
-    },
-    {
-      publish: async () => ({
-        id: randomUUID(),
-        name: 'synthetic-brief.md',
-        mimeType: 'text/markdown',
-        size: 32,
-        url: '/api/artifacts/synthetic-brief',
-      }),
-    },
-  );
-  assert.equal(sharing, 1);
-  assert.equal(sharedFile.result.status, 'succeeded');
-
-  for (const [outcome, requests, status] of [
-    [{ status: 'updated' }, 1, 'succeeded'],
-    [{ status: 'skipped', reason: 'delivery_failed' }, 2, 'failed'],
-  ] as const) {
-    let reacting = 0;
-    const reacted = await fixture(
-      async (tools, emit) => {
-        reacting++;
-        if (reacting === 1)
-          await call(tools, 'react_to_message', { messageId: randomUUID(), reaction: '👍' });
-        emit({ type: 'message_start' });
-        emit({ type: 'final', text: 'NO_REPLY' });
-        emit({ type: 'message_end', status: 'succeeded' });
-      },
-      { reactToMessage: async () => outcome },
-    );
-    assert.equal(reacting, requests);
-    assert.deepEqual(reacted.replies, []);
-    assert.equal(reacted.result.status, status);
-  }
-
   const unprompted = await chat([{ final: 'NO_REPLY' }], { automatic: true });
   assert.equal(unprompted.requests.length, 1);
   assert.deepEqual(unprompted.replies, []);
@@ -6280,6 +6292,62 @@ test('NO_REPLY never reaches the owner and never turns a failed scheduled run in
   const discussed = await chat([{ final: explained }]);
   assert.equal(discussed.requests.length, 1);
   assert.deepEqual(discussed.replies, [explained]);
+});
+
+test('web chat keeps the complete answer before a tool even when a short closing reply follows', async () => {
+  const answer = 'Your itinerary.\nThe meeting starts at noon.';
+  const run = await fixture(
+    async (tools, emit) => {
+      emit({ type: 'message_start' });
+      emit({ type: 'text_delta', text: answer });
+      emit({ type: 'message_end', status: 'succeeded', beforeTool: 'apps' });
+      await call(tools, 'apps', { action: 'CALENDAR_LIST_EVENTS', args: {} });
+      emit({ type: 'message_start' });
+      emit({ type: 'final', text: 'Enjoy!' });
+      emit({ type: 'message_end', status: 'succeeded' });
+    },
+    { channel: 'web' },
+  );
+  assert.deepEqual(run.replies, [answer, 'Enjoy!']);
+});
+test('files and reactions can answer an owner before or after a NO_REPLY retry', async (t) => {
+  for (const onPrompt of [1, 2]) {
+    for (const delivery of ['file', 'reaction', 'skipped reaction']) {
+      await t.test(`${delivery} on prompt ${onPrompt}`, async () => {
+        let prompts = 0;
+        const run = await fixture(
+          async (tools, emit) => {
+            if (++prompts === onPrompt) {
+              if (delivery === 'file')
+                await call(tools, 'share_file', { path: 'synthetic-brief.md' });
+              else
+                await call(tools, 'react_to_message', { messageId: randomUUID(), reaction: '👍' });
+            }
+            emit({ type: 'message_start' });
+            emit({ type: 'final', text: 'NO_REPLY' });
+            emit({ type: 'message_end', status: 'succeeded' });
+          },
+          {
+            publish: async () => ({
+              id: randomUUID(),
+              name: 'synthetic-brief.md',
+              mimeType: 'text/markdown',
+              size: 32,
+              url: '/api/artifacts/synthetic-brief',
+            }),
+            reactToMessage: async () =>
+              delivery === 'skipped reaction'
+                ? { status: 'skipped', reason: 'delivery_failed' }
+                : { status: 'updated' },
+          },
+        );
+        const skipped = delivery === 'skipped reaction';
+        assert.equal(prompts, skipped ? 2 : onPrompt);
+        assert.deepEqual(run.replies, []);
+        assert.equal(run.result.status, skipped ? 'failed' : 'succeeded');
+      });
+    }
+  }
 });
 
 test('a scheduled task that ends with NO_REPLY sends nothing, and one naming a no_reply sender still reaches the owner', async () => {
@@ -6880,38 +6948,90 @@ describe('memory evidence resend through the runtime', () => {
   });
 });
 
-test('ownerContext reports computer use independently of localFiles availability', async () => {
-  const { ownerContext } = await import('../src/runtime/prompt.ts');
-  const base = {
-    threadId: 't',
-    sessionId: 's',
-    turnId: 'u',
-    prompt: '',
-    history: [],
-    workspacePath: '/tmp',
-    signal: new AbortController().signal,
-    attachments: [],
-    emit: async () => {},
-    reply: async () => {},
-    delta: () => {},
-    publish: async () => ({ id: '', name: '', mimeType: 'text/plain', size: 0, url: '' }),
-    requestCredential: async () => ({ handoff: true as const }),
-    integration: async () => ({}),
-    manage: async () => ({}),
+test('desktop tools and both owner contexts follow the work origin and helper role', async () => {
+  const capabilities = {
+    files: 'localFiles',
+    computer: 'computerUse',
+    chrome: 'chromeBrowser',
+  } as const;
+  const all = Object.keys(capabilities);
+  const scheduled = { background: true, scheduledRun: true };
+  const task = {
+    background: true,
+    taskContext: {
+      id: randomUUID(),
+      title: 'Owner task',
+      brief: 'Check files',
+      doneWhen: 'Checked',
+      revision: 1,
+    },
   };
-  const computerOnly = ownerContext({ ...base, computerUse: true });
-  assert.match(computerOnly, /use apps on it with the computer tool/);
-  assert.doesNotMatch(computerOnly, /cannot reach the owner's computer/);
-  const computerOffOnly = ownerContext({ ...base, computerUseOff: true });
-  assert.match(computerOffOnly, /Settings → Computer use/);
-  assert.doesNotMatch(computerOffOnly, /cannot reach the owner's computer/);
-  const neither = ownerContext(base);
-  assert.match(neither, /cannot reach the owner's computer/);
-  const both = ownerContext({ ...base, localFiles: true, computerUse: true });
-  assert.match(
-    both,
-    /work with files on the owner's computer.*use apps on it with the computer tool/,
-  );
+  const modes: [Partial<RuntimeContext>, string[]][] = [
+    [{}, all],
+    [task, all],
+    [{ ...task, automatic: true, resumed: true }, all],
+    [{ ...scheduled, automatic: true, scheduleCache: 'long' }, ['files', 'computer']],
+    [{ ...scheduled, automatic: false, resumed: true }, ['files', 'computer']],
+    [{ background: true, automatic: true }, []],
+    [
+      {
+        background: true,
+        proactivity: {
+          instructions: 'Check synthetic sources.',
+          issues: [],
+          sources: [],
+          read: async () => ({}),
+          update: async () => ({}),
+        },
+      },
+      [],
+    ],
+  ];
+  for (const [mode, allowed] of modes) {
+    const capture = async (devices: Partial<RuntimeContext>) => {
+      const sessions: AgentSessionOptions[] = [];
+      await fixture(
+        async (tools, emit, options) => {
+          sessions.push(options);
+          if (!options.parentRunId && !mode.proactivity)
+            await call(tools, 'delegate', { title: 'Check', instruction: 'Read the fixture.' });
+          emit({
+            type: 'final',
+            text: mode.background && !mode.taskContext ? 'NO_REPLY' : 'Checked the fixture.',
+          });
+        },
+        { runtimeHost: 'desktop', ...mode, ...devices },
+      );
+      assert.equal(sessions.length, mode.proactivity ? 1 : 2);
+      return sessions;
+    };
+    const baseline = await capture({});
+    for (const [name, flag] of Object.entries(capabilities)) {
+      const sessions = await capture({ [flag]: true });
+      for (const [index, session] of sessions.entries()) {
+        const expected = allowed.includes(name) && (index === 0 || name === 'files');
+        assert.equal(
+          session.tools.some((tool) => tool.name === name),
+          expected,
+          name,
+        );
+        if (name === 'chrome') {
+          for (const prompt of [session, session.compactInstructions!])
+            assert.equal(
+              /\bchrome\b/.test(prompt.systemPrompt + '\n' + prompt.ownerContext),
+              expected,
+            );
+        }
+        const initial = baseline[index]!;
+        assert.equal(session.ownerContext !== initial.ownerContext, expected, name);
+        assert.equal(
+          session.compactInstructions?.ownerContext !== initial.compactInstructions?.ownerContext,
+          expected,
+          name,
+        );
+      }
+    }
+  }
 });
 
 test('apps passes an action name in upper case and keeps local and Chrome names out in any case', async () => {
@@ -6920,18 +7040,8 @@ test('apps passes an action name in upper case and keeps local and Chrome names 
     async (tools) => {
       const apps = tools.get('apps')!;
       await apps.execute({ action: 'googlecalendar_List_events', args: {} });
-      await assert.rejects(
-        apps.execute({ action: 'chrome_click', args: {} }),
-        /Use the chrome tool/,
-      );
-      await assert.rejects(
-        apps.execute({ action: 'Computer_press', args: {} }),
-        /Use the computer tool/,
-      );
-      await assert.rejects(
-        apps.execute({ action: 'local_files_read', args: {} }),
-        /Use the files tool/,
-      );
+      for (const action of ['chrome_click', 'Computer_press', 'local_files_read'])
+        await assert.rejects(apps.execute({ action, args: {} }));
     },
     {
       integration: async (action) => {

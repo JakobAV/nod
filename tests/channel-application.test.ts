@@ -1295,6 +1295,21 @@ test(
       await savedSpeech.models!.close();
       directRequest.mock.restore();
     }
+    for (const lost of [false, true]) {
+      const directory = join(dataRoot, 'integration-identity');
+      if (lost) for (const name of await readdir(directory)) await rm(join(directory, name));
+      const adapters = createDefaultAdapters({ NOD_VAULT_KEY: key.toString('base64') });
+      try {
+        await adapters.initialize!();
+        const unavailable = await adapters.integrations.unavailable?.();
+        if (lost) assert.match(unavailable!.message, /app identity is missing/);
+        else assert.equal(unavailable, undefined);
+        assert.equal((await readdir(directory)).length, lost ? 0 : 2);
+      } finally {
+        await adapters.localSpeech!.close();
+        await adapters.models!.close();
+      }
+    }
     for (const mode of [undefined, 'cloud']) {
       const cloud = await defaults.messagingSetup!.create({
         WHATSAPP_ENABLED: 'true',

@@ -23,7 +23,7 @@ One server belongs to one person. Its access token grants full access to that pe
 | Requirement   | Detail                                                                                                           |
 | ------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Computer      | Linux AMD64 or ARM64, or a Mac with Docker Desktop. Start with two CPU cores, 8 GB of memory, and 50 GB of disk. |
-| Tools         | Docker Engine 25 or newer with Compose v2, OpenSSL, and `sha256sum` or `shasum`. Source builds also need Git.    |
+| Tools         | Docker Engine 24 or newer with Compose v2, OpenSSL, and `sha256sum` or `shasum`. Source builds also need Git.    |
 | Remote access | An SSH tunnel, or a domain and inbound ports 80 and 443 for HTTPS.                                               |
 | Model         | Connect one after startup. No model key is needed to install the server.                                         |
 
@@ -218,11 +218,11 @@ The database, workspace, and browser stay private. Model keys and saved credenti
 
 The workspace uses a separate firewall container. It blocks private and reserved IPv4 destinations, including cloud metadata services, and external IPv6 traffic. The workspace starts only after this firewall is ready. Keep the `workspace-network` service and its network settings when you change the Compose file. Its DNS requests use public resolvers at `1.1.1.1` and `8.8.8.8`. These rules do not change the server's own connections to models or apps.
 
-The stack uses named volumes for its persistent data. Recreating a container keeps those volumes. Deleting the volumes removes your data.
+The stack uses named volumes for its persistent data. Recreating a container keeps those volumes. Deleting the volumes removes your data. If only the database is new, Nod keeps the files of earlier conversations in the data volume.
 
 ## Keep it running
 
-The containers restart when Docker starts. On a Mac, Docker Desktop starts after you sign in when its startup setting is enabled.
+The containers restart when Docker starts. If the workspace, its firewall or the browser is down, Nod starts it again before the next command that needs it. On a Mac, Docker Desktop starts after you sign in when its startup setting is enabled.
 
 Follow [Back up and update a server](/deploy/server-operations/) before your first update. Keep the Vault key with your backup; the database alone cannot recover saved credentials.
 

@@ -1,13 +1,23 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import type { Readable, Writable } from 'node:stream';
 import { browserFrame, browserSocketPath } from './protocol.ts';
+
+function killWorker() {
+  for (const pid of readdirSync('/proc').filter((name) => /^\d+$/.test(name)))
+    try {
+      if (readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0')[1] === '/app/worker.mjs')
+        process.kill(Number(pid), 'SIGKILL');
+    } catch {}
+}
 
 export function runBrowserBridge(options: {
   input: Readable;
   output: Writable;
   socketPath?: string;
   multiplex?: boolean;
+  restart?(): void;
 }): Promise<number> {
   return new Promise((resolve) => {
     const socket = connect(options.socketPath ?? browserSocketPath);
@@ -19,6 +29,7 @@ export function runBrowserBridge(options: {
     let ended = false;
     let multiplex = false;
     let readySent = false;
+    let unreachable = false;
     if (options.multiplex === true) {
       multiplex = true;
       socket.on('connect', () => {
@@ -48,6 +59,11 @@ export function runBrowserBridge(options: {
         input = input.slice(line + 1);
         try {
           const frame = browserFrame.parse(JSON.parse(raw));
+          if (frame.type === 'restart') {
+            (options.restart ?? killWorker)();
+            return finish(0);
+          }
+          if (unreachable) return finish(1);
           if (!multiplex) {
             if (frame.type === 'multiplex') return finish(1);
             if (frame.type === 'request') {
@@ -67,7 +83,10 @@ export function runBrowserBridge(options: {
         }
       }
     };
-    socket.on('error', () => finish(1));
+    socket.on('error', () => {
+      unreachable = true;
+      if (multiplex || requestId) finish(1);
+    });
     socket.on('data', (chunk: Buffer) => {
       output = true;
       if (!options.output.write(chunk)) {

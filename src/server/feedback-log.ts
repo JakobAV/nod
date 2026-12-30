@@ -169,6 +169,7 @@ export async function createFeedbackLog(options: {
   ownerId: string;
   name?: 'failures';
   sanitize(value: unknown): unknown | Promise<unknown>;
+  facts?(value: unknown): unknown;
   now?: () => number;
   maxFileBytes?: number;
   maxFiles?: number;
@@ -402,7 +403,10 @@ export async function createFeedbackLog(options: {
         })
         .then(
           (value) => ({ ok: true as const, value }),
-          () => ({ ok: false as const }),
+          () =>
+            options.facts && event === 'failure'
+              ? { ok: true as const, value: options.facts(captured.value) }
+              : { ok: false as const },
         );
       pending++;
       void enqueue(async () => {

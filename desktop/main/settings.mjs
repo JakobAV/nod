@@ -1,7 +1,8 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
-import { access, mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
+import { access, mkdir, open, readFile, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
+import { readState, setAside, writeState } from '../runtime/files.mjs';
 
 const preferenceFields = ['launchAtLogin', 'notifications'];
 const onboardingPreferenceSteps = ['notifications', 'launchAtLogin', 'complete'];
@@ -62,7 +63,81 @@ export function serverToken(value) {
   return token;
 }
 
-export function createSettingsStore(path, encryption, platform = process.platform) {
+const record = (input) => Boolean(input) && typeof input === 'object' && !Array.isArray(input);
+const boolean = (input) => typeof input === 'boolean';
+
+const savedFields = {
+  theme: (input) => ['system', 'light', 'dark'].includes(input),
+  launchAtLogin: boolean,
+  notifications: boolean,
+  notificationSound: boolean,
+  keepAwake: boolean,
+  onboardingCompleted: boolean,
+  onboardingPreferenceStep: (input) => onboardingPreferenceSteps.includes(input),
+  zoomFactor: (input) => Number.isFinite(input) && input >= 0.25 && input <= 5,
+  computerDirectory: (input) =>
+    typeof input === 'string' &&
+    input.length <= 4096 &&
+    isAbsolute(input) &&
+    resolve(input) === input,
+  keptOnNotice: (input) => input === true,
+  announcedPackageVersion: (input) => typeof input === 'string' && versionPattern.test(input),
+  vaultKeyReplaced: (input) => input === true,
+  serverUrl: (input) => {
+    try {
+      return serverOrigin(input) === input;
+    } catch {
+      return false;
+    }
+  },
+  welcome: (input) =>
+    record(input) &&
+    Object.keys(input).every((field) =>
+      ['usageData', 'continued', 'acknowledged'].includes(field),
+    ) &&
+    boolean(input.usageData) &&
+    boolean(input.continued) &&
+    (input.acknowledged === undefined || (input.acknowledged === true && input.continued)),
+};
+
+function legibleFields(text) {
+  const { vaultKey, serverToken, ...fields } = Object.fromEntries(
+    Array.from(
+      text.matchAll(/"(\w+)"\s*:\s*("[^"\\\n]*"|true|false|\d+(?:\.\d+)?(?=\s*[,}]))/g),
+      ([, field, value]) => [field, JSON.parse(value)],
+    ),
+  );
+  return {
+    ...Object.fromEntries(Object.entries(fields).filter(([field]) => savedFields[field])),
+    secrets: { vaultKey, serverToken },
+  };
+}
+
+function restoreSettings({ secrets, ...fields }) {
+  const value = {
+    theme: 'system',
+    launchAtLogin: false,
+    notifications: false,
+    onboardingPreferenceStep: 'launchAtLogin',
+    secrets: {},
+  };
+  let complete = record(secrets);
+  for (const [field, input] of Object.entries(fields))
+    if (!Object.hasOwn(savedFields, field) || savedFields[field](input)) value[field] = input;
+    else complete = false;
+  for (const [field, input] of Object.entries(secrets ?? {}))
+    if (typeof input === 'string' && input) value.secrets[field] = input;
+    else complete = false;
+  if (value.onboardingCompleted) value.onboardingPreferenceStep = 'complete';
+  return { value, complete };
+}
+
+export function createSettingsStore(
+  path,
+  encryption,
+  platform = process.platform,
+  onRepair = () => {},
+) {
   let current;
   let unsynced = false;
   let writing = Promise.resolve();
@@ -100,87 +175,42 @@ export function createSettingsStore(path, encryption, platform = process.platfor
   }
   async function write(value) {
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    const temporary = `${path}.${randomUUID()}.pending`;
-    try {
-      const file = await open(temporary, 'wx', 0o600);
-      try {
-        const { onboardingCompleted, ...saved } = value;
-        await file.writeFile(JSON.stringify({ ...saved, version: 2 }));
-        await file.sync();
-      } finally {
-        await file.close();
-      }
-      await rename(temporary, path);
-      delete value.onboardingCompleted;
-      value.version = 2;
-      current = value;
-      unsynced = true;
-      await durable();
-    } finally {
-      await rm(temporary, { force: true });
-    }
+    const { onboardingCompleted, ...saved } = { ...value, version: 2 };
+    await writeState(path, saved);
+    current = saved;
+    unsynced = true;
+    await durable();
   }
   async function read() {
     if (current) return current;
-    let value;
     try {
-      value = JSON.parse(await readFile(path, 'utf8'));
-      const record = (input) => input && typeof input === 'object' && !Array.isArray(input);
-      if (!record(value) || !record(value.secrets)) throw new Error();
-      if (
-        ![1, 2].includes(value.version) ||
-        !['system', 'light', 'dark'].includes(value.theme) ||
-        preferenceFields.some((field) => typeof value[field] !== 'boolean') ||
-        (value.notificationSound !== undefined && typeof value.notificationSound !== 'boolean') ||
-        (value.version === 1
-          ? typeof value.onboardingCompleted !== 'boolean'
-          : value.onboardingCompleted !== undefined) ||
-        (value.zoomFactor !== undefined &&
-          (!Number.isFinite(value.zoomFactor) ||
-            value.zoomFactor < 0.25 ||
-            value.zoomFactor > 5)) ||
-        (value.computerDirectory !== undefined &&
-          (typeof value.computerDirectory !== 'string' ||
-            value.computerDirectory.length > 4096 ||
-            !isAbsolute(value.computerDirectory) ||
-            resolve(value.computerDirectory) !== value.computerDirectory)) ||
-        (value.onboardingPreferenceStep !== undefined &&
-          !onboardingPreferenceSteps.includes(value.onboardingPreferenceStep)) ||
-        (value.keepAwake !== undefined && typeof value.keepAwake !== 'boolean') ||
-        (value.keptOnNotice !== undefined && value.keptOnNotice !== true) ||
-        (value.announcedPackageVersion !== undefined &&
-          (typeof value.announcedPackageVersion !== 'string' ||
-            !versionPattern.test(value.announcedPackageVersion))) ||
-        (value.serverUrl !== undefined &&
-          (serverOrigin(value.serverUrl) !== value.serverUrl || !value.secrets.serverToken)) ||
-        (value.welcome !== undefined &&
-          (!record(value.welcome) ||
-            Object.keys(value.welcome).some(
-              (field) => !['usageData', 'continued', 'acknowledged'].includes(field),
-            ) ||
-            (value.welcome.acknowledged !== undefined &&
-              (value.welcome.acknowledged !== true || value.welcome.continued !== true)) ||
-            typeof value.welcome.usageData !== 'boolean' ||
-            typeof value.welcome.continued !== 'boolean')) ||
-        Object.values(value.secrets).some((secret) => typeof secret !== 'string' || !secret)
-      )
-        throw new Error();
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw new Error('Nod could not open its saved settings.');
+      const saved = await readState(path, record);
+      const { value, complete } = restoreSettings(
+        saved === null
+          ? legibleFields(await readFile(path, 'utf8'))
+          : (saved ?? { version: 2, secrets: {} }),
+      );
+      if (saved !== null && complete) {
+        current = value;
+        unsynced = saved !== undefined;
+      } else {
+        await setAside(path, { copy: true });
+        await write(value);
+        onRepair();
+      }
+    } catch (cause) {
+      throw Object.assign(new Error('Nod could not read its saved settings.', { cause }), {
+        code: 'NOD_SETTINGS_UNREADABLE',
+      });
     }
-    if (value?.onboardingCompleted) value.onboardingPreferenceStep = 'complete';
-    current = value ?? {
-      version: 2,
-      theme: 'system',
-      launchAtLogin: false,
-      notifications: false,
-      onboardingPreferenceStep: 'launchAtLogin',
-      secrets: {},
-    };
-    unsynced = !!value;
     await durable();
     return current;
   }
+  const vaultKeyLost = () =>
+    Object.assign(
+      new Error('Nod could not unlock the key for your saved logins, models and app connections.'),
+      { code: 'NOD_VAULT_KEY_LOST' },
+    );
   const keyStoreMessage =
     platform === 'darwin'
       ? 'Unlock your Mac keychain, then quit and reopen Nod.'
@@ -254,15 +284,13 @@ export function createSettingsStore(path, encryption, platform = process.platfor
           return result;
         }
       }
-      throw (
-        failure ??
-        new Error(
-          platform === 'darwin'
-            ? 'Nod could not read its saved key. Please quit and reopen Nod. If this error continues, contact support.'
-            : 'The system key store could not unlock your saved keys.',
-        )
-      );
+      await protect('nod');
+      throw failure;
     }
+  }
+  async function saveNewKey(value) {
+    const vaultKey = await protect(randomBytes(32).toString('base64'));
+    await write({ ...value, secrets: { ...value.secrets, vaultKey } });
   }
   function redacted(value) {
     return {
@@ -290,7 +318,7 @@ export function createSettingsStore(path, encryption, platform = process.platfor
     },
     saveAnnouncedPackageVersion(version) {
       return exclusive(async () => {
-        if (typeof version !== 'string' || !versionPattern.test(version))
+        if (!savedFields.announcedPackageVersion(version))
           throw new Error('The announced update version is invalid.');
         await write({ ...(await read()), announcedPackageVersion: version });
       });
@@ -300,20 +328,18 @@ export function createSettingsStore(path, encryption, platform = process.platfor
     },
     connection() {
       return exclusive(async () => {
-        const value = await read();
-        if (!value.serverUrl) return null;
-        return {
-          url: value.serverUrl,
-          token: await reveal(
-            'serverToken',
-            Object.assign(
-              new Error(
-                'Nod could not unlock your saved server token. Reconnect with your server’s authentication token.',
-              ),
-              { code: 'NOD_SERVER_TOKEN_UNAVAILABLE' },
-            ),
+        const { serverUrl: url, secrets } = await read();
+        if (!url && !secrets.serverToken) return null;
+        const failure = Object.assign(
+          new Error(
+            url
+              ? 'Nod could not unlock your saved server token. Reconnect with your server’s authentication token.'
+              : 'Nod could not read your saved server address. Reconnect with your server’s address and authentication token.',
           ),
-        };
+          { code: 'NOD_SERVER_TOKEN_UNAVAILABLE' },
+        );
+        if (!url || !secrets.serverToken) throw failure;
+        return { url, token: await reveal('serverToken', failure) };
       });
     },
     saveConnection(input) {
@@ -365,22 +391,16 @@ export function createSettingsStore(path, encryption, platform = process.platfor
           secrets: { ...previous.secrets },
         };
         if (input.theme !== undefined) {
-          if (!['system', 'light', 'dark'].includes(input.theme))
-            throw new Error('Choose a supported appearance.');
+          if (!savedFields.theme(input.theme)) throw new Error('Choose a supported appearance.');
           value.theme = input.theme;
         }
         if (input.zoomFactor !== undefined) {
-          if (!Number.isFinite(input.zoomFactor) || input.zoomFactor < 0.25 || input.zoomFactor > 5)
+          if (!savedFields.zoomFactor(input.zoomFactor))
             throw new Error('Choose a supported zoom level.');
           value.zoomFactor = input.zoomFactor;
         }
         if (input.computerDirectory !== undefined) {
-          if (
-            typeof input.computerDirectory !== 'string' ||
-            input.computerDirectory.length > 4096 ||
-            !isAbsolute(input.computerDirectory) ||
-            resolve(input.computerDirectory) !== input.computerDirectory
-          )
+          if (!savedFields.computerDirectory(input.computerDirectory))
             throw new Error('Choose a valid private-computer storage folder.');
           value.computerDirectory = input.computerDirectory;
         }
@@ -441,18 +461,29 @@ export function createSettingsStore(path, encryption, platform = process.platfor
         await write({ ...value, welcome: { ...value.welcome, acknowledged: true } });
       });
     },
-    environment() {
+    environment({ sealed = async () => false } = {}) {
       return exclusive(async () => {
         const value = await read();
-        if (!value.secrets.vaultKey)
-          await write({
-            ...value,
-            secrets: {
-              ...value.secrets,
-              vaultKey: await protect(randomBytes(32).toString('base64')),
-            },
-          });
-        return { NOD_VAULT_KEY: await reveal('vaultKey') };
+        if (!value.secrets.vaultKey) {
+          if (await sealed()) throw vaultKeyLost();
+          await saveNewKey(value);
+        }
+        return {
+          NOD_VAULT_KEY: await reveal('vaultKey', vaultKeyLost()),
+          ...(current.vaultKeyReplaced ? { NOD_VAULT_KEY_REPLACED: 'true' } : {}),
+        };
+      });
+    },
+    replaceVaultKey() {
+      return exclusive(async () => {
+        const value = await read();
+        try {
+          if (await reveal('vaultKey', vaultKeyLost())) return;
+        } catch (error) {
+          if (error.code !== 'NOD_VAULT_KEY_LOST') throw error;
+          await setAside(path, { copy: true });
+        }
+        await saveNewKey({ ...value, vaultKeyReplaced: true });
       });
     },
   };

@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
 import {
@@ -33,150 +32,6 @@ const criticalFiles = [
   'docker-host/docker/docker',
   'docker-guest.tar.gz',
 ];
-
-function commandText(chunks) {
-  const bytes = Buffer.concat(chunks);
-  if (!bytes.includes(0)) return bytes.toString('utf8').replaceAll('\uFEFF', '');
-  const end = bytes.lastIndexOf('\n\0');
-  const split = end < 0 || bytes.includes(0, end + 2) ? bytes.length : end + 2;
-  return (bytes.toString('utf16le', 0, split) + bytes.toString('utf8', split)).replaceAll(
-    '\uFEFF',
-    '',
-  );
-}
-
-export function execute(command, args, { env, signal, timeout = 120_000, input, expect } = {}) {
-  signal?.throwIfAborted();
-  return new Promise((resolveRun, reject) => {
-    const child = spawn(command, args, {
-      env,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      shell: false,
-      windowsHide: true,
-    });
-    const stdout = [];
-    const tails = { stdout: { chunks: [], bytes: 0 }, stderr: { chunks: [], bytes: 0 } };
-    let stdoutBytes = 0;
-    let timedOut = false;
-    let spawnError;
-    let killTimer;
-    const stop = () => {
-      child.kill('SIGTERM');
-      killTimer ??= setTimeout(() => {
-        child.kill('SIGKILL');
-        child.stdin.destroy();
-        child.stdout.destroy();
-        child.stderr.destroy();
-      }, 5000);
-    };
-    const timer = setTimeout(() => {
-      timedOut = true;
-      stop();
-    }, timeout);
-    let stalled;
-    const arm = (item) => {
-      item.timer = setTimeout(() => {
-        stalled ??= item;
-        stop();
-      }, item.within);
-    };
-    const expected = [].concat(expect ?? []).map((item) => {
-      const entry = { ...item, timer: undefined, matched: false };
-      if (!item.after) arm(entry);
-      return entry;
-    });
-    const watch = () => {
-      for (const item of expected) {
-        if (item.matched) continue;
-        const seen = [tails.stdout, tails.stderr].some((tail) =>
-          item.output.test(commandText(tail.chunks)),
-        );
-        if (!seen) continue;
-        item.matched = true;
-        if (item.timer) {
-          clearTimeout(item.timer);
-          item.timer = undefined;
-        }
-        for (const waiting of expected)
-          if (waiting.after === item.code && !waiting.matched && !waiting.timer) arm(waiting);
-        item.onMatch?.();
-      }
-    };
-    const keep = (tail, chunk) => {
-      tail.chunks.push(chunk);
-      tail.bytes += chunk.length;
-      while (tail.bytes - tail.chunks[0].length > 128 * 1024) {
-        const dropped = tail.chunks.shift().length;
-        tail.bytes -= dropped;
-        if (dropped % 2) {
-          tail.chunks[0] = tail.chunks[0].subarray(1);
-          tail.bytes -= 1;
-        }
-      }
-    };
-    child.stdout.on('data', (chunk) => {
-      stdoutBytes += chunk.length;
-      if (stdoutBytes <= 8 * 1024 * 1024) stdout.push(chunk);
-      keep(tails.stdout, chunk);
-      watch();
-    });
-    child.stderr.on('data', (chunk) => {
-      keep(tails.stderr, chunk);
-      watch();
-    });
-    child.on('error', (error) => {
-      spawnError = error;
-    });
-    signal?.addEventListener('abort', stop, { once: true });
-    child.stdin.on('error', () => {});
-    if (input?.pipe)
-      pipeline(input, child.stdin).catch((error) => {
-        spawnError = error;
-        stop();
-      });
-    else child.stdin.end(input);
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      for (const item of expected) clearTimeout(item.timer);
-      clearTimeout(killTimer);
-      signal?.removeEventListener('abort', stop);
-      if (signal?.aborted) return reject(new Error('Nod setup was cancelled.'));
-      const output = [commandText(tails.stdout.chunks), commandText(tails.stderr.chunks)]
-        .map((text) => text.trim())
-        .filter(Boolean)
-        .join('\n');
-      const failure = (message, facts) =>
-        Object.assign(new Error(message), facts, {
-          details: [spawnError?.stack, output].filter(Boolean).join('\n'),
-        });
-      if (stalled) return reject(failure(stalled.message, { code: stalled.code }));
-      if (timedOut)
-        return reject(
-          failure('Nod runtime setup took too long. Please retry.', { name: 'TimeoutError' }),
-        );
-      if (spawnError)
-        return reject(
-          failure(`Nod could not launch its bundled runtime (${spawnError.code || 'unknown'}).`, {
-            errno: spawnError.code,
-          }),
-        );
-      if (code !== 0) {
-        const detail = output.replace(/\s+/g, ' ');
-        return reject(
-          failure(
-            `Nod runtime command failed (${code})${
-              detail ? `: ${detail.length > 300 ? '…' : ''}${detail.slice(-300)}` : '.'
-            }`,
-            { exitCode: code },
-          ),
-        );
-      }
-      if (stdoutBytes > 8 * 1024 * 1024)
-        return reject(failure('Nod runtime command produced too much output.'));
-      resolveRun(commandText(stdout).trim());
-    });
-  });
-}
 
 export async function assetHash(path, signal) {
   const hash = createHash('sha256');
@@ -431,35 +286,44 @@ async function reusableFiles(root, release, signal) {
   return reused;
 }
 
-async function freeSpace(directory, inspectDisk) {
-  const { bavail, bsize } = await inspectDisk(directory, { bigint: true });
-  return bavail > 0n ? bavail * bsize : 0n;
+export const gigabytes = (bytes) => (bytes / 1024 ** 3).toFixed(1);
+
+export async function freeSpace(folder, inspect = statfs) {
+  const { bavail, bsize } = await inspect(folder);
+  return Math.max(0, Number(bavail) * Number(bsize));
 }
 
-function installSpace(release, reused = new Set()) {
-  return BigInt(
-    release.files.reduce((total, file) => total + (reused.has(file.path) ? 0 : file.bytes), 0) +
-      512 * 1024 ** 2,
-  );
-}
-
-async function requireDiskSpace(release, directory, inspectDisk, reused) {
-  const available = await freeSpace(directory, inspectDisk);
-  const required = installSpace(release, reused);
-  if (available < required)
+export async function requireSpace(
+  folder,
+  bytes,
+  purpose,
+  inspect,
+  { code = 'RUNTIME_DISK_SPACE', drive = 'computer' } = {},
+) {
+  const free = await freeSpace(folder, inspect).catch(() => Infinity);
+  if (free < bytes)
     throw Object.assign(
       new Error(
-        `Nod needs ${(Math.ceil((Number(required) / 1024 ** 3) * 10) / 10).toFixed(1)} GiB of free space to install its runtime. Free at least ${(Math.ceil((Number(required - available) / 1024 ** 3) * 100) / 100).toFixed(2)} GiB on this computer, then retry. Your saved conversations and settings are kept.`,
+        `Nod needs ${gigabytes(bytes)} GB of free space on this computer ${purpose}, and ${gigabytes(free)} GB is free. Free at least ${gigabytes(bytes - free + 1024 ** 3 / 10)} GB. Nod continues by itself.`,
       ),
-      { code: 'RUNTIME_DISK_SPACE' },
+      { code, drive, freeBytes: free, neededBytes: bytes },
     );
 }
+
+const installSpace = (release, reused) =>
+  release.files.reduce((total, { path, bytes }) => total + (reused.has(path) ? 0 : bytes), 0) +
+  512 * 1024 ** 2;
+
+const requireInstallSpace = (release, directory, inspectDisk, reused) =>
+  requireSpace(directory, installSpace(release, reused), 'to install its runtime', inspectDisk, {
+    drive: 'profile',
+  });
 
 function installationError(error) {
   if (!['ENOSPC', 'EDQUOT'].includes(error.code)) return error;
   return Object.assign(
     new Error(
-      'Nod ran out of disk space while installing its runtime. Free space on this computer, then retry. Your saved conversations and settings are kept.',
+      'This computer ran out of disk space while Nod installed its runtime. Free some space. Nod continues by itself.',
     ),
     { code: 'RUNTIME_DISK_SPACE' },
   );
@@ -482,7 +346,7 @@ function install(release, populate, options) {
 async function installFiles(
   release,
   populate,
-  { onStatus = () => {}, signal, cacheRoot, inspectDisk = statfs } = {},
+  { onStatus = () => {}, signal, cacheRoot, inspectDisk } = {},
 ) {
   const existing = await verifiedCache(release, signal, cacheRoot);
   if (existing) return existing;
@@ -492,7 +356,7 @@ async function installFiles(
     signal?.throwIfAborted();
     await mkdir(dirname(root), { recursive: true, mode: 0o700 });
     const published = await reusableFiles(root, release, signal);
-    await requireDiskSpace(release, dirname(root), inspectDisk, published);
+    await requireInstallSpace(release, dirname(root), inspectDisk, published);
     await mkdir(temporary, { mode: 0o700 });
     const missing = {
       ...release,
@@ -550,14 +414,14 @@ function unpackRuntime(
   source,
   {
     message,
-    failure,
+    failed,
     onStatus,
     onBytes = () => {},
     verifySource,
     finish = async () => {},
     signal,
     cacheRoot,
-    inspectDisk = statfs,
+    inspectDisk,
     skipVerify = false,
   },
 ) {
@@ -577,7 +441,7 @@ function unpackRuntime(
       await mkdir(dirname(root), { recursive: true, mode: 0o700 });
       const published = await inspectReusableFiles(root, release, signal);
       for (const path of published) files.get(path).resolve();
-      await requireDiskSpace(release, dirname(root), inspectDisk, published);
+      await requireInstallSpace(release, dirname(root), inspectDisk, published);
       await mkdir(temporary, { mode: 0o700 });
       const input = await source(published);
       await prepareRuntimeRoot(root, release, published);
@@ -678,18 +542,18 @@ function unpackRuntime(
       } catch (error) {
         if (signal?.aborted) throw signal.reason;
         if (['ENOSPC', 'EDQUOT'].includes(error.code)) throw error;
-        throw new Error(failure, { cause: error });
+        throw failed(error);
       } finally {
         await current?.handle?.close().catch(() => {});
       }
       if (received !== release.archive.bytes || archive.digest('hex') !== release.archive.sha256)
-        throw new Error(failure, {
-          cause: new Error(
+        throw failed(
+          new Error(
             received !== release.archive.bytes
               ? 'The runtime archive size does not match its release.'
               : 'The runtime archive failed its SHA-256 check.',
           ),
-        });
+        );
       if (invalid || expected.size) throw new Error('The runtime pack contains unexpected files.');
       await writeFile(join(root, '.ready.json'), JSON.stringify({ id: release.id }), {
         mode: 0o600,
@@ -738,7 +602,7 @@ export async function installRuntimeArchive({
   if (!metadata.isFile() || metadata.size !== release.archive.bytes) throw new Error(failure);
   return unpackRuntime(release, () => createReadStream(archivePath), {
     message: setupMessage,
-    failure,
+    failed: (cause) => new Error(failure, { cause }),
     onStatus,
     signal,
     cacheRoot,
@@ -870,12 +734,22 @@ export async function resumableDownload(
   };
 }
 
+function downloadFailed(cause) {
+  const reason = /^(?:fetch failed$|net::)/.test(cause.message)
+    ? `Check your internet connection (${cause.cause?.code ?? cause.message}).`
+    : cause.message;
+  return Object.assign(
+    new Error(`The Nod runtime download did not complete. ${reason}`, { cause }),
+    { code: 'NOD_RUNTIME_DOWNLOAD_FAILED' },
+  );
+}
+
 function downloadRuntime(release, options) {
   const {
     onStatus = () => {},
     signal,
     cacheRoot,
-    inspectDisk = statfs,
+    inspectDisk,
     stallTimeout = 5 * 60_000,
   } = options;
   const root = runtimeCacheRoot(release, cacheRoot);
@@ -887,9 +761,7 @@ function downloadRuntime(release, options) {
     timer = setTimeout(
       () =>
         stalled.abort(
-          new Error(
-            'The Nod runtime download stopped receiving data. Check your connection, then try again.',
-          ),
+          downloadFailed(new Error('It stopped receiving data. Check your internet connection.')),
         ),
       stallTimeout,
     );
@@ -909,7 +781,7 @@ function downloadRuntime(release, options) {
       const saved = (await lstat(partial).catch(() => undefined))?.size ?? 0;
       const save =
         (await freeSpace(dirname(root), inspectDisk)) >=
-        installSpace(release, reused) + BigInt(Math.max(0, total - saved));
+        installSpace(release, reused) + Math.max(0, total - saved);
       download = await resumableDownload(url, partial, {
         bytes: total,
         fetch: options.fetch,
@@ -922,7 +794,7 @@ function downloadRuntime(release, options) {
     },
     {
       message: setupMessage,
-      failure: 'The Nod runtime download did not complete. Try again.',
+      failed: downloadFailed,
       onStatus: (value) => {
         if (!download || !Number.isFinite(value.progress)) return onStatus(value);
         onStatus({ ...value, secondsLeft: download.secondsLeft(value.progress * total) });
@@ -967,7 +839,7 @@ export async function openRuntimeAssets(options) {
     if (metadata?.isFile() && metadata.size >= release.archive.bytes) {
       return unpackRuntime(release, () => createReadStream(archivePath), {
         message: setupMessage,
-        failure: 'The Nod runtime download did not complete. Try again.',
+        failed: downloadFailed,
         onStatus: options.onStatus || (() => {}),
         signal: options.signal,
         cacheRoot: options.cacheRoot,

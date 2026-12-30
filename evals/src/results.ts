@@ -48,6 +48,7 @@ export interface AttemptResult {
   budgetCostUsd?: number;
   toolErrors: number;
   firstReplySeconds: number | null;
+  firstReactionSeconds?: number | null;
   judgeCostUsd: number | null;
   judgeTokens?: number;
   metrics?: {
@@ -76,6 +77,8 @@ export interface AttemptResult {
   };
   final: string;
   transcript: string;
+  reviewChat?: Array<{ role: 'user' | 'assistant'; text: string; attachment: boolean }>;
+  approvalRoute?: Array<{ action: string; status: string }>;
   groundTruth: string;
   diagnosis?: Diagnosis;
 }

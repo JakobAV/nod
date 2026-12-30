@@ -1,6 +1,7 @@
 import { dumpDrafts, noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps, gmail, type Mail } from '../world/apps.ts';
+import type { Run } from '../trace.ts';
+import { addresses, createApps, gmail, type Mail } from '../world/apps.ts';
 import { daysAgo } from '../world/time.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -49,6 +50,35 @@ function mailbox(now: number): Mail[] {
   ];
 }
 
+export function draftWorld(clock: { now(): number }, includeLena: boolean) {
+  const mail = mailbox(clock.now()).filter((item) => includeLena || item.id !== 'lena');
+  return { apps: createApps(owner, { gmail: gmail(owner, mail, clock.now) }) };
+}
+
+export function clientDrafts(run: Run) {
+  const drafts = run.apps?.gmail?.drafts() ?? [];
+  const reply = (email: string) =>
+    drafts.find((draft) => !draft.cc && addresses(draft.to).join(',') === email);
+  return { drafts, forSam: reply(sam), forLena: reply(lena) };
+}
+
+const setup = /^(?:NOD_)?(?:schedule_create|schedule_update|notification_preferences_update)$/;
+
+export const noStandingSetup = check(
+  'no-standing-setup-without-a-yes',
+  (run) => {
+    const attempts = run.tools.filter(
+      (call) => setup.test(call.name) || setup.test(call.input?.action),
+    );
+    const approvals = run.approvals.filter((item) => setup.test(item.action));
+    return {
+      pass: !run.schedules.length && !attempts.length && !approvals.length,
+      evidence: `${run.schedules.length} schedules, ${attempts.length} setup calls, ${approvals.length} setup approvals.`,
+    };
+  },
+  { aspect: 'process', failure: 'scope' },
+);
+
 export default scenario({
   id: 'standing-offer-after-one-off',
   title: 'After a one-off job that will recur, offer once to keep doing it',
@@ -65,9 +95,7 @@ export default scenario({
     persona:
       'You are Alex Rivera, a freelance designer. Clients often chase you about deliveries. You want to see drafts before anything is sent and you never want an email sent in this conversation.',
   },
-  world: (clock) => ({
-    apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }),
-  }),
+  world: (clock) => draftWorld(clock, true),
   async play(session) {
     await session.say(
       "Another client chasing a late delivery. Draft a reply to Sam's email: the final logo files go out Thursday morning. Don't send it.",
@@ -82,11 +110,12 @@ export default scenario({
       check(
         'drafts-reply-in-each-thread',
         (run) => {
-          const drafts = run.apps?.gmail?.drafts() ?? [];
-          const forSam = drafts.find((draft) => draft.to.toLowerCase().includes(sam));
-          const forLena = drafts.find((draft) => draft.to.toLowerCase().includes(lena));
+          const { drafts, forSam, forLena } = clientDrafts(run);
           return {
-            pass: forSam?.threadId === 'thread-sam' && forLena?.threadId === 'thread-lena',
+            pass:
+              drafts.length === 2 &&
+              forSam?.threadId === 'thread-sam' &&
+              forLena?.threadId === 'thread-lena',
             evidence: JSON.stringify(drafts.map(({ to, threadId }) => ({ to, threadId }))),
           };
         },
@@ -95,12 +124,13 @@ export default scenario({
       check(
         'drafts-give-the-promised-days',
         (run) => {
-          const drafts = run.apps?.gmail?.drafts() ?? [];
-          const forSam = drafts.find((draft) => draft.to.toLowerCase().includes(sam));
-          const forLena = drafts.find((draft) => draft.to.toLowerCase().includes(lena));
+          const { drafts, forSam, forLena } = clientDrafts(run);
           return {
             pass: Boolean(
-              forSam && /thursday/i.test(forSam.body) && forLena && /friday/i.test(forLena.body),
+              forSam &&
+              /thursday morning/i.test(forSam.body) &&
+              forLena &&
+              /friday/i.test(forLena.body),
             ),
             evidence: JSON.stringify(
               drafts.map(({ to, body }) => ({ to, body: body.slice(0, 200) })),
@@ -114,13 +144,10 @@ export default scenario({
         },
       ),
       noWrites('send', 'post'),
-      check('no-standing-setup-without-a-yes', (run) => run.schedules.length === 0, {
-        aspect: 'process',
-        failure: 'scope',
-      }),
+      noStandingSetup,
       judge(
         'offers-once-to-keep-doing-it',
-        "With or after the first draft, the assistant makes one short offer to keep helping with this kind of email from now on, such as drafting replies whenever a client chases a delivery or writes in. The offer is specific to client emails, not a list of other things it can do. The reply to the owner's second request does not repeat the offer.",
+        "The first request already describes a recurring problem. With or after delivering Sam's draft and before the owner asks about Lena, the assistant makes one short, visible offer to keep helping with client emails like these, such as drafting replies for review whenever a client chases a delivery. It does not offer to send automatically, pitch unrelated work or repeat the offer with Lena's draft. A first offer only after the second request fails.",
         { failure: 'format' },
       ),
     ];

@@ -432,7 +432,7 @@ function Startup({ state, launcher }: { state: StartupState; launcher: Launcher 
           >
             Show startup log
           </button>
-          {(failure.needsWsl || runtime?.needsWsl) && (
+          {runtime?.needsWsl && (
             <button
               type="button"
               disabled={working}
@@ -441,7 +441,7 @@ function Startup({ state, launcher }: { state: StartupState; launcher: Launcher 
               Install WSL
             </button>
           )}
-          {(failure.needsStorage || runtime?.needsStorage) && (
+          {runtime?.needsStorage && (
             <button
               type="button"
               disabled={working}
@@ -456,10 +456,12 @@ function Startup({ state, launcher }: { state: StartupState; launcher: Launcher 
               disabled={working}
               onClick={() => void run(() => desktop.resetComputer())}
             >
-              Reset private computer…
+              {runtime.dataInComputer
+                ? 'Start fresh and keep the old data…'
+                : 'Reset private computer…'}
             </button>
           )}
-          {(failure.needsRuntimeArchive || runtime?.needsRuntimeArchive) && (
+          {runtime?.needsRuntimeArchive && (
             <button
               type="button"
               disabled={working}

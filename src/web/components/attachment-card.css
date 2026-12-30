@@ -43,7 +43,7 @@
 .attachment-image-item > .file-actions > .button,
 .attachment-video-toolbar .button {
   background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-control);
 }
 
 .attachment-card > .file-actions > .button:hover,
@@ -64,7 +64,7 @@
   padding: 6px 8px;
   border-radius: var(--control-radius);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-control);
   color: var(--color-text);
   font-size: var(--font-size-caption);
   overflow-wrap: anywhere;

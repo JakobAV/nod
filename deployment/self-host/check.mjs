@@ -91,11 +91,11 @@ const request = (token, options = {}) =>
   });
 try {
   if (bundle) {
-    const proxy = await readFile(join(directory, 'docker-proxy.mjs'));
-    await writeFile(join(directory, 'docker-proxy.mjs'), 'corrupt bundle');
+    const composition = await readFile(join(directory, 'compose.yaml'));
+    await writeFile(join(directory, 'compose.yaml'), 'corrupt bundle');
     await assert.rejects(shell('install.sh'), /Bundle checksum failed/);
     await assert.rejects(readFile(envFile), { code: 'ENOENT' });
-    await writeFile(join(directory, 'docker-proxy.mjs'), proxy);
+    await writeFile(join(directory, 'compose.yaml'), composition);
     const architecture = await readFile(join(directory, 'architecture'), 'utf8');
     const checksums = await readFile(join(directory, 'checksums.sha256'), 'utf8');
     const wrongArchitecture = architecture.trim() === 'amd64' ? 'arm64\n' : 'amd64\n';
@@ -293,6 +293,12 @@ try {
       assert.equal(screenshot.subarray(12,16).toString(),'IHDR');
       assert.ok(screenshot.readUInt32BE(16)>0 && screenshot.readUInt32BE(20)>0);
       console.log('Chromium opened a public page, rendered and clicked a synthetic control, and captured a PNG ('+screenshot.length+' bytes, sha256 '+createHash('sha256').update(screenshot).digest('hex')+').');
+      const bot={id:${JSON.stringify(randomUUID())},uid:60000};
+      const helper=workspace.open({threadId:id,workspacePath:path,signal:new AbortController().signal,bot});
+      const said=[];
+      assert.equal((await helper.exec('cd '+helper.path+' && id -u && printf synthetic-bot > note.txt && cat note.txt',{onData:chunk=>said.push(chunk)})).exitCode,0);
+      assert.equal(Buffer.concat(said).toString(),'60000\\nsynthetic-bot');
+      await workspace.retireBot(id,bot);
       const denied=await fetch('http://runtime:2375/containers/json');
       assert.equal(denied.status,403);
       const control=await session.exec(${JSON.stringify(networkScript)});
@@ -310,6 +316,21 @@ try {
   console.log(
     'Workspace execution, Chromium rendering, secret isolation, and private runtime network passed.',
   );
+  const reach = () =>
+    command(
+      ['exec', '-i', `${project}-server-1`, 'node', '--import', 'tsx', '--input-type=module'],
+      `import assert from 'node:assert/strict';
+       import { createDockerWorkspace } from './src/providers/docker/index.ts';
+       const root=process.env.NOD_DATA_ROOT+'/workspaces';
+       const workspace=createDockerWorkspace({container:process.env.WORKSPACE_CONTAINER,workspaceRoot:root});
+       const session=workspace.open({threadId:${JSON.stringify(id)},workspacePath:root+'/${id}',signal:new AbortController().signal});
+       try { assert.equal((await session.exec('curl -fsS --max-time 20 -o /dev/null https://example.com/')).exitCode,0); } finally { await workspace.dispose(); }`,
+    );
+  await command(['stop', `nod-workspace-${project}`]);
+  await reach();
+  await command(['restart', `${project}-workspace-network-1`]);
+  await reach();
+  console.log('A stopped workspace and one without its network come back with the next command.');
   const firstPostgres = (await compose('ps', '--quiet', 'postgres')).trim();
   const firstDirectory = directory;
   const firstEnvFile = envFile;

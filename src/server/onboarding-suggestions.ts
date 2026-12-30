@@ -10,6 +10,7 @@ import {
   type TaskSuggestions,
 } from '../shared/onboarding.ts';
 import { senderApps as knownSenders, moreIdeasLine } from '../shared/sender-apps.ts';
+import { abortable } from '../shared/abortable.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { loadConversationLanguage, ownerLanguage } from './communication.ts';
 import { conversationLanguage } from '../shared/conversation-style.ts';
@@ -71,22 +72,6 @@ Return only JSON {"reads":[{"tool":"exact name from tools","args":{}}]}. Supply 
 
 function currentTime(timeZone: string | null) {
   return { now: localTimestamp(timeZone ?? 'UTC', new Date()), timeZone };
-}
-
-async function abortable<T>(operation: Promise<T>, signal: AbortSignal) {
-  let aborted: (() => void) | undefined;
-  try {
-    return await Promise.race([
-      operation,
-      new Promise<never>((_, reject) => {
-        aborted = () => reject(signal.reason);
-        signal.addEventListener('abort', aborted, { once: true });
-        if (signal.aborted) aborted();
-      }),
-    ]);
-  } finally {
-    if (aborted) signal.removeEventListener('abort', aborted);
-  }
 }
 
 const plain = (text: string) =>

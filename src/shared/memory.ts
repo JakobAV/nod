@@ -61,6 +61,7 @@ export interface MemoryArchived {
   area: MemoryArea;
   text: string;
   reason: MemoryReason;
+  recovery: 'restore' | 'copy';
   by: string | null;
   archived: string;
   sources: MemorySource[];
