@@ -11,7 +11,7 @@ The short version: in a source install, select **Show trace** in the chat toolba
 
 ## When traces are on
 
-Traces exist only in dev mode: a source install started with `pnpm dev`, which sets `NODE_ENV=development`. `pnpm dev:server` records them only when you set `NODE_ENV=development` yourself. `pnpm start`, the self-host image, a server with `NOD_ENVIRONMENT` set to anything other than `development`, and the desktop app never record them, and the panel and its routes aren't there.
+Traces exist only in dev mode: a source install started with `pnpm dev`, which sets `NODE_ENV=development`. `pnpm dev:server` records them only when you set `NODE_ENV=development` yourself. `pnpm start`, the self-host image, a server with `NOD_ENVIRONMENT` set to anything other than `development`, and the desktop app never record them, and the panel and its routes aren't there. The exception is a [test Nod](/contribute/test-nod/), where `pnpm test-nod log` shows the same model calls in the terminal.
 
 There is no extra switch. In dev mode Nod stores every model call made inside a turn, whether or not the panel is open, including the memory curator's calls that conversation traces leave out. Work that starts after a turn ends, such as proactive checks, isn't part of it. If the database falls behind, Nod drops new traces rather than holding them in memory.
 

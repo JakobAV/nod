@@ -737,6 +737,42 @@ test(
         },
       );
 
+      await t.test(
+        'the budget check reads only the current request from the cost ledger',
+        async () => {
+          const plans: Array<Array<Record<string, unknown>>> = [];
+          const trackedPool = {
+            query: (async (sql: unknown, values?: unknown[]) => {
+              if (typeof sql === 'string' && sql.includes('estimateUsd')) {
+                const explained = await pool.query<{
+                  'QUERY PLAN': Array<{ Plan: Record<string, unknown> }>;
+                }>(`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`, values);
+                plans.push(collectNodes(explained.rows[0]!['QUERY PLAN'][0]!.Plan));
+              }
+              return pool.query(sql as string, values);
+            }) as typeof pool.query,
+          } as typeof pool;
+          const ledger = createLedger({ pool: trackedPool, ownerId: owner });
+          await ledger.initialize();
+          await pool.query(
+            `INSERT INTO model_usage(id,owner_id,turn_id,session_id,cost_usd,created_at)
+           SELECT 'usage-' || id,owner_id,id,session_id,0.25,created_at FROM turns`,
+          );
+          await pool.query('ANALYZE model_usage');
+          const latest = await pool.query<{ id: string }>(
+            'SELECT id FROM turns ORDER BY created_at DESC,id DESC LIMIT 1',
+          );
+          assert.equal((await ledger.checkIn(threadId, latest.rows[0]!.id))?.spentUsd, 0.25);
+          assert.equal(plans.length, 1);
+          assert.equal(
+            plans[0]!.some(
+              (n) => n['Node Type'] === 'Seq Scan' && n['Relation Name'] === 'model_usage',
+            ),
+            false,
+          );
+        },
+      );
+
       await t.test('integration_events 5s queue poll uses partial queue index', async () => {
         const pollPlan = await pool.query<{
           'QUERY PLAN': Array<{ Plan: Record<string, unknown> }>;
@@ -802,6 +838,208 @@ test(
       await db.pool.end().catch(() => {});
       if (prevDbUrl === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = prevDbUrl;
+      await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => {});
+      await admin.end();
+    }
+  },
+);
+
+test(
+  'Pi proactive reservations release when cancelled before dispatch and keep holds after dispatch',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 45_000 },
+  async (t) => {
+    const { createServer } = await import('node:http');
+    const { setTimeout: delay } = await import('node:timers/promises');
+    const { createPiMemoryCurator } = await import('../src/providers/pi/memory-curator.ts');
+    const schema = `test_ledger_pi_cancel_${randomUUID().replaceAll('-', '')}`;
+    const ownerId = 'synthetic-owner';
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const pool = new pg.Pool({
+      connectionString: process.env.TEST_DATABASE_URL,
+      options: `-c search_path=${schema}`,
+    });
+    const observer = new pg.Pool({
+      connectionString: process.env.TEST_DATABASE_URL,
+      options: `-c search_path=${schema}`,
+    });
+    let httpRequests = 0;
+    const server = createServer((_req, res) => {
+      httpRequests++;
+      res.writeHead(503, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: 'Synthetic provider unavailable' } }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as { port: number }).port;
+    const originalFetch = globalThis.fetch;
+    let fetchCalls = 0;
+    globalThis.fetch = async (input, init) => {
+      const target =
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (target.startsWith(`http://127.0.0.1:${port}`)) fetchCalls++;
+      return originalFetch(input, init);
+    };
+    const makeAccess = (
+      reserve: (
+        maximumUsd: number | null | (() => number | null),
+        signal?: AbortSignal,
+      ) => Promise<(spentUsd: number | null) => Promise<void>>,
+    ) => ({
+      provider: 'compatible' as const,
+      method: 'api_key' as const,
+      effort: 'off' as const,
+      read: async () => ({
+        type: 'endpoint' as const,
+        url: `http://127.0.0.1:${port}/v1`,
+        key: 'synthetic-key',
+      }),
+      reserve,
+      definition: {
+        choice: {
+          id: 'synthetic/priced-model',
+          name: 'Synthetic priced model',
+          efforts: ['off' as const],
+          images: false,
+          contextWindow: 32_768,
+        },
+        spec: {
+          id: 'synthetic/priced-model',
+          name: 'Synthetic priced model',
+          provider: 'compatible',
+          api: 'openai-completions',
+          baseUrl: `http://127.0.0.1:${port}/v1`,
+          reasoning: false,
+          input: ['text'],
+          contextWindow: 32_768,
+          maxTokens: 1024,
+          cost: { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 2 },
+        },
+      },
+    });
+    const waitForAdvisoryWaiter = async (blocker: pg.PoolClient) => {
+      const pid = (await blocker.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+      for (let attempt = 0; attempt < 200; attempt++) {
+        const { rows } = await observer.query(
+          'SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))',
+          [pid],
+        );
+        if (rows.length) return;
+        await delay(10);
+      }
+      throw new Error('Timed out waiting for advisory lock waiter.');
+    };
+    try {
+      await pool.query(
+        'CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text NOT NULL); CREATE TABLE preferences(owner_id text PRIMARY KEY,time_zone text,proactive_paused boolean DEFAULT false);',
+      );
+      await createLedger({ pool, ownerId }).initialize();
+      await pool.query('INSERT INTO preferences(owner_id) VALUES($1)', [ownerId]);
+      const clearBudgetState = async () => {
+        fetchCalls = 0;
+        httpRequests = 0;
+        await pool.query('DELETE FROM preparation_reservations WHERE owner_id=$1', [ownerId]);
+        await pool.query('DELETE FROM preparation_declines WHERE owner_id=$1', [ownerId]);
+        await pool.query('DELETE FROM model_usage WHERE owner_id=$1', [ownerId]);
+      };
+      for (const mode of [
+        'abort during lock wait',
+        'abort during lock wait on tight budget',
+        'abort when reserve ignores signal',
+        'dispatched 503',
+      ] as const) {
+        await t.test(mode, async () => {
+          await clearBudgetState();
+          const ledger = createLedger({ pool, ownerId });
+          await ledger.setLimits({ preparationUsd: mode.includes('tight') ? 1 : 5 });
+          if (mode.includes('tight')) {
+            await pool.query(
+              `INSERT INTO model_usage(id,owner_id,cost_usd,created_at,details)
+               VALUES($1,$2,0.999,now(),'{"preparation":true}')`,
+              [randomUUID(), ownerId],
+            );
+          }
+          const usages: Array<{ status?: ProviderUsageEvent['status'] }> = [];
+          const curator = createPiMemoryCurator({
+            provider: 'compatible',
+            retry: false,
+            resolve: async () =>
+              makeAccess((maximumUsd, signal) =>
+                mode === 'abort when reserve ignores signal'
+                  ? ledger.reserve(maximumUsd)
+                  : ledger.reserve(maximumUsd, signal),
+              ),
+          });
+          const controller = new AbortController();
+          const blocker = mode === 'dispatched 503' ? undefined : await admin.connect();
+          const scope = randomUUID();
+          let locked = false;
+          try {
+            if (blocker) {
+              await blocker.query('BEGIN');
+              await blocker.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+                `preparation-budget:${ownerId}`,
+              ]);
+              locked = true;
+            }
+            const run = ledger.withPreparation(scope, () =>
+              curator.curate(
+                { task: 'access', instructions: 'Synthetic check.', input: { ok: true } },
+                controller.signal,
+                (event) => usages.push(event),
+              ),
+            );
+            if (blocker) {
+              await waitForAdvisoryWaiter(blocker);
+              controller.abort();
+              await blocker.query('COMMIT');
+              locked = false;
+            }
+            await assert.rejects(run);
+          } finally {
+            if (blocker) {
+              if (locked) await blocker.query('ROLLBACK').catch(() => {});
+              blocker.release();
+            }
+          }
+          await ledger.flush();
+          const fresh = await observer.query(
+            'SELECT count(*)::int AS count FROM preparation_reservations WHERE owner_id=$1 AND id=$2',
+            [ownerId, scope],
+          );
+          const declines = await observer.query(
+            'SELECT count(*)::int AS count FROM preparation_declines WHERE owner_id=$1',
+            [ownerId],
+          );
+          const limit = await createLedger({ pool: observer, ownerId }).preparationLimit();
+          if (mode === 'dispatched 503') {
+            assert.equal(fetchCalls, 1);
+            assert.equal(httpRequests, 1);
+            assert.equal(fresh.rows[0].count, 1);
+            assert.ok(limit.reservedUsd > 0);
+          } else {
+            assert.equal(fetchCalls, 0);
+            assert.equal(httpRequests, 0);
+            assert.equal(usages[0]?.status, 'cancelled');
+            assert.equal(fresh.rows[0].count, 0);
+            assert.equal(limit.reservedUsd, 0);
+            assert.equal(declines.rows[0].count, 0);
+            if (!mode.includes('tight')) {
+              assert.equal(limit.spentUsd, 0);
+              await ledger.withPreparation(randomUUID(), async () => {
+                const settle = await ledger.reserve(5);
+                await settle(0);
+              });
+            } else {
+              assert.equal(limit.reached, false);
+            }
+          }
+        });
+      }
+    } finally {
+      globalThis.fetch = originalFetch;
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await observer.end();
+      await pool.end();
       await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => {});
       await admin.end();
     }

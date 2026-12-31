@@ -55,14 +55,21 @@ export function formattingLocale(region: string | null) {
   return 'en-GB';
 }
 
+const localeCycles = new Map<string, string | undefined>();
+function localeCycle(locale: string) {
+  if (!localeCycles.has(locale))
+    localeCycles.set(
+      locale,
+      new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hourCycle,
+    );
+  return localeCycles.get(locale);
+}
+
 export function clockOptions(
   locale: string,
   hourCycle: 'auto' | 'h12' | 'h23',
 ): Intl.DateTimeFormatOptions {
-  const cycle =
-    hourCycle === 'auto'
-      ? new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hourCycle
-      : hourCycle;
+  const cycle = hourCycle === 'auto' ? localeCycle(locale) : hourCycle;
   return {
     hour: cycle === 'h11' || cycle === 'h12' ? 'numeric' : '2-digit',
     minute: '2-digit',

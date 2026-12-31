@@ -82,6 +82,7 @@ import {
   refreshLoginItem,
   setOpenAtLogin,
 } from './login-item.mjs';
+import { stayUnseen } from './unseen.mjs';
 import { createStartupFeedbackClient } from './feedback-client.mjs';
 import { createSystemAwake } from './system-awake.mjs';
 import { readState, setAside, writeState } from '../runtime/files.mjs';
@@ -135,6 +136,9 @@ const testInstall =
   app.isPackaged &&
   JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8')).nodBuild?.testProfile ===
     true;
+const development = !app.isPackaged && process.env.NOD_DESKTOP_DEV === 'true';
+const unseen = !app.isPackaged && process.env.NOD_DESKTOP_UNSEEN === 'true';
+if (unseen) stayUnseen();
 const appName = testInstall ? 'nod Setup Test' : 'Nod';
 app.setName(process.platform === 'darwin' && app.isPackaged && !testInstall ? 'nod' : appName);
 if (process.platform === 'win32') app.setAppUserModelId(process.execPath);
@@ -146,6 +150,20 @@ app.setPath(
   'userData',
   developmentDataRoot || join(app.getPath('appData'), testInstall ? 'nod Setup Test' : 'nod'),
 );
+if (development && developmentDataRoot) {
+  const downloads = join(developmentDataRoot, 'downloads');
+  app.setPath('downloads', downloads);
+  app.on('session-created', (session) =>
+    session.on('will-download', (_event, item) => {
+      if (!item.getSavePath()) item.setSavePath(join(downloads, item.getFilename()));
+      item.once('done', (_done, state) =>
+        console[state === 'completed' ? 'log' : 'error'](
+          `Download ${state}: ${new URL(item.getURL()).pathname} to ${item.getSavePath()}`,
+        ),
+      );
+    }),
+  );
+}
 const profileRoot = join(app.getPath('userData'), 'profiles', 'local');
 const agentDesktop = app.isPackaged
   ? process.platform === 'darwin'
@@ -308,6 +326,7 @@ let preparing;
 let onboardingCompleted = false;
 let guidedStartup = false;
 let quitting = false;
+let quitWhenIdle = false;
 let resetOffer;
 let reopening = false;
 let openRequested = false;
@@ -2677,6 +2696,7 @@ async function saveConnection(input) {
 
 function stayAwake(working) {
   engineWorking = working;
+  if (quitWhenIdle && !working) app.quit();
   holdAwake();
   refreshTray();
 }
@@ -4021,7 +4041,14 @@ async function startEngine({ database, signal }) {
     BROWSER_CONTAINER: containers.browser,
     WORKSPACE_CONTAINER: containers.workspace,
     ...providerEnvironment,
-    NODE_ENV: 'production',
+    NODE_ENV: development ? 'development' : 'production',
+    ...(development && developmentDataRoot && process.env.NOD_TEST_COPY === 'true'
+      ? {
+          NOD_TEST_COPY: 'true',
+          NOD_ENVIRONMENT: 'development',
+          ...(process.env.NOD_TRUST_MODEL && { NOD_TRUST_MODEL: process.env.NOD_TRUST_MODEL }),
+        }
+      : {}),
     PORT: String(port),
     NOD_DESKTOP: 'true',
     NOD_HOST: '127.0.0.1',
@@ -4089,7 +4116,10 @@ async function startEngine({ database, signal }) {
     )
       stayAwake(message.working);
   });
-  child.stdout?.resume();
+  if (development) {
+    child.stdout?.pipe(process.stdout);
+    child.stderr?.pipe(process.stderr);
+  } else child.stdout?.resume();
   let diagnostics = '';
   let failure = '';
   child.stderr?.on('data', (chunk) => {
@@ -4124,6 +4154,7 @@ async function startEngine({ database, signal }) {
         `Nod’s background service stopped${engineReady ? '' : ' before it was ready'}${Number.isInteger(code) ? ` (code ${windowsStatus ?? code})` : ''}. Nod starts it again by itself.`;
     stopNotifications?.({ clear: closingEngine || quitting });
     stopNotifications = undefined;
+    if (development && !closingEngine) console.error(`The server crashed with code ${code}.`);
     if (!closingEngine)
       void writeDiagnostic(
         `Engine exited with code ${code}. ${diagnosticFields({ phase: enginePreferencesReady ? 'engine-running' : 'engine-spawn', ms: Date.now() - started })}`,
@@ -4467,7 +4498,8 @@ else {
     if (argv.includes('--quit')) {
       installUpdateOnQuit = false;
       reopening = false;
-      return void app.quit();
+      quitWhenIdle = argv.includes('--when-idle') && engineWorking;
+      return quitWhenIdle ? undefined : void app.quit();
     }
     if (launchedInBackground(argv)) return;
     const path = argv.map((value) => appOpenPath(value, appPages)).find(Boolean);
@@ -4498,7 +4530,8 @@ else {
         const file = setupResource(request.url);
         if (!file || !['GET', 'HEAD'].includes(request.method))
           return new Response('Not found', { status: 404 });
-        const response = await net.fetch(pathToFileURL(join(dirname(setupPath), file)).href);
+        const path = file === 'nod-logo.png' ? notificationIcon : join(dirname(setupPath), file);
+        const response = await net.fetch(pathToFileURL(path).href);
         const headers = new Headers(response.headers);
         headers.set(
           'Content-Security-Policy',
@@ -4741,7 +4774,7 @@ else {
       configureAppSession();
       const image = nativeImage.createFromPath(join(desktopRoot, 'main', 'trayTemplate.png'));
       image.setTemplateImage(true);
-      tray = new Tray(image);
+      tray = new Tray(unseen ? nativeImage.createEmpty() : image);
       if (process.platform !== 'darwin') tray.on('click', showEngine);
       Menu.setApplicationMenu(
         Menu.buildFromTemplate([

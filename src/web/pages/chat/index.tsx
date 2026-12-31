@@ -4,6 +4,7 @@ import {
   memo,
   Suspense,
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -95,6 +96,8 @@ const PhoneOfferCard = lazy(() =>
 const TaskChip = lazy(() =>
   import('../../components/task-stack').then((m) => ({ default: m.TaskChip })),
 );
+
+const firstMessages = 30;
 
 type ComposerReply = NonNullable<Message['replyTo']> & { answerQuestion?: true; from?: string };
 type UnreadVisit = {
@@ -431,6 +434,7 @@ type MessageRowActions = {
 
 const MemoizedMessageRow = memo(function MemoizedMessageRow({
   message,
+  acknowledged,
   speakerName,
   replyFrom,
   workTitle,
@@ -461,6 +465,7 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
   actionsRef,
 }: {
   message: Message;
+  acknowledged: boolean;
   speakerName?: string;
   replyFrom?: string;
   workTitle?: string;
@@ -507,6 +512,7 @@ const MemoizedMessageRow = memo(function MemoizedMessageRow({
   return (
     <MessageBubble
       message={message}
+      acknowledged={acknowledged}
       speakerName={speakerName}
       replyFrom={replyFrom}
       work={work}
@@ -592,6 +598,7 @@ export function Chat({
   connected = true,
   refresh,
   initialFocusMessageId,
+  historyPending = false,
   toolbarActions,
   visible = true,
   covered = false,
@@ -618,6 +625,7 @@ export function Chat({
   connected?: boolean;
   refresh(): Promise<void>;
   initialFocusMessageId?: string;
+  historyPending?: boolean;
   toolbarActions?: HTMLElement | null;
   visible?: boolean;
   covered?: boolean;
@@ -702,7 +710,7 @@ export function Chat({
   const composer = useRef<ComposerHandle>(null);
   const emptyChat = Boolean(chat) && state.messages.length === 0;
   useEffect(() => {
-    if (emptyChat) requestAnimationFrame(() => composer.current?.focus());
+    if (emptyChat && !initialFocusMessageId) requestAnimationFrame(() => composer.current?.focus());
   }, [chat?.id, emptyChat]);
   useEffect(() => {
     const focus = (event: Event) => {
@@ -1243,6 +1251,26 @@ export function Chat({
         ]
       : collapseScreenshotMessages(persistedDisplayMessages);
   }, [persistedDisplayMessages, unreadBoundary]);
+  const hasShownMessages = visiblePersistedMessages.length > 0;
+  const [filled, setFilled] = useState(false);
+  const wasFilled = useRef(false);
+  const showAll = useDeferredValue(hasShownMessages && visible && !unreadPending, false);
+  const [announcing, setAnnouncing] = useState(false);
+  const firstShown = useMemo(() => {
+    const first = Math.max(0, visiblePersistedMessages.length - firstMessages);
+    if (filled || showAll || focusTarget || (unreadPending && readCursor)) return 0;
+    const unread = visiblePersistedMessages.findIndex((message) => message.id === unreadBoundary);
+    return unread < 0 ? first : Math.min(first, unread);
+  }, [
+    visiblePersistedMessages,
+    filled,
+    showAll,
+    focusTarget,
+    unreadBoundary,
+    unreadPending,
+    readCursor,
+  ]);
+  if (hasShownMessages && !firstShown && !filled) setFilled(true);
   const visibleMessages = useMemo(
     () =>
       streamingMessages.length
@@ -1335,6 +1363,12 @@ export function Chat({
     const anchor = historyAnchor.current;
     const element = scroll.current;
     historyAnchor.current = null;
+    if (filled && !wasFilled.current && !anchor && element) {
+      if (scrollSize.current.content && !stickToBottom.current)
+        element.scrollTop += element.scrollHeight - scrollSize.current.content;
+      if (!unreadVisit || unreadPositioned.current === unreadVisit) updateAway();
+    }
+    wasFilled.current = filled;
     if (!anchor || !element || anchor.version !== historyVersion.current) return;
     if (anchor.following || returning.current) element.scrollTop = element.scrollHeight;
     else
@@ -1344,7 +1378,7 @@ export function Chat({
       });
     scrollSize.current = { content: element.scrollHeight, viewport: element.clientHeight };
     updateAway();
-  }, [historyPage]);
+  }, [historyPage, filled]);
   const wasForeground = useRef(foreground);
   const readHeld = useRef<UnreadVisit | null>(null);
   const lineAnchor = useRef<ReturnType<typeof scrollPosition> | null>(null);
@@ -1593,7 +1627,7 @@ export function Chat({
     return () => window.removeEventListener('nod:focus-message', focusMessage);
   }, []);
   useEffect(() => {
-    if (!visible || !focusTarget || loadingHistory) return;
+    if (!visible || !focusTarget || loadingHistory || historyPending) return;
     if (hiddenIds.has(focusTarget.id)) {
       setFocusTarget(null);
       setCanReturn(false);
@@ -1641,7 +1675,7 @@ export function Chat({
     }
     setFocusTarget(null);
     setError('Could not find that message in this chat.');
-  }, [focusTarget, loadingHistory, historyPage, hasEarlier, historyError, visible]);
+  }, [focusTarget, loadingHistory, historyPending, historyPage, hasEarlier, historyError, visible]);
   async function recover(selection?: ModelSelection) {
     setRecovering(true);
     try {
@@ -2489,6 +2523,7 @@ export function Chat({
       returning.current ||
       historyError ||
       !hasEarlier ||
+      firstShown > 0 ||
       !element ||
       element.scrollTop > 160
     )
@@ -2557,6 +2592,7 @@ export function Chat({
       onReadLatest?.(threadId);
   }
   function updateAway() {
+    if (wasFilled.current) setAnnouncing(true);
     const element = scroll.current;
     if (!element || !visible || !element.clientHeight) return;
     if (unreadPending && unreadPositioned.current !== unreadVisit) return;
@@ -2600,6 +2636,7 @@ export function Chat({
     historyError,
     hasEarlier,
     unreadPending,
+    firstShown,
   ]);
   const updateAwayRef = useRef(updateAway);
   updateAwayRef.current = updateAway;
@@ -2789,6 +2826,7 @@ export function Chat({
   const persistedMessageElements = useMemo(
     () =>
       visiblePersistedMessages.map((message, index) => {
+        if (index < firstShown) return null;
         const started = message.role === 'assistant' ? tasksByMessage.get(message.id) : undefined;
         const work = started ? undefined : message.role === 'assistant' ? message.work : undefined;
         const workItem = work
@@ -2909,6 +2947,10 @@ export function Chat({
               <MemoizedMessageRow
                 key={message.streamId ?? message.id}
                 message={message}
+                acknowledged={
+                  message.role === 'user' &&
+                  live.some((item) => item.acknowledgedMessageId === message.id)
+                }
                 speakerName={chat?.name}
                 replyFrom={message.replyTo?.role === 'assistant' ? chat?.name : undefined}
                 workTitle={work?.title}
@@ -2986,6 +3028,7 @@ export function Chat({
       }),
     [
       visiblePersistedMessages,
+      firstShown,
       allMessages,
       persistedIds,
       cardChoices,
@@ -3187,7 +3230,9 @@ export function Chat({
               className="messages"
               role="log"
               aria-label="Conversation"
-              aria-live="polite"
+              aria-live={
+                announcing || visiblePersistedMessages.length <= firstMessages ? 'polite' : 'off'
+              }
               aria-relevant="additions"
             >
               {[
@@ -3304,7 +3349,6 @@ export function Chat({
               )}
             </div>
           )}
-          <div className="chat-bottom-fade" aria-hidden="true" />
           {replyNotice && (
             <Notice kind="info" onDismiss={() => setReplyNotice('')}>
               {replyNotice}

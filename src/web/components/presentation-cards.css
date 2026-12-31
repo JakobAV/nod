@@ -623,7 +623,7 @@ img:is(.card-thumb[data-logo], .card-contender-image) {
   font-size: var(--font-size-caption);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-control);
   transform: translate(-50%, -50%);
   transition: transform 120ms ease;
 }

@@ -84,10 +84,9 @@
   width: max-content;
   max-width: min(260px, calc(100% - 24px));
   padding: 10px 12px;
-  border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--shadow-menu);
   pointer-events: none;
   font-size: var(--font-size-caption);
 }

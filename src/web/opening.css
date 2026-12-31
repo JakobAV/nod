@@ -54,12 +54,15 @@
   padding: 12px;
   border-radius: 24px;
   background: var(--surface-raised);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-composer);
+  box-shadow: var(--edge), var(--shadow-composer);
 }
 .opening-chat > div:focus-within {
-  border-color: var(--border-composer-focus);
-  box-shadow: var(--shadow-composer-focus);
+  box-shadow: var(--edge-focus), var(--shadow-composer-focus);
+}
+@media (forced-colors: active) {
+  .opening-chat > :is(div, header) {
+    border: 1px solid;
+  }
 }
 .opening-chat .composer-editor {
   min-height: 40px;
@@ -117,8 +120,7 @@
   border-radius: 24px;
   padding: 6px 16px 6px 8px;
   background: var(--surface-raised);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-composer);
+  box-shadow: var(--edge), var(--shadow-composer);
 }
 .opening-chat > section:before {
   display: block;

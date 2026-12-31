@@ -1,0 +1,40 @@
+name: Guardrails
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, edited, labeled, unlabeled]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guardrails-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  counts:
+    name: Guardrail counts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the pull request with its base
+        if: github.event_name != 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: github.event_name != 'merge_group'
+        with:
+          node-version: '24.21.0'
+      - name: Compare with the base branch, using its checker
+        if: github.event_name != 'merge_group'
+        run: |
+          if ! git cat-file -e HEAD^1:scripts/check-guardrails.mjs 2>/dev/null; then
+            echo "The base branch has no checker yet."
+            exit 0
+          fi
+          git show HEAD^1:scripts/check-guardrails.mjs > "$RUNNER_TEMP/check-guardrails.mjs"
+          node "$RUNNER_TEMP/check-guardrails.mjs" HEAD^1

@@ -56,9 +56,9 @@
   width: 100%;
   max-width: 680px;
   margin: 0 0 8px;
-  padding: 12px 16px;
-  border: 1px solid var(--border-light);
+  padding: 13px 17px;
   border-radius: var(--chat-radius);
+  box-shadow: var(--edge), var(--shadow-card);
   color: var(--color-text);
   background: var(--surface-raised);
 }

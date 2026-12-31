@@ -4,8 +4,8 @@ import type { Configuration } from '../shared/contracts.ts';
 import { z } from 'zod';
 import { serverNetwork } from './network.ts';
 
-export const { port, host, publicOrigin, authToken, accessOrigin } = serverNetwork(process.env);
 export const desktopMode = process.env.NOD_DESKTOP === 'true';
+export const { port, host, publicOrigin, authToken, accessOrigin } = serverNetwork(process.env);
 export const ownerId = desktopMode
   ? z.uuid().parse(process.env.NOD_DESKTOP_OWNER_ID).toLowerCase()
   : 'local-development';

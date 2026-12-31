@@ -6,10 +6,10 @@
   max-width: 100%;
   height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-full);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--shadow-card);
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-size-body);
@@ -17,18 +17,26 @@
     box-shadow 240ms ease,
     border-color 240ms ease;
 }
+@media (forced-colors: active) {
+  .task-chip {
+    border: 1px solid;
+  }
+}
 .task-chip.bot-tone {
   --border: var(--accent-border);
+  border: 1px solid var(--border);
   background: var(--accent-soft);
+  box-shadow: var(--shadow-card);
 }
 button.task-chip {
   cursor: pointer;
 }
 button.task-chip:is(:hover, :focus-visible) {
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--edge-focus), var(--shadow-menu);
 }
-button.task-chip:is(:hover, :focus-visible) {
+button.task-chip.bot-tone:is(:hover, :focus-visible) {
   border-color: var(--color-text-tertiary);
+  box-shadow: var(--shadow-menu);
 }
 .task-chip-assignee {
   max-width: 30%;

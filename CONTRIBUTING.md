@@ -38,7 +38,7 @@ For application changes, follow [Install from source](docs/src/content/docs/get-
 pnpm run dev
 ```
 
-Use your own model key and accounts. Run checks that match the files and behavior you change. Documentation and media changes need formatting, link, and visual checks, without application tests or builds. Build the docs site when its pages, configuration, or code change.
+Use your own model key and accounts. To try a change without either, and to read everything Nod does with it, run `pnpm test-nod start`, as described in [Test Nod](docs/src/content/docs/contribute/test-nod.md). Run checks that match the files and behavior you change. Documentation and media changes need formatting, link, and visual checks, without application tests or builds. Build the docs site when its pages, configuration, or code change.
 
 For application changes, start with focused tests. Run broader checks only when needed to verify the affected behavior. See [Checks and tests](docs/src/content/docs/contribute/checks-and-tests.md).
 

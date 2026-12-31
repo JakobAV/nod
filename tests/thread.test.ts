@@ -3244,6 +3244,26 @@ test(
           ).rows[0].count,
           1,
         );
+        const preferences = createPreferencesStore(db.pool, ownerId);
+        const original = await preferences.get();
+        try {
+          for (const proactivePaused of [true, false]) {
+            await preferences.update({ notificationRule: '', proactivePaused });
+            const question = await thread.submitUserMessage('Is automatic preparation paused?');
+            await waitFor(settled(question.turnId));
+            const context = ran(question.turnId)!;
+            for (const compact of [false, true]) {
+              const request = firstInstruction(context, false, new Set(), undefined, compact);
+              const data = JSON.parse(
+                request.split('Request data (JSON):\n')[1]!.split('\n\n')[0]!,
+              );
+              assert.equal(data.notificationRule, '');
+              assert.equal(data.proactivePaused, proactivePaused);
+            }
+          }
+        } finally {
+          await preferences.update(original);
+        }
         failConnectedApps = true;
         const unavailable = await thread.submitUserMessage('connection inventory unavailable');
         await waitFor(settled(unavailable.turnId));
@@ -8724,6 +8744,7 @@ test(
             dependencies.runTurn = run;
             dependencies.settleTask = settle;
             await waitFor(settledThread);
+            await thread.stopThread(undefined, { all: true });
             await db.pool.query('DELETE FROM bots WHERE id=ANY($1::uuid[])', [allBotIds]);
           }
         },
@@ -19970,7 +19991,7 @@ test(
     try {
       await pool.query(`CREATE TABLE threads(id uuid PRIMARY KEY, owner_id text NOT NULL, archived_at timestamptz);
         CREATE TABLE turns(id uuid PRIMARY KEY, owner_id text NOT NULL, thread_id uuid, session_id uuid, bot_id uuid, source text,
-          status text, channel text DEFAULT 'web', message_id uuid, created_at timestamptz DEFAULT now(), started_at timestamptz);
+          status text, background boolean DEFAULT false, channel text DEFAULT 'web', message_id uuid, created_at timestamptz DEFAULT now(), started_at timestamptz);
         CREATE TABLE bots(id uuid PRIMARY KEY, owner_id text NOT NULL);
         CREATE TABLE tasks(id uuid PRIMARY KEY, owner_id text NOT NULL, session_id uuid, title text, now_text text,
           message_id uuid, created_at timestamptz DEFAULT now());
@@ -20351,13 +20372,53 @@ test(
       assert.equal((await intent()).step, 'Checking the synthetic follow-up');
       const late = randomUUID();
       await pool.query(
-        "INSERT INTO turns(id,owner_id,thread_id,session_id,source,status,started_at) VALUES($1,$2,$3,$3,'user','running',now())",
+        "INSERT INTO turns(id,owner_id,thread_id,session_id,source,status,started_at) VALUES($1,$2,$3,$1,'user','running',now())",
         [late, owner, askedThread],
       );
       await pool.query(
         "INSERT INTO turn_events(turn_id,type,summary) VALUES($1,'step','Reading synthetic notes')",
         [late],
       );
+      const incoming = randomUUID();
+      await pool.query("INSERT INTO messages(id,owner_id,turn_id,role) VALUES($1,$2,$3,'user')", [
+        incoming,
+        owner,
+        late,
+      ]);
+      await pool.query('UPDATE turns SET message_id=$1,created_at=now() WHERE id=$2', [
+        incoming,
+        late,
+      ]);
+      const { events, refresh } = await import('../src/server/events.ts');
+      const seen: Array<string | undefined> = [];
+      const recordPin = (event: import('../src/server/events.ts').ServerEvent) => {
+        if (event.type === 'activity' && event.ownerId === owner)
+          seen.push(event.items.find((entry) => entry.turnId === late)?.acknowledgedMessageId);
+      };
+      events.on('event', recordPin);
+      activity.start();
+      try {
+        refresh();
+        for (let i = 0; i < 300 && !seen.includes(incoming); i++) await delay(10);
+        assert.equal(seen[0], undefined);
+        assert.equal(seen.at(-1), incoming);
+        await pool.query('UPDATE turns SET background=true WHERE id=$1', [late]);
+        const pin = async () =>
+          (await activity.current()).find((entry) => entry.turnId === late)?.acknowledgedMessageId;
+        assert.equal(await pin(), undefined);
+        await pool.query('UPDATE turns SET background=false WHERE id=$1', [late]);
+        await pool.query(
+          "INSERT INTO messages(id,owner_id,turn_id,role) VALUES($1,$2,$3,'assistant')",
+          [randomUUID(), owner, late],
+        );
+        assert.equal(await pin(), undefined);
+        refresh();
+        for (let i = 0; i < 200 && seen.at(-1); i++) await delay(10);
+        assert.equal(seen.at(-1), undefined);
+      } finally {
+        activity.close();
+        events.off('event', recordPin);
+      }
       const lateClient = await pool.connect();
       try {
         await recordIntent(lateClient, late, 'Too late synthetic line');
@@ -20407,7 +20468,7 @@ test(
     try {
       await pool.query(`CREATE TABLE threads(id uuid PRIMARY KEY, owner_id text NOT NULL, archived_at timestamptz);
         CREATE TABLE turns(id uuid PRIMARY KEY, owner_id text NOT NULL, thread_id uuid, session_id uuid, bot_id uuid, source text,
-          status text, channel text DEFAULT 'web', message_id uuid, created_at timestamptz DEFAULT now(), started_at timestamptz);
+          status text, background boolean DEFAULT false, channel text DEFAULT 'web', message_id uuid, created_at timestamptz DEFAULT now(), started_at timestamptz);
         CREATE TABLE bots(id uuid PRIMARY KEY, owner_id text NOT NULL);
         CREATE TABLE tasks(id uuid PRIMARY KEY, owner_id text NOT NULL, session_id uuid, title text, now_text text,
           message_id uuid, created_at timestamptz DEFAULT now());

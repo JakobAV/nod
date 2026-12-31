@@ -123,6 +123,7 @@ export interface Activity {
   tool?: string;
   model?: string;
   received?: true;
+  acknowledgedMessageId?: string;
   background?: true;
   runId?: string;
   scheduleId?: string;

@@ -531,9 +531,8 @@ export function createSchedules(dependencies: ScheduleDependencies) {
     note = '',
     missed: Date[] = [],
   ) {
-    const channel = row.botId ? 'web' : ((await dependencies.ownerChannel?.(client)) ?? 'web');
-    const paired =
-      channel === 'web' && !row.botId ? (dependencies.channelPaired?.() ?? false) : false;
+    const channel = (await dependencies.ownerChannel?.(client)) ?? 'web';
+    const paired = channel === 'web' ? (dependencies.channelPaired?.() ?? false) : false;
     const noticed = channel === 'web' && !paired;
     const turnId = await enqueueTurn(
       `Scheduled task: ${row.title}\n${row.prompt}\nDo this run now; the schedule already decided its timing. Deliver what this schedule asks for in this run with send_message (or ask_user when blocked on a necessary question), even when an earlier message covered the same ground. The owner sees only what you send with it, never your final text. When it asks for nothing to be sent, message the owner only about a useful result, a problem or a necessary question, and otherwise reply with NO_REPLY.${note}`,

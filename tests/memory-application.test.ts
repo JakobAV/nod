@@ -28,6 +28,7 @@ import {
 import type { MemoryCurator } from '../src/ports/memory-curator.ts';
 import { createMemoryService, importMemoryFile } from '../src/server/memory.ts';
 import { createHistorySearch } from '../src/server/history.ts';
+import { historyPage } from '../src/runtime/report.ts';
 import {
   buildCrossChannelPrecheck,
   compileRecallPlan,
@@ -41,7 +42,7 @@ import {
   memoryForPrompt,
   prepareSentMemory,
   steeredInstruction,
-  systemPrompt,
+  compactMemory,
   type SentMemoryStore,
 } from '../src/runtime/prompt.ts';
 import { extractEmails } from '../src/shared/text.ts';
@@ -4106,6 +4107,34 @@ test(
       assert.ok(found.messages.some(({ text }) => text === corrected));
       assert.ok(found.messages.length <= 30);
     }
+    await t.test(
+      'history pages preserve Unicode and cannot expose hidden or other owners’ messages',
+      async () => {
+        const id = randomUUID();
+        const text = 'x'.repeat(7999) + '🌱\n' + 'entry'.repeat(2000);
+        await pool.query(
+          "INSERT INTO messages(id,owner_id,thread_id,role,text,created_at) VALUES($1,'owner-a',$2,'user',$3,now())",
+          [id, active, text],
+        );
+        const manage: RuntimeContext['manage'] = async (action, args) => {
+          assert.equal(action, 'history_search');
+          return search(args);
+        };
+        await assert.rejects(historyPage(manage, { around: other.id, offset: 0 }));
+        await assert.rejects(historyPage(manage, { around: hiddenId, offset: 0 }));
+        await assert.rejects(historyPage(manage, { around: id, offset: 8000 }));
+        let copy = '';
+        for (;;) {
+          const page = await historyPage(manage, { around: id.toUpperCase(), offset: copy.length });
+          assert.equal(page.id, id);
+          assert.equal(Buffer.from(page.text).toString('utf8'), page.text);
+          copy += page.text;
+          if (page.nextOffset === null) break;
+          assert.equal(page.nextOffset, copy.length);
+        }
+        assert.equal(copy, text);
+      },
+    );
     await pool.query('UPDATE threads SET archived_at=now() WHERE id=$1', [active]);
     const afterReset = await memory.view();
     assert.equal(
@@ -4930,7 +4959,7 @@ test('memory recall tells apart IDs, amounts and addresses that differ by one ch
   }
 });
 
-test('memory v2 approach B emits cross-channel precheck only for multi-channel personal requests and includes prompt rule', () => {
+test('memory v2 approach B emits cross-channel precheck only for multi-channel personal requests and keeps the precheck under compact memory pressure', () => {
   const precheck = buildCrossChannelPrecheck(
     {
       prompt: 'Email Jordan the pickup schedule for Maya tomorrow',
@@ -4984,22 +5013,37 @@ test('memory v2 approach B emits cross-channel precheck only for multi-channel p
     undefined,
   );
 
-  const fullPrompt = systemPrompt(
-    fakeWorkspace().open({ workspacePath: '/workspace' } as never),
-  ).systemPrompt;
-  assert.match(fullPrompt, /privacy, custody, confidentiality or do-not-share restrictions/i);
+  const brief = compactMemory({
+    mode: 'recall',
+    facts: [],
+    messages: [],
+    searches: [{ query: 'x'.repeat(2000), totalMatches: 1, complete: false, nextCursor: null }],
+    precheck,
+  });
+  assert.ok(JSON.stringify(brief).length <= 1024);
+  assert.deepEqual(brief.precheck, precheck);
 
-  const compactPrompt = systemPrompt(
-    fakeWorkspace().open({ workspacePath: '/workspace' } as never),
-    undefined,
-    undefined,
-    undefined,
-    true,
-  ).systemPrompt;
-  assert.doesNotMatch(
-    compactPrompt,
-    /privacy, custody, confidentiality or do-not-share restrictions/i,
-  );
+  const prompt = [
+    'Send Jordan a short summary of the Project Redwood meeting after checking the latest files.',
+    'Has the deadline for Project Meadow changed since Maya emailed Robin about Project Orchard and Project Redwood?',
+    'Verify that the Project Pine budget is still current before including it in the email.',
+  ].join(' ');
+  const plan = compileRecallPlan(prompt, []);
+  const crowded = compactMemory({
+    mode: plan.mode,
+    facts: [],
+    messages: [],
+    searches: [...plan.queries, '[newest] ' + plan.updateQuery].map((query) => ({
+      query,
+      totalMatches: 0,
+      complete: true,
+      nextCursor: null,
+    })),
+    precheck,
+  });
+  assert.ok(JSON.stringify(crowded).length <= 1024);
+  assert.deepEqual(crowded.precheck, precheck);
+  assert.ok(crowded.searches.length > 0);
 });
 
 const ledgerPrompt = (prompt: string, extra: Partial<RuntimeContext> = {}) => ({
@@ -5086,6 +5130,68 @@ test('memory v2 approach C builds deterministic action-ledger across compactions
   assert.match(ledger, /GMAIL_SEND_EMAIL.*-> error/);
   assert.doesNotMatch(ledger, /Users\/lukazivkovic/);
   assert.doesNotMatch(ledger, /supersecretvalue123/);
+});
+
+test('recalled evidence references only identical visible history and keeps provenance and restrictions', () => {
+  const text = 'Owner record with a private condition. '.repeat(10);
+  const entry = {
+    id: 'same',
+    role: 'user',
+    text,
+    at: '2026-11-08T09:00:00Z',
+    shortened: false,
+    updateCheck: true,
+  };
+  const precheck = { channels: ['mail'], entities: ['Sam'], checkFor: ['confidential'] };
+  const prompt = ledgerPrompt('Review the records.', {
+    history: [
+      entry,
+      { ...entry, id: 'different', text: 'Superseded' },
+      { ...entry, id: 'wrong-role', role: 'assistant' },
+      { ...entry, id: 'partial' },
+    ],
+    memoryBrief: {
+      mode: 'recall',
+      facts: [],
+      searches: [],
+      precheck,
+      messages: [
+        entry,
+        { ...entry, id: 'different' },
+        { ...entry, id: 'wrong-role' },
+        { ...entry, id: 'partial', shortened: true },
+        { ...entry, id: 'missing' },
+      ],
+    },
+  });
+  const data = JSON.parse(prompt.content.split('Request data (JSON):\n')[1]!);
+  const recall = JSON.parse(data.memoryForThisRequest.split('\n').at(-2));
+  assert.deepEqual(recall.precheck, precheck);
+  const [first, ...rest] = recall.messages;
+  assert.equal(first.textFrom, 'recentConversation[0].text');
+  assert.deepEqual(
+    { ...first, textFrom: undefined, text: data.recentConversation[0].text },
+    { ...entry, textFrom: undefined },
+  );
+  assert.ok(rest.every((item: typeof entry) => item.text === text));
+  const searches = [
+    { query: 'one', totalMatches: 2, complete: true, nextCursor: null },
+    { query: 'two', totalMatches: 0, complete: true, nextCursor: null },
+  ];
+  const packet = () => {
+    const next = ledgerPrompt('Review the records.', {
+      memoryBrief: { mode: 'recall', facts: [], messages: [], precheck, searches },
+    });
+    const request = JSON.parse(next.content.split('Request data (JSON):\n')[1]!);
+    return JSON.parse(request.memoryForThisRequest.split('\n').at(-2));
+  };
+  assert.deepEqual(packet().completeSearchCounts, [
+    ['one', 2],
+    ['two', 0],
+  ]);
+  searches[0].complete = false;
+  assert.deepEqual(packet().searches, searches);
+  assert.deepEqual(packet().precheck, precheck);
 });
 
 test('memory v2 prepareSentMemory does not repeat messages when updateCheck flips across turns', () => {
@@ -5274,6 +5380,7 @@ test('memory v2 extractEmails runs in linear time and memoryForPrompt enforces c
   assert.ok(JSON.stringify(compact).length <= 1_024);
   assert.equal(compact.facts.length, 1);
   assert.equal(compact.messages.length, 1);
+  assert.ok(compact.precheck?.checkFor.some((item) => item.includes('confidentiality')));
 });
 
 test('memory v2 personalization excludes assistant messages from update_check search', async () => {

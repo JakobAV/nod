@@ -246,7 +246,7 @@ export function ApprovalChoiceCard({
   };
   return (
     <section
-      className={`action-card choice-card${state === 'pending' && !ended ? '' : ' action-card-settled'}`}
+      className={`action-card${state === 'pending' && !ended ? '' : ' action-card-settled'}`}
       aria-labelledby={`${id}-question`}
       data-analytics-private
     >

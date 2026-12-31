@@ -16,7 +16,7 @@ import makeWASocket, {
 import { createHash, randomUUID } from 'node:crypto';
 import { splitMessage } from '@chat-adapter/whatsapp';
 import type { ChannelSession, ChannelSessionStore } from '../../ports/channel-session.ts';
-import { MessagingAttachmentError } from '../../ports/messaging.ts';
+import { MessagingAttachmentError, MessagingRefusedError } from '../../ports/messaging.ts';
 import type {
   ChannelPairingRequest,
   InboundMessage,
@@ -702,15 +702,17 @@ export function createWhatsAppLinkedTransport(options: {
     content: Parameters<Socket['sendMessage']>[1],
     quote?: { id: string; text: string },
   ) {
-    if (closed || halted || !channel.available || !socket)
-      throw new Error('WhatsApp is disconnected.');
+    const disconnected = () =>
+      'react' in content
+        ? new MessagingRefusedError('WhatsApp is disconnected.', { sentIds: [] })
+        : new Error('WhatsApp is disconnected.');
+    if (closed || halted || !channel.available || !socket) throw disconnected();
     const current = socket;
     const id = nodMessageId(auth.creds.me?.id);
     sentIds.add(id);
     while (sentIds.size > 2000) sentIds.delete(sentIds.values().next().value!);
     await save({ 'sent-ids': JSON.stringify([...sentIds]) });
-    if (closed || halted || socket !== current || !channel.available)
-      throw new Error('WhatsApp is disconnected.');
+    if (closed || halted || socket !== current || !channel.available) throw disconnected();
     const result = await current.sendMessage(jid, content, {
       messageId: id,
       mediaUploadTimeoutMs: 60_000,

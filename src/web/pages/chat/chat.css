@@ -100,10 +100,16 @@
   max-width: 100%;
   pointer-events: auto;
   gap: 4px;
+  border: 0;
   border-radius: 16px;
-  box-shadow: 0 4px 18px var(--shadow-overlay);
+  box-shadow: var(--edge), var(--shadow-menu);
   font-variant-numeric: tabular-nums;
   animation: jump-latest-in 160ms ease-out;
+}
+@media (forced-colors: active) {
+  .button.jump-latest {
+    border: 1px solid;
+  }
 }
 .button.jump-latest:not(.has-unseen) {
   background: var(--surface-raised);
@@ -112,7 +118,6 @@
   background: linear-gradient(var(--fill-hover) 0 0) var(--surface-raised);
 }
 .jump-latest.has-unseen {
-  border-color: transparent;
   background: var(--accent);
   color: var(--color-text-inverse);
 }
@@ -135,9 +140,6 @@
 }
 .messages > .thinking:not([hidden]):last-child {
   margin-bottom: -24px;
-}
-.chat-page:has(.messages > .thinking:not([hidden]):last-child) .chat-bottom-fade {
-  height: 16px;
 }
 .task-suggestions {
   display: flex;

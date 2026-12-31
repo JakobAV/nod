@@ -464,6 +464,7 @@ export function createOnboardingSuggestions(options: {
   let followed: string | undefined;
   let retried: string | undefined;
   let preparingController: AbortController | undefined;
+  const cancelled = new DOMException('The owner no longer needs these ideas.', 'AbortError');
   let step: string | undefined;
   const reading = new Map<DiscoveryAccount, string>();
   const show = (next: string | undefined) => {
@@ -834,7 +835,9 @@ export function createOnboardingSuggestions(options: {
         );
       }, pool);
     })()
-      .catch((error) => logFailure('first_tasks_delivery_failed', error))
+      .catch((error) => {
+        if (error !== cancelled) logFailure('first_tasks_delivery_failed', error);
+      })
       .finally(() => {
         delivering = undefined;
         reading.clear();
@@ -1291,7 +1294,7 @@ export function createOnboardingSuggestions(options: {
     offer,
     delivered: () => delivering ?? Promise.resolve(),
     planning: () => (delivering === undefined ? undefined : (step ?? '')),
-    cancel: () => preparingController?.abort(),
+    cancel: () => preparingController?.abort(cancelled),
     registerRoutes,
   };
 }

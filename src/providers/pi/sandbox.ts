@@ -275,7 +275,14 @@ export async function workspaceOutputs(
   };
 }
 
-export function createSandbox(workspace: WorkspaceSession, timeZone?: string) {
+const compactDescriptions: Record<string, string> = {
+  read: 'Read text or images. Prefer over cat or sed. Continue truncated text with offset and limit.',
+  bash: 'Run Bash in the workspace. Output may be truncated. Use rtk proxy <command> for raw output.',
+  edit: 'Batch targeted replacements in one file. Keep matches short.',
+  write: 'Create or fully overwrite a file, creating parent directories.',
+};
+
+export function createSandbox(workspace: WorkspaceSession, timeZone?: string, compact = false) {
   async function check(script: string) {
     return (await run(workspace, script)).exitCode === 0;
   }
@@ -392,11 +399,13 @@ export function createSandbox(workspace: WorkspaceSession, timeZone?: string) {
   ] as ToolDefinition[];
   return tools.map((definition): ToolDefinition => ({
     ...definition,
-    ...(definition.name === 'bash'
-      ? {
-          description: `${definition.description}\nSimple commands run through RTK for compact output; use rtk proxy <command> for raw output.`,
-        }
-      : {}),
+    ...(compact && compactDescriptions[definition.name]
+      ? { description: compactDescriptions[definition.name], promptGuidelines: [] }
+      : definition.name === 'bash'
+        ? {
+            description: `${definition.description}\nSimple commands run through RTK for compact output; use rtk proxy <command> for raw output.`,
+          }
+        : {}),
     execute: async (id, params, signal, onUpdate, context) => {
       if (
         ['read', 'write', 'edit'].includes(definition.name) &&

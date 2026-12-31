@@ -69,6 +69,7 @@ import {
   systemPrompt,
   type SentMemoryStore,
 } from './prompt.ts';
+import { historyPage } from './report.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { shorten } from '../shared/text.ts';
 import { waitingNotices } from '../shared/waiting-notices.ts';
@@ -1105,7 +1106,15 @@ export function createAgentRuntime(dependencies: {
                 ? context.timeZone
                 : undefined,
             );
-          else if (!nested && !notice) {
+          else if (
+            !nested &&
+            !notice &&
+            !(
+              name === 'memory' &&
+              action === 'history_search' &&
+              (params as { args?: { offset?: unknown } }).args?.offset !== undefined
+            )
+          ) {
             const times = localResultTimes(
               result.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
               context.timeZone,
@@ -1333,6 +1342,7 @@ export function createAgentRuntime(dependencies: {
               ...(eager ? { eager: true } : {}),
               ...(tool.companions ? { companions: tool.companions } : {}),
               ...(deferred ? { deferred } : {}),
+              ...(name === 'send_message' ? { shared: true } : {}),
               parallel: Boolean(deferred) || parallelTools.has(name),
               ...(name === 'send_message' || name === 'react_to_message' ? { early: true } : {}),
               execute: async (params, options) => {
@@ -1406,6 +1416,15 @@ export function createAgentRuntime(dependencies: {
                           false,
                           `Invalid ${name} arguments${error ? ` at ${error.path || '/'}: ${error.message}` : ''}.`,
                         );
+                      }
+                      if (!deferred && name === 'memory' && params.action === 'history_search') {
+                        const args = params.args as Record<string, unknown>;
+                        if (args.offset !== undefined)
+                          return historyPage(
+                            (action, args) => execute({ action, args }),
+                            args,
+                            options?.fitsOutput,
+                          );
                       }
                       return execute(params);
                     },
@@ -2075,7 +2094,7 @@ export function createAgentRuntime(dependencies: {
             ...context,
             history: compactHistory(context.history),
             relatedConversation: undefined,
-            tasks: [],
+            tasks: context.background || context.taskContext ? [] : context.tasks,
             memoryBrief: context.memoryBrief && compactMemory(context.memoryBrief),
           }
         : preparedMemory
@@ -2105,7 +2124,7 @@ export function createAgentRuntime(dependencies: {
       const fallback =
         observer?.text ??
         scheduled?.text ??
-        instruct(firstInstruction(requestContext, resumed && !compact, omitted, analysis));
+        instruct(firstInstruction(requestContext, resumed && !compact, omitted, analysis, compact));
       const audio = nativeAudio(context.attachments, fallback);
       const nativeContext = audio
         ? {
@@ -2145,7 +2164,9 @@ export function createAgentRuntime(dependencies: {
       };
       await session!.prompt(
         audio
-          ? instruct(firstInstruction(nativeContext, resumed && !compact, omitted, analysis))
+          ? instruct(
+              firstInstruction(nativeContext, resumed && !compact, omitted, analysis, compact),
+            )
           : fallback,
         images,
         audio,
@@ -2215,6 +2236,7 @@ export function createAgentRuntime(dependencies: {
           }
         }
       }
+      const ownerUnanswered = () => !reported && !acknowledged && !lastReply && !lastPresentation;
       let askedAgain = false;
       if (
         coordinator &&
@@ -2222,10 +2244,7 @@ export function createAgentRuntime(dependencies: {
         silenced &&
         status === 'succeeded' &&
         !stopped &&
-        !reported &&
-        !acknowledged &&
-        !lastReply &&
-        !lastPresentation
+        ownerUnanswered()
       ) {
         askedAgain = true;
         speakNext = true;
@@ -2297,7 +2316,6 @@ export function createAgentRuntime(dependencies: {
         lastNote
       )
         await deliverReply(lastNote);
-      const unanswered = askedAgain && !reported && !lastReply && !lastPresentation;
       const result =
         context.taskContext &&
         finalText &&
@@ -2340,7 +2358,7 @@ export function createAgentRuntime(dependencies: {
           error: blocked,
           failure: scheduledReadFailure ? 'connection_service' : 'unknown',
         };
-      if (status === 'succeeded' && unanswered)
+      if (status === 'succeeded' && askedAgain && ownerUnanswered())
         return {
           status: 'failed',
           error: 'The model gave no answer to the owner, even after Nod asked it again.',

@@ -153,7 +153,7 @@ export function AnswerChoices({
   return (
     <section
       ref={root}
-      className="action-card answer-choices choice-card"
+      className="action-card answer-choices"
       data-analytics-private
       aria-labelledby={`${id}-question`}
       aria-busy={busy}

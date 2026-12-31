@@ -43,6 +43,7 @@ import { failureReason } from '../shared/failures.mjs';
 import { afterCommit, afterRollback, transaction } from './transaction.ts';
 import { fileBytes } from '../shared/files.ts';
 import {
+  inChatSql,
   laterSupersedingTurnSql,
   turnChainSql,
   withdrawnSql,
@@ -487,7 +488,11 @@ function httpError(message: string, statusCode = 409) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-const turnStopped = () => httpError('This turn is no longer active.');
+class TurnStopped extends Error {
+  statusCode = 409;
+}
+
+const turnStopped = () => new TurnStopped('This turn is no longer active.');
 const messageIdInUse = () =>
   httpError('This message ID is already in use. Send this as a new message.');
 const sameQuestionAnswer = (
@@ -2526,7 +2531,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
        AND NOT (m.role='user' AND u.status='queued')
        AND ($6::uuid<>$2::uuid OR m.created_at>COALESCE(th.chat_restarted_at,'-infinity'))
        AND (NOT $5::boolean OR ${backgroundVisibilitySql('$6')})
-       AND m.bot_id IS NOT DISTINCT FROM (SELECT cur.bot_id FROM turns cur WHERE cur.id=$4 AND cur.owner_id=$1)
+       AND ${inChatSql('m', '(SELECT cur.bot_id FROM turns cur WHERE cur.id=$4 AND cur.owner_id=$1)', '$2')}
        ORDER BY m.created_at DESC,m.id DESC LIMIT 30) m ORDER BY created_at,id`,
       [ownerId, threadId, sourceMessageId, turn.id, Boolean(turn.background), turn.session_id],
     ),
@@ -2537,7 +2542,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, turn.session_id, turn.id],
     ),
     pool.query(
-      'SELECT time_zone,locale,hour_cycle,notification_rule,rules,quiet_hours_enabled,quiet_start,quiet_end,computer_use,chrome_browser FROM preferences WHERE owner_id=$1',
+      'SELECT time_zone,locale,hour_cycle,notification_rule,proactive_paused,rules,quiet_hours_enabled,quiet_start,quiet_end,computer_use,chrome_browser FROM preferences WHERE owner_id=$1',
       [ownerId],
     ),
     dependencies.accountProfile?.().catch(() => undefined),
@@ -2608,6 +2613,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       locale: preference?.locale || formattingLocale(timeZone ? timeZoneRegion(timeZone) : null),
       hourCycle: preference?.hour_cycle || defaultPreferences.hourCycle,
       notificationRule: preference?.notification_rule ?? defaultPreferences.notificationRule,
+      proactivePaused: preference?.proactive_paused ?? defaultPreferences.proactivePaused,
       rules: preference?.rules ?? defaultPreferences.rules,
       quietHours: isQuietTime({
         ...defaultPreferences,
@@ -2852,7 +2858,8 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       ? dependencies.activityLine
       : undefined;
   const intentFailed = (error: unknown) => {
-    if (!signal.aborted) logFailure('activity_line_failed', error, { threadId, turnId });
+    if (!signal.aborted && !(error instanceof TurnStopped))
+      logFailure('activity_line_failed', error, { threadId, turnId });
   };
   if (
     intentLine &&

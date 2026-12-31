@@ -78,6 +78,7 @@ import {
 test('setup resources cannot read other origins or local files', () => {
   assert.equal(setupResource('nod-setup://app/index.html?firstSetup=true'), 'index.html');
   assert.equal(setupResource('nod-setup://app/setup.js'), 'setup.js');
+  assert.equal(setupResource('nod-setup://app/nod-logo.png'), 'nod-logo.png');
   for (const value of [
     undefined,
     'file:///etc/passwd',
@@ -89,6 +90,7 @@ test('setup resources cannot read other origins or local files', () => {
     'nod-setup://app/%2fetc%2fpasswd',
     'nod-setup://app/index.html/extra',
     'nod-setup://app/package.json',
+    'nod-setup://app/other.png',
   ])
     assert.equal(setupResource(value), undefined);
 });

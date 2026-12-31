@@ -197,6 +197,8 @@ When Nod needs you to sign in to a website or enter a code, because no saved log
 
 Type the bot's full name, for example “Ask @Penny to check the February bills.” Nod reads the request first. For a task you start here, the bot's questions and answers include its name. Work you start in the bot's own chat stays there.
 
+A bot's [schedules](/use/schedules/) come here too, the same way Nod's do: its results, files, questions and failures from a scheduled run arrive in the chat app you wrote from last, starting with the bot's name. They also stay in the bot's chat in Nod. A bot's approvals from a scheduled run stay in Nod. After you answer an approval or a question from the run there, the rest of its results still come here. When you ask the bot for something new in Nod, its answers stay in Nod, also when you reply to a scheduled result. **Reply** to one of these messages to continue in that bot's chat, and its answer comes back here.
+
 Use the app's **Reply** on the exact question. If the latest message here is a bot's unanswered question, a plain answer can go to that bot. A plain “yes” cannot approve a bot's action. To approve it, reply directly to the confirmation or use its approval button. Sign in and complete payments in Nod.
 
 ## While Nod works
@@ -205,6 +207,7 @@ While Nod works on something you asked for in this chat, including a task it sta
 
 - **Telegram** adds a quoted progress section when a task's first message or chat's opening message arrives as one short text message. Named steps use your conversation language. Without a named step, a running labeled tool appears as **Using Gmail**, **Using Slack**, or **Using local files**. The same fallback applies to other apps, websites, and MCP servers. Known tools without a label, such as code and commands, appear by their kind of work, such as **Running code**. A web search appears as **Searching** and its first query, or **Searching the web** without one, and a page read as **Reading** and its site. These fallbacks, and the note shown while Nod retries a failed model request, are in English. The section updates quietly in place and disappears when work stops. The answer arrives separately. You can keep typing and sending messages, or reply to the first message to correct the task. Long or split messages, attachments, visual cards, files and private sign-in or payment links keep typing status only.
 - **WhatsApp** shows **typing…** while connected, except in **Message yourself**, where WhatsApp doesn't show it. The Meta Cloud API also marks your latest message as read and stops typing after its 24-hour reply window closes. The QR connection has no reply window.
+- **Your first message** gets a temporary 👀 if Nod is still working on it after about a second. Nod removes it when it replies or stops. After a restart, Nod checks which messages still need 👀 and removes it from interrupted work. It leaves other reactions alone. Delivery depends on the app.
 - **A message you send while Nod works** gets a 👀 reaction in both apps until Nod reads it, so you know it's queued. Nod leaves its own reaction to that message alone.
 
 Typing stays on through slow steps without extra messages. Work Nod starts on its own, such as a reply your notification rule asks for, shows no typing.

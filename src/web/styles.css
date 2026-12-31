@@ -42,11 +42,50 @@
 }
 .menu {
   padding: 4px;
-  border: 1px solid var(--border);
   border-radius: var(--menu-radius);
   background: var(--surface-overlay);
   color: var(--color-text);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--edge), var(--shadow-menu);
+}
+@media (forced-colors: active) {
+  .action-card,
+  .artifact-zoom,
+  .avatar-edit-badge,
+  .avatar-menu,
+  .booking-summary,
+  .bot-toast,
+  .chart-reading,
+  .chat-emoji-popover,
+  .chat-notice,
+  .chat-pill,
+  .composer,
+  .credential-card,
+  .desktop-update-card,
+  .desktop-update-toast,
+  .dialog-content,
+  .editor-format-bar,
+  .editor-link-panel,
+  .editor-style-menu,
+  .feedback-comment-editor,
+  .feedback-toast,
+  .flight-option,
+  .menu,
+  .message-presentation:not(
+    .presentation-apps,
+    .presentation-booking,
+    .presentation-flights,
+    .presentation-pass
+  ),
+  .microphone-setup,
+  .n8n-canvas-details,
+  .ob-notify-banner,
+  .place-marker-group.is-cluster,
+  .slide-canvas,
+  .survey-card,
+  .tooltip-card,
+  .tooltip-surface {
+    border: 1px solid !important;
+  }
 }
 .menu-item {
   display: flex;

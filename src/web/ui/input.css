@@ -8,9 +8,6 @@
   background: var(--input-background);
   color: var(--color-text);
   font-size: var(--font-size-control);
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
 }
 .input::placeholder {
   color: var(--color-text-placeholder);

@@ -26,6 +26,8 @@ import {
   PlusIcon,
   PaperPlaneTiltIcon,
   GearIcon,
+  PencilSimpleIcon,
+  TrashIcon,
   XIcon,
   type IconComponent,
 } from '../ui/common-icons';
@@ -344,8 +346,12 @@ export function BotNav({
                         </ContextMenu.Trigger>
                       </Tooltip>
                       <ActionMenuPopup label={`${bot.name} options`} align="start" sideOffset={0}>
-                        <ActionMenuItem onClick={() => setEditing(bot)}>Edit nod</ActionMenuItem>
+                        <ActionMenuItem onClick={() => setEditing(bot)}>
+                          <PencilSimpleIcon size="nav" aria-hidden="true" />
+                          Edit nod
+                        </ActionMenuItem>
                         <ActionMenuItem destructive onClick={() => setRemoving(bot)}>
+                          <TrashIcon size="nav" aria-hidden="true" />
                           Remove {bot.name}
                         </ActionMenuItem>
                       </ActionMenuPopup>

@@ -75,7 +75,6 @@ export function ChatSkeleton({
         </div>
       </div>
       <div className="chat-bottom conversation-column">
-        <div className="chat-bottom-fade" aria-hidden="true" />
         <p className="skeleton-note" role="status">
           {long ? (
             <span key="long">Still working on it.</span>

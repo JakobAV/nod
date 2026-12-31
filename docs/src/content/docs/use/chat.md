@@ -74,6 +74,8 @@ Under **Free voices**, select **Download** for a one-time download of about 180 
 
 ## See visual answers
 
+Short lists of suggestions stay in chat unless you ask for a file. For a longer guide, Nod shares a Markdown file and gives the main finding in chat. If you asked how to do something, the message also tells you what to do first.
+
 When a visual makes an answer easier to understand, nod can include lists, schedules, labelled details, side-by-side comparisons, message drafts, images, seat plans or diagrams. Flight, location, venue and chart cards in earlier messages still show as they were; new answers use the card types above instead.
 
 A list shows one row per email, task, order or place, with a quiet dot and a short word for its state. Select a row to open its details or its link. A short shortlist of products or stays can show as tiles, and rows for products, stays and venues can carry a picture from the page they came from. When every row has a location, the list starts with a map with numbered pins. Nod's server fetches the map tiles from OpenStreetMap and the pictures from the listed pages once, when the answer arrives, and keeps them with the message. It reuses a map tile it fetched in the last week instead of asking OpenStreetMap again. Your browser does not contact those sites. A schedule shows days in time order and marks overlaps. A comparison puts two to four options side by side, with its recommendation on top. A draft card shows an email or message Nod prepared, with its recipients, its subject when it has one, its body and an action to send it or ask for changes. When nod asks you to pick from a list or comparison, select one or more options on the card and select **Send** to reply, type your own answer, or select **Dismiss** to close the prompt without sending a reply. Your reply names each option you picked with the details that set it apart, such as a flight's numbers, date and return journey. Anything it sends still asks for your approval first.
@@ -109,6 +111,8 @@ Select the speed button to cycle through 1×, 1.25×, 1.5×, 2×, and 0.75×. Se
 For large files or formats whose waveform your browser can't read, the player shows a seek track instead. Playback remains available if your browser supports the audio format.
 
 ## Keep talking while Nod works
+
+If Nod is still working on your message after about a second, 👀 appears on it. It disappears when Nod replies or stops. It doesn't add a message to your chat or mean an action is approved.
 
 The message box stays open while Nod works, so you can send another message at any time. A status line beside the animated Nod mark always shows what's happening:
 
@@ -148,7 +152,7 @@ For longer tasks you request, Nod looks for a small useful part it can check bef
 
 Nod sends the first result that meets these conditions as soon as it is ready, then continues the full request. It follows your delivery instructions. Later related findings arrive together. Each partial result states material limits and checked coverage.
 
-Routine activity stays in the live line. Time passing alone does not trigger another message. If no useful result is supported, Nod keeps checking. The status line continues while work remains.
+In the web and desktop apps, Nod’s opening reply stays in chat even if it starts a lookup or pauses for approval. Routine updates appear in the live line. Answers to messages you send while Nod works still appear in chat. Time passing alone does not trigger another message. If no useful result is supported, Nod keeps checking. The status line continues while work remains.
 
 ### When Nod stops
 
@@ -163,8 +167,8 @@ In the sidebar, a dot next to Nod marks new messages you haven't read.
 ### In Telegram and WhatsApp
 
 - **typing…** shows while Nod works on something you asked for, and stays on during slow steps.
-- A message you send while Nod works gets a 👀 reaction until Nod reads it.
-- Telegram also shows a quoted progress section when its first message [supports live updates](/use/channels/#while-nod-works). Named steps use your conversation language; fallbacks such as **Using Gmail** or **Running code**, and retry notes, are in English. Telegram doesn't show the **Waiting for** line. A longer request has one short opening message so the progress has a place to update; a saved task uses its start message.
+- Nod uses 👀 while it works on your first reply. A message you send while Nod works gets a 👀 reaction until Nod reads it.
+- Telegram also shows a quoted progress section when its first message [supports live updates](/use/channels/#while-nod-works). Named steps use your conversation language; fallbacks such as **Using Gmail** or **Running code**, and retry notes, are in English. Telegram doesn't show the **Waiting for** line. If Nod sends an opening reply, it can update the progress there. A saved task uses its start message.
 - WhatsApp Business Cloud connections stop typing when the 24-hour reply window closes. QR connections have no such limit.
 
 None of these send a notification. See [Message cadence](/how-it-works/agent-runtime/#message-cadence). A file Nod shares is attached to its next answer, or sent on its own when none follows.

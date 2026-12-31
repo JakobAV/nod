@@ -74,7 +74,14 @@ import {
   resettable,
   withRepairs,
 } from '../../src/shared/failures.mjs';
-import { movePath, readState, removePath, setAside, writeState } from '../runtime/files.mjs';
+import {
+  keepDamagedFile,
+  movePath,
+  readState,
+  removePath,
+  setAside,
+  writeState,
+} from '../runtime/files.mjs';
 import { bindRecovery, recoveryContext } from '../../.github/scripts/desktop-release-recovery.mjs';
 import { run, verifyDiskImage, verifyRuntimeRelease } from '../scripts/release-tools.mjs';
 import { draftServerRelease } from '../../.github/scripts/server-release.mjs';
@@ -3806,6 +3813,7 @@ async function macRuntimePrepare(home, assets, overrides = {}) {
       movePath,
       removePath,
       setAside,
+      keepDamagedFile,
       homedir: () => home,
       totalmem: () => 6 * 1024 ** 3,
       hostCpus: () => [{}, {}],
@@ -4135,6 +4143,86 @@ test('an existing private computer opens with its files when its settings are mi
       }
     });
 });
+
+test(
+  'damaged private computer settings are kept once before new ones replace them',
+  windowsOnly,
+  async (t) => {
+    const { replaceComputer } = await import('../runtime/index.mjs');
+    const damaged = [
+      '',
+      '{"version":1,"limaHo',
+      'null',
+      JSON.stringify({ version: 1, port: 54329 }),
+      JSON.stringify({ version: 1, password: '3'.repeat(64) }),
+    ];
+    const establish = async (t) => {
+      const fixture = await computerFixture(t);
+      const { instance, disk } = await fixture.establish();
+      const folder = dirname(fixture.statePath());
+      return {
+        ...fixture,
+        folder,
+        copies: async () => {
+          const names = (await readdir(folder)).filter((name) => name.includes('.damaged-'));
+          const files = [];
+          for (const name of names)
+            if ((await stat(join(folder, name))).isFile())
+              files.push(await readFile(join(folder, name), 'utf8'));
+          return files.sort();
+        },
+        async start(text) {
+          if (text !== undefined) await writeFile(fixture.statePath(), text, { mode: 0o600 });
+          fixture.machine.running = undefined;
+          assert.equal(await fixture.open(), 'ready');
+          assert.equal(await readFile(join(instance, 'disk'), 'utf8'), disk);
+          assert.match((await fixture.state()).password, /^[a-f0-9]{64}$/);
+        },
+      };
+    };
+    await t.test('each damaged file is kept once', async (t) => {
+      const { copies, folder, start } = await establish(t);
+      await start();
+      assert.deepEqual(await copies(), []);
+      for (const [index, text] of damaged.entries())
+        for (let again = 0; again < 2; again++) {
+          await start(text);
+          assert.deepEqual(await copies(), damaged.slice(0, index + 1).sort());
+        }
+      for (const name of await readdir(folder))
+        if (name.includes('.damaged-'))
+          assert.equal((await stat(join(folder, name))).mode & 0o777, 0o600);
+    });
+    await t.test('an old copy that cannot be read does not stop the start', async (t) => {
+      const { copies, folder, start } = await establish(t);
+      await mkdir(join(folder, 'state.json.damaged-20260101000000-abcdef'));
+      await start('{');
+      assert.deepEqual(await copies(), ['{']);
+    });
+    await t.test('a reset keeps the damaged file too', async (t) => {
+      const { copies, home, profile, state, statePath } = await establish(t);
+      await writeFile(statePath(), '{');
+      await replaceComputer({ dataRoot: profile(home) });
+      assert.deepEqual(await copies(), ['{']);
+      assert.deepEqual(await state(), { version: 1, initializing: true });
+    });
+    for (const [name, target, mode] of [
+      ['settings without a copy are not replaced', 'folder', 0o500],
+      ['settings that cannot be read are not replaced', 'file', 0],
+    ])
+      await t.test(name, { skip: process.getuid?.() === 0 }, async (t) => {
+        const { copies, folder, open, statePath } = await establish(t);
+        await writeFile(statePath(), '{', { mode: 0o600 });
+        const path = target === 'folder' ? folder : statePath();
+        const { mode: before } = await stat(path);
+        await chmod(path, mode);
+        await assert.rejects(open(), { code: 'EACCES' });
+        await chmod(path, before);
+        assert.equal(await readFile(statePath(), 'utf8'), '{');
+        assert.deepEqual(await copies(), []);
+      });
+  },
+);
 
 test('a profile never opens the private computer of another profile', async (t) => {
   const fixture = await computerFixture(t);
@@ -6120,7 +6208,43 @@ test(
         assert.equal(saved.computerPath, computer);
         assert.equal(saved.initializing, false);
         assert.match(saved.password, /^[a-f0-9]{64}$/);
+        const folder = dirname(f.configPath);
+        const copies = (await readdir(folder)).filter((name) => name.includes('.damaged-'));
+        const lost = bytes !== undefined && saved.password !== complete.password;
+        assert.equal(copies.length, lost ? 1 : 0);
+        for (const name of copies) {
+          assert.deepEqual(await readFile(join(folder, name)), Buffer.from(bytes));
+          await rm(join(folder, name));
+        }
       });
+    assert.equal(f.downloads, 0);
+  },
+);
+
+test(
+  'a Windows computer that never started finishes its first start on the same disk when Nod’s record of it is damaged',
+  windowsOnly,
+  async (t) => {
+    const f = await windowsComputerFixture(t);
+    const computer = await f.computer('aaaaaa', { disk: JSON.stringify({ images: [] }) });
+    await mkdir(`${f.configPath}.damaged-20260101000000-abcdef`);
+    await writeFile(f.configPath, '{');
+    const refused = ['Service/CreateInstance/E_UNEXPECTED'];
+    await f.wsl({ failing: { '--distribution': refused } });
+    await assert.rejects(f.prepare(), /E_UNEXPECTED/);
+    const first = (await f.wsl({ failing: undefined })).calls;
+    assert.equal((await f.disk(computer)).docker, undefined);
+    await f.prepare();
+    const { calls } = await f.wsl();
+    assert.equal(
+      [...first, ...calls].some((call) => /^--(?:unregister|import)/.test(call)),
+      false,
+    );
+    assert.equal(await f.attached(), computer);
+    const disk = await f.disk(computer);
+    assert.equal(disk.identity, f.distribution.slice(4));
+    assert.equal(disk.docker, 'new computer');
+    assert.equal((await f.saved()).computerPath, computer);
     assert.equal(f.downloads, 0);
   },
 );
@@ -8568,6 +8692,36 @@ test(
       assert.deepEqual(await readdir(homes), [basename(original(profiles[0]))]);
     }
     assert.deepEqual(await readdir(join(root, 'nod/profiles')), []);
+  },
+);
+
+test(
+  'removing a profile with damaged private computer settings removes its only computer',
+  windowsOnly,
+  async (t) => {
+    const { removeProfile } = await import('../runtime/index.mjs');
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'nod-remove-damaged-')));
+    const home = process.env.HOME;
+    process.env.HOME = join(root, 'home');
+    t.after(async () => {
+      process.env.HOME = home;
+      await rm(root, { recursive: true, force: true });
+    });
+    const homes = join(root, 'home', '.nod-desktop');
+    const dataRoot = join(root, 'nod/profiles/local');
+    const statePath = join(dataRoot, 'desktop-runtime/state.json');
+    const computer = createHash('sha256').update(dataRoot).digest('hex').slice(0, 12);
+    for (const damaged of ['', '{"version":1,"limaHo', 'null', '{"version":1}']) {
+      await mkdir(dirname(statePath), { recursive: true });
+      await writeFile(statePath, damaged);
+      await mkdir(join(homes, computer, 'nod'), { recursive: true });
+      await writeFile(join(homes, computer, 'nod/disk'), 'Synthetic owner data');
+      assert.deepEqual(await readdir(homes), [computer]);
+      await removeProfile({ dataRoot, resourcesPath: root });
+      await assert.rejects(stat(dataRoot), { code: 'ENOENT' }, damaged);
+      await assert.rejects(stat(homes), { code: 'ENOENT' }, damaged);
+      assert.deepEqual(await readdir(dirname(dataRoot)), [], damaged);
+    }
   },
 );
 

@@ -294,14 +294,9 @@
   max-width: 420px;
   height: 44px;
   padding: 0 16px 0 10px;
-  border: 1px solid var(--border-light);
   border-radius: var(--radius-full);
-  background: var(--glass);
-  box-shadow:
-    0 4px 12px color-mix(in srgb, var(--black) 6%, transparent),
-    0 1px 2px var(--shadow-color);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+  background: var(--surface-overlay);
+  box-shadow: var(--edge), var(--shadow-card);
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
@@ -309,11 +304,6 @@
 }
 .chat-pill:active {
   transform: scale(0.97);
-}
-@media (hover: hover) and (pointer: fine) {
-  .chat-pill:hover {
-    background: var(--surface-raised);
-  }
 }
 .chat-pill-name {
   min-width: 0;
@@ -333,9 +323,7 @@
   padding: 0 5px;
   border: 1px solid var(--border-light);
   border-radius: var(--radius-full);
-  background: var(--glass);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+  background: var(--surface-overlay);
   pointer-events: auto;
 }
 .chat-top-tools:empty {
@@ -462,7 +450,7 @@
   padding: 10px 16px;
   border-radius: 12px;
   background: var(--color-bg-inverse);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--edge), var(--shadow-menu);
   color: var(--color-text-inverse);
   font-size: var(--font-size-body);
   transform: translate(-50%, 0);

@@ -12,6 +12,7 @@ import {
 import { ModelRequestError, type ModelFailure } from '../../ports/agent.ts';
 import type { ModelCallTrace, ModelTrace, ModelTraces } from '../../ports/traces.ts';
 import { piUsageMetrics } from './usage.ts';
+import { isTableResult } from './context.ts';
 import { memoryEvidenceSource, untrustedParts } from '../../shared/untrusted.ts';
 import { modelQuotaFailure } from '../../shared/model-quota.ts';
 
@@ -24,7 +25,7 @@ const savedMemory = untrustedParts('saved memory').open;
 const learnedSkill = untrustedParts('learned skill').open;
 const memory = (name: string, args: Record<string, unknown> | undefined) =>
   (name === 'memory' || name === 'manage_personal_context') &&
-  String(args?.action).startsWith('memory_');
+  (String(args?.action).startsWith('memory_') || args?.action === 'history_search');
 const privateCall = (name: string, args?: Record<string, unknown>) =>
   name === 'codemode' || memory(name, args);
 
@@ -174,6 +175,21 @@ function text(content: string | { type: string; text?: string }[]) {
     .join('\n');
 }
 
+function traceMessages(context: Context): Message[] {
+  return context.messages.map((message) => {
+    if (message.role === 'user' && text(message.content).includes('⟦rows '))
+      return { ...message, content: omitted };
+    if (message.role !== 'toolResult') return message;
+    if (message.toolName === 'memory' || isTableResult(message))
+      return {
+        ...message,
+        content: [{ type: 'text' as const, text: omitted }],
+        details: undefined,
+      };
+    return message;
+  });
+}
+
 function chat(message: Message, hidden = new Set<string>()) {
   if (message.role === 'system')
     return {
@@ -260,7 +276,7 @@ export function piModelTrace(
       ...(call.context.systemPrompt
         ? [{ role: 'system', content: call.context.systemPrompt }]
         : []),
-      ...call.context.messages.map((message) =>
+      ...traceMessages(call.context).map((message) =>
         message.role === 'toolResult' && hidden.has(message.toolCallId)
           ? { role: 'tool', tool_call_id: message.toolCallId, content: omitted }
           : chat(message, hidden),
@@ -383,7 +399,7 @@ export function piModelCallTrace(
     endedAt: metadata.endedAt ?? new Date().toISOString(),
     ...replayedSystem(call.context),
     messages: withoutImageData(
-      call.context.messages.map((entry) =>
+      traceMessages(call.context).map((entry) =>
         entry.role === 'system'
           ? {
               role: 'system',

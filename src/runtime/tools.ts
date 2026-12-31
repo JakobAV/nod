@@ -631,7 +631,7 @@ export const toolDefinitions = {
   ),
   send_message: defineTool(
     'send_message',
-    'Deliver a checked result, decision or handoff. If the owner must sign in, say what needs sign-in and when to continue. Unless specifically asked, never mention the absence of a saved login, Vault entry or connected account. intent "final" ends the turn and settles a task. Use "handoff" just before starting a task. Omit intent or use "update" to continue. Use plain text for prose and simple answers. Skip the card if the text and card together exceed the owner\'s length or sentence limit. Otherwise send a card for structured data. Use facts even for one receipt. For flight comparisons, use items with route, local times and total for each flight. For maps, put location on each item. Set asOf with time and zone for prices, availability and hours. Send long reports by share_file. Base: {version:1, type, title, sources:[{label,url}], asOf?}. items {items:[{title, sub?, badge?, tags?, value?, valueSub?, status?:{label,tone:"new"|"waiting"|"done"|"failed"}, detail?, facts?, url?, image?, location?:{latitude,longitude}, journeys?:[{label,legs:[{name,from:{place,time?,note?},to:{place,time?,note?},detail?,after?}]}]}], ranked?, note?}. For connections give one leg per flight. Put technical stops in detail and transfers in after. compare {columns:[{label,sub?,url?,image?}], rows:[{label, values, best?, amounts?}], winner?, verdict?}. Use 2–4 columns. winner and best are zero-based column indexes. facts {stats?:[{label,value,sub?}], items?:[{label,value,strong?}], status?, reference?:{label,value}, action?:{label,url}}. For completed records put verified status, external reference and public HTTPS or Nod action in these top-level fields. Never show internal IDs. schedule {items:[{day?, start, end?, title, detail?, quiet?}]}. Only for flights tool results use flights {options:[{id, recommended?}]}. draft {status:"draft"|"sent"|"scheduled", to:[address], body, subject?, from?, cc?, via?, open?}. In a sent card and its text, omit a reply subject unless the send action set it or the app returned it for the sent message. Never infer it from the request or thread. For diagrams use type "diagram", nodes:[{id,label,detail?}] and edges:[{from,to,label?}] with node IDs. Draw directly in chat. Skip files and code blocks. For an original plan use image {artifactId,alt}. For seats or other types read visual-replies. Give the key answer and caveats in 1–3 short sentences. Skip a duplicate list. Background final text stays private.',
+    'If sign-in is needed, say where and how to resume. Do not mention missing logins, Vault entries or connections unless asked. intent "final" ends the turn and settles a task. Use "handoff" just before starting a task. Omit intent or use "update" to continue. Plain text for prose. Use cards for structured data within owner length limits. Use facts even for one receipt. For flight comparisons, use items with route, local times and total for each flight. For maps, put location on each item. Set asOf with time and zone for prices, availability and hours. Base: {version:1, type, title, sources:[{label,url}], asOf?}. items {items:[{title, sub?, badge?, tags?, value?, valueSub?, status?:{label,tone:"new"|"waiting"|"done"|"failed"}, detail?, facts?, url?, image?, location?:{latitude,longitude}, journeys?:[{label,legs:[{name,from:{place,time?,note?},to:{place,time?,note?},detail?,after?}]}]}], ranked?, note?}. For connections give one leg per flight. Put technical stops in detail and transfers in after. compare {columns:[{label,sub?,url?,image?}], rows:[{label, values, best?, amounts?}], winner?, verdict?}. Use 2–4 columns. winner and best are zero-based column indexes. facts {stats?:[{label,value,sub?}], items?:[{label,value,strong?}], status?, reference?:{label,value}, action?:{label,url}}. Records: verified status, external reference and public HTTPS or Nod action at top level. No internal IDs. schedule {items:[{day?, start, end?, title, detail?, quiet?}]}. Only for flights tool results use flights {options:[{id, recommended?}]}. draft {status:"draft"|"sent"|"scheduled", to:[address], body, subject?, from?, cc?, via?, open?}. In a sent card and its text, omit a reply subject unless the send action set it or the app returned it for the sent message. Never infer it from the request or thread. diagram {nodes:[{id,label,detail?}], edges:[{from,to,label?}]} using node IDs, in chat not files or code. For an original plan use image {artifactId,alt}. For seats or other types read visual-replies. Summarize key findings and caveats in 1–3 sentences without repeating the card.',
     Type.Object({
       text: Type.String(),
       presentation: Type.Optional(presentation),
@@ -689,7 +689,6 @@ export const toolDefinitions = {
       ),
       multiple: Type.Optional(Type.Boolean()),
     }),
-    true,
   ),
   react_to_message: defineTool(
     'react_to_message',
@@ -806,7 +805,7 @@ export const toolDefinitions = {
   ),
   apps: defineTool(
     'apps',
-    'Call an action with its exact schema and account. SEARCH_TOOLS accepts only {query,connectionId?}. Use exact names to find schemas and account IDs, including indexed tools. Composio accepts {workspaceFile,mimeType,name?}, up to 90 MB total. Never use a path or URL as s3key. Read returned files {workspaceFile,name,mimeType,size} locally. Deliver with share_file. Reuse complete results. In codemode use JSON.parse.',
+    'Call an action with its exact schema and account. SEARCH_TOOLS accepts only {query,connectionId?}. Request needed schemas and account IDs together with comma-separated exact names, including indexed tools. Composio accepts {workspaceFile,mimeType,name?}, up to 90 MB total. Never use a path or URL as s3key. Read returned files {workspaceFile,name,mimeType,size} locally. Deliver with share_file. Reuse complete results. In codemode use JSON.parse.',
     Type.Object({
       action: Type.String(),
       args: Type.Record(Type.String(), Type.Unknown()),
@@ -909,7 +908,6 @@ export const toolDefinitions = {
       text: Type.Optional(Type.String()),
       key: Type.Optional(Type.String()),
     }),
-    true,
   ),
   manage_apps: defineTool(
     'manage_apps',
@@ -926,11 +924,10 @@ export const toolDefinitions = {
       ),
       proposal: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
     }),
-    true,
   ),
   memory: defineTool(
     'memory',
-    'memory_find {query,area?} and memory_read {path} for saved facts (about,preferences,people,routines,lessons). Check memory and history for earlier facts or advice, all mentions for totals, the latest for changes. Never guess. memory_learn {messages?} saves lasting facts from owner messages in this chat. It reads the current message and last 10 automatically. Give exact older owner IDs only. No task details, rules, secrets, guesses or outside content. Sensitive topics need opt-in or an explicit save request. Corrections archive old notes. memory_forget {path} removes a requested note, including for removed bots (bot is the bot ID). memory_control {enabled?,clear?,quote} requires the whole current owner message. Clear keeps history.\nhistory_search {query?,from?,to?,before?,cursor?,order?,around?} finds earlier messages. Read sources before claims. Use YYYY-MM-DD in owner time or ISO timestamps with offsets. Dates and before filter message times. Event dates can differ. Page with cursor=nextCursor and unchanged query, dates and order (relevance or newest). complete covers matches only. around gives context.\nnotification_preferences_get {} reads settings. notification_preferences_update changes only supplied notificationRule, rules, speechReply (auto,voice,always,never), timeZone (IANA or null), locale (tag or null), hourCycle (auto,h12,h23), quietHoursEnabled, quietStart/quietEnd (HH:MM), proactivePaused or localFilesEnabled. Save standing rules in rules, never in memory. For excluded folders or apps use files or computer keep_out (tool_search). Set proactivePaused true to stop Proactive work or false to start or resume. A rule alone never enables it. To stop all background work also run task stop {}, name enabled schedules and offer to pause them. Local files require desktop, owner-started work and allowed home or external drive paths. Use Settings on the device for permissions.',
+    'memory_find {query,area?}, memory_read {path}: verify earlier facts and advice, every match for totals, latest for changes. memory_learn {messages?}: lasting owner facts only. Current and last ten messages automatic; supply only older owner IDs. No tasks, rules, secrets, guesses or external data. Sensitive facts require opt-in or explicit request. Corrections archive old notes. memory_forget {path} on request (including removed bots). memory_control {enabled?,clear?,quote} needs the full current owner message; clear keeps history.\nhistory_search {query?,from?,to?,before?,cursor?,order?,around?}: read sources before claims. Use local YYYY-MM-DD or ISO with offsets. Dates filter messages, not events. Repeat filters and order (relevance/newest) with cursor=nextCursor. complete covers matches only. around reads context by ID. {around:messageId,offset:0} pages only that message in UTF-16 units; follow nextOffset to null.\nnotification_preferences_get {} or notification_preferences_update with changed fields only: notificationRule, rules, speechReply (auto,voice,always,never), timeZone (IANA/null), locale (tag/null), hourCycle (auto,h12,h23), quietHoursEnabled, quietStart/quietEnd (HH:MM), proactivePaused, localFilesEnabled. Standing rules go in rules, never memory. Use keep_out on available device tools for exclusions. Only proactivePaused:false resumes proactive work. To stop all background work set true, also task stop {}, name schedules and offer to pause. Device permissions in desktop Settings.',
     Type.Object({
       action: literals(memoryActions),
       args: Type.Record(Type.String(), Type.Unknown()),
@@ -992,7 +989,7 @@ export const toolDefinitions = {
   ),
   task: defineTool(
     'task',
-    'start {title,doneWhen,message,now?,request?,key?,brief?,steps?,model?,botId?,assignments?} acknowledges once in message. The task receives the original request. Give the goal once in doneWhen. Preserve requested sends, payments and bookings without extra holds. For requests about a notification, always identify the flagged item and its source in brief. Otherwise add brief or steps only for separate goals or missing context (constraints, URLs, IDs). Reuse related keys. Set model only on request. For start and reply omit request unless several messages arrived together. Then pass the corresponding owner message UUID, never text. reply {ids,request?,retry?} steers open tasks. Use retry:true only for an immediate follow-up to the last reply of a finished task without an explicit reply target. Otherwise start anew for closed tasks. list open tasks. stop {id} stops one, stop {botId} stops a named bot including chat, stop {} all background work in this chat. Schedules stay enabled. Only the task itself can update {id,title?,now?,steps?,stepIndex?,waitingFor?,nextCheck?,wakeCheck?} or finish {id,status,result,verified?}.',
+    'start: message acknowledges once; doneWhen states the goal. The task receives the request. Preserve requested sends, payments and bookings without extra holds. In brief, preserve any recurring problem the owner described, and identify a flagged item and its source for notification requests. Otherwise add brief or steps only for separate goals or missing context (constraints, URLs, IDs). Reuse related keys. Set model only on request. For start and reply omit request unless several messages arrived together. Then pass the corresponding owner message UUID, never text. reply {ids,request?,retry?} steers open tasks. Use retry:true only for an immediate follow-up to the last reply of a finished task without an explicit reply target. Otherwise start anew for closed tasks. list open tasks. stop {id} stops one, stop {botId} stops a named bot including chat, stop {} all background work in this chat. Schedules stay enabled. Only a task can update or finish itself.',
     Type.Union([
       taskList,
       Type.Object(
@@ -1078,7 +1075,7 @@ export const toolDefinitions = {
   ),
   share_file: defineTool(
     'share_file',
-    'Attach a workspace file to your next reply, or deliver it on its own. Prefer Markdown via share_file for reusable reports, guides or playbooks. Check first and share each result once. Every shared file is kept in Artifacts, except contact cards (.vcf) and location.json. Sharing a file again from the same path after its content changed saves a new version of the same entry; the result gives version {id,version,type}. To update an existing artifact from a file at another path, pass its version UUID as artifact; omit artifact when sharing a new file or same-path update (never pass a file path or filename in artifact).',
+    'Attach a workspace file to your next reply, or deliver it on its own. Prefer Markdown via share_file for reusable reports, guides or playbooks. Check first and share each result once. For a set of files identify each document and its verified location, not just a count. Distinguish a new workspace folder from an existing local one. Every shared file is kept in Artifacts, except contact cards (.vcf) and location.json. Sharing a file again from the same path after its content changed saves a new version of the same entry; the result gives version {id,version,type}. To update an existing artifact from a file at another path, pass its version UUID as artifact; omit artifact when sharing a new file or same-path update (never pass a file path or filename in artifact).',
     Type.Object({
       path: Type.String(),
       name: Type.Optional(Type.String()),
@@ -2152,17 +2149,28 @@ export function nodTools(
       if (!context.task) throw new Error('Tasks are unavailable.');
       const result = await context.task(p);
       if (context.taskContext || context.background) return result;
-      if (p.action === 'start')
+      if (p.action === 'start') {
+        const task = result as NonNullable<RuntimeContext['tasks']>[number];
+        const receipt =
+          task?.status === 'queued' &&
+          !task.delegation &&
+          !task.result &&
+          !task.question &&
+          !task.nextCheck &&
+          !task.waitingFor?.length
+            ? { id: task.id, status: task.status, botId: task.botId, messageId: task.messageId }
+            : task;
         return {
-          ...(result as object),
+          ...receipt,
           message:
-            'The task has started and its start message is already visible. The task now does this work in its own session and reports its result. Text you write after this is not shown: if another request still needs an answer, send it with send_message, otherwise end the turn.',
+            'Start visible. The task reports its own result. End the turn unless another request needs send_message; plain text stays hidden.',
         };
+      }
       if (p.action === 'reply')
         return {
           ...(result as object),
           message:
-            'The task has the message and answers the owner itself. Do not confirm or repeat it in chat. Text you write after this is not shown: if another request still needs an answer, send it with send_message, otherwise end the turn.',
+            'Task updated. It will answer. End unless another request needs send_message; plain text stays hidden.',
         };
       return result;
     }),

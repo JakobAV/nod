@@ -53,6 +53,7 @@ import { ApprovalCard, ApprovalChoiceCard } from '../src/web/components/action-c
 import { MessageText } from '../src/web/components/message/index.tsx';
 import { createE2eCurators } from '../scripts/e2e-curators.ts';
 import { createIntegrationFixture } from '../scripts/e2e-fixtures.ts';
+import { orderCount, playOrders } from './e2e-harness.ts';
 import { createPiMemoryCurator } from '../src/providers/pi/memory-curator.ts';
 import { createIntegrations } from '../src/server/integrations.ts';
 import { createChatSdkTransport } from '../src/providers/chat-sdk/index.ts';
@@ -1491,7 +1492,10 @@ test('HTML approval previews show the actual link destination', () => {
 
 test(
   'approvals preserve explicit-request authority, execute confirmed snapshots once and fence owners',
-  { skip: !process.env.TEST_DATABASE_URL, timeout: 180_000 },
+  {
+    skip: !process.env.TEST_DATABASE_URL,
+    timeout: 600_000 + orderCount * 8_000,
+  },
   async (t) => {
     const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'nod-approvals-')));
     const previousDirectory = process.cwd();
@@ -6949,6 +6953,277 @@ test(
             }),
             { approvalId, approved: true },
           );
+          await thread.stopThread();
+        },
+      );
+
+      type Step =
+        'confirm' | 'decline' | 'start' | 'stop' | 'lease expiry' | 'restart' | 'finish' | 'fail';
+      const refused = (error: unknown) => {
+        if (error instanceof Error && ('statusCode' in error || error.name === 'AbortError'))
+          return undefined;
+        throw error;
+      };
+      type Outcome = { ran: number; saved: string; said: string[] };
+      const expectedOutcome = (order: Step[]): Outcome => {
+        let answer: Step | undefined;
+        let answeredAt = -1;
+        let stopped = false;
+        let blocked = false;
+        let runAt = -1;
+        for (const [index, step] of order.entries()) {
+          if (step === 'stop' && !answer) stopped = true;
+          else if (step === 'stop' && answer === 'confirm' && runAt < 0) blocked = true;
+          if ((step === 'confirm' || step === 'decline') && !answer && !stopped) {
+            answer = step;
+            answeredAt = index;
+          }
+          if (
+            step === 'start' &&
+            answer === 'confirm' &&
+            index > answeredAt &&
+            runAt < 0 &&
+            !blocked
+          )
+            runAt = index;
+        }
+        if (answer !== 'confirm')
+          return { ran: 0, saved: answer ? 'declined' : 'pending', said: [] };
+        if (blocked && runAt < 0) return { ran: 0, saved: 'confirmed', said: [] };
+        if (runAt < 0) runAt = order.length;
+        const released = order.findIndex((step) => step === 'finish' || step === 'fail');
+        const during = released > runAt ? order.slice(runAt + 1, released) : [];
+        const saved =
+          order.includes('fail') || during.includes('restart') ? 'uncertain' : 'completed';
+        return {
+          ran: 1,
+          saved,
+          said: during.some((step) => step === 'stop' || step === 'lease expiry') ? [] : [saved],
+        };
+      };
+      const playApproval = async (
+        order: Step[],
+        seed: number,
+        expected: Outcome = expectedOutcome(order),
+      ) => {
+        const turn = await begin(`Send the synthetic order ${seed}.`);
+        const id = await propose(turn, 'GMAIL_SEND_EMAIL', email(`order-${seed}@example.test`));
+        await finish(turn.turnId);
+        const gate = deferred();
+        const controllers: AbortController[] = [];
+        const replies: Array<Promise<string | undefined>> = [];
+        let entered = deferred();
+        let ran = 0;
+        let failing = false;
+        let held = true;
+        const run = async () => {
+          ran++;
+          entered.resolve();
+          await gate.promise;
+          if (failing) throw new Error('Synthetic provider failure.');
+          return { successful: true };
+        };
+        let store = await createApprovals(run);
+        const start = async () => {
+          const turnId = (await stored(id)).execution_turn_id ?? turn.turnId;
+          await db.pool.query("UPDATE turns SET status='running' WHERE id=$1 AND status='queued'", [
+            turnId,
+          ]);
+          const controller = new AbortController();
+          controllers.push(controller);
+          entered = deferred();
+          const reply = store
+            .executeConfirmed(turnId, controller.signal)
+            .then((result) => result?.prompt, refused);
+          replies.push(reply);
+          await (held ? Promise.race([reply, entered.promise]) : reply);
+        };
+        const interrupt = () => controllers.forEach((controller) => controller.abort());
+        const release = async () => {
+          held = false;
+          gate.resolve();
+          await Promise.all(replies);
+        };
+        const steps: Record<Step, () => Promise<unknown>> = {
+          confirm: () => confirm(id, true).catch(refused),
+          decline: () => confirm(id, false).catch(refused),
+          start,
+          stop: async () => {
+            await thread.stopThread();
+            interrupt();
+          },
+          'lease expiry': async () => {
+            await db.pool.query(
+              "UPDATE turns SET lease_expires_at=now()-interval '1 second' WHERE status='running' AND id=(SELECT execution_turn_id FROM approvals WHERE id=$1)",
+              [id],
+            );
+            if (await thread.sweepExpiredTurns()) interrupt();
+          },
+          restart: async () => {
+            store = await createApprovals(run);
+          },
+          finish: release,
+          fail: async () => {
+            failing = true;
+            await release();
+          },
+        };
+        for (const [index, step] of order.entries()) {
+          await steps[step]();
+          assert.ok(ran <= 1, `ran ${ran} times after ${step}`);
+          assert.ok(
+            !ran || order.slice(0, index + 1).includes('confirm'),
+            `ran before a confirmation at ${step}`,
+          );
+        }
+        await start();
+        await steps.restart();
+        await start();
+        const said = (await Promise.all(replies)).filter((reply) => reply !== undefined);
+        assert.deepEqual(
+          {
+            ran,
+            saved: (await stored(id)).status,
+            said: said.map((reply) =>
+              /executed once/.test(reply)
+                ? 'completed'
+                : /outcome is uncertain/.test(reply)
+                  ? 'uncertain'
+                  : 'expired',
+            ),
+          },
+          expected,
+        );
+        await thread.stopThread();
+      };
+
+      for (const [index, [name, order, expected]] of (
+        [
+          [
+            'a confirmed call that finishes runs once and replies completed',
+            ['confirm', 'start', 'finish'],
+            { ran: 1, saved: 'completed', said: ['completed'] },
+          ],
+          [
+            'a confirmed call that fails runs once and replies uncertain',
+            ['confirm', 'start', 'fail'],
+            { ran: 1, saved: 'uncertain', said: ['uncertain'] },
+          ],
+          [
+            'a stop during the call cannot run it again or change its saved result',
+            ['confirm', 'start', 'stop', 'finish'],
+            { ran: 1, saved: 'completed', said: [] },
+          ],
+          [
+            'a lease that expires during the call cannot run it again or change its saved result',
+            ['confirm', 'start', 'lease expiry', 'finish'],
+            { ran: 1, saved: 'completed', said: [] },
+          ],
+          [
+            'a restart between the confirmation and the call runs it once',
+            ['confirm', 'restart', 'start', 'finish'],
+            { ran: 1, saved: 'completed', said: ['completed'] },
+          ],
+          [
+            'a second process starting during the call makes the reply say what was saved',
+            ['confirm', 'start', 'restart', 'finish'],
+            { ran: 1, saved: 'uncertain', said: ['uncertain'] },
+          ],
+          [
+            'a second answer during the call is refused and the call runs once',
+            ['confirm', 'start', 'decline', 'confirm', 'finish'],
+            { ran: 1, saved: 'completed', said: ['completed'] },
+          ],
+          [
+            'a decline before a confirmation keeps the action from running',
+            ['decline', 'confirm', 'start', 'finish'],
+            { ran: 0, saved: 'declined', said: [] },
+          ],
+          [
+            'a stop before the confirmation keeps the action from running',
+            ['stop', 'confirm', 'start', 'finish'],
+            { ran: 0, saved: 'pending', said: [] },
+          ],
+          [
+            'a stop between the confirmation and the call keeps the action from running',
+            ['confirm', 'stop', 'start', 'finish'],
+            { ran: 0, saved: 'confirmed', said: [] },
+          ],
+        ] as Array<[string, Step[], Outcome]>
+      ).entries())
+        await t.test(`approval ordering: ${name}`, async () => {
+          assert.deepEqual(expectedOutcome(order), expected);
+          await playApproval(order, index + 1, expected);
+        });
+
+      await t.test(
+        'random orders of approval answers, stops, lease expiry and restarts during a call keep every rule',
+        (t) =>
+          playOrders(
+            t,
+            "pnpm exec tsx --import ./scripts/css-imports.mjs --test --test-name-pattern='execute confirmed snapshots once' tests/approvals.test.ts",
+            (random) => {
+              const order: Step[] = ['confirm', 'start', random() < 0.5 ? 'finish' : 'fail'];
+              for (const step of [
+                'confirm',
+                'decline',
+                'start',
+                'stop',
+                'lease expiry',
+                'restart',
+              ] as const)
+                if (random() < 0.5)
+                  order.splice(Math.floor(random() * (order.length + 1)), 0, step);
+              return order;
+            },
+            playApproval,
+          ),
+      );
+
+      await t.test(
+        'a chat app yes never matches the approval of a bot schedule that runs for that chat app',
+        async () => {
+          const botId = randomUUID();
+          await db.pool.query(
+            "INSERT INTO bots(id,owner_id,name,job,model,uid) VALUES($1,$2,'Synthetic Penny','Bills','{}',100009)",
+            [botId, ownerId],
+          );
+          const scheduled = await begin('Synthetic bot bill check', { source: 'schedule' });
+          await db.pool.query("UPDATE turns SET bot_id=$2,channel='telegram:fixture' WHERE id=$1", [
+            scheduled.turnId,
+            botId,
+          ]);
+          await approvals.request(
+            scheduled,
+            'OUTLOOK_LIST_MESSAGES',
+            { top: 200 },
+            { allowed: false },
+          );
+          const approvalId = (await proposal(scheduled.turnId)).id as string;
+          await finish(scheduled.turnId);
+          const input = { threadId: scheduled.threadId, text: 'Yes', botId };
+          assert.equal(
+            await approvals.chat.answer({ ...input, channel: 'telegram:fixture' }),
+            undefined,
+          );
+          const client = await db.pool.connect();
+          try {
+            assert.equal(
+              await approvals.chat.accept(client, {
+                ...input,
+                channel: 'telegram:fixture',
+                answer: { approvalId, approved: true },
+              }),
+              undefined,
+            );
+          } finally {
+            client.release();
+          }
+          assert.equal((await stored(approvalId)).status, 'pending');
+          assert.deepEqual(await approvals.chat.answer({ ...input, channel: 'web' }), {
+            approvalId,
+            approved: true,
+          });
           await thread.stopThread();
         },
       );

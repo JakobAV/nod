@@ -43,7 +43,7 @@ pnpm run test:integration
 pnpm run build
 ```
 
-`pnpm run check` checks types, lint rules, import boundaries, and formatting. `pnpm run check:ui` checks component CSS ownership, `@keyframes` reachability, and conflicting selectors across independent stylesheets under `src/web`. `pnpm run typecheck` uses the pinned Bun type checker. `pnpm run lint` runs Oxlint and the import checks. `pnpm install` installs both tools. The application and its tests still run on Node.js. `pnpm test` runs deterministic tests and skips database cases without `TEST_DATABASE_URL`. The integration command runs every test in Linux with disposable PostgreSQL and Chromium fixtures. The build command checks types and builds the app.
+`pnpm run check` checks types, lint rules, import boundaries, and formatting. `pnpm run check:ui` checks component CSS ownership, `@keyframes` reachability, and conflicting selectors across independent stylesheets under `src/web`. `pnpm run typecheck` uses the pinned Bun type checker. `pnpm run lint` runs Oxlint, the import checks, and `check:ui`. `pnpm install` installs both tools. The application and its tests still run on Node.js. `pnpm test` runs deterministic tests and skips database cases without `TEST_DATABASE_URL`. The integration command runs every test in Linux with disposable PostgreSQL and Chromium fixtures. The build command checks types and builds the app.
 
 ### Check startup size
 
@@ -136,6 +136,66 @@ Build the server image for Linux arm64 and amd64. Check that the browser command
 | Pre-push   | `pnpm run typecheck` and `pnpm run lint` run in parallel.                                                                        |
 
 Secret scanning skips its generic keyword check in tests and fixtures. Known key formats fail everywhere, so keep test values synthetic.
+
+## Keep counts from rising
+
+The **Guardrails** workflow compares each pull request with its base branch. It counts patterns the project wants fewer of, and fails when a count is higher than on the base branch. The message names the fix.
+
+| Rule            | What it counts                                                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint-off`      | Each setting that makes Oxlint check less. See the list below.                                                                                                                                                |
+| `lint-disable`  | `oxlint-disable`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, and `@ts-nocheck` comments in JavaScript, TypeScript, Astro, Vue, and Svelte files.                                                     |
+| `effect`        | `useEffect`, `useLayoutEffect`, and `useInsertionEffect` calls under `src/web` and `desktop/ui`, outside `src/web/hooks` and `src/web/ui`. Any other use of these names counts too, such as a renamed import. |
+| `effect-shared` | The same calls inside `src/web/hooks` and `src/web/ui`.                                                                                                                                                       |
+| `timer`         | `setTimeout` and `setInterval` calls under `src/web` and `desktop/ui`. Any other use of these names counts too, except in a `typeof` check.                                                                   |
+| `defer`         | `requestAnimationFrame`, `requestIdleCallback`, and `queueMicrotask` calls under `src/web` and `desktop/ui`, counted like timers.                                                                             |
+| `check`         | A change to `scripts/check-guardrails.mjs`, to the Guardrails workflow, or to the `lint` script in `package.json`.                                                                                            |
+
+`lint-off` counts one entry for each of these:
+
+- A rule or category in `.oxlintrc.json` that is not an error, including rules in `overrides`.
+- An Oxlint plugin that `.oxlintrc.json` leaves off.
+- An ignore pattern or an `extends` entry in `.oxlintrc.json`.
+- A pattern in `.eslintignore`.
+- A second Oxlint config file, anywhere in the repository.
+- A tracked code file that `.gitignore` hides from Oxlint.
+
+Without `.oxlintrc.json`, every category counts as off.
+
+Effects are counted per file. The ones already in a page or component stay, and a pull request can't add one. Work the value out while rendering, do the work in the event handler that causes it, or use a hook from `src/web/hooks`. A new effect in `src/web/hooks` or `src/web/ui` also raises a count, so a person reads each one before it merges. Moving effects into a new file raises that file's count, even when the total stays the same.
+
+Timers and deferrals are counted the same way. The ones already there stay, and a pull request can't add one. A timer with no delay often hides an ordering problem, and the next change copies it. Run the work where its cause is known: in the event handler, or after the promise that finishes first.
+
+The workflow compares each entry on its own. A new violation in one file fails even when the pull request removes one from another file. So does a comment that switches off a different check than the one it replaces. A renamed file keeps its count.
+
+The workflow runs the checker from the base branch, so a pull request can't change the copy that judges it. There is no baseline file to keep up to date.
+
+Run the same comparison before you push:
+
+```sh title="Terminal"
+pnpm run check:guardrails
+```
+
+It compares your working tree with the commit where your branch left `origin/main`.
+
+### Accept a rise
+
+Fix the rise when you can. When a rise is the right call for now, a person accepts it on the pull request:
+
+1. Add a line to the pull request description, such as `Guardrail reason: the generated client needs it`.
+2. Add the `guardrail-rise` label.
+
+Both are required, and the workflow runs again when either changes. The label covers every rise in the pull request, so read the run's list before you add it. Agents never add the label or the reason.
+
+:::caution
+**Guardrail counts** doesn't block a merge yet. An administrator adds it to the required checks for `main` only after it has run cleanly on real pull requests.
+:::
+
+### Limits
+
+- The workflow file comes from the pull request, so a pull request can edit it or remove the comparison. The run lists a changed workflow only while the comparison still runs. Review every change to `.github/workflows/guardrails.yml` by hand.
+- GitHub doesn't start workflows for a pull request that another workflow opened, such as the desktop release pull request. Its first run starts when a person marks it ready for review.
+- A pull request that fixes a bug in the checker is still judged by the copy on the base branch.
 
 ## Checks for affected areas
 
@@ -232,7 +292,7 @@ flowchart LR
   test -- invariants --> db
 ```
 
-The scripted model behaves like a real one in the ways that matter for the harness. It reads each owner message from the request data and acknowledges every new message with a reaction before it starts work, so steered messages pile up the way they do with a live model. Its tools go through `codemode`.
+This scripted model belongs to these tests. A [test Nod](/contribute/test-nod/) has its own, with other message prefixes. It behaves like a real one in the ways that matter for the harness. It reads each owner message from the request data and acknowledges every new message with a reaction before it starts work, so steered messages pile up the way they do with a live model. Its tools go through `codemode`.
 
 | Message starts with | What the scripted model does                                                            |
 | ------------------- | --------------------------------------------------------------------------------------- |
@@ -246,9 +306,13 @@ After each scenario, `nod.violations()` checks the invariants a user relies on:
 
 - No turn stays queued or running, and no task stays open.
 - No turn failed, apart from the ones the scenario expects.
+- No approved action is still running, or still waiting to run after its turn ended without a failure or a Stop.
+- Every owner message gets a reply, a reaction or a task, or the owner stopped it. A message whose turn was interrupted also counts when a later turn in the same chat replies or is stopped.
 - Each task's first turn starts from the owner message it serves, and its title matches that message.
-- Every owner message gets a reply, a reaction or a task.
+- A schedule pause saved as completed paused the schedule, and one saved as pending, confirmed, declined or expired left it on.
 - No owner message runs more than once.
+
+`nod.violations({ running: true })` checks only the last three, which hold while work still runs. `nod.recoveredViolations()` waits for the work to finish, replies `continue` to each interrupted task, waits again and checks everything, counting each interrupted turn as an expected failure.
 
 To add a scenario, add a subtest to `tests/e2e.test.ts`. Drive Nod with `send`, `release`, `stopTask`, `stopAll`, `crash` and `restart`, check the user-visible result, then assert that `nod.violations()` is empty. A scenario must fail on the code without the fix it protects: run it against `main` once before you rely on it. Set `NOD_E2E_KEEP=1` to keep the data folder with the saved Pi sessions after a run.
 
@@ -258,6 +322,29 @@ Point `TEST_DATABASE_URL` at a disposable PostgreSQL, never your normal local da
 docker run -d --rm --name nod-e2e-db -p 127.0.0.1:55432:5432 -e POSTGRES_USER=nod -e POSTGRES_PASSWORD=nod postgres:17-alpine
 TEST_DATABASE_URL=postgres://nod:nod@127.0.0.1:55432/nod pnpm exec tsx --test tests/e2e.test.ts
 ```
+
+`crash` kills Nod with `SIGKILL`. `restart` boots it again, and first stops it with `SIGTERM` when it is still running.
+
+### Random orders
+
+Some bugs show only in one order of events, such as a Stop during a call or a restart before a reply is saved. Three tests play events in orders drawn from a seed:
+
+- In `tests/e2e.test.ts`, one test sends quick messages, held messages and held tasks, releases them, stops, crashes and restarts. Another answers a schedule pause card with yes or no, lets the card expire with a reply to its task, stops, crashes and restarts. Its answers must be accepted while the card is open and refused after an earlier answer, expiry or Stop. An accepted No must end declined. An accepted Yes must end completed, or uncertain or interrupted when a Stop, crash or restart follows it. A reply to the task right after a Yes may also cancel the action before it starts, which ends the card expired. A card nobody answered must end expired. Stop may leave it pending until another turn starts in its chat, but it refuses every later answer. Both check `nod.violations({ running: true })` after every step and `nod.recoveredViolations()` after every order.
+- In [`tests/approvals.test.ts`](https://github.com/n8n-io/nod/blob/main/tests/approvals.test.ts), one subtest plays confirm, decline, stop, lease expiry, a second approval store and the end of the call in random orders. The test works out from each order whether the action runs, what the record saves and what the reply says, and checks all three: the action runs once only when a confirmation comes first and no Stop comes between it and the call, and the reply says what the record says.
+
+The orderings most likely to break an approval also run as named subtests that start with `approval ordering:`. Each title says what the case protects: the call that finishes or fails, a stop or lease expiry during the call, a restart before it, a second process starting during it, a second answer during it, a decline or stop before the confirmation, and a stop between the confirmation and the call. Each names the result it expects.
+
+Each test prints `NOD_TEST_ORDER_SEED` to standard error when it starts, so a killed run keeps it, and lists every order it plays. A failure names the order and the command that replays it. Orders after the first reuse the same Nod, so the command replays every order up to the failing one:
+
+```sh title="Terminal"
+NOD_TEST_ORDER_SEED=1196742642 NOD_TEST_ORDERS=1 pnpm exec tsx --test --test-name-pattern='random orders of approval' tests/e2e.test.ts
+```
+
+The approval subtests sit inside one larger test, so replay them with `--test-name-pattern='execute confirmed snapshots once'` and `--import ./scripts/css-imports.mjs`. That runs the whole larger test, which takes a few minutes.
+
+Each test plays 5 orders by default and on pull requests. The nightly CI run sets `NOD_TEST_ORDERS=50`. A run with no `NOD_TEST_ORDER_SEED` draws a new seed, so every run tries new orders.
+
+The schedule pause test names one known gap: when Nod stops during the turn that resumes a confirmed task action, the task stays open and a reply to the notice goes to the main chat. The test prints the gap when an order reaches it and stops the task so the next order starts clean. Remove the exception when the gap is fixed.
 
 CI runs it with the other tests whenever a change reaches the code it imports. Capability evals grade related outcomes with a real model every night, such as `two-requests-flight-then-tickets` for two requests in a row and `send-it-after-a-draft` for a send that needs no second question. See [evals](/contribute/evals/).
 

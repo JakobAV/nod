@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { copyFile, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const heldCodes = ['EPERM', 'EBUSY', 'EACCES'];
@@ -25,14 +26,32 @@ export const movePath = (from, to) => whileHeld(() => rename(from, to));
 
 export const removePath = (path) => whileHeld(() => rm(path, { recursive: true, force: true }));
 
+const damagedPath = (path) =>
+  `${path}.damaged-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-${randomBytes(3).toString('hex')}`;
+
 export async function setAside(path, { copy = false } = {}) {
-  const kept = `${path}.damaged-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-${randomBytes(3).toString('hex')}`;
+  const kept = damagedPath(path);
   try {
     await (copy ? copyFile(path, kept) : movePath(path, kept));
     return kept;
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
+}
+
+export async function keepDamagedFile(path) {
+  const bytes = await whileHeld(() => readFile(path)).catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (!bytes) return;
+  const folder = dirname(path);
+  for (const name of await readdir(folder))
+    if (
+      name.startsWith(`${basename(path)}.damaged-`) &&
+      (await readFile(join(folder, name)).catch(() => undefined))?.equals(bytes)
+    )
+      return;
+  await writeFile(damagedPath(path), bytes, { mode: 0o600, flag: 'wx', flush: true });
 }
 
 export async function writeState(path, value) {

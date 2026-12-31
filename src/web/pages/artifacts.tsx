@@ -153,7 +153,7 @@ function ArtifactCards({
                 }
               >
                 <ActionMenuItem destructive onClick={() => onDelete(entry)}>
-                  <TrashIcon aria-hidden="true" />
+                  <TrashIcon size="nav" aria-hidden="true" />
                   Delete
                 </ActionMenuItem>
               </ActionMenu>

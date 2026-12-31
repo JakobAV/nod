@@ -48,6 +48,7 @@ export interface AttemptResult {
   budgetCostUsd?: number;
   toolErrors: number;
   firstReplySeconds: number | null;
+  firstReactionSeconds?: number | null;
   judgeCostUsd: number | null;
   judgeTokens?: number;
   metrics?: {

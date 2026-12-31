@@ -47,11 +47,7 @@ let workspace: Promise<typeof import('./workspace')> | undefined;
 export const loadWorkspace = () =>
   (workspace ??= Promise.all([
     import('./workspace'),
-    location.pathname === '/'
-      ? import('./pages/chat')
-      : botIdOf(location.pathname)
-        ? import('./pages/bot-chat')
-        : undefined,
+    location.pathname === '/' || botIdOf(location.pathname) ? import('./pages/chat') : undefined,
   ]).then(([view]) => view));
 const WorkspaceView = lazy(loadWorkspace);
 const Payment = lazy(() => import('./pages/payment').then((m) => ({ default: m.Payment })));

@@ -1663,6 +1663,16 @@ test('WhatsApp keeps a linked device through outages and stops after repeated 40
   });
   assert.equal((await linked.transport.pairing!()).state, 'disconnected');
   assert.equal(linked.transport.channels[0].available, false);
+  await assert.rejects(
+    linked.transport.react!({
+      channelId: 'whatsapp',
+      accountId: linked.transport.channels[0].accountId!,
+      threadId: '12025550102@s.whatsapp.net',
+      messageId: 'incoming',
+      reaction: '👀',
+    }),
+    (error) => error instanceof MessagingRefusedError && !error.sentIds.length,
+  );
   await fiveMinutes();
   assert.notEqual(linked.events, original);
   assert.equal((await linked.transport.pairing!()).state, 'connecting');
@@ -4694,6 +4704,136 @@ test(
           assert.equal(approvalStatus, 'confirmed');
         },
       );
+
+      await t.test(
+        "a bot's scheduled run keeps its chat app after an answer in Nod, and a new request in Nod stays in Nod",
+        async () => {
+          await db.pool.query('CREATE TABLE schedule_runs(owner_id text,turn_id uuid)');
+          const say = async (turnId: string, text: string) => {
+            const id = randomUUID();
+            await db.pool.query(
+              `INSERT INTO messages(id,owner_id,thread_id,turn_id,role,text,bot_id)
+               SELECT $1,owner_id,thread_id,id,'assistant',$3,$4 FROM turns WHERE id=$2`,
+              [id, turnId, text, botA],
+            );
+            return id;
+          };
+          const settle = (turnId: string, waiting?: 'question' | 'approval') =>
+            db.pool.query(
+              'UPDATE turns SET status=$2,waiting_reason=$3,started_at=COALESCE(started_at,now()),finished_at=now() WHERE id=$1',
+              [turnId, waiting ? 'waiting' : 'succeeded', waiting ?? null],
+            );
+          const run = async (state: 'open' | 'done') => {
+            const turnId = await thread.enqueueTurn('Synthetic bills', {
+              source: 'schedule',
+              channel: tgInbox.channel,
+              background: true,
+              botId: botA,
+            });
+            const taskId = randomUUID();
+            await db.pool.query('INSERT INTO schedule_runs VALUES($1,$2)', [ownerId, turnId]);
+            await db.pool.query(
+              `INSERT INTO tasks(id,owner_id,turn_id,session_id,bot_id,title,done_when,now_text,state)
+               VALUES($1,$2,$3,$3,$4,'Synthetic bills','Done','Working',$5)`,
+              [taskId, ownerId, turnId, botA, state],
+            );
+            await db.pool.query('UPDATE turns SET task_id=$2 WHERE id=$1', [turnId, taskId]);
+            return turnId;
+          };
+          const write = async (
+            session: string,
+            text: string,
+            replyToMessageId: string,
+            approvalId?: string,
+          ) => {
+            const { turnId } = await userMessages.submit(text, [], {
+              botId: botA,
+              replyToMessageId,
+              ...(approvalId ? { approvalAnswer: { approvalId, approved: true } } : {}),
+            });
+            assert.deepEqual(
+              (await db.pool.query('SELECT session_id,channel FROM turns WHERE id=$1', [turnId]))
+                .rows,
+              [{ session_id: session, channel: 'web' }],
+            );
+            return turnId;
+          };
+          const approve = async (session: string, turnId: string, text: string) => {
+            const card = await say(turnId, text);
+            const approvalId = randomUUID();
+            await db.pool.query(
+              `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,confirmation_message_id,status)
+               SELECT $1,owner_id,thread_id,id,'NOD_schedule_fixture','{}',$3,'pending' FROM turns WHERE id=$2`,
+              [approvalId, turnId, card],
+            );
+            await settle(turnId, 'approval');
+            return write(session, 'Yes', card, approvalId);
+          };
+          const delivered = async () => {
+            const before = posted.length;
+            await channels.drain();
+            await channels.drain();
+            return posted.slice(before).map((item) => item.text);
+          };
+          await delivered();
+
+          const finished = await run('done');
+          const result = await say(finished, 'Bills are due');
+          await settle(finished);
+          assert.deepEqual(await delivered(), ['Penny: Bills are due']);
+          const request = await write(finished, 'Send me the private statement', result);
+          await say(request, 'Private statement');
+          const shared = await approve(finished, request, 'Open the private folder?');
+          const which = await say(shared, 'Which private page?');
+          await settle(shared, 'question');
+          const paged = await write(finished, 'The first one', which);
+          await say(paged, 'Private page');
+          await settle(paged);
+          await thread.resumeTurn(paged, 'fixture-private-check', 'Synthetic check');
+          const checked = (
+            await db.pool.query("SELECT id FROM turns WHERE source_id='fixture-private-check'")
+          ).rows[0].id as string;
+          await say(checked, 'Private check');
+          await settle(checked);
+          assert.deepEqual(await delivered(), []);
+
+          const asking = await run('open');
+          const progress = await say(asking, 'Two bills found');
+          const question = await say(asking, 'Which card should I use?');
+          await settle(asking, 'question');
+          assert.deepEqual(await delivered(), [
+            'Penny: Two bills found',
+            'Penny: Which card should I use?',
+          ]);
+          const answered = await write(asking, 'The blue one', question);
+          await say(answered, 'Using the blue card');
+          const paying = await approve(asking, answered, 'Pay the bill of 40?');
+          await say(paying, 'Paid the first bill');
+          await db.pool.query("UPDATE turns SET status='running',started_at=now() WHERE id=$1", [
+            paying,
+          ]);
+          await write(asking, 'Also send me the private receipt', progress);
+          assert.equal((await thread.takeQueuedMessages(paying, asking, 'web')).length, 1);
+          await say(paying, 'Private receipt');
+          const receipt = await approve(asking, paying, 'Open the private receipt?');
+          await say(receipt, 'Private receipt opened');
+          await settle(receipt);
+          assert.deepEqual(await delivered(), [
+            'Penny: Using the blue card',
+            'Penny: Paid the first bill',
+          ]);
+
+          const waiting = await run('open');
+          const found = await say(waiting, 'One bill found');
+          await say(waiting, 'Pay it now?');
+          await settle(waiting, 'question');
+          assert.equal((await delivered()).length, 2);
+          const aside = await write(waiting, 'Show me the private invoice', found);
+          await say(aside, 'Private invoice');
+          await settle(aside);
+          assert.deepEqual(await delivered(), []);
+        },
+      );
       assert.equal(executed, 0);
     } finally {
       await channels.close();
@@ -6019,7 +6159,7 @@ test(
       const aborted = new AbortController();
       aborted.abort();
       const beforeCancel = reacting.length;
-      await assert.rejects(channels.react(ownerMessage, '👍', aborted.signal));
+      assert.equal(await channels.react(ownerMessage, '👍', aborted.signal), 'cancelled');
       assert.equal(reacting.length, beforeCancel);
 
       await sendWhatsApp(

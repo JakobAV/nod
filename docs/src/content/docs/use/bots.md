@@ -19,7 +19,7 @@ You can also ask Nod or any bot in chat, for example "Make me a bot called Penny
 
 ## Talk to a bot
 
-Open a bot in the sidebar and write in its chat. Its questions, approvals and answers stay in that chat. A bot can start [tasks](/use/tasks/) and [schedules](/use/schedules/) like Nod, and their results come back to its chat. Nod stays at the top of the sidebar, and the bot with the newest message moves up to sit just below it. A dot marks a chat with new messages.
+Open a bot in the sidebar and write in its chat. Its questions, approvals and answers show in that chat. A bot can start [tasks](/use/tasks/) and [schedules](/use/schedules/) like Nod, and their results come back to its chat. A bot's schedule results, files and questions also go to the [chat app](/use/channels/#ask-a-bot-for-help) you wrote from last, under the bot's name, the same way Nod's do. A bot's existing schedules start doing this after the update. Messages from your own conversations with a bot, and its approvals, stay in Nod. Nod stays at the top of the sidebar, and the bot with the newest message moves up to sit just below it. A dot marks a chat with new messages.
 
 Select the name at the top of a chat to open its panel. **Tasks** shows that chat's open tasks, the ones that need you first, how many it finished today, and its schedules. Select a task or schedule to open it in a window with its details and controls, **See all** for every task, or **Manage** for all of that chat's schedules and ideas for new ones. **Settings** has its model and instructions. The panel opens by itself the first time a chat gets a task or a schedule. While it's closed, the name at the top shows when a task is running or needs you. When a chat saves a schedule, **See schedule** under its reply opens it in the same window.
 
@@ -61,4 +61,4 @@ Right-click it in the sidebar and select **Remove**, or select **Remove** at the
 
 ## What stays with Nod
 
-On [Telegram and WhatsApp](/use/channels/), you can tag bots in messages to Nod. Every action a bot takes goes through the same trust check, payments and sign-ins come to you for approval, and no bot sees a saved password, code or card. A "yes" in one chat can't approve what another chat asked.
+On [Telegram and WhatsApp](/use/channels/), you can tag bots in messages to Nod, and a bot's scheduled results reach you there under its name. A bot's approvals stay in Nod, so you approve its actions there or in its chat. Every action a bot takes goes through the same trust check, payments and sign-ins come to you for approval, and no bot sees a saved password, code or card. A "yes" in one chat can't approve what another chat asked.

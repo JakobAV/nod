@@ -253,6 +253,27 @@ function Borders() {
   );
 }
 
+const shadows = [
+  ['Control', 'var(--shadow-control)'],
+  ['Card', 'var(--edge), var(--shadow-card)'],
+  ['Composer', 'var(--edge), var(--shadow-composer)'],
+  ['Composer focus', 'var(--edge-focus), var(--shadow-composer-focus)'],
+  ['Menu', 'var(--edge), var(--shadow-menu)'],
+  ['Dialog', 'var(--edge), var(--shadow-dialog)'],
+] as const;
+
+function Shadows() {
+  return (
+    <div className="gallery-shadows">
+      {shadows.map(([label, boxShadow]) => (
+        <div key={label} title={boxShadow} style={{ boxShadow }}>
+          {label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const textSizes = [
   ['--font-size-display', 'Welcome, sign-in and large numbers'],
   ['--font-size-title', 'Pages and dialogs'],
@@ -294,6 +315,9 @@ export function ColourPage() {
       </Section>
       <Section title="Borders">
         <Borders />
+      </Section>
+      <Section title="Shadows">
+        <Shadows />
       </Section>
     </>
   );
