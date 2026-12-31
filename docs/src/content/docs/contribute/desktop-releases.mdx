@@ -264,6 +264,49 @@ Developer ID builds submit the signed app to Apple and attach its ticket before 
 
 The Mac build logs show separate times for signing, notarization, ZIP creation, and disk image creation. Use these times and the Actions step times to compare releases. Compare runtime rebuilds with other rebuilds, and runtime reuse with other reuse runs.
 
+## Count the fixes after a release
+
+Nod fixes forward, so a count of reverts says little about a release. Instead, `scripts/release-fixes.mjs` counts the fixes and reverts that followed each desktop release. It reads Git history only: the `nod-v*` tags and the first-parent commits on `main`.
+
+The **Release fixes** workflow runs it every Monday and writes the newest 15 releases to its job summary. Open the latest run in the repository's Actions tab to see the table. You can also start the workflow by hand.
+
+The script reads the commits behind the checked-out branch. To run it yourself, switch to `main` and update it with its full history and tags:
+
+```sh title="Terminal"
+git switch main
+git pull --tags
+node scripts/release-fixes.mjs --last=15
+```
+
+In a shallow checkout, run `git fetch --unshallow` first. A shallow checkout, missing tags, or a tag that isn't on `main` stops the script with an error that says what is missing.
+
+| Option                | What it prints                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------- |
+| `--last=<count>`      | Only the newest releases                                                           |
+| `--release=<version>` | Each follow-up for one release, with the pull requests it follows                  |
+| `--json`              | The same data as JSON, with every follow-up commit and the pull request it follows |
+
+### What counts as a follow-up fix
+
+A commit on `main` counts for a release when all of these are true:
+
+- Its title starts with `fix` or `revert`. For an older `Merge pull request` commit, the title is the first line of its message.
+- It merged within seven days after the release's tagged commit.
+- It names a pull request that the release shipped, or it changes a file that this release was the latest to change.
+
+Each merged pull request counts once, whether it was squashed or merged. A fix that links to two releases counts for each. Lockfiles, changelogs and `desktop/release.json` don't link a fix to a release, because they change with almost every release. The release's own `chore(release)` commit isn't a change. The first release counts all earlier history as its changes.
+
+The **Usual** column is the median count of the 10 earlier releases whose seven days are over. A release is marked **more than usual** when its count is more than 1.5 times that. It shows `-` until 10 earlier releases are over. A release whose seven days aren't over when the script runs shows **week not over**. Its count can still rise, and it isn't marked yet.
+
+### What the number can't tell you
+
+The count shows how often the files a release shipped changed again. It doesn't show how bad the release was.
+
+- **It follows the size of the release.** A release with many changes touches many files, so more fixes link to it. Read the **Changes** column next to the count. A small release that broke something important can score low. For example, 0.10.13 and 0.10.14 shipped 1 and 4 changes and caused trouble. They got 5 and 10 follow-ups against a usual 20.5, so neither was marked.
+- **Shared files link unrelated fixes.** A large server file or a shared component links a fix to a release that didn't cause the bug.
+- **Few fixes name the pull request they repair.** Most links come from shared files.
+- **Titles decide what a fix is.** A fix for a long-standing bug counts the same as a fix for last week's change. A fix merged under another type isn't counted.
+
 ## How installed apps update
 
 Drafts are never offered to the installer or the updater.

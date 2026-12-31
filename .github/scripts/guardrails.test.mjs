@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { acceptedReason, countRises, renamesIn, report } from '../../scripts/check-guardrails.mjs';
+import { releaseFixes } from '../../scripts/release-fixes.mjs';
 
 const checker = fileURLToPath(new URL('../../scripts/check-guardrails.mjs', import.meta.url));
 const comment = (directive) => `//${' '}${directive}\n`;
@@ -221,4 +222,168 @@ test('the command compares a pull request with its base and honours an accepted 
   });
   assert.equal(accepted.status, 0);
   assert.equal(git('worktree', 'list').trim().split('\n').length, 1);
+});
+
+function releaseHistory(t) {
+  const root = tree(t, {});
+  const day = 86_400;
+  let clock = Date.UTC(2026, 0, 1) / 1000;
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_AUTHOR_NAME: 'Synthetic',
+        GIT_AUTHOR_EMAIL: 'ci@example.test',
+        GIT_COMMITTER_NAME: 'Synthetic',
+        GIT_COMMITTER_EMAIL: 'ci@example.test',
+        GIT_AUTHOR_DATE: `${clock} +0000`,
+        GIT_COMMITTER_DATE: `${clock} +0000`,
+      },
+    });
+  const change = (title, files, wait = 3600) => {
+    clock += wait;
+    write(root, Object.fromEntries(files.map((file) => [file, `${title} ${clock}\n`])));
+    git('add', '.');
+    git('commit', '-qm', title);
+  };
+  const merge = (branch, ...message) => {
+    clock += 3600;
+    git('merge', '-q', '--no-ff', branch, ...message.flatMap((line) => ['-m', line]));
+  };
+  return {
+    root,
+    day,
+    git,
+    change,
+    merge,
+    now: () => clock,
+    tag: (version) => git('tag', `nod-v${version}`),
+  };
+}
+
+test('fixes count for the release that last shipped their files or names their pull request, within seven days', (t) => {
+  const { root, day, git, change, merge, now, tag } = releaseHistory(t);
+  change('feat: add a (#1)', ['a.mjs', 'pnpm-lock.yaml']);
+  change('feat: add b (#2)', ['b.mjs']);
+  change('chore(release): Nod desktop 0.1.0 (#3)', ['desktop/release.json']);
+  tag('0.1.0');
+  change('fix: repair a (#4)', ['a.mjs'], day);
+  change('fix: handle c after #2 (#5)', ['c.mjs']);
+  change('revert: add b (#6)', ['b.mjs']);
+  change('fix: refresh the lockfile (#7)', ['pnpm-lock.yaml', 'desktop/release.json']);
+  git('checkout', '-qb', 'topic');
+  change('wip', ['a.mjs']);
+  change('fix: inner step', ['a.mjs']);
+  git('checkout', '-q', 'main');
+  merge('topic', 'Merge pull request #8 from synthetic/fix-a', 'fix: repair a again');
+  change('feat: add c (#9)', ['c.mjs']);
+  change('chore(release): Nod desktop 0.1.1 (#10)', ['desktop/release.json']);
+  tag('0.1.1');
+  change('fix: repair b a week late (#11)', ['b.mjs'], 8 * day);
+  for (let patch = 2; patch < 10; patch++) {
+    change(`feat: add quiet ${patch}`, [`quiet-${patch}.mjs`], 8 * day);
+    tag(`0.1.${patch}`);
+  }
+  change('feat: add d (#30)', ['d.mjs'], 8 * day);
+  tag('0.2.0');
+  change('fix: repair d (#31)', ['d.mjs'], day);
+  change('feat: add e (#32)', ['e.mjs'], 8 * day);
+  tag('0.3.0');
+  change('fix: repair e (#33)', ['e.mjs'], day);
+  const { releases } = releaseFixes(root, now());
+  const row = (version) => {
+    const found = releases.find((release) => release.version === version);
+    return [found.changes, found.followUps, found.reverts, found.usual, found.flagged, found.open];
+  };
+  assert.deepEqual(
+    releases.map((release) => release.version),
+    [
+      '0.1.0',
+      '0.1.1',
+      ...[2, 3, 4, 5, 6, 7, 8, 9].map((patch) => `0.1.${patch}`),
+      '0.2.0',
+      '0.3.0',
+    ],
+  );
+  assert.deepEqual(row('0.1.0'), [2, 4, 1, null, false, false]);
+  assert.deepEqual(
+    releases[0].entries.map((entry) => [entry.title, entry.pull, entry.named, entry.sameFiles]),
+    [
+      ['fix: repair a (#4)', 4, [], ['#1']],
+      ['fix: handle c after #2 (#5)', 5, ['#2'], []],
+      ['revert: add b (#6)', 6, [], ['#2']],
+      ['fix: repair a again', 8, [], ['#1']],
+    ],
+  );
+  assert.deepEqual(row('0.1.1'), [6, 0, 0, null, false, false]);
+  assert.deepEqual(row('0.1.9'), [1, 0, 0, null, false, false]);
+  assert.deepEqual(row('0.2.0'), [1, 1, 0, 0, true, false]);
+  assert.deepEqual(row('0.3.0'), [2, 1, 0, 0, false, true]);
+});
+
+test('a release is marked when its count is more than 1.5 times the median of the 10 earlier closed releases', (t) => {
+  const { root, day, change, now, tag } = releaseHistory(t);
+  const counts = [0, 1, 1, 1, 1, 1, 3, 4, 5, 6, 10, 3, 5, 8, 1];
+  counts.forEach((count, index) => {
+    const version = `0.${index + 1}.0`;
+    change(`feat: add r${index}`, [`r${index}.mjs`], index < 14 ? 8 * day : day);
+    tag(version);
+    for (let step = 0; step < count; step++)
+      change(`fix: repair r${index} step ${step}`, [`r${index}.mjs`]);
+  });
+  const { releases } = releaseFixes(root, now());
+  assert.deepEqual(
+    releases.map((release) => release.followUps),
+    counts,
+  );
+  assert.deepEqual(
+    releases.slice(10).map((release) => [release.usual, release.flagged, release.open]),
+    [
+      [1, true, false],
+      [2, false, false],
+      [3, true, false],
+      [3.5, false, true],
+      [3.5, false, true],
+    ],
+  );
+  const later = releaseFixes(root, now() + 8 * day).releases;
+  assert.deepEqual(
+    later.slice(13).map((release) => [release.usual, release.flagged, release.open]),
+    [
+      [3.5, true, false],
+      [4.5, false, false],
+    ],
+  );
+});
+
+test('missing tags or history stop the release count with what is missing', (t) => {
+  const { root, git, change, merge, tag } = releaseHistory(t);
+  change('feat: add a (#1)', ['a.mjs']);
+  assert.throws(() => releaseFixes(root), /No nod-v\* tags/);
+  tag('0.1.0');
+  change('feat: add b (#2)', ['b.mjs']);
+  git('checkout', '-qb', 'side');
+  change('feat: add c (#3)', ['c.mjs']);
+  tag('0.1.1');
+  git('checkout', '-q', 'main');
+  git('tag', '-d', 'nod-v0.1.1');
+  merge('side', 'Merge side');
+  git('tag', 'nod-v0.1.1', 'side');
+  assert.throws(
+    () => releaseFixes(root),
+    /not on the first-parent history of HEAD: nod-v0\.1\.1\./,
+  );
+  git('tag', '-d', 'nod-v0.1.1');
+  assert.equal(releaseFixes(root).releases.length, 1);
+  const shallow = mkdtempSync(join(tmpdir(), 'release-fixes-shallow-'));
+  t.after(() => rmSync(shallow, { recursive: true, force: true }));
+  execFileSync('git', ['clone', '--quiet', '--depth=1', `file://${root}`, shallow]);
+  execFileSync('git', ['fetch', '--quiet', '--depth=1', 'origin', 'tag', 'nod-v0.1.0'], {
+    cwd: shallow,
+  });
+  assert.throws(() => releaseFixes(shallow), /This checkout is shallow/);
 });
