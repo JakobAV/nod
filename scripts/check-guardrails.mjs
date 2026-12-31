@@ -18,6 +18,13 @@ const disableComment =
 const namedImport = /import\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{[^}]*\}\s*from\s*['"][^'"]+['"]/g;
 const uiFolders = ['src/web/', 'desktop/ui/'];
 const effectHomes = ['src/web/hooks/', 'src/web/ui/'];
+const requestHomes = ['src/web/lib/', 'src/web/hooks/'];
+const apiModule = String.raw`['"](?:\.{1,2}/)+(?:[\w.-]+/)*lib/api(?:\.[cm]?[jt]sx?)?['"]`;
+const apiImport = new RegExp(
+  String.raw`(?:^|;)[ \t]*(?:\/\*(?:(?!\*\/)[^])*\*\/[ \t]*)*(?<keyword>import|export)\s+(?<clause>(?:(?!\b(?:import|export)\b)[^'";])*?)\s*from\s*${apiModule}`,
+  'gm',
+);
+const apiLoad = new RegExp(String.raw`import\s*\(\s*${apiModule}\s*\)`, 'g');
 const lintCategories = [
   'correctness',
   'suspicious',
@@ -121,6 +128,37 @@ const effects = usesOf('use(?:Layout|Insertion)?Effect');
 const timers = usesOf('set(?:Timeout|Interval)');
 const deferrals = usesOf('requestAnimationFrame|requestIdleCallback|queueMicrotask');
 
+function directRequests(text) {
+  const names = [];
+  let renamed = text.match(apiLoad)?.length ?? 0;
+  for (const { groups } of text.matchAll(apiImport)) {
+    if (/^type\s/.test(groups.clause)) continue;
+    if (groups.keyword === 'export' && groups.clause.startsWith('*')) {
+      renamed++;
+      continue;
+    }
+    const namespace = /\*\s*as\s+([\w$]+)/.exec(groups.clause)?.[1];
+    if (namespace) {
+      const others = String.raw`\{(?:(?!\b(?:api|post)\b|\.{3})[^{}])*\}\s*=\s*${namespace}`;
+      names.push(String.raw`${namespace}\s*\.\s*(?:api|post)`);
+      names.push(String.raw`(?:\.{3}\s*)?${namespace}(?<!${others})(?!\s*\.\s*[\w$])`);
+    }
+    for (const binding of /\{([^}]*)\}/.exec(groups.clause)?.[1].split(',') ?? []) {
+      const [, imported, local = imported] =
+        /^\s*([\w$]+)(?:\s+as\s+([\w$]+))?\s*$/.exec(binding) ?? [];
+      if (imported !== 'api' && imported !== 'post') continue;
+      if (groups.keyword === 'export' || local !== imported) renamed++;
+      if (groups.keyword === 'import') names.push(local);
+    }
+  }
+  if (!names.length) return { calls: 0, renamed };
+  const code = text.replaceAll(apiImport, '');
+  const name = String.raw`(?<![\w$./'"\`-])(?<!typeof\s+)(?:${names.join('|')})(?![\w$/'"\`-])`;
+  const calls = code.match(new RegExp(String.raw`${name}\s*[(<]`, 'g'))?.length ?? 0;
+  const mentions = code.match(new RegExp(String.raw`${name}(?!\s*\??:)`, 'g'))?.length ?? 0;
+  return { calls, renamed: renamed + mentions - calls };
+}
+
 const hashOf = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8);
 
 function checkParts(text, path) {
@@ -158,6 +196,12 @@ export const rules = {
     fix: 'Do not add requestAnimationFrame, requestIdleCallback or queueMicrotask to web code, and do not call one under another name. Each can hide the same workaround as a zero-delay timer. Focus with autoFocus or a ref callback, measure with a ResizeObserver, and animate with CSS.',
     appliesTo: uiCode,
     count: deferrals,
+  },
+  request: {
+    fix: 'Do not call api or post from lib/api directly in a page or component, with or without a type, and do not call one under another name. Read server data with usePageData(path, schema), and call apiChecked(path, schema, options) or postChecked(path, schema, body) from src/web/lib/api.ts for other requests. Keep the schema and its type in src/shared.',
+    appliesTo: (path) =>
+      path.startsWith('src/web/') && codeFile.test(path) && !within(path, requestHomes),
+    count: directRequests,
   },
   check: {
     fix: 'Leave the checker, its workflow and the lint script in package.json as they are.',

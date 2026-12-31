@@ -1,4 +1,4 @@
-import type { ProactiveIssue } from '../../shared/proactivity';
+import { proactiveIssueSchema } from '../../shared/proactivity';
 import { Button } from '../ui/button';
 import { Loading } from '../ui/loading';
 import { Notice } from '../ui/notice';
@@ -9,7 +9,7 @@ import { formatDateTime, useDateFormat } from '../lib/date-format';
 import './prepared.css';
 
 export function PreparedWork({ id }: { id: string }) {
-  const { data, error, refresh } = usePageData<ProactiveIssue>(`/api/prepared/${id}`);
+  const { data, error, refresh } = usePageData(`/api/prepared/${id}`, proactiveIssueSchema);
   const format = useDateFormat();
   return (
     <div className="content-page secondary-page prepared-work" data-analytics-private>

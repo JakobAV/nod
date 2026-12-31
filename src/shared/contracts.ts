@@ -5,6 +5,7 @@ import type { AnswerChoices } from './answer-choices';
 import type { ModelIssue, ModelSelection, WorkKind } from './models';
 import type { Bot } from './bots';
 import type { ArtifactType } from './attachment-kind';
+import type { VaultCardEntry, VaultLoginEntry } from './vault-entries';
 export type TurnStatus = 'queued' | 'running' | 'succeeded' | 'waiting' | 'failed' | 'cancelled';
 export interface Artifact {
   id: string;
@@ -129,28 +130,7 @@ export interface Activity {
   scheduleId?: string;
   recent?: Array<{ id: string; summary: string; site: string | null }>;
 }
-export interface VaultLoginEntry {
-  kind: 'login';
-  id: string;
-  label: string;
-  origin: string;
-  usernameHint: string;
-  identifierLabel?: string;
-  updatedAt: string;
-}
-export interface VaultCardEntry {
-  kind: 'card';
-  id: string;
-  label: string;
-  brand: string;
-  last4: string;
-  expiryMonth: number;
-  expiryYear: number;
-  updatedAt: string;
-}
-export type VaultEntry = VaultLoginEntry | VaultCardEntry;
-export type VaultListEntry =
-  (VaultLoginEntry & { username: string; unreadable?: true }) | VaultCardEntry;
+export type { VaultCardEntry, VaultEntry, VaultListEntry, VaultLoginEntry } from './vault-entries';
 export interface VaultLoginDetails extends VaultLoginEntry {
   username: string;
   hasPassword: boolean;

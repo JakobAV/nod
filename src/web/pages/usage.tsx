@@ -12,7 +12,8 @@ import {
   trustStepPage as stepPage,
 } from '../../shared/trust';
 import { modelSource, type ModelsResponse } from '../../shared/models';
-import type { VaultActivity, VaultActivityEntry, VaultListEntry } from '../../shared/contracts';
+import type { VaultActivity, VaultActivityEntry } from '../../shared/contracts';
+import { vaultListSchema } from '../../shared/vault-entries';
 import { usePageData } from '../hooks/use-page-data';
 import { api, errorMessage } from '../lib/api';
 import { navigate } from '../lib/navigation';
@@ -867,7 +868,7 @@ export function Usage({ hidden = false, titleId }: { hidden?: boolean; titleId?:
   const trust = usePageData<TrustView>('/api/trust');
   const models = usePageData<ModelsResponse>('/api/models');
   const vault = usePageData<VaultActivity>('/api/vault/activity');
-  const entries = usePageData<VaultListEntry[]>('/api/vault');
+  const entries = usePageData('/api/vault', vaultListSchema);
   const items = entries.data ?? [];
   const selected = models.data?.connections.find(
     (connection) => connection.id === models.data?.selection?.connectionId,

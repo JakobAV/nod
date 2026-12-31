@@ -1,3 +1,4 @@
+import type { ZodType } from 'zod';
 import type { ModelWorkspace } from '../../shared/models';
 import { feedbackActivity } from './feedback-activity';
 import { feedbackClient } from './feedback-client';
@@ -21,6 +22,14 @@ const routeWords = new Set(
     ' ',
   ),
 );
+
+export function routeOf(path: string) {
+  return path
+    .split('?')[0]
+    .split('/')
+    .map((segment, index) => (index < 3 || routeWords.has(segment) ? segment : ':id'))
+    .join('/');
+}
 
 let requestAccount: string | null = null;
 let accountGeneration = 0;
@@ -64,12 +73,7 @@ async function request<T>(
   const method = options.method?.toUpperCase() ?? 'GET';
   const failed = (detail: string) => {
     if (generation !== accountGeneration) return;
-    const route = path
-      .split('?')[0]
-      .split('/')
-      .map((segment, index) => (index < 3 || routeWords.has(segment) ? segment : ':id'))
-      .join('/');
-    recordFeedbackError('error', `api ${method} ${route} ${detail}`);
+    recordFeedbackError('error', `api ${method} ${routeOf(path)} ${detail}`);
   };
   const failure = (reason: string) => {
     if (generation !== accountGeneration) return;
@@ -210,6 +214,34 @@ export function api<T>(path: string, options: RequestInit = {}): Promise<T> {
     await requireOk(response, signal);
     return response.json() as Promise<T>;
   });
+}
+
+export function responseMismatch(method: string, path: string, schema: ZodType, value: unknown) {
+  const result = schema.safeParse(value);
+  if (result.success) return '';
+  const [issue] = result.error.issues;
+  const field =
+    issue.path
+      .map((key) =>
+        typeof key === 'number' || /^[A-Za-z]\w{0,39}$/.test(String(key)) ? String(key) : ':key',
+      )
+      .join('.') || 'the response';
+  const expected = issue.code === 'invalid_type' ? `, expected ${issue.expected}` : '';
+  return `${method} ${routeOf(path)} sent a response the page can't use: ${field} (${issue.code}${expected}).`;
+}
+
+export function apiChecked<T>(path: string, schema: ZodType<T>, options: RequestInit = {}) {
+  return request(path, options, async (response, signal) => {
+    await requireOk(response, signal);
+    const value: unknown = await response.json();
+    const mismatch = responseMismatch(options.method?.toUpperCase() ?? 'GET', path, schema, value);
+    if (mismatch) throw new ApiError(mismatch, response.status);
+    return value as T;
+  });
+}
+
+export function postChecked<T>(path: string, schema: ZodType<T>, body: unknown = {}) {
+  return apiChecked(path, schema, { method: 'POST', body: JSON.stringify(body) });
 }
 
 export function apiResponse(path: string, options: RequestInit = {}): Promise<Response> {

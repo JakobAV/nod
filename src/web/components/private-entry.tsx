@@ -1,12 +1,10 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
-import { CheckIcon, XIcon } from '../ui/common-icons';
-import type { VaultListEntry } from '../../shared/contracts';
-import { pageDataCache } from '../lib/page-data-cache';
+import { XIcon } from '../ui/common-icons';
 import { Button } from '../ui/button';
 import './private-entry.css';
 
-const VaultItemForm = lazy(() =>
-  import('./vault-item-form').then((m) => ({ default: m.VaultItemForm })),
+const NewPaymentCard = lazy(() =>
+  import('./new-payment-card').then((m) => ({ default: m.NewPaymentCard })),
 );
 const Payment = lazy(() => import('../pages/payment').then((m) => ({ default: m.Payment })));
 
@@ -37,36 +35,6 @@ function privateRequest(href: string) {
   return payment
     ? { kind: 'payment' as const, id: payment[1], path: `/payments/${payment[1]}` }
     : null;
-}
-
-function NewPaymentCard({ onClose }: { onClose(): void }) {
-  const [saved, setSaved] = useState(false);
-  return (
-    <div className="private-entry-card">
-      {saved ? (
-        <div className="credential-complete" role="status">
-          <div className="success-mark">
-            <CheckIcon size="lg" />
-          </div>
-          <h2>Card saved</h2>
-          <p>Return to chat to continue. Each payment still needs your approval.</p>
-          <Button onClick={onClose}>Back to chat</Button>
-        </div>
-      ) : (
-        <VaultItemForm
-          kind="card"
-          onCancel={onClose}
-          onSaved={(entry) => {
-            pageDataCache.update<VaultListEntry[]>('/api/vault', (current) => [
-              entry,
-              ...(current ?? []).filter((value) => value.id !== entry.id),
-            ]);
-            setSaved(true);
-          }}
-        />
-      )}
-    </div>
-  );
 }
 
 export function PrivateEntryWorkspace({
