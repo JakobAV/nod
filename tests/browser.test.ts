@@ -70,8 +70,6 @@ import { componentProcess, fakeComputer, fakeWorkspace } from './runtime-fixture
 import { accessCookie, accessKey } from '../src/server/access.ts';
 import { withFailureLog } from '../src/ports/failure-log.ts';
 
-// Shared helpers
-
 function deferred<T = void>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -81,7 +79,6 @@ function deferred<T = void>() {
 }
 
 const interfaceLanes = Math.max(1, Math.min(3, Math.floor(availableParallelism() / 2)));
-// Core browser API: ownership and private-capture locks
 
 test(
   'core browser metadata and frames work without Inspector and retain ownership and private-capture locks',
@@ -775,8 +772,6 @@ for (const kind of ['login', 'card'] as const)
       await fixture.close();
     }
   });
-
-// Daemon transport fences and credential feedback
 
 async function transportFixture(
   options: Pick<
@@ -2017,8 +2012,6 @@ for (const failure of ['unknown', 'forged', 'navigation', 'wrong_action', 'cance
     }
   });
 
-// Container browser worker namespaces
-
 test('a live view acknowledges applied input or fails', { timeout: 10_000 }, async (t) => {
   const inputs: unknown[] = [];
   const initialInputs: Array<Parameters<Computer['control']>[1]> = [
@@ -2883,8 +2876,6 @@ for (const method of ['open'] as const)
       await fixture.close();
     }
   });
-
-// Login inspection and observation redaction
 
 test('browser observations redact OAuth callback values, API credentials and signed URL query values', () => {
   const url = redactBrowserUrl(

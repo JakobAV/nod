@@ -43,7 +43,13 @@ pnpm run test:integration
 pnpm run build
 ```
 
-`pnpm run check` checks types, lint rules, import boundaries, and formatting. `pnpm run check:ui` checks component CSS ownership, `@keyframes` reachability, and conflicting selectors across independent stylesheets under `src/web`. `pnpm run typecheck` uses the pinned Bun type checker. `pnpm run lint` runs Oxlint, the import checks, and `check:ui`. `pnpm install` installs both tools. The application and its tests still run on Node.js. `pnpm test` runs deterministic tests and skips database cases without `TEST_DATABASE_URL`. The integration command runs every test in Linux with disposable PostgreSQL and Chromium fixtures. The build command checks types and builds the app.
+`pnpm run check` checks types, lint rules, import boundaries, and formatting. `pnpm run check:ui` checks component CSS ownership, `@keyframes` reachability, and conflicting selectors across independent stylesheets under `src/web`. `pnpm run typecheck` uses the pinned Bun type checker. `pnpm run lint` runs Oxlint, the import and comment checks, and `check:ui`. `pnpm install` installs both tools. The application and its tests still run on Node.js. `pnpm test` runs deterministic tests and skips database cases without `TEST_DATABASE_URL`. The integration command runs every test in Linux with disposable PostgreSQL and Chromium fixtures. The build command checks types and builds the app.
+
+### No code comments
+
+`pnpm run lint` fails on a comment in any JavaScript or TypeScript file that Git tracks or would add. It reads each file with the TypeScript parser, so `//` and `/*` inside strings, template literals, regular expressions and JSX text are fine. The message names the file and line. Instead of a comment, use a clearer name or a smaller function, prove the behaviour with a test, or explain it on a page in `docs`.
+
+Two folders are exempt: `docs/src/scripts/nod-avatars` and `src/web/lib/clay`. A `#!` first line is allowed. A `/// <reference … />` line is reported like any other comment, so put the types a file needs in `tsconfig` or an import. The check lists files with Git and stops with one line when Git can't run. CI tests it with sample files and a disposable Git repository.
 
 ### Check startup size
 
@@ -149,6 +155,7 @@ The **Guardrails** workflow compares each pull request with its base branch. It 
 | `effect-shared` | The same calls inside `src/web/hooks` and `src/web/ui`.                                                                                                                                                       |
 | `timer`         | `setTimeout` and `setInterval` calls under `src/web` and `desktop/ui`. Any other use of these names counts too, except in a `typeof` check.                                                                   |
 | `defer`         | `requestAnimationFrame`, `requestIdleCallback`, and `queueMicrotask` calls under `src/web` and `desktop/ui`, counted like timers.                                                                             |
+| `request`       | Direct `api` and `post` calls from `src/web/lib/api.ts` under `src/web`, outside `src/web/lib` and `src/web/hooks`, with or without a type. A renamed import, re-export or other use counts too.              |
 | `check`         | A change to `scripts/check-guardrails.mjs`, to the Guardrails workflow, or to the `lint` script in `package.json`.                                                                                            |
 
 `lint-off` counts one entry for each of these:
@@ -165,6 +172,8 @@ Without `.oxlintrc.json`, every category counts as off.
 Effects are counted per file. The ones already in a page or component stay, and a pull request can't add one. Work the value out while rendering, do the work in the event handler that causes it, or use a hook from `src/web/hooks`. A new effect in `src/web/hooks` or `src/web/ui` also raises a count, so a person reads each one before it merges. Moving effects into a new file raises that file's count, even when the total stays the same.
 
 Timers and deferrals are counted the same way. The ones already there stay, and a pull request can't add one. A timer with no delay often hides an ordering problem, and the next change copies it. Run the work where its cause is known: in the event handler, or after the promise that finishes first.
+
+Direct requests are counted the same way. A direct call's type is a claim nothing checks. Pass a schema from `src/shared` to `usePageData`, or call `apiChecked` or `postChecked`, so a response that doesn't match fails with the route and the field. When you change that page's data with `pageDataCache.update`, pass the same schema, so the change starts from the last response that matched.
 
 The workflow compares each entry on its own. A new violation in one file fails even when the pull request removes one from another file. So does a comment that switches off a different check than the one it replaces. A renamed file keeps its count.
 

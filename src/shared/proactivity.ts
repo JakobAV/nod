@@ -85,28 +85,38 @@ export function sourceVersions(sources: ProactiveEvidence[]) {
       return a < b ? -1 : a > b ? 1 : 0;
     });
 }
-export interface ProactiveIssue {
-  id: string;
-  url: string;
-  matterKey: string;
-  primary: Pick<ProactiveEvidence, 'sourceId' | 'id'>;
-  category: ProactiveCategory;
-  title: string;
-  summary: string;
-  benefit: string;
-  delayCost: string;
-  draft: string;
-  unknowns: string[];
-  sources: Array<ProactiveEvidence & { label: string; url?: string; checkedAt: string }>;
-  state: 'open' | 'offered' | 'resolved' | 'dismissed';
-  impact: 'low' | 'medium' | 'high';
-  deadline: string | null;
-  nextCheck: string | null;
-  snoozedUntil: string | null;
-  notifiedAt: string | null;
-  feedback: 'useful' | 'not_useful' | null;
-  updatedAt: string;
-}
+export const proactiveIssueSchema = z.object({
+  id: z.string(),
+  url: z.string(),
+  matterKey: z.string(),
+  primary: z.object({ sourceId: z.string(), id: z.string() }),
+  category: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  benefit: z.string(),
+  delayCost: z.string(),
+  draft: z.string(),
+  unknowns: z.array(z.string()),
+  sources: z.array(
+    z.object({
+      sourceId: z.string(),
+      id: z.string(),
+      version: z.string(),
+      label: z.string(),
+      url: z.string().optional(),
+      checkedAt: z.string(),
+    }),
+  ),
+  state: z.enum(['open', 'offered', 'resolved', 'dismissed']),
+  impact: z.enum(['low', 'medium', 'high']),
+  deadline: z.string().nullable(),
+  nextCheck: z.string().nullable(),
+  snoozedUntil: z.string().nullable(),
+  notifiedAt: z.string().nullable(),
+  feedback: z.enum(['useful', 'not_useful']).nullable(),
+  updatedAt: z.string(),
+});
+export type ProactiveIssue = z.infer<typeof proactiveIssueSchema>;
 export interface ProactivityView {
   issues: ProactiveIssue[];
   coverage: Array<{

@@ -160,6 +160,85 @@ test('a new timer or deferral in web code is a rise', (t) => {
   assert.deepEqual(risen('', 'setTimeout(run, 0);\n'), []);
 });
 
+test('a new direct api or post call in web code is a rise, also untyped or under another name', (t) => {
+  const page = 'src/web/pages/a.tsx';
+  const imported = "import { api, errorMessage } from '../lib/api';\n";
+  const kept = `${imported}const a = await api<A>('/api/a');\n`;
+  const base = tree(t, { [page]: kept, 'src/web/hooks/use-a.ts': '', 'src/server/a.ts': '' });
+  const risen = (files) => countRises(base, tree(t, { [page]: kept, ...files }));
+  assert.deepEqual(risen({ [page]: `${kept}await api<B>('/api/b', { method: 'PUT' });\n` }), [
+    { rule: 'request', key: `${page}#calls`, was: 1, now: 2 },
+  ]);
+  assert.deepEqual(keysOf(risen({ [page]: `${kept}await api('/api/b');\n` })), [`${page}#calls`]);
+  const posted = "import { api, post } from '../lib/api';\nconst a = await api<A>('/api/a');\n";
+  assert.deepEqual(keysOf(risen({ [page]: `${posted}await post<B>('/api/b', {});\n` })), [
+    `${page}#calls`,
+  ]);
+  const renamed = "import { api as load } from '../lib/api';\nload('/api/a');\n";
+  assert.deepEqual(keysOf(risen({ [page]: renamed })), [`${page}#renamed`]);
+  assert.deepEqual(keysOf(risen({ [page]: `${kept}const get = api;\n` })), [`${page}#renamed`]);
+  assert.deepEqual(keysOf(risen({ 'src/web/b.ts': "export { post } from './lib/api';\n" })), [
+    'src/web/b.ts#renamed',
+  ]);
+  for (const reexport of [
+    "export * from './lib/api';\n",
+    "export * as client from './lib/api';\n",
+  ]) {
+    assert.deepEqual(keysOf(risen({ 'src/web/c.ts': reexport })), ['src/web/c.ts#renamed']);
+  }
+  const after = "export interface P {}\nimport { api } from '../lib/api';\napi('/a');\n";
+  assert.deepEqual(keysOf(risen({ 'src/web/pages/d.tsx': after })), ['src/web/pages/d.tsx#calls']);
+  for (const prefixed of [
+    "/* x */ import { api } from '../lib/api';\napi('/a');\n",
+    "const a = 1; import { api } from '../lib/api';\napi('/a');\n",
+  ]) {
+    assert.deepEqual(keysOf(risen({ 'src/web/pages/e.tsx': prefixed })), [
+      'src/web/pages/e.tsx#calls',
+    ]);
+  }
+  const start = performance.now();
+  risen({ 'src/web/pages/f.tsx': '\n'.repeat(40_000) });
+  assert.ok(performance.now() - start < 1_000);
+  const spaced = "import * as client from '../lib/api';\nclient.api('/a');\nclient.post('/b');\n";
+  assert.deepEqual(keysOf(risen({ 'src/web/pages/b.tsx': spaced })), ['src/web/pages/b.tsx#calls']);
+  const namespace = "import * as client from '../lib/api';\n";
+  for (const taken of [
+    "const { api: load } = client;\nload('/api/a');\n",
+    'const {\n  errorMessage,\n  post,\n} = client;\n',
+    'const { errorMessage, ...rest } = client;\n',
+    'const all = client;\n',
+    'const all = { ...client };\n',
+    "client['api']('/api/a');\n",
+  ]) {
+    assert.deepEqual(
+      risen({ 'src/web/pages/g.tsx': namespace + taken }),
+      [{ rule: 'request', key: 'src/web/pages/g.tsx#renamed', was: 0, now: 1 }],
+      taken,
+    );
+  }
+  const unrelated = [
+    namespace,
+    'const { apiChecked: load, errorMessage } = client;\n',
+    "client.postChecked('/api/a', schema);\ntype Client = typeof client;\n",
+  ].join('');
+  assert.deepEqual(risen({ 'src/web/pages/g.tsx': unrelated }), []);
+  const checked = [
+    kept,
+    "import { apiChecked, postChecked } from '../lib/api';\n",
+    "usePageData('/api/b', schema);\nawait apiChecked(`/api/c/${id}`, schema);\n",
+    "await postChecked('/api/d', schema, { post: true });\nrouter.post('/e');\n",
+  ].join('');
+  assert.deepEqual(risen({ [page]: checked }), []);
+  assert.deepEqual(
+    risen({
+      'src/web/pages/c.tsx': "const post = (path) => path;\npost('/api/a');\n",
+      'src/web/hooks/use-a.ts': "import { api } from '../lib/api';\napi('/api/a');\n",
+      'src/server/a.ts': "import { api } from '../web/lib/api';\napi('/api/a');\n",
+    }),
+    [],
+  );
+});
+
 test('accepting a rise needs the label and a reason', () => {
   const label = { name: 'guardrail-rise' };
   const body = 'Summary\r\nGuardrail reason: the generated client needs it\r\nMore';
